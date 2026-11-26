@@ -2,7 +2,8 @@
 
 The web client and the relay on one HTTPS origin, behind Caddy.
 
-- **`Caddyfile`:** serves `web/dist` and proxies everything else to the relay:
+- **`Caddyfile`:** serves `web/dist`, passes `/repo-files/*` to the
+  repository server's socket, and proxies everything else to the relay:
   WebSocket upgrades, NIP-11, `/media`, `/git` and the relay's HTTP API.
   - `BUZZ_DOMAIN` sets the host name (default `localhost`).
   - `BUZZ_TLS` is `internal` (Caddy's local authority, the default) or the
@@ -15,9 +16,28 @@ The web client and the relay on one HTTPS origin, behind Caddy.
   - `BUZZ_WEB_DIST=<repo>/web/dist`
   - `RELAY_URL=wss://<domain>[:port]`, `BUZZ_MEDIA_BASE_URL=https://<domain>[:port]/media`
     and `BUZZ_CORS_ORIGINS=https://<domain>[:port]`
+  - `BUZZ_REPO_FILES_RUN` (optional): the folder holding the repository
+    server's socket, mounted into Caddy (default
+    `~/.local/state/buzz-repo-files`).
+- **`repo-files/`:** the web client's repository server
+  (`server/repo-files`), on demand. `install.sh` builds it into
+  `~/.local/lib/buzz-repo-files`, installs the user units
+  `buzz-repo-files.socket` and `.service`, and (first time) writes
+  `~/.config/buzz-repo-files/env` naming the relay (`BUZZ_RELAY_URL`; on
+  `tls internal`, `BUZZ_REPO_FILES_CA`). systemd starts the server on the
+  first request to `/repo-files/*`, which Caddy passes to the socket.
+  - Clones: bare, shallow (101 commits), in `~/.cache/buzz-repo-files`, at
+    most 8 (`BUZZ_REPO_FILES_MAX_CLONES`), each removed 120 minutes after
+    its last use (`BUZZ_REPO_FILES_IDLE_MINUTES`); all at start and exit.
+    The server exits once it holds none, and the socket starts it again.
+  - Access: every request carries the user's NIP-98 token for the
+    repository, which the server hands to the relay with each git call; a
+    shared clone is served only for a token the relay accepted in the last
+    50 s. The server holds no key.
 - **`update.sh`:** merges `upstream/main`, then runs install, type-check and
-  tests, builds, publishes into `web/dist`, and smoke-checks the result.
-  `--no-pull` rebuilds the current checkout.
+  tests, builds, publishes into `web/dist`, reinstalls the repository server
+  where it is installed, and smoke-checks the result. `--no-pull` rebuilds
+  the current checkout.
 
 ```sh
 docker compose --env-file .env -f compose.yml -f compose.caddy.yml \
