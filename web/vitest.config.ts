@@ -6,6 +6,7 @@ export default defineConfig({
       "broker/**/*.test.ts",
       "app/**/*.test.ts",
       "../plugins/**/*.test.{ts,mjs}",
+      "../server/**/*.test.ts",
     ],
     environment: "node",
   },
