@@ -506,6 +506,8 @@ export function createRelaySession(
         recent.peek(id)?.event ??
         retainedEvent(id) ??
         unread.event(id),
+      // LOCAL DIVERGENCE (buzz-web): relay-signed clear deletions.
+      transport?.archiveAuthority,
     );
   }
   // Workflow deletions name an address, not a message. They can describe local

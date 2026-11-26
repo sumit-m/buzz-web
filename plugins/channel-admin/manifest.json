@@ -1,0 +1,6 @@
+{
+  "id": "buzz-web.channel-admin",
+  "name": "Clear channel",
+  "apiVersion": 1,
+  "description": "Lets a channel's owners and admins remove every message in it, keeping the channel and its members."
+}
