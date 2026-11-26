@@ -1,0 +1,161 @@
+// The web client's own repository routes. The Files page asks here; this
+// worker signs a NIP-98 token for each repository involved (it alone holds
+// the key) and passes the request to the repository server
+// (server/repo-files, next to the relay), which keeps the clones. Nothing of a
+// repository is stored in the browser.
+//   GET  /api/web/repo/blob?owner&dtag&oid&type   a file's bytes (byte ranges)
+//   GET  /api/web/repo/dates?owner&dtag           each file's created and last
+//                                                 changed time
+//   GET  /api/web/repo/watch?owner&dtag           new heads as pushes land
+//   POST /api/web/repo/commit                     one commit, pushed as the user
+import { entityDtag, entityHex } from "../../src/features/repos/routes.ts";
+import type { BrokerRequest, BrokerResponse } from "./bridge.ts";
+import { watchRepository } from "./relay-socket.ts";
+import { repositoryToken, repositoryUrl } from "./replacements/project-git.ts";
+
+export const REPO_ROUTES = "/api/web/repo/";
+
+type Context = { relay: string; key: Uint8Array };
+
+const json = (status: number, value: unknown): BrokerResponse => ({
+  status,
+  statusText: "",
+  headers: [
+    ["content-type", "application/json"],
+    ["cache-control", "no-store"],
+  ],
+  body: new Response(JSON.stringify(value)).body,
+});
+
+function coordinate(owner: unknown, dtag: unknown) {
+  if (
+    typeof owner !== "string" ||
+    !entityHex.test(owner) ||
+    typeof dtag !== "string" ||
+    !entityDtag(dtag)
+  )
+    throw Object.assign(new Error("Invalid repository"), { status: 400 });
+  return { owner: owner.toLowerCase(), dtag };
+}
+
+const token = ({ relay, key }: Context, owner: string, dtag: string) =>
+  repositoryToken(repositoryUrl(relay, owner, dtag), key);
+
+/** The server's answer, passed on with the headers the page needs. */
+function passOn(response: Response): BrokerResponse {
+  const keep = [
+    "content-type",
+    "content-length",
+    "content-range",
+    "accept-ranges",
+    "cache-control",
+    "x-content-type-options",
+  ];
+  return {
+    status: response.status,
+    statusText: response.statusText,
+    headers: [...response.headers].filter(([name]) => keep.includes(name)),
+    body: response.body,
+  };
+}
+
+async function read(
+  context: Context,
+  request: BrokerRequest,
+  route: "blob" | "dates",
+) {
+  const query = new URL(request.url, "https://web.invalid").searchParams;
+  const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const range = Object.entries(request.headers).find(
+    ([name]) => name.toLowerCase() === "range",
+  )?.[1];
+  return passOn(
+    await fetch(`${context.relay}/repo-files/${route}?${query}`, {
+      headers: {
+        Authorization: `Nostr ${token(context, owner, dtag)}`,
+        ...(range ? { Range: range } : {}),
+      },
+      redirect: "error",
+    }),
+  );
+}
+
+type PlanShape = {
+  owner?: unknown;
+  dtag?: unknown;
+  adds?: { from?: { owner?: unknown; dtag?: unknown } }[];
+} | null;
+
+/** Adds a token for the target repository and each one a file is copied
+ * from, then passes the form on. */
+async function commit(context: Context, request: BrokerRequest) {
+  const form = await new Response(request.body, {
+    headers: { "content-type": request.headers["content-type"] ?? "" },
+  }).formData();
+  const plan = JSON.parse(String(form.get("plan") ?? "null")) as PlanShape;
+  const repositories = [
+    coordinate(plan?.owner, plan?.dtag),
+    ...(plan?.adds ?? []).flatMap((add) =>
+      add.from ? [coordinate(add.from.owner, add.from.dtag)] : [],
+    ),
+  ];
+  form.set(
+    "tokens",
+    JSON.stringify(
+      Object.fromEntries(
+        repositories.map(({ owner, dtag }) => [
+          `${owner}/${dtag}`,
+          token(context, owner, dtag),
+        ]),
+      ),
+    ),
+  );
+  return passOn(
+    await fetch(`${context.relay}/repo-files/commit`, {
+      method: "POST",
+      body: form,
+      redirect: "error",
+    }),
+  );
+}
+
+function watch(request: BrokerRequest): BrokerResponse {
+  const query = new URL(request.url, "https://web.invalid").searchParams;
+  const { dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  return {
+    status: 200,
+    statusText: "",
+    headers: [
+      ["content-type", "text/plain; charset=utf-8"],
+      ["cache-control", "no-store"],
+    ],
+    body: watchRepository(dtag),
+  };
+}
+
+/** Answers a /api/web/repo/ request. */
+export async function repoFiles(
+  context: Context,
+  request: BrokerRequest,
+): Promise<BrokerResponse> {
+  const path = request.url.split("?")[0];
+  try {
+    if (path === `${REPO_ROUTES}blob` && request.method === "GET")
+      return await read(context, request, "blob");
+    if (path === `${REPO_ROUTES}dates` && request.method === "GET")
+      return await read(context, request, "dates");
+    if (path === `${REPO_ROUTES}watch` && request.method === "GET")
+      return watch(request);
+    if (path === `${REPO_ROUTES}commit` && request.method === "POST")
+      return await commit(context, request);
+    return json(404, { error: "Unknown repository route" });
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    console.warn(`${request.method} ${path} failed:`, error);
+    return json(status ?? 502, {
+      error: status
+        ? (error as Error).message
+        : "The repository server is unavailable",
+    });
+  }
+}
