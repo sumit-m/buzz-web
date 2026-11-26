@@ -7,7 +7,7 @@ import type { BrokerResponse } from "./bridge.ts";
 
 declare const self: ServiceWorkerGlobalScope;
 
-const ROUTES = ["/api/relay/", "/api/builderlab/"];
+const ROUTES = ["/api/relay/", "/api/builderlab/", "/api/web/"];
 const PORT_WAIT_MS = 5_000;
 const HEADERS_WAIT_MS = 60_000;
 
