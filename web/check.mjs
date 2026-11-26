@@ -126,8 +126,6 @@ await step("send message", async () => {
 });
 if (image) {
   await step("upload image", async () => {
-    const media = page.locator('img[src*="/media"]');
-    const before = await media.count();
     await page.locator('input[type="file"]').first().setInputFiles(image);
     await page
       .getByText(/^Uploading to/)
@@ -139,22 +137,24 @@ if (image) {
       .getByText(`${text} with image`)
       .first()
       .waitFor({ timeout: 30000 });
+    // The image in the message just sent: the timeline is virtualized, so a
+    // count of every image on the page can drop as new rows push old ones out.
+    const sent = page
+      .getByRole("listitem")
+      .filter({ hasText: `${text} with image` })
+      .last()
+      .locator('img[src*="/media"]')
+      .last();
+    await sent.waitFor({ timeout: 30000 });
     await page.waitForFunction(
-      (before) => {
-        const images = [...document.querySelectorAll('img[src*="/media"]')];
-        return (
-          images.length > before &&
-          images.at(-1).complete &&
-          images.at(-1).naturalWidth > 0
-        );
-      },
-      before,
+      (image) =>
+        image instanceof HTMLImageElement &&
+        image.complete &&
+        image.naturalWidth > 0,
+      await sent.elementHandle(),
       { timeout: 30000 },
     );
-    return {
-      src: (await media.last().getAttribute("src"))?.slice(0, 90),
-      images: (await media.count()) - before,
-    };
+    return { src: (await sent.getAttribute("src"))?.slice(0, 90) };
   });
 }
 await shot("3-sent");
