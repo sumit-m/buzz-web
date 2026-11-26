@@ -6,6 +6,10 @@ import { generateSecretKey, getPublicKey, nip19 } from "nostr-tools";
 import { hexToBytes } from "nostr-tools/utils";
 import { relayBrokerPlugin } from "../../browser-host/relay-broker.mjs";
 import { serve, type BrokerRequest } from "./bridge.ts";
+import { REPO_ROUTES, repoFiles } from "./repo-files.ts";
+import { CHANNEL_ROUTES, channelAdmin } from "./channel-admin.ts";
+import { configureRelaySocket } from "./relay-socket.ts";
+import { forgetRepositoryTokens } from "./replacements/project-git.ts";
 import { forgetKey, sealKey, storedPubkey, unsealKey } from "./vault.ts";
 import type { Attach, BrokerState, Call, Reply } from "./protocol.ts";
 
@@ -15,6 +19,8 @@ type Middleware = Parameters<typeof serve>[0];
 
 let middleware: Middleware | undefined;
 let viewer: string | undefined;
+/** The key for the web client's own repository routes; the broker keeps its own copy. */
+let ownKey: Uint8Array | undefined;
 let failure: string | undefined;
 let closers: (() => void)[] = [];
 
@@ -78,6 +84,11 @@ async function start(secret: Uint8Array) {
   if (!captured) throw new Error("The broker registered no request handler");
   middleware = captured;
   viewer = getPublicKey(secret);
+  ownKey = secret.slice();
+  configureRelaySocket(relayUrl, () => {
+    if (!ownKey) throw new Error("The Buzz key is locked");
+    return ownKey.slice();
+  });
   secret.fill(0);
 }
 
@@ -86,6 +97,10 @@ function stop() {
   closers = [];
   middleware = undefined;
   viewer = undefined;
+  ownKey?.fill(0);
+  ownKey = undefined;
+  forgetRepositoryTokens();
+  configureRelaySocket(relayUrl, undefined);
 }
 
 function parseSecret(input: string): Uint8Array {
@@ -154,9 +169,16 @@ async function handle(
     case "diagnostics":
       return { value: [...recent] };
     case "fetch": {
-      const response = middleware
-        ? await serve(middleware, call.request)
-        : locked(call.request);
+      const response = !middleware
+        ? locked(call.request)
+        : call.request.url.startsWith(REPO_ROUTES) && ownKey
+          ? await repoFiles(
+              { relay: `https://${self.location.host}`, key: ownKey },
+              call.request,
+            )
+          : call.request.url.startsWith(CHANNEL_ROUTES) && ownKey
+            ? await channelAdmin(call.request)
+            : await serve(middleware, call.request);
       return {
         value: response,
         transfer: response.body ? [response.body] : [],
