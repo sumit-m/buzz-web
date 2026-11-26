@@ -10,6 +10,9 @@ step with.
 |---|---|
 | `composer/` (`buzz-web.composer`) | The image and video panel above the composer for agents that publish one (mage, imagine) |
 | `media/` (`buzz-web.media`) | Generated images and videos boxed beside their info sidebar |
+| `files/` (`buzz-web.files`) | The Files page: repository folders as tiles, files beside their sidebar, moving generated files |
+| `viewer/` (`buzz-web.viewer`) | HTML and JSON attachments opened beside the conversation |
+| `channel-admin/` (`buzz-web.channel-admin`) | Clear channel, for a channel's owners and admins |
 
 ## Agent panels (`composer/`)
 
@@ -62,7 +65,77 @@ agents post them) renders through a message renderer:
 
 **Edit** loads the request into the conversation's empty composer: the
 mention, the prompt, the sources as attachments and the panel set from the
-sidecar. **Regenerate** sends it again, top level in the channel.
+sidecar. **Regenerate** sends it again, top level in the channel, saving to
+the repository folder the file is in when the lookup finds it within 3 s.
+
+The **repository button** (from `files/`) shows where the file is saved and
+moves it to another repository or folder; a file not saved anywhere is
+copied there from the message's uploads, with its sources in `.sources/`.
+
+## Files (`files/`)
+
+A page in the sidebar listing the repositories bound to the viewer's
+channels. A repository opens as folders, with a Tiles/Details toggle
+(0.X's `localStorage` key, tiles by default):
+
+- tiles: folders and other files as icon tiles, then images and videos in a
+  masonry grid that keeps each one's shape, videos with a play badge, the
+  sidecars hidden;
+- thumbnails drawn in the browser from the file's bytes (an image on a
+  canvas, a video's first frame), two at a time as tiles scroll near the
+  view, and kept in memory by blob id (the latest 500), never on disk;
+- a file: an image or video as wide as the free space, capped at the visible
+  height, beside the info sidebar (as in messages) when its `.json` is
+  there; text files as text; anything else as a download.
+
+- live: a push from anyone (an agent saving, a move, a teammate) reads the
+  repository again within a second, through the worker's own relay
+  subscription to the repository's state; the images and videos it adds or
+  changes get their thumbnails made in the background;
+- a file or folder moved or deleted elsewhere falls back to the nearest
+  folder that still has files, saying so;
+- sort by name, last changed, created or size, either way (0.X's choices and
+  `localStorage` key), folders first; dates come from the history this
+  browser holds (100 commits), so older files date from the oldest of those;
+- `.html` files render as in the viewer (with a Source toggle), `.json`
+  files highlighted.
+
+In a repository, Edit opens the repository's channel with the request
+loaded, and Regenerate posts there; both save back to the file's folder.
+The repository button moves the file (rename in one repository; copy, then
+remove, across two, carrying `.sources/`), and the page follows it.
+
+Reads come from the host's `projectGit` (file lists) and the worker's
+`/api/web/repo/blob` (bytes); commits go to `/api/web/repo/commit`, pushed
+as the signed-in user, so they need the repository owner or a member of its
+channel (the relay's rule). All of them reach the repository server next to
+the relay (`server/repo-files`); the browser keeps no copy of a repository.
+See [web/README.md](../web/README.md) and [deploy/README.md](../deploy/README.md).
+
+## HTML and JSON files (`viewer/`)
+
+An `.html` or `.json` attachment (by name or type: the agents post JSON as
+`application/octet-stream`) keeps the host's file card, whose Preview opens
+it beside the conversation, as a dialog or a side tab:
+
+- HTML in a sandboxed frame with no scripts, and a content policy with no
+  network (images, fonts and styles only from inside the page), with a
+  Source toggle;
+- JSON pretty-printed and highlighted;
+- a download button. Files over 5 MB only download.
+
+Generated media's sidecars stay hidden: `media/` claims them first.
+
+## Clear channel (`channel-admin/`)
+
+"Clear channel…" in a channel's menu, for its owners and admins. After a
+confirmation, the worker signs a kind 9010 and publishes it (upstream's
+broker signs only its own kinds); our relay build removes every message in
+the channel, keeping the channel and its members, and sends open apps a
+kind 9005 it signs itself listing them. Every app with the channel open,
+the clearing one included, drops the messages at once (checked across two
+browsers: within 10 ms); nothing older comes back after a restart, since
+channel messages are cached per tab only.
 
 ## What they need from the host
 
@@ -81,6 +154,14 @@ upstream change that breaks them breaks there:
   body holding generated media drops the cap, matched by CSS-module class
   name. If upstream renames those classes, the sidebar wraps under the media
   again.
+- **Relay-signed deletions** (for Clear channel): two upstream edits, marked
+  LOCAL DIVERGENCE. `src/features/relay/event-access.ts` (`eventVisibility`,
+  given the relay's NIP-11 `self` by `session.ts`) admits a kind 9005 the
+  relay signs for one readable channel though it names messages the app
+  never loaded (upstream requires every target to be known);
+  `src/features/relay/fold.ts` (`deletionApplies`) lets it remove any
+  author's message. A moderator removal the relay signs the same way now
+  removes the message too.
 
 ## Limits
 
@@ -94,11 +175,27 @@ upstream change that breaks them breaks there:
   plugins.
 - The panel's icons are the design system's nearest to the Lucide names the
   agents declare.
-- Moving a generated file between repositories, and Regenerate saving to the
-  repository the file was in, need repository reads (phase 7).
+- Finding where a chat file is saved reads the candidate repositories (the
+  one the sidecar names, then the channel's), two at a time, and the first
+  that has the file answers; a repository the server hasn't cloned yet
+  takes a moment (1.4 s for 149 MB). Regenerate waits 3 s for it, then
+  sends without a folder.
+- The viewer doesn't open plain links to `.html` files in message text, only
+  attachments.
+- Commits are authored by the signed-in user (profile name, `<npub>@buzz`),
+  not by the agent, as 0.X's were.
+- Tiles show no latest commit per file: the host's read has no per-file
+  history.
+- Sorting by date counts only the last 100 commits this browser holds.
+- The upstream Repositories page has no link to Files; Files links there.
+- Regenerate from a repository posts in its channel, not a DM with the
+  agent as 0.X did, and reuses the sources' original uploads.
 
 ## Tests
 
 `cd web && pnpm run test` runs these with the web host's: the panel rules
-(`composer/state.test.mjs`, ported from 0.X), the panel event and the
-sidecar format.
+(`composer/state.test.mjs`, ported from 0.X), the panel event, the sidecar
+format, the Files folder, sort and relocation rules (`files/*.test.ts`,
+ported from 0.X's `generatedImage.test.mjs`, `repositoryTiles` and
+`repositorySort`), the viewer's sandboxing and JSON tokens, and the
+relay-signed deletion rules (`channel-admin/clear.test.ts`).
