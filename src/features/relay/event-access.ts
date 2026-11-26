@@ -11,6 +11,11 @@ export const usesTargetVisibility = (kind: number) => AUXILIARY.has(kind);
 export function eventVisibility(
   canAccess: (channelId: string) => boolean,
   find: (id: string) => EventData | undefined,
+  // LOCAL DIVERGENCE (buzz-web): the relay's own NIP-11 `self` key. A kind
+  // 9005 it signs for one readable channel is visible though it names events
+  // this client never loaded: our relay build sends one listing every
+  // message when a channel is cleared (kind 9010).
+  relaySelf?: string,
 ) {
   const memo = new Map<string, boolean>();
   const visiting = new Set<string>();
@@ -68,7 +73,13 @@ export function eventVisibility(
       if (channel) channels.push(channel);
     }
     let allowed = channels.every(canAccess);
-    if (allowed && usesTargetVisibility(event.kind)) {
+    // LOCAL DIVERGENCE (buzz-web): see `relaySelf`.
+    const relayDeletion =
+      event.kind === 9005 &&
+      !!relaySelf &&
+      event.pubkey === relaySelf &&
+      channels.length === 1;
+    if (allowed && usesTargetVisibility(event.kind) && !relayDeletion) {
       const targets = event.tags.flatMap(([name, value]) =>
         name === "e" && value ? [value] : [],
       );
