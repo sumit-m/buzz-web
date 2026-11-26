@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "WebWorker"],
+    "types": ["vite/client"]
+  },
+  "include": ["broker/worker.ts", "broker/sw.ts", "broker/types.d.ts", "broker/replacements", "../src/**/*.d.ts"]
+}
