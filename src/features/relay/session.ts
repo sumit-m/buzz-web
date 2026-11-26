@@ -681,6 +681,8 @@ export function createRelaySession(
       // Retained view targets survive shared-cache eviction. They are evidence,
       // not an access grant: eventVisibility still checks every referenced target.
       (id) => batch.get(id) ?? findEvidence(id, local),
+      // LOCAL DIVERGENCE (buzz-web): relay-signed clear deletions.
+      transport?.archiveAuthority,
     );
   }
   // Workflow deletions name an address, not a message. They can describe local

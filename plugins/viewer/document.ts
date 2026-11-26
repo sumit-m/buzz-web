@@ -1,0 +1,109 @@
+/**
+ * HTML and JSON files shown in the app: HTML rendered without scripts or
+ * network, JSON formatted and highlighted. The browser counterpart of 0.X's
+ * `htmlReport.ts` (`HtmlReportDialog`, `htmlDocumentPanel`). Pure: no React.
+ */
+
+export type DocumentKind = "html" | "json";
+
+export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+
+export function documentKind(
+  name: string | undefined,
+  mime: string | undefined,
+): DocumentKind | null {
+  const lower = name?.toLowerCase() ?? "";
+  if (mime === "text/html" || /\.html?$/.test(lower)) return "html";
+  if (mime === "application/json" || lower.endsWith(".json")) return "json";
+  return null;
+}
+
+/** No scripts (the frame's sandbox), and no network: images, fonts and
+ * styles only from inside the document. */
+const POLICY =
+  "default-src 'none'; img-src data: blob:; media-src data: blob:; font-src data:; style-src 'unsafe-inline'";
+
+/** The document with the policy as the first thing in its head, after any
+ * doctype so the page keeps its rendering mode. */
+export function sandboxedHtml(html: string): string {
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${POLICY}">`;
+  const doctype = html.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? "";
+  return `${doctype}${meta}${html.slice(doctype.length)}`;
+}
+
+export type JsonToken = Readonly<{
+  text: string;
+  kind: "key" | "string" | "number" | "literal" | "plain";
+}>;
+
+const TOKEN =
+  /("(?:\\.|[^"\\])*")(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+
+/** The JSON pretty-printed and split into highlightable tokens, or null when
+ * it isn't JSON. */
+export function jsonTokens(text: string): JsonToken[] | null {
+  let pretty: string;
+  try {
+    pretty = JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return null;
+  }
+  const tokens: JsonToken[] = [];
+  let at = 0;
+  for (const match of pretty.matchAll(TOKEN)) {
+    const start = match.index ?? 0;
+    if (start > at)
+      tokens.push({ text: pretty.slice(at, start), kind: "plain" });
+    const [whole, quoted, colon] = match;
+    if (quoted && colon) {
+      tokens.push({ text: quoted, kind: "key" });
+      tokens.push({ text: colon, kind: "plain" });
+    } else if (quoted) tokens.push({ text: quoted, kind: "string" });
+    else if (/^[tfn]/.test(whole))
+      tokens.push({ text: whole, kind: "literal" });
+    else tokens.push({ text: whole, kind: "number" });
+    at = start + whole.length;
+  }
+  if (at < pretty.length)
+    tokens.push({ text: pretty.slice(at), kind: "plain" });
+  return tokens;
+}
+
+const TARGET = "buzz-web-view:";
+
+export type ViewTarget = Readonly<{
+  source: string;
+  name: string;
+  kind: DocumentKind;
+}>;
+
+/** The side tab's target for a file: the panel opens whatever it names. */
+export function viewTarget(view: ViewTarget): string {
+  const query = new URLSearchParams({
+    source: view.source,
+    name: view.name,
+    kind: view.kind,
+  });
+  return `${TARGET}?${query}`;
+}
+
+/** Only same-origin sources: the broker's media route or the page's own. */
+export function parseViewTarget(
+  target: string,
+  origin: string,
+): ViewTarget | null {
+  if (!target.startsWith(`${TARGET}?`)) return null;
+  const query = new URLSearchParams(target.slice(TARGET.length + 1));
+  const source = query.get("source") ?? "";
+  const name = query.get("name") ?? "";
+  const kind = query.get("kind");
+  let url: URL;
+  try {
+    url = new URL(source, origin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== origin || (kind !== "html" && kind !== "json"))
+    return null;
+  return { source: url.href, name: name || "Document", kind };
+}
