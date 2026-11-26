@@ -38,6 +38,13 @@ page ── /api/relay/* ──> service worker (sw.js) ──port──> shared
 - **Live mode:** the app is built with `VITE_BUZZ_LIVE=1`, and the community
   to open is the page's own origin.
 
+- **App hooks:** where our plugins need something upstream has no extension
+  point for, `APP_HOOKS` answers one upstream import with a module in `app/`
+  that re-exports upstream's and adds one change: `bundled.ts` adds
+  `plugins/` to the bundled plugin list, and `message-tokens.ts` lets a
+  plugin add tags to an outgoing message. The build fails if upstream stops
+  making that import. See [plugins/README.md](../plugins/README.md).
+
 So an upstream change to `browser-host/` usually needs no work here. When it
 adds a Node import, add or extend a shim. `deploy/update.sh` lists those files
 after each merge.
@@ -46,8 +53,9 @@ Shims return what Node would without the resource. Two features degrade:
 
 - **Video preparation:** there's no ffmpeg, so the broker answers 503
   `ffmpeg`, as upstream does on a machine without it.
-- **Desktop agent library and local archive:** both are unavailable (503 and
-  an error). Agents run on the server.
+- **Desktop agent library and local archive:** the library is empty and the
+  archive unavailable. Agents run on the server, and the app finds them as
+  relay members by their profiles.
 
 ## Commands
 
@@ -59,7 +67,8 @@ node check.mjs https://localhost:8443 --secret-file <key file> \
   [--channel <name>] [--image <file>] [--repo <owner hex>/<dtag>]
 ```
 
-`check.mjs` is a headless-Chromium journey. It covers unlock, the app,
+`pnpm run test` also runs the plugins' tests. `check.mjs` is a
+headless-Chromium journey. It covers unlock, the app,
 sending, uploads, a repo read, a second tab sharing the broker, and reload and
 unlock. It prints each step, the broker routes that answered, and the broker's
 recent warnings.

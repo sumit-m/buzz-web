@@ -54,6 +54,9 @@ async function start(secret: Uint8Array) {
   const plugin = relayBrokerPlugin({
     identity: () => secret.slice(),
     relayUrl,
+    // A browser installs no agents; they run on the server and are found
+    // as relay members, like anyone else.
+    agentLibrary: async () => ({ definitions: [], identities: [] }),
   }) as {
     configResolved(config: unknown): void;
     configureServer(server: unknown): Promise<void>;
