@@ -1,0 +1,42 @@
+# Buzz web client and relay on one origin.
+#   BUZZ_DOMAIN  host name, e.g. buzz.example.com (default localhost)
+#   BUZZ_TLS     "internal" for Caddy's local authority (default), or the
+#                ACME account email for Let's Encrypt
+
+{$BUZZ_DOMAIN:localhost} {
+	tls {$BUZZ_TLS:internal}
+	encode zstd gzip
+
+	# The service worker must always be revalidated, or clients keep an old broker.
+	@worker path /sw.js
+	header @worker Cache-Control "no-cache"
+
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	@static file {
+		root /srv/web
+		try_files {path}
+	}
+	# Plain page loads of / get the app; WebSocket upgrades and NIP-11 reads of /
+	# belong to the relay.
+	@app {
+		path /
+		not header Upgrade websocket
+		not header Accept *application/nostr+json*
+	}
+
+	handle @static {
+		root * /srv/web
+		file_server
+	}
+	handle @app {
+		root * /srv/web
+		header Cache-Control "no-cache"
+		rewrite * /index.html
+		file_server
+	}
+	handle {
+		reverse_proxy relay:3000
+	}
+}
