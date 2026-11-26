@@ -252,6 +252,22 @@ function fatal(message: string) {
   document.body.append(root);
 }
 
+/** Browser storage earlier builds of this client filled, which it no longer
+ * uses: repository clones and thumbnails (now on the server and in memory),
+ * and upstream's on-disk channel cache (now per tab, web/app/persistence.ts). */
+const RETIRED_STORES = [
+  /^buzz-git-/,
+  /^buzz-web-thumbnails$/,
+  /^buzz-channel-heads-v1$/,
+];
+
+async function dropRetiredStores() {
+  if (!indexedDB.databases) return;
+  for (const { name } of await indexedDB.databases())
+    if (name && RETIRED_STORES.some((pattern) => pattern.test(name)))
+      indexedDB.deleteDatabase(name);
+}
+
 async function boot() {
   if (!("serviceWorker" in navigator) || typeof SharedWorker === "undefined") {
     fatal(
@@ -263,6 +279,7 @@ async function boot() {
     fatal("Open Buzz over HTTPS.");
     return;
   }
+  await dropRetiredStores().catch(() => {});
   const broker = connectBroker();
   const container = await serviceWorkerReady();
   linkServiceWorker(container, broker);
