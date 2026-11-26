@@ -1,0 +1,160 @@
+/* LOCAL DIVERGENCE (layout patch, recorded in the plan): upstream caps a
+   message body at max(60%, 100% - 116px), at most 46rem, too narrow for 512px
+   of media beside its sidebar. A body holding generated media drops the cap,
+   as upstream's own full-width rows do (`.message[data-full-width]`). It is
+   matched by CSS-module class name; if upstream renames those, the sidebar
+   only wraps under the media again. */
+/* biome-ignore lint/correctness/noUnknownPseudoClass: CSS modules' :global, which Vite compiles */
+:global(
+  div[class*="_message_"][class*="_message_"] > div[class*="_messageBody_"]
+):has(.message) {
+  max-width: none;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* The box and its sidebar, top-aligned, 10px apart; the sidebar wraps under
+   the box when the message is too narrow for both. */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.box {
+  flex: 0 1 auto;
+  max-width: min(512px, 100%);
+  min-width: 0;
+}
+.open {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.media {
+  display: block;
+  max-width: 100%;
+  max-height: 720px;
+  height: auto;
+  border-radius: var(--radius-container);
+  background: var(--bg-media-canvas);
+  object-fit: contain;
+}
+.sidebar {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 25rem;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+  background: var(--surface-inset-subtle);
+}
+.label {
+  margin: 0;
+  color: var(--text-subtle);
+}
+.notice {
+  margin: 0;
+  color: var(--text-subtle);
+}
+.known {
+  color: var(--text-categorical-amber);
+}
+.unknown {
+  color: var(--text-subtle);
+}
+.promptBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.prompt {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+}
+.expanded {
+  max-height: 15lh;
+  overflow-y: auto;
+  padding-inline-end: var(--space-2);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.assets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.assetGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: 0 var(--space-1);
+}
+.field {
+  min-width: 0;
+}
+.field dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sourceList {
+  margin: 0;
+  padding: 0 var(--space-1);
+}
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-1h) 0 0;
+}
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+.source {
+  width: 5rem;
+  height: 5rem;
+  border-radius: var(--radius-control);
+  object-fit: cover;
+}
+.single {
+  width: auto;
+  max-width: 10.5rem;
+  height: auto;
+  max-height: 12rem;
+}

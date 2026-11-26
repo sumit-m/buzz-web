@@ -1,0 +1,292 @@
+/**
+ * An agent's message carrying generated images or videos with their `.json`
+ * sidecars (mage-agent, imagine-agent): each one boxed at up to 512×720,
+ * top-aligned beside its info sidebar, and the sidecar's own file card
+ * hidden. The message's other attachments stay with the host.
+ */
+import { nip19 } from "nostr-tools";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { TargetOpener } from "../../src/features/conversation/contracts";
+import type { Conversation } from "../../src/features/conversation/service";
+import type { ChannelMessage } from "../../src/features/relay/contracts";
+import type { RelayData } from "../../src/features/relay/service";
+import type { RelaySession } from "../../src/features/relay/session";
+import { assetIndex, imageEntries, withEntries } from "../composer/handles";
+import { usePanels } from "../composer/panels";
+import { editTargetFor } from "../composer/state";
+import { edit, editTarget, regenerate, type Request } from "./actions";
+import {
+  canRegenerate,
+  type ImageSidecar,
+  type MediaPair,
+  mediaPairs,
+  parseImageSidecar,
+} from "./sidecar";
+import { Sidebar } from "./Sidebar";
+import styles from "./Media.module.css";
+
+export const BOX = { width: 512, height: 720 } as const;
+
+export function useRelaySession(relay: RelayData): RelaySession | undefined {
+  const snapshot = useSyncExternalStore(relay.subscribe, relay.snapshot);
+  return snapshot.status === "ready" ? snapshot.session : undefined;
+}
+
+const sidecars = new Map<string, Promise<ImageSidecar | null>>();
+
+function readSidecar(url: string): Promise<ImageSidecar | null> {
+  let read = sidecars.get(url);
+  if (!read) {
+    read = fetch(url)
+      .then((response) => (response.ok ? response.text() : null))
+      .then((text) => (text === null ? null : parseImageSidecar(text)))
+      .catch(() => null);
+    read.then((sidecar) => sidecar ?? sidecars.delete(url));
+    sidecars.set(url, read);
+  }
+  return read;
+}
+
+function useSidecar(source: string | undefined) {
+  const [sidecar, setSidecar] = useState<ImageSidecar | null>(null);
+  useEffect(() => {
+    if (!source) return;
+    let live = true;
+    void readSidecar(source).then((value) => live && setSidecar(value));
+    return () => {
+      live = false;
+    };
+  }, [source]);
+  return sidecar;
+}
+
+/** The message text without the media links the boxes stand for, and with
+ * NIP-27 `nostr:npub…` mentions (how the agents address the requester) as
+ * `@name`, since the host shows those as raw text. The `p` tag notifies. */
+export function bodyText(
+  content: string,
+  pairs: readonly MediaPair[],
+  name: (pubkey: string) => string | undefined = () => undefined,
+) {
+  const urls = new Set(
+    pairs.flatMap((pair) => [pair.media.url, pair.sidecar.url]),
+  );
+  return content
+    .replace(/!?\[[^\]\n]*\]\(<?([^)\s>]+)>?\)/g, (link, url: string) =>
+      urls.has(url) ? "" : link,
+    )
+    .replace(/nostr:(npub1[02-9ac-hj-np-z]+)/g, (mention, npub: string) => {
+      try {
+        const decoded = nip19.decode(npub);
+        if (decoded.type !== "npub") return mention;
+        // Without a profile, the short key the host shows for that person.
+        return `@${name(decoded.data) ?? decoded.data.slice(0, 10)}`;
+      } catch {
+        return mention;
+      }
+    })
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** A prompt without the agent mentions it may open with (older sidecars kept
+ * them), so a request made again mentions the agent once. */
+export function withoutMentions(prompt: string, names: readonly string[]) {
+  let text = prompt.trim();
+  for (;;) {
+    const lower = text.toLowerCase();
+    const name = names.find((candidate) => {
+      const mention = `@${candidate.toLowerCase()}`;
+      return (
+        lower.startsWith(mention) &&
+        !/[\p{L}\p{N}_.-]/u.test(text[mention.length] ?? "")
+      );
+    });
+    if (!name) return text;
+    text = text.slice(name.length + 1).trimStart();
+  }
+}
+
+/** Fits `size` inside the box without enlarging it. */
+function fitted(
+  dimensions: ChannelMessage["attachments"][number]["dimensions"],
+) {
+  if (!dimensions) return undefined;
+  const scale = Math.min(
+    BOX.width / dimensions.width,
+    BOX.height / dimensions.height,
+    1,
+  );
+  return {
+    width: Math.round(dimensions.width * scale),
+    height: Math.round(dimensions.height * scale),
+  };
+}
+
+function Generated({
+  conversation,
+  message,
+  pair,
+  session,
+}: {
+  conversation: Conversation;
+  message: ChannelMessage;
+  pair: MediaPair;
+  session: RelaySession;
+}) {
+  const media = (url: string) =>
+    session.media(url, undefined, message.channelId);
+  const source = media(pair.media.url);
+  const sidecar = useSidecar(media(pair.sidecar.url));
+  const { panels } = usePanels(session);
+  const [viewing, setViewing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const index = withEntries(
+    assetIndex([...panels.values()].map((panel) => panel.composer)),
+    imageEntries(
+      (sidecar?.origin?.sources ?? []).map((item) => media(item.url) ?? ""),
+      "source",
+    ),
+  );
+  const size = fitted(pair.media.dimensions);
+  const profiles = session.profiles.snapshot();
+  const agents = [...panels.values()].flatMap((panel) => {
+    const name = profiles.get(panel.pubkey)?.name;
+    return name ? [panel.label, name] : [panel.label];
+  });
+  const ImageViewer = conversation.ui.ImageViewer;
+
+  const request = ((): Request | null => {
+    if (!sidecar?.prompt || !canRegenerate(sidecar.origin)) return null;
+    const panel = editTargetFor(
+      [...panels.values()],
+      message.authorId,
+      sidecar.values,
+    );
+    if (!panel) return null;
+    const name = profiles.get(panel.pubkey)?.name ?? panel.label;
+    return {
+      panel,
+      name,
+      sidecar,
+      prompt: withoutMentions(sidecar.prompt, agents),
+    };
+  })();
+  const actions = request
+    ? {
+        busy,
+        notice,
+        edit: () => {
+          const key = editTarget(message.channelId, message.threadRootId);
+          setNotice(
+            key ? edit(key, request) : "Open the message box to edit this",
+          );
+        },
+        regenerate: () => {
+          setBusy(true);
+          setNotice(null);
+          regenerate(
+            (relay, outgoing) => conversation.publish(relay, outgoing),
+            session,
+            message.channelId,
+            request,
+          )
+            .then(() => setNotice(`Regenerating with ${request.name}`))
+            .catch((error: unknown) =>
+              setNotice(
+                `Couldn't regenerate: ${error instanceof Error ? error.message : String(error)}`,
+              ),
+            )
+            .finally(() => setBusy(false));
+        },
+      }
+    : { busy, notice };
+
+  return (
+    <div className={styles.pair} data-testid="generated-media">
+      <div className={styles.box}>
+        {pair.media.kind === "video" ? (
+          // biome-ignore lint/a11y/useMediaCaption: generated videos carry no captions
+          <video
+            className={styles.media}
+            controls
+            playsInline
+            poster={
+              pair.media.previewUrl ? media(pair.media.previewUrl) : undefined
+            }
+            preload="metadata"
+            src={source}
+            style={size}
+          />
+        ) : (
+          <button
+            aria-label="Open image"
+            className={styles.open}
+            onClick={() => setViewing(true)}
+            type="button"
+          >
+            <img
+              alt={sidecar?.prompt ?? pair.media.name ?? "Generated image"}
+              className={styles.media}
+              src={source}
+              style={size}
+            />
+          </button>
+        )}
+      </div>
+      {sidecar ? (
+        <Sidebar
+          actions={actions}
+          agents={agents}
+          index={index}
+          media={media}
+          sidecar={sidecar}
+        />
+      ) : null}
+      {viewing ? (
+        <ImageViewer
+          name={pair.media.name}
+          onClose={() => setViewing(false)}
+          src={pair.media.url}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function GeneratedMessage({
+  conversation,
+  message,
+  relay,
+}: TargetOpener & {
+  conversation: Conversation;
+  message: ChannelMessage;
+  relay: RelayData;
+}) {
+  const session = useRelaySession(relay);
+  const pairs = mediaPairs(message.attachments);
+  const profiles = session?.profiles.snapshot();
+  const text = bodyText(
+    message.content,
+    pairs,
+    (pubkey) => profiles?.get(pubkey)?.name,
+  );
+  const Markdown = conversation.ui.Markdown;
+  return (
+    <div className={styles.message}>
+      {text ? <Markdown content={text} session={session} /> : null}
+      {session
+        ? pairs.map((pair) => (
+            <Generated
+              conversation={conversation}
+              key={pair.media.url}
+              message={message}
+              pair={pair}
+              session={session}
+            />
+          ))
+        : null}
+    </div>
+  );
+}

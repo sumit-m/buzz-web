@@ -1,0 +1,6 @@
+{
+  "id": "buzz-web.composer",
+  "name": "Agent panels",
+  "apiVersion": 1,
+  "description": "Image and video settings above the composer for agents that publish a panel, such as mage and imagine."
+}
