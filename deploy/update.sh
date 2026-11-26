@@ -34,6 +34,18 @@ if ((pull)); then
     echo "update: upstream changed files the web host wraps; check that their Node imports still have shims (web/vite.config.ts):"
     sed 's/^/  /' <<<"$broker_changes"
   fi
+  # The upstream internals our plugins rely on (plugins/README.md, "What
+  # they need from the host").
+  plugin_changes="$(git diff --name-only "$before" HEAD -- \
+    src/features/messages/message-tokens.ts src/features/relay/messages.ts \
+    src/features/messages/attachment-draft.ts src/features/messages/reply-target.ts \
+    src/features/messages/MessageComposer.tsx src/features/messages/MessageRow.tsx \
+    src/features/messages/Messages.module.css src/features/conversation/contracts.ts \
+    src/app/services.ts src/bundled/index.ts | grep -v '\.test\.' || true)"
+  if [[ -n "$plugin_changes" ]]; then
+    echo "update: upstream changed files our plugins rely on; check the composer panel and generated media in the app (plugins/README.md):"
+    sed 's/^/  /' <<<"$plugin_changes"
+  fi
 fi
 
 pnpm install --frozen-lockfile

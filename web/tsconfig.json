@@ -1,4 +1,12 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["vite.config.ts", "broker/client.ts", "broker/types.d.ts", "broker/*.test.ts", "../src/**/*.d.ts"]
+  "include": [
+    "vite.config.ts",
+    "broker/client.ts",
+    "broker/types.d.ts",
+    "broker/*.test.ts",
+    "app",
+    "../plugins",
+    "../src/**/*.d.ts"
+  ]
 }
