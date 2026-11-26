@@ -62,6 +62,10 @@ const APP_HOOKS: Record<string, Record<string, string>> = {
   [at("../src/features/relay/messages.ts")]: {
     "../messages/message-tokens": at("./app/message-tokens.ts"),
   },
+  // Channel messages are cached in the tab's memory, not on disk.
+  [at("../src/features/relay/service.ts")]: {
+    "./persistence": at("./app/persistence.ts"),
+  },
 };
 
 function appHooks(): Plugin {
@@ -133,6 +137,8 @@ export default defineConfig(async (env: ConfigEnv) => {
         : at("./dist"),
       emptyOutDir: true,
       target: "es2022",
+      // BUZZ_WEB_MINIFY=0 keeps names readable in worker stack traces.
+      minify: process.env.BUZZ_WEB_MINIFY !== "0",
     },
   } satisfies UserConfig);
 });
