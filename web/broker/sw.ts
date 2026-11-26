@@ -1,0 +1,129 @@
+// The Buzz service worker: answers the UI's same-origin broker routes by
+// forwarding them to the broker worker. It holds no state of its own, so the
+// browser may stop and restart it at any time; a page hands it a new port to
+// the broker whenever it has none.
+import type { Command, Reply } from "./protocol.ts";
+import type { BrokerResponse } from "./bridge.ts";
+
+declare const self: ServiceWorkerGlobalScope;
+
+const ROUTES = ["/api/relay/", "/api/builderlab/"];
+const PORT_WAIT_MS = 5_000;
+const HEADERS_WAIT_MS = 60_000;
+
+let port: MessagePort | undefined;
+let serial = 0;
+const replies = new Map<number, (reply: Reply) => void>();
+const portWaiters = new Set<(port: MessagePort) => void>();
+
+function adopt(next: MessagePort) {
+  port?.close();
+  port = next;
+  next.onmessage = ({ data }: MessageEvent<Reply>) => {
+    replies.get(data.id)?.(data);
+    replies.delete(data.id);
+  };
+  next.start();
+  for (const resolve of portWaiters) resolve(next);
+  portWaiters.clear();
+}
+
+async function brokerPort(clientId: string): Promise<MessagePort> {
+  if (port) return port;
+  const client =
+    (clientId && (await self.clients.get(clientId))) ||
+    (await self.clients.matchAll({ type: "window" }))[0];
+  if (!client) throw new Error("No Buzz page is open to reach the broker");
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      portWaiters.delete(done);
+      reject(new Error("The broker did not answer"));
+    }, PORT_WAIT_MS);
+    const done = (value: MessagePort) => {
+      clearTimeout(timer);
+      resolve(value);
+    };
+    portWaiters.add(done);
+    client.postMessage({ type: "buzz-broker-port-request" });
+  });
+}
+
+function call(target: MessagePort, command: Command, transfer: Transferable[]) {
+  const id = ++serial;
+  return new Promise<Reply>((resolve) => {
+    const timer = setTimeout(() => {
+      replies.delete(id);
+      // A port that stops answering belongs to a broker that has gone away.
+      if (port === target) port = undefined;
+      resolve({ id, ok: false, error: "The broker did not answer in time" });
+    }, HEADERS_WAIT_MS);
+    replies.set(id, (reply) => {
+      clearTimeout(timer);
+      resolve(reply);
+    });
+    target.postMessage({ id, ...command }, transfer);
+  });
+}
+
+function failure(status: number, error: string) {
+  return new Response(JSON.stringify({ error }), {
+    status,
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+    },
+  });
+}
+
+async function forward(event: FetchEvent): Promise<Response> {
+  const { request } = event;
+  const url = new URL(request.url);
+  let target: MessagePort;
+  try {
+    target = await brokerPort(event.clientId || event.resultingClientId);
+  } catch (error) {
+    return failure(503, String((error as Error).message));
+  }
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  const body = hasBody
+    ? new Blob([await request.arrayBuffer()]).stream()
+    : null;
+  const reply = await call(
+    target,
+    {
+      type: "fetch",
+      request: {
+        method: request.method,
+        url: url.pathname + url.search,
+        headers: Object.fromEntries(request.headers),
+        body,
+      },
+    },
+    body ? [body] : [],
+  );
+  if (!reply.ok) return failure(502, reply.error);
+  const response = reply.value as BrokerResponse;
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) =>
+  event.waitUntil(self.clients.claim()),
+);
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "buzz-broker-port" && event.data.port)
+    adopt(event.data.port);
+});
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (
+    url.origin !== self.location.origin ||
+    !ROUTES.some((route) => url.pathname.startsWith(route))
+  )
+    return;
+  event.respondWith(forward(event));
+});
