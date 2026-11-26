@@ -7,14 +7,11 @@
     "build": "node build.mjs",
     "check": "node check.mjs",
     "test": "vitest run --config vitest.config.ts",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json"
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.server.json"
   },
   "dependencies": {
-    "@isomorphic-git/lightning-fs": "4.10.5",
     "buffer": "6.0.3",
-    "diff": "8.0.2",
     "events": "3.3.0",
-    "isomorphic-git": "1.44.19",
     "process": "0.11.10",
     "readable-stream": "4.7.0",
     "string_decoder": "1.3.0"
