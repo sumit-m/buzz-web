@@ -50,6 +50,44 @@ function brokerModules(): Plugin {
   };
 }
 
+/**
+ * Upstream app imports we answer with our own module, by importer: where
+ * upstream has no extension point for what our plugins need. Each stand-in
+ * re-exports the upstream module and adds only its one change.
+ */
+const APP_HOOKS: Record<string, Record<string, string>> = {
+  // Our plugins (plugins/) join upstream's bundled list.
+  [at("../src/app/services.ts")]: { "../bundled": at("./app/bundled.ts") },
+  // Plugins can add tags to an outgoing chat message.
+  [at("../src/features/relay/messages.ts")]: {
+    "../messages/message-tokens": at("./app/message-tokens.ts"),
+  },
+};
+
+function appHooks(): Plugin {
+  const used = new Set<string>();
+  return {
+    name: "buzz-web-app-hooks",
+    enforce: "pre",
+    resolveId(source, importer) {
+      const file = importer?.split("?")[0];
+      const target = file ? APP_HOOKS[file]?.[source] : undefined;
+      if (!target) return null;
+      used.add(`${file} ${source}`);
+      return target;
+    },
+    buildEnd(error) {
+      if (error) return;
+      for (const [file, imports] of Object.entries(APP_HOOKS))
+        for (const source of Object.keys(imports))
+          if (!used.has(`${file} ${source}`))
+            throw new Error(
+              `${file} no longer imports ${source}; update APP_HOOKS in web/vite.config.ts`,
+            );
+    },
+  };
+}
+
 /** index.html boots the web host, which loads the app once the key is unlocked. */
 function webEntry(): Plugin {
   return {
@@ -76,7 +114,7 @@ export default defineConfig(async (env: ConfigEnv) => {
   const base = (await (upstream as (env: ConfigEnv) => Promise<UserConfig>)(
     env,
   )) as UserConfig;
-  const plugins = [brokerModules(), webEntry()];
+  const plugins = [brokerModules(), appHooks(), webEntry()];
   return mergeConfig(base, {
     plugins,
     worker: { format: "es", plugins: () => [brokerModules()] },
