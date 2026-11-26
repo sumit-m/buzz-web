@@ -33,8 +33,33 @@ page ── /api/relay/* ──> service worker (sw.js) ──port──> shared
   - programs fail with `ENOENT`, as on a machine without them;
   - `undici` is the platform `fetch`.
 - **Replaced files:** files that can't run in a browser are swapped
-  file-for-file in `broker/replacements/`. So far only `project-git.mjs`, now
-  isomorphic-git into a per-repo IndexedDB clone.
+  file-for-file in `broker/replacements/`. So far only `project-git.mjs`: a
+  browser can't run `git`, and keeps no copy of a repository, so the read
+  goes to the repository server (`server/repo-files`, next to the relay)
+  with a NIP-98 token for that repository, signed here. The server runs
+  upstream's own snapshot reader.
+- **Channel cache per tab** (`app/persistence.ts`, an app hook): upstream
+  keeps each channel's recent messages, the channel list and profiles in
+  IndexedDB for a day. Here they live in the tab's memory; a restart reads
+  them from the relay. At start the client deletes what earlier builds left
+  in IndexedDB (repository clones, thumbnails, that cache).
+- **Our own routes:** `broker/repo-files.ts` answers `/api/web/repo/*` for
+  the Files plugin. It signs a token for each repository involved (only the
+  worker holds the key) and passes the request on to the repository server:
+  - `GET blob?owner&dtag&oid&type`: a file's bytes by blob id, with byte
+    ranges for video.
+  - `GET dates?owner&dtag`: each file's first and last commit time among
+    the clone's 100 commits, for sorting.
+  - `POST commit` (multipart: a `plan` JSON plus file parts): renames, adds
+    (bytes, or a file from another repository) and deletes as one commit,
+    pushed to the relay as the signed-in user.
+  - `GET watch?owner&dtag` stays in the worker: a text stream, `head <oid>`
+    per push and `reconnect` after the socket comes back.
+- **Our own relay socket** (`broker/relay-socket.ts`): one signed-in socket,
+  open only while needed, for what the broker has no route for: the
+  repository-state events (kind 30618) behind `watch`, and
+  `POST /api/web/channel/clear` (`broker/channel-admin.ts`), which signs and
+  publishes a kind 9010.
 - **Live mode:** the app is built with `VITE_BUZZ_LIVE=1`, and the community
   to open is the page's own origin.
 
@@ -63,6 +88,8 @@ Shims return what Node would without the resource. Two features degrade:
 pnpm install --ignore-workspace   # in web/
 pnpm run typecheck && pnpm run test
 node build.mjs                     # → web/dist, served by deploy/Caddyfile
+BUZZ_WEB_MINIFY=0 node build.mjs   # readable names in worker stack traces
+pnpm run typecheck                 # also type-checks server/repo-files
 node check.mjs https://localhost:8443 --secret-file <key file> \
   [--channel <name>] [--image <file>] [--repo <owner hex>/<dtag>]
 ```
@@ -81,6 +108,9 @@ recent warnings.
   `https://` relays, and the relay is the page's own origin.
 - A new build starts a new broker worker (its URL is hashed). Tabs from the
   old build keep the old one until they close.
+- **Repository reads need the repository server** (`deploy/repo-files`).
+  Without it, Files and the upstream Repositories page can't read
+  repositories.
 - **Overlapping requests can mark the wrong response.** A browser has no async
   context, so a community-refusal hint (`node:async_hooks`) may attach to the
   wrong response.
