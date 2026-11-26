@@ -1,6 +1,7 @@
 /** Edit and Regenerate from a generated image's sidebar: the request that
- * made it, loaded into the composer or sent again. Ported from 0.X's
- * `useGeneratedImageActions.ts`, without the repository move (phase 7). */
+ * made it, loaded into the composer or sent again, saving to the repository
+ * folder the file is in. Ported from 0.X's `useGeneratedImageActions.ts`;
+ * the repository move is `plugins/files/Location.tsx`. */
 import type { RelaySession } from "../../src/features/relay/session";
 import { draftKey, getDraft, updateDraft } from "../composer/drafts";
 import { withOutgoingTags } from "../composer/host";
@@ -29,17 +30,17 @@ export type Request = Readonly<{
   prompt: string;
 }>;
 
-function panelState({ panel, sidecar }: Request) {
+/** `repo` is where the file is saved (`<owner>/<repo>:<folder>`), so the
+ * request made again saves there too. */
+function panelState({ panel, sidecar }: Request, repo: string | null) {
   const origin = sidecar.origin;
   const { images, options } = origin
     ? regenerateSetup(origin)
     : { images: 0, options: { picks: {}, videos: 0 } };
-  // Where the file was saved needs a repository lookup (phase 7), so a
-  // request made again isn't saved anywhere yet.
   return stateFromSidecar(
     panel.composer,
     sidecar.values,
-    null,
+    repo,
     images,
     options,
   );
@@ -54,11 +55,12 @@ export function regenerate(
   session: RelaySession,
   channelId: string,
   request: Request,
+  repo: string | null = null,
 ) {
   const { panel, name, prompt } = request;
   const tag = composerTag(
     panel.harnessId,
-    composerPayload(panelState(request), panel.composer),
+    composerPayload(panelState(request, repo), panel.composer),
   );
   return withOutgoingTags([tag], () =>
     publish(session, {
@@ -87,7 +89,11 @@ export function editTarget(channelId: string, threadRootId?: string) {
  * sources it started from and the panel set from the sidecar. Returns why it
  * can't, or null.
  */
-export function edit(key: string, request: Request): string | null {
+export function edit(
+  key: string,
+  request: Request,
+  repo: string | null = null,
+): string | null {
   const draft = getDraft(key);
   const commands = draft.commands;
   if (!commands) return "Open the message box to edit this";
@@ -96,7 +102,7 @@ export function edit(key: string, request: Request): string | null {
   updateDraft(key, (current) => ({
     states: new Map(current.states).set(
       request.panel.pubkey,
-      panelState(request),
+      panelState(request, repo),
     ),
   }));
   const files = sources(request.sidecar);

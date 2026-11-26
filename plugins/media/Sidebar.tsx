@@ -164,6 +164,8 @@ export type SidebarActions = Readonly<{
   busy: boolean;
   /** Why the last action didn't go through. */
   notice: string | null;
+  /** More buttons after these, such as the repository location. */
+  more?: ReactNode;
 }>;
 
 export function Sidebar({
@@ -230,6 +232,7 @@ export function Sidebar({
                 <ArrowClockwiseIcon size={16} aria-hidden="true" />
               </Button>
             ) : null}
+            {actions.more}
           </div>
           {actions.notice ? (
             <p className={`text-caption ${styles.notice}`} role="status">
