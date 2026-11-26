@@ -1,0 +1,13 @@
+# User unit: ~/.config/systemd/user/buzz-repo-files.socket (deploy/repo-files/install.sh)
+# systemd holds the socket and starts buzz-repo-files.service on the first
+# request; the service exits again once its clones have gone idle.
+[Unit]
+Description=Buzz web client repository reads (socket)
+
+[Socket]
+ListenStream=%h/.local/state/buzz-repo-files/repo-files.sock
+SocketMode=0660
+DirectoryMode=0700
+
+[Install]
+WantedBy=sockets.target

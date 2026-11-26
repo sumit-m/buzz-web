@@ -41,9 +41,13 @@ if ((pull)); then
     src/features/messages/attachment-draft.ts src/features/messages/reply-target.ts \
     src/features/messages/MessageComposer.tsx src/features/messages/MessageRow.tsx \
     src/features/messages/Messages.module.css src/features/conversation/contracts.ts \
-    src/app/services.ts src/bundled/index.ts | grep -v '\.test\.' || true)"
+    src/app/services.ts src/bundled/index.ts \
+    src/features/repos/git.ts src/features/repos/destinations.ts \
+    src/features/repos/routes.ts src/features/relay/persistence.ts \
+    src/features/relay/service.ts src/features/relay/event-access.ts \
+    src/features/relay/fold.ts src/features/relay/session.ts | grep -v '\.test\.' || true)"
   if [[ -n "$plugin_changes" ]]; then
-    echo "update: upstream changed files our plugins rely on; check the composer panel and generated media in the app (plugins/README.md):"
+    echo "update: upstream changed files our plugins rely on; check the composer panel, generated media and the Files page in the app (plugins/README.md):"
     sed 's/^/  /' <<<"$plugin_changes"
   fi
 fi
@@ -54,6 +58,10 @@ pnpm install --frozen-lockfile
 staging="$repo/web/dist.next"
 rm -rf "$staging"
 BUZZ_WEB_OUT="$staging" node web/build.mjs
+# The repository server (deploy/repo-files), when this host runs it.
+if [[ -f "$HOME/.config/systemd/user/buzz-repo-files.socket" ]]; then
+  deploy/repo-files/install.sh
+fi
 
 mkdir -p web/dist
 rsync -a --exclude index.html --exclude sw.js "$staging"/ web/dist/
