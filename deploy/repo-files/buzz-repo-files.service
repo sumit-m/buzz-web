@@ -1,0 +1,17 @@
+# User unit: ~/.config/systemd/user/buzz-repo-files.service (deploy/repo-files/install.sh)
+# Started by buzz-repo-files.socket; never enabled on its own.
+[Unit]
+Description=Buzz web client repository reads
+Requires=buzz-repo-files.socket
+
+[Service]
+Type=simple
+ExecStart=@NODE@ %h/.local/lib/buzz-repo-files/repo-files.mjs
+EnvironmentFile=%h/.config/buzz-repo-files/env
+Environment=BUZZ_REPO_FILES_DIR=%h/.cache/buzz-repo-files
+# Exits by itself when idle; the socket starts it again.
+Restart=no
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=yes
+MemoryMax=3G
