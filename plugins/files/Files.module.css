@@ -1,0 +1,287 @@
+.page {
+  height: 100%;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--space-6);
+  color: var(--text-standard);
+}
+.subtle {
+  color: var(--text-subtle);
+}
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link {
+  color: var(--text-link, var(--text-primary));
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.crumb {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.toggle {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-control);
+}
+.toggleButton {
+  display: flex;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: none;
+  color: var(--text-subtle);
+  cursor: pointer;
+}
+.toggleButton[aria-pressed="true"] {
+  background: var(--surface-inset);
+  color: var(--text-primary);
+}
+
+/* Folders and other files, then the images and videos. */
+.tiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.iconGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}
+.iconTile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+  background: var(--surface-inset);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.iconTile:hover {
+  border-color: var(--border-strong, var(--border-standard));
+}
+/* Each tile keeps its file's shape. */
+.masonry {
+  column-width: 13rem;
+  column-gap: var(--space-2);
+}
+.imageTile {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin-bottom: var(--space-2);
+  padding: 0;
+  overflow: hidden;
+  break-inside: avoid;
+  border: 0;
+  border-radius: var(--radius-container);
+  background: var(--bg-media-canvas, var(--surface-inset));
+  cursor: pointer;
+}
+.thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: pulse 1.4s ease-in-out infinite;
+  background: var(--surface-inset);
+}
+.unpreviewable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--text-subtle);
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.playBadge {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 60%);
+  color: white;
+  pointer-events: none;
+}
+.caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  padding: var(--space-5) var(--space-2) var(--space-2);
+  background: linear-gradient(to top, rgb(0 0 0 / 75%), transparent);
+  color: white;
+  opacity: 0;
+  transition: opacity 120ms;
+  pointer-events: none;
+}
+.imageTile:hover .caption,
+.imageTile:focus-visible .caption {
+  opacity: 1;
+}
+
+.details {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.detailRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-bottom: 1px solid var(--border-standard);
+  background: none;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.detailRow:hover {
+  background: var(--surface-inset);
+}
+
+/* A file beside its sidebar; the sidebar wraps under it when narrow. */
+.mediaView {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.mediaBox {
+  display: flex;
+  flex: 1 1 24rem;
+  justify-content: center;
+  min-width: 0;
+}
+.viewed {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--radius-container);
+  background: var(--bg-media-canvas, var(--surface-inset));
+}
+.fileView {
+  min-width: 0;
+}
+.code {
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  border-radius: var(--radius-container);
+  background: var(--surface-inset);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The repository button's popover. */
+.where {
+  max-width: 22rem;
+  margin: 0 0 var(--space-2);
+  overflow: hidden;
+  color: var(--text-subtle);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repoList {
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+}
+.repoRow {
+  display: grid;
+  grid-template-columns: minmax(6rem, auto) 10rem auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+.folderInput {
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+  color: var(--text-primary);
+}
+
+/* The sort menu. */
+.menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 11rem;
+}
+.menuRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.menuRow:hover {
+  background: var(--surface-inset);
+}
+.menuCheck {
+  display: inline-flex;
+  width: 14px;
+}
+.menuRule {
+  width: 100%;
+  margin: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--border-standard);
+}
+.notice {
+  margin: 0 0 var(--space-3);
+  color: var(--text-subtle);
+}

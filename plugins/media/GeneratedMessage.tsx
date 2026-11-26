@@ -12,6 +12,8 @@ import type { ChannelMessage } from "../../src/features/relay/contracts";
 import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
 import { assetIndex, imageEntries, withEntries } from "../composer/handles";
+import { LocationButton, useFileLocation } from "../files/Location";
+import { repoValueFor } from "../files/relocate";
 import { usePanels } from "../composer/panels";
 import { editTargetFor } from "../composer/state";
 import { edit, editTarget, regenerate, type Request } from "./actions";
@@ -28,8 +30,21 @@ import styles from "./Media.module.css";
 export const BOX = { width: 512, height: 720 } as const;
 
 export function useRelaySession(relay: RelayData): RelaySession | undefined {
+  return useRelay(relay).session;
+}
+
+/** The ready session, its viewer and its navigation scope. */
+export function useRelay(relay: RelayData) {
   const snapshot = useSyncExternalStore(relay.subscribe, relay.snapshot);
-  return snapshot.status === "ready" ? snapshot.session : undefined;
+  if (snapshot.status !== "ready") return {};
+  return {
+    session: snapshot.session,
+    viewer: snapshot.viewer,
+    scope:
+      snapshot.viewer && snapshot.origin
+        ? { viewer: snapshot.viewer, communityOrigin: snapshot.origin }
+        : undefined,
+  };
 }
 
 const sidecars = new Map<string, Promise<ImageSidecar | null>>();
@@ -123,45 +138,24 @@ function fitted(
   };
 }
 
-function Generated({
-  conversation,
-  message,
-  pair,
-  session,
-}: {
-  conversation: Conversation;
-  message: ChannelMessage;
-  pair: MediaPair;
-  session: RelaySession;
-}) {
-  const media = (url: string) =>
-    session.media(url, undefined, message.channelId);
-  const source = media(pair.media.url);
-  const sidecar = useSidecar(media(pair.sidecar.url));
+/** The agents' names (a mention, never an asset) and the panel that made
+ * `sidecar`, with the request Edit and Regenerate make again. */
+export function useRequest(
+  session: RelaySession,
+  sidecar: ImageSidecar,
+  author: string | undefined,
+) {
   const { panels } = usePanels(session);
-  const [viewing, setViewing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const index = withEntries(
-    assetIndex([...panels.values()].map((panel) => panel.composer)),
-    imageEntries(
-      (sidecar?.origin?.sources ?? []).map((item) => media(item.url) ?? ""),
-      "source",
-    ),
-  );
-  const size = fitted(pair.media.dimensions);
   const profiles = session.profiles.snapshot();
   const agents = [...panels.values()].flatMap((panel) => {
     const name = profiles.get(panel.pubkey)?.name;
     return name ? [panel.label, name] : [panel.label];
   });
-  const ImageViewer = conversation.ui.ImageViewer;
-
   const request = ((): Request | null => {
-    if (!sidecar?.prompt || !canRegenerate(sidecar.origin)) return null;
+    if (!sidecar.prompt || !canRegenerate(sidecar.origin)) return null;
     const panel = editTargetFor(
       [...panels.values()],
-      message.authorId,
+      author ?? null,
       sidecar.values,
     );
     if (!panel) return null;
@@ -173,25 +167,90 @@ function Generated({
       prompt: withoutMentions(sidecar.prompt, agents),
     };
   })();
+  return { panels, agents, request };
+}
+
+function Info({
+  conversation,
+  message,
+  pair,
+  session,
+  sidecar,
+  viewer,
+}: {
+  conversation: Conversation;
+  message: ChannelMessage;
+  pair: MediaPair;
+  session: RelaySession;
+  sidecar: ImageSidecar;
+  viewer: string | undefined;
+}) {
+  const media = (url: string) =>
+    session.media(url, undefined, message.channelId);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const { panels, agents, request } = useRequest(
+    session,
+    sidecar,
+    message.authorId,
+  );
+  const location = useFileLocation({
+    context: {
+      kind: "chat",
+      channelId: message.channelId,
+      imageUrl: pair.media.url,
+      sidecarUrl: pair.sidecar.url,
+      imageName: pair.media.name ?? "",
+    },
+    session,
+    sidecar,
+    viewer,
+  });
+  const index = withEntries(
+    assetIndex([...panels.values()].map((panel) => panel.composer)),
+    imageEntries(
+      (sidecar.origin?.sources ?? []).map((item) => media(item.url) ?? ""),
+      "source",
+    ),
+  );
+  const more = <LocationButton actions={location} />;
   const actions = request
     ? {
         busy,
-        notice,
+        notice: location.notice ?? notice,
+        more,
         edit: () => {
           const key = editTarget(message.channelId, message.threadRootId);
           setNotice(
-            key ? edit(key, request) : "Open the message box to edit this",
+            key
+              ? edit(
+                  key,
+                  request,
+                  location.location ? repoValueFor(location.location) : null,
+                )
+              : "Open the message box to edit this",
           );
         },
         regenerate: () => {
           setBusy(true);
           setNotice(null);
-          regenerate(
-            (relay, outgoing) => conversation.publish(relay, outgoing),
-            session,
-            message.channelId,
-            request,
-          )
+          // A first lookup reads each candidate repository, so it gets a
+          // moment; a slower one leaves the request unsaved.
+          Promise.race([
+            location.lookup().catch(() => null),
+            new Promise<null>((resolve) =>
+              setTimeout(() => resolve(null), 3000),
+            ),
+          ])
+            .then((saved) =>
+              regenerate(
+                (relay, outgoing) => conversation.publish(relay, outgoing),
+                session,
+                message.channelId,
+                request,
+                saved ? repoValueFor(saved) : null,
+              ),
+            )
             .then(() => setNotice(`Regenerating with ${request.name}`))
             .catch((error: unknown) =>
               setNotice(
@@ -201,7 +260,38 @@ function Generated({
             .finally(() => setBusy(false));
         },
       }
-    : { busy, notice };
+    : { busy, notice: location.notice ?? notice, more };
+  return (
+    <Sidebar
+      actions={actions}
+      agents={agents}
+      index={index}
+      media={media}
+      sidecar={sidecar}
+    />
+  );
+}
+
+function Generated({
+  conversation,
+  message,
+  pair,
+  session,
+  viewer,
+}: {
+  conversation: Conversation;
+  message: ChannelMessage;
+  pair: MediaPair;
+  session: RelaySession;
+  viewer: string | undefined;
+}) {
+  const media = (url: string) =>
+    session.media(url, undefined, message.channelId);
+  const source = media(pair.media.url);
+  const sidecar = useSidecar(media(pair.sidecar.url));
+  const [viewing, setViewing] = useState(false);
+  const size = fitted(pair.media.dimensions);
+  const ImageViewer = conversation.ui.ImageViewer;
 
   return (
     <div className={styles.pair} data-testid="generated-media">
@@ -236,12 +326,13 @@ function Generated({
         )}
       </div>
       {sidecar ? (
-        <Sidebar
-          actions={actions}
-          agents={agents}
-          index={index}
-          media={media}
+        <Info
+          conversation={conversation}
+          message={message}
+          pair={pair}
+          session={session}
           sidecar={sidecar}
+          viewer={viewer}
         />
       ) : null}
       {viewing ? (
@@ -264,7 +355,7 @@ export function GeneratedMessage({
   message: ChannelMessage;
   relay: RelayData;
 }) {
-  const session = useRelaySession(relay);
+  const { session, viewer } = useRelay(relay);
   const pairs = mediaPairs(message.attachments);
   const profiles = session?.profiles.snapshot();
   const text = bodyText(
@@ -284,6 +375,7 @@ export function GeneratedMessage({
               message={message}
               pair={pair}
               session={session}
+              viewer={viewer}
             />
           ))
         : null}

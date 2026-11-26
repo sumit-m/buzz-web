@@ -1,0 +1,6 @@
+{
+  "id": "buzz-web.files",
+  "name": "Files",
+  "apiVersion": 1,
+  "description": "Browse repository folders as tiles, view images and videos beside their prompt and settings, and move generated files between repositories."
+}

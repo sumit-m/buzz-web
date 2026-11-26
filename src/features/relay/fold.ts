@@ -258,6 +258,12 @@ export function deletionApplies(
   const nip09 = deletion.kind === 5 || deletion.kind === 9005;
   return (
     (nip09 && deletion.pubkey === event.pubkey) ||
+    // LOCAL DIVERGENCE (buzz-web): a kind 9005 the relay itself signs (its
+    // NIP-11 `self`) removes the event; our relay build sends them when a
+    // channel is cleared (kind 9010).
+    (deletion.kind === 9005 &&
+      !!signingAuthority &&
+      deletion.pubkey === signingAuthority) ||
     (nip09 &&
       messageKind &&
       deletion.pubkey === messageAuthor(event, signingAuthority)) ||

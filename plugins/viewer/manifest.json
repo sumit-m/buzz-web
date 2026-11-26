@@ -1,0 +1,6 @@
+{
+  "id": "buzz-web.viewer",
+  "name": "Document viewer",
+  "apiVersion": 1,
+  "description": "Open HTML and JSON attachments beside the conversation: pages rendered without scripts or network, JSON highlighted."
+}
