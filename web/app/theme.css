@@ -302,10 +302,15 @@ aside[aria-label="Sidebar"]
 }
 aside[aria-label="Sidebar"]
   [data-dm-identity]
+  .buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]),
+#main-content
+  [data-workspace-identity]
+  [data-dm-identity]
   .buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]) {
   background:
     linear-gradient(color-mix(in srgb, var(--accent-9) 20%, transparent) 0 0),
     color-mix(in srgb, var(--zx-background) 80%, transparent);
+  color: var(--accent-9);
   font-size: 0.6875rem;
 }
 
@@ -476,6 +481,22 @@ aside[aria-label="Sidebar"]
   font-weight: 600;
   line-height: 1.5rem;
   letter-spacing: -0.025em;
+}
+/* A DM's header avatar (web/app/dm-header-avatar.tsx), as 0.X's: 32px with
+   12px semibold initials and 6px more room before the name. */
+#main-content [data-workspace-identity] [data-dm-header] {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  margin-inline-end: 0.375rem;
+  place-items: center;
+}
+#main-content
+  [data-workspace-identity]
+  [data-dm-header]
+  .buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]) {
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 #main-content [data-workspace-identity] [class*="_avatars_"] > svg,
 #main-content [class*="_soloHeader_"] [class*="_avatars_"] > svg {
