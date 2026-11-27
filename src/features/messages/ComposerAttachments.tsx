@@ -5,7 +5,7 @@ import type {
 import { AttachmentView } from "../conversation/AttachmentView";
 import { AttachmentDownloadContext } from "./AttachmentDownloadContext";
 import { useConversationPresentation } from "../conversation/ConversationPresentation";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { FileTypeIcon } from "./FileTypeIcon";
 import fileIconStyles from "./FileTypeIcon.module.css";
 import { Button } from "../../shared/design-system/ui/Button";
@@ -22,7 +22,10 @@ import {
   draftAttachmentMedia,
   useDraftAttachmentSource,
 } from "./use-draft-attachment-source";
-import { XIcon } from "../../shared/design-system/icons";
+import { AtIcon, XIcon } from "../../shared/design-system/icons";
+// LOCAL DIVERGENCE (buzz-web): the agent panel's tiles and Insert.
+import { Tooltip } from "../../shared/design-system/ui/Tooltip";
+import { useComposerStrip } from "../../../web/app/composer-strip";
 import type { DraftAttachment } from "./attachment-draft";
 import styles from "./ComposerAttachments.module.css";
 import { useMediaElementSource } from "./use-media-element-source";
@@ -47,6 +50,7 @@ export function ComposerAttachments({
   retry,
   media,
   onExitComplete,
+  stripKey,
 }: {
   renderers?: ContributionReader<AttachmentRenderer> | undefined;
   media(url: string): string | undefined;
@@ -58,7 +62,12 @@ export function ComposerAttachments({
   retry(id: string): void;
   /** The section finished animating out after the last item was removed. */
   onExitComplete?: (() => void) | undefined;
+  /** LOCAL DIVERGENCE (buzz-web): the conversation key the agent panel
+   * plugin adds tiles and Insert under (web/app/composer-strip.ts). */
+  stripKey?: string | undefined;
 }) {
+  const strip = useComposerStrip(stripKey);
+  const tiles = strip?.tiles ?? [];
   const active = useConversationPresentation();
   const mixed = items.some((item) => {
     const { image, video } = draftAttachmentMedia(item);
@@ -71,7 +80,7 @@ export function ComposerAttachments({
     reducedMotion ||
     document.documentElement.hasAttribute("data-keyboard-navigation");
   // Items present when the composer mounts are a returning draft, not new picks.
-  const shown = items.length + gifs.length > 0;
+  const shown = items.length + gifs.length + tiles.length > 0;
   const [restored, setRestored] = useState(shown);
   if (restored && !shown) setRestored(false);
   if (selected && (!active || !items.some((item) => item.id === selected)))
@@ -127,11 +136,17 @@ export function ComposerAttachments({
                     disabled={disabled}
                     remove={remove}
                     retry={retry}
+                    insert={
+                      strip?.insert ? () => strip.insert?.(item.id) : undefined
+                    }
                     preview={(trigger) => {
                       restoreFocus.current = trigger;
                       setSelected(item.id);
                     }}
                   />
+                ))}
+                {tiles.map((tile) => (
+                  <StripItem key={`strip:${tile.key}`}>{tile.node}</StripItem>
                 ))}
               </AnimatePresence>
             </ul>
@@ -180,6 +195,22 @@ function useItemAppearance() {
       "aria-hidden": !present || undefined,
     },
   };
+}
+
+/** LOCAL DIVERGENCE (buzz-web): a tile the agent panel adds, sized as media. */
+function StripItem({ children }: { children: ReactNode }) {
+  const { instant, appearance } = useItemAppearance();
+  return (
+    <motion.li
+      layout={!instant}
+      {...appearance}
+      className={styles.item}
+      data-media=""
+      data-composer-strip=""
+    >
+      {children}
+    </motion.li>
+  );
 }
 
 function GifItem({
@@ -239,8 +270,11 @@ function AttachmentItem({
   retry,
   media,
   preview,
+  insert,
 }: {
   preview(trigger: HTMLButtonElement): void;
+  /** LOCAL DIVERGENCE (buzz-web): puts this image's reference in the prompt. */
+  insert?: (() => void) | undefined;
   renderers?: ContributionReader<AttachmentRenderer> | undefined;
   media(url: string): string | undefined;
   item: DraftAttachment;
@@ -422,6 +456,21 @@ function AttachmentItem({
         </span>
         {failed && <span className="sr-only">Preview unavailable</span>}
       </div>
+      {insert && image && !uploadFailed && (
+        <Tooltip content="Insert into the prompt">
+          <button
+            type="button"
+            data-composer-insert=""
+            disabled={disabled}
+            aria-label={`Insert ${item.file.name} into the prompt`}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={insert}
+          >
+            <AtIcon size={10} aria-hidden="true" />
+            Insert
+          </button>
+        </Tooltip>
+      )}
       {uploadFailed && (
         <p className={styles.error} role="alert">
           <span className="sr-only">{item.file.name}: </span>

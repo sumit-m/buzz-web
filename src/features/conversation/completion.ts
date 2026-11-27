@@ -219,6 +219,8 @@ export function completionResult(
     ...(supplement && result.holdAutoSelect === true
       ? { holdAutoSelect: true }
       : {}),
+    // LOCAL DIVERGENCE (buzz-web): see CompletionResult.exclusive.
+    ...(supplement && result.exclusive === true ? { exclusive: true } : {}),
     ...(result.spacePending &&
     typeof result.spacePending.name === "string" &&
     result.spacePending.name &&

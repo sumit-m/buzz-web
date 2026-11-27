@@ -90,7 +90,8 @@ export function compareRecent(a: ChannelSummary, b: ChannelSummary) {
 const titles: Record<string, string> = {
   starred: "Starred",
   solo: "Solo",
-  channels: "Team",
+  // LOCAL DIVERGENCE: 0.X calls this section Channels.
+  channels: "Channels",
   dms: "Direct messages",
 };
 

@@ -106,6 +106,8 @@ import { channelIcon } from "../channels/channel-icon";
 import { channelIconClass } from "../../shared/inline-reference";
 import { useVoiceCapture } from "./useVoiceCapture";
 import { ComposerAttachments } from "./ComposerAttachments";
+// LOCAL DIVERGENCE (buzz-web): the agent panel's tiles and Insert.
+import { stripKey } from "../../../web/app/composer-strip";
 import {
   attachmentDraft,
   unsupportedTypes,
@@ -4391,6 +4393,8 @@ function Composer({
             )}
             {!editing.target && (
               <ComposerAttachments
+                // LOCAL DIVERGENCE (buzz-web): the agent panel's tiles.
+                stripKey={stripKey(channelId, threadRootId)}
                 media={session.media}
                 renderers={extensions?.attachments}
                 items={attachments.items}
