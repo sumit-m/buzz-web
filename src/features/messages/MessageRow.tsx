@@ -1877,6 +1877,9 @@ function MessageRowContent({
         data-previous-unboxed={previousOwnsSurface || undefined}
         data-viewer-message={viewerAligned ? "" : undefined}
         data-own={(!attachmentOnly && !row.huddle && ownBubble) || undefined}
+        // LOCAL DIVERGENCE: the viewer's rows in any layout, for 0.X's accent
+        // avatar (web/app/theme.css).
+        data-viewer-author={(!!viewer && row.authorId === viewer) || undefined}
       >
         {!renderMessage && <span className={styles.messageGutter} />}
 

@@ -147,6 +147,7 @@ import {
 } from "../../features/messages/use-message-link-offer";
 import { flushSync } from "react-dom";
 import {
+  createElement,
   useCallback,
   useContext,
   useEffect,
@@ -4091,6 +4092,16 @@ function ChannelWorkspace({
                             channelId={current.id}
                             name={current.name}
                             access={memberAccess(current)}
+                            // LOCAL DIVERGENCE: a channel shows its glyph, as
+                            // in the sidebar; a DM keeps its person's avatar.
+                            icon={
+                              current.channelType === "dm"
+                                ? undefined
+                                : createElement(channelIcon(current), {
+                                    size: 16,
+                                    "aria-hidden": true,
+                                  })
+                            }
                             ref={membersHeaderTrigger}
                             aria-expanded={membersOpen}
                             onClick={(event) =>
