@@ -107,3 +107,22 @@ export function parseViewTarget(
     return null;
   return { source: url.href, name: name || "Document", kind };
 }
+
+/** A link in message text to an HTML or JSON file on this server (where the
+ * relay keeps its media): its name and kind, or null. Other servers' files
+ * can't be read from here. */
+export function linkedDocument(
+  url: string,
+  origin: string,
+): { name: string; kind: DocumentKind } | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.origin !== origin) return null;
+  const name = decodeURIComponent(parsed.pathname.split("/").pop() ?? "");
+  const kind = documentKind(name, undefined);
+  return kind && name ? { name, kind } : null;
+}

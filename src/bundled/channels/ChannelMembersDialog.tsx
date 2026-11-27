@@ -23,6 +23,8 @@ import {
   useState,
   useSyncExternalStore,
   type PointerEvent,
+  // LOCAL DIVERGENCE: the header glyph prop below.
+  type ReactNode,
   type RefObject,
 } from "react";
 import type { RelaySession } from "../../features/relay/session";
@@ -459,11 +461,14 @@ export function ChannelMembersButton({
   owner,
   label = "Access",
   conversationName,
+  icon,
 }: {
   session: RelaySession;
   channelId: string;
   label?: string;
   conversationName?: string;
+  /** LOCAL DIVERGENCE: the glyph shown before the name, see ChannelHeaderIdentity. */
+  icon?: ReactNode;
   /** Someone else's Solo chat names its owner on the Access control. */
   owner?: { name: string; picture?: string | undefined } | undefined;
   agents?: Agents | undefined;
@@ -489,6 +494,7 @@ export function ChannelMembersButton({
           name={conversationName}
           access={access}
           detail={owner && soloOwnerLabel(owner)}
+          icon={icon}
           aria-expanded={open}
           onClick={() => setOpen(true)}
         />

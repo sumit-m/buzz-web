@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type { ChannelSummary } from "../../features/relay/contracts";
 import type { RelaySession } from "../../features/relay/session";
 import { SurfaceButton } from "../../shared/design-system/ui/SurfaceButton";
@@ -49,6 +49,7 @@ export function ChannelHeaderIdentity({
   name,
   detail,
   access,
+  icon,
   ...props
 }: Omit<
   ComponentProps<typeof SurfaceButton>,
@@ -61,6 +62,9 @@ export function ChannelHeaderIdentity({
   detail?: string | undefined;
   /** From `memberAccess`, so the name matches the dialog it opens. */
   access: ReturnType<typeof memberAccess>;
+  /** LOCAL DIVERGENCE: the channel's glyph in place of its members'
+   * avatars, as 0.X's channel header shows it. */
+  icon?: ReactNode;
 }) {
   return (
     <SurfaceButton
@@ -71,11 +75,13 @@ export function ChannelHeaderIdentity({
       className={styles.identity}
     >
       <span className={styles.avatars} aria-hidden="true">
-        <ChannelMemberAvatars
-          key={channelId}
-          session={session}
-          channelId={channelId}
-        />
+        {icon ?? (
+          <ChannelMemberAvatars
+            key={channelId}
+            session={session}
+            channelId={channelId}
+          />
+        )}
       </span>
       <span className={styles.label}>
         <span className={`${styles.name} text-body-sm`}>

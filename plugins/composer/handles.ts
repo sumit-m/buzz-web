@@ -161,3 +161,65 @@ export function matchAssets(
   }
   return [...starts, ...contains].slice(0, limit);
 }
+
+export type DraftPiece =
+  | Readonly<{ text: string }>
+  | Readonly<{ mention: Readonly<{ pubkey: string; name: string }> }>;
+
+/**
+ * The draft as pieces to insert again with every `@handle` removed: prose
+ * (and anything else the host shows as text) as text, a recipient's chip as
+ * its mention, `￼` (a line break or inline node) as a line break. A host
+ * plugin can't edit the text in place, so a tile's remove button empties the
+ * composer and inserts these.
+ */
+export function withoutHandle(
+  text: string,
+  prose: readonly Readonly<{ start: number; end: number }>[],
+  handle: string,
+  recipients: readonly Readonly<{ pubkey: string; name: string }>[],
+): DraftPiece[] {
+  const names = recipients.map((recipient) => recipient.name);
+  const lower = handle.toLowerCase();
+  const pieces: DraftPiece[] = [];
+  const add = (piece: string) => {
+    if (!piece) return;
+    const last = pieces.at(-1);
+    if (last && "text" in last)
+      pieces[pieces.length - 1] = { text: last.text + piece };
+    else pieces.push({ text: piece });
+  };
+  const outside = (start: number, end: number) => {
+    let at = start;
+    while (at < end) {
+      const recipient = recipients.find((candidate) =>
+        text.startsWith(`@${candidate.name}`, at),
+      );
+      if (recipient) {
+        pieces.push({ mention: recipient });
+        at += recipient.name.length + 1;
+      } else {
+        add(text[at] === "￼" ? "\n" : (text[at] ?? ""));
+        at += 1;
+      }
+    }
+  };
+  let at = 0;
+  for (const run of prose) {
+    outside(at, run.start);
+    const words = text.slice(run.start, run.end);
+    let kept = "";
+    let from = 0;
+    for (const span of findHandles(words, names)) {
+      if (span.handle.toLowerCase() !== lower) continue;
+      kept += words.slice(from, span.start);
+      from = span.end;
+      // One space where the handle stood between two.
+      if (/\s$/.test(kept) && /^\s/.test(words.slice(from))) from += 1;
+    }
+    add(kept + words.slice(from));
+    at = run.end;
+  }
+  outside(at, text.length);
+  return pieces;
+}

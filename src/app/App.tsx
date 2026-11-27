@@ -505,7 +505,17 @@ function ConnectedAppContent({ services }: { services: AppServices }) {
     services.sidebarSections.contextSubscribe,
     services.sidebarSections.contextSnapshot,
   );
-  const sidebarOwner = navigationOwner(route.pages, workspace.selected);
+  const pageOwner = navigationOwner(route.pages, workspace.selected);
+  // LOCAL DIVERGENCE: with no app dock, a primary page without a sidebar of
+  // its own keeps the Messages sidebar beside it, as 0.X's sidebar stays
+  // beside every page.
+  const sidebarOwner =
+    !workspace.page?.sidebar &&
+    !resolveSidebarContext(sidebarContexts, conversationTarget, pageOwner) &&
+    route.pages.some((page) => page.key === pageOwner && page.primary) &&
+    route.pages.some((page) => page.key === "buzz.channels/channels")
+      ? "buzz.channels/channels"
+      : pageOwner;
   const sidebarAvailable =
     !!workspace.page?.sidebar ||
     !!resolveSidebarContext(sidebarContexts, conversationTarget, sidebarOwner);

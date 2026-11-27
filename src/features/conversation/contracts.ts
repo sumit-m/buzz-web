@@ -75,6 +75,10 @@ export type ComposerToolProps = Readonly<{
    * the link, escapes the label and sends exactly `[label](uri)` there; the draft
    * keeps it after tool removal. Otherwise returns the host's user-facing reason. */
   insertResource(resource: ComposerResource): true | string;
+  /** LOCAL DIVERGENCE (buzz-web): empties the text and its mentions, keeping
+   * files. False when the draft can't be edited. Used by the agent panel
+   * plugin's Edit and handle tiles. */
+  clearText?(): boolean;
   capture?(
     component: ComponentType<ComposerCaptureProps>,
   ): (() => void) | false;

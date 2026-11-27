@@ -31,6 +31,8 @@ import {
 } from "../../shared/design-system/ui/Menu";
 import {
   ArrowSquareOutIcon,
+  // LOCAL DIVERGENCE: the Solo sidebar's glyph in the header, as 0.X shows.
+  ChatCircleIcon,
   DotsThreeIcon,
 } from "../../shared/design-system/icons";
 import {
@@ -79,6 +81,8 @@ export function SoloHeading(props: SoloToolbarProps) {
             session={props.session}
             channelId={props.channel.id}
             conversationName={props.channel.name}
+            // LOCAL DIVERGENCE: see the import.
+            icon={<ChatCircleIcon size={16} aria-hidden="true" />}
             owner={owner}
             navigator={props.navigator}
             signal={props.signal}
