@@ -1,9 +1,12 @@
 /**
  * The panel above the composer while the draft addresses an agent that
- * publishes one: mode toggle, menus, tiles for the prompt's `@handles`, and
- * a send error. Each channel starts from its last request.
+ * publishes one: mode toggle, menus and a send error. Tiles for the prompt's
+ * `@handles` and Insert on attached images join the composer's attachment
+ * strip (web/app/composer-strip.ts), as 0.X shows them. Each channel starts
+ * from its last request.
  */
 import { useEffect, useMemo, useState } from "react";
+import { setComposerStrip, stripKey } from "../../web/app/composer-strip";
 import type { ComposerAccessoryProps } from "../../src/features/conversation/contracts";
 import type { RelaySession } from "../../src/features/relay/session";
 import { HandleTile } from "./Assets";
@@ -22,6 +25,7 @@ import {
   type AssetIndex,
   assetIndex,
   findHandles,
+  IMAGES_CONTROL,
   imageEntries,
   uniqueHandles,
   withEntries,
@@ -33,6 +37,7 @@ import {
   type ComposerSpec,
   controlShown,
   followAttachments,
+  imageRules,
   initialPanelState,
   repoControl,
   resolvePanel,
@@ -69,6 +74,40 @@ export function shownIndex(
       "Attached",
     ),
   );
+}
+
+/** Puts `text` into the prompt at the caret, spaced from what's before. */
+function insertPrompt(key: string, text: string) {
+  const { commands, text: before } = getDraft(key);
+  if (!commands) return;
+  commands.insertText(`${before && !/\s$/.test(before) ? " " : ""}${text} `);
+  commands.focus();
+}
+
+/** The host has no command to delete a range, so the draft is emptied and
+ * written again without the handle. */
+function removeHandle(key: string, handle: string) {
+  const current = getDraft(key);
+  const commands = current.commands;
+  if (!commands) return;
+  const pieces = withoutHandle(
+    current.text,
+    current.prose,
+    handle,
+    current.recipients,
+  );
+  if (!commands.clearText()) return;
+  let afterMention = false;
+  for (const piece of pieces) {
+    if ("mention" in piece) commands.insertMention(piece.mention);
+    // The host puts a space after each mention it inserts.
+    else
+      commands.insertText(
+        afterMention ? piece.text.replace(/^ /, "") : piece.text,
+      );
+    afterMention = "mention" in piece;
+  }
+  commands.focus();
 }
 
 function useRepositories(
@@ -171,42 +210,52 @@ export function PanelAccessory({
     !!spec && !!repoControl(spec),
   );
 
-  if (!target || !spec || !state) return null;
-  const index = shownIndex(spec, state, media);
-  const handles = uniqueHandles(findHandles(draft.text, skipNames(draft)));
-  const change = (next: ComposerPanelState) => setActiveState(key, next);
-  const insert = (text: string) => {
-    const commands = getDraft(key).commands;
-    if (!commands) return;
-    const before = getDraft(key).text;
-    commands.insertText(`${before && !/\s$/.test(before) ? " " : ""}${text} `);
-    commands.focus();
-  };
-  /** The host has no command to delete a range, so the draft is emptied and
-   * written again without the handle. */
-  const remove = (handle: string) => {
-    const current = getDraft(key);
-    const commands = current.commands;
-    if (!commands) return;
-    const pieces = withoutHandle(
-      current.text,
-      current.prose,
-      handle,
-      current.recipients,
-    );
-    if (!commands.clearText()) return;
-    let afterMention = false;
-    for (const piece of pieces) {
-      if ("mention" in piece) commands.insertMention(piece.mention);
-      // The host puts a space after each mention it inserts.
-      else
-        commands.insertText(
-          afterMention ? piece.text.replace(/^ /, "") : piece.text,
-        );
-      afterMention = "mention" in piece;
+  // The prompt's asset handles as tiles beside the files (attached images
+  // are there already), and Insert on images while the model takes them.
+  useEffect(() => {
+    const strip = stripKey(channelId, threadRootId);
+    if (!spec || !state) {
+      setComposerStrip(strip, null);
+      return;
     }
-    commands.focus();
-  };
+    const index = shownIndex(spec, state, media);
+    const tiles = uniqueHandles(
+      findHandles(draft.text, skipNames(draft)),
+    ).flatMap((handle) => {
+      const entry = index.get(handle.toLowerCase());
+      if (entry?.control === IMAGES_CONTROL) return [];
+      return [
+        {
+          key: handle.toLowerCase(),
+          node: (
+            <HandleTile
+              entry={entry}
+              handle={handle}
+              onRemove={() => removeHandle(key, handle)}
+            />
+          ),
+        },
+      ];
+    });
+    setComposerStrip(strip, {
+      tiles,
+      insert: imageRules(state, spec).refs
+        ? (id) => {
+            const at = getDraft(key).media.images.findIndex(
+              (image) => image.id === id,
+            );
+            if (at >= 0) insertPrompt(key, `@image${at + 1}`);
+          }
+        : undefined,
+    });
+  });
+  useEffect(
+    () => () => setComposerStrip(stripKey(channelId, threadRootId), null),
+    [channelId, threadRootId],
+  );
+
+  if (!target || !spec || !state) return null;
+  const change = (next: ComposerPanelState) => setActiveState(key, next);
   return (
     <fieldset className={styles.panel} data-testid="composer-panel">
       <legend className="sr-only">{`${target.panel.label} settings`}</legend>
@@ -215,25 +264,14 @@ export function PanelAccessory({
         <PanelControls
           media={media}
           onChange={change}
-          onInsert={insert}
+          onInsert={(text) => insertPrompt(key, text)}
           onMenuOpen={refresh}
           repositories={repositories}
+          session={session}
           spec={spec}
           state={state}
         />
       </div>
-      {handles.length > 0 ? (
-        <div className={styles.tiles}>
-          {handles.map((handle) => (
-            <HandleTile
-              entry={index.get(handle.toLowerCase())}
-              handle={handle}
-              key={handle.toLowerCase()}
-              onRemove={() => remove(handle)}
-            />
-          ))}
-        </div>
-      ) : null}
       {draft.error ? (
         <p className={`text-caption ${styles.error}`} role="alert">
           {draft.error}
