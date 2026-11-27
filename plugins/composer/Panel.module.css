@@ -36,24 +36,28 @@
   align-items: flex-start;
 }
 
+/* 0.X's Image/Video switch: bg-muted/60 track, the picked mode on the
+   background with a border/60 edge (--zx-* from web/app/theme.css). */
 .modes {
   display: inline-flex;
-  padding: var(--space-half);
-  border-radius: var(--radius-capsule);
-  background: var(--surface-inset);
+  padding: 0.125rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--zx-muted) 60%, transparent);
 }
 .mode {
-  padding: var(--space-1) var(--space-4);
-  border: 0;
-  border-radius: var(--radius-capsule);
+  padding: 0.25rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--text-subtle);
+  color: var(--zx-muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   cursor: pointer;
 }
 .mode[aria-pressed="true"] {
-  background: var(--surface-panel);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-xs);
+  border-color: color-mix(in srgb, var(--zx-border) 60%, transparent);
+  background: var(--zx-background);
+  color: var(--zx-foreground);
 }
 
 .list,
@@ -65,7 +69,56 @@
 .assets {
   min-width: 16rem;
   max-height: 20rem;
+  margin-inline: -0.25rem;
   overflow-y: auto;
+}
+/* 0.X's asset rows: rounded-lg px-2 py-2, hover bg-muted/60. */
+.assetButton {
+  display: flex;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: transparent;
+  cursor: pointer;
+}
+.assetButton:hover {
+  background: color-mix(in srgb, var(--zx-muted) 60%, transparent);
+}
+.groupHeading {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.groupIcon {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  width: 2.75rem;
+  margin-inline-start: 0.25rem;
+  color: var(--zx-foreground);
+}
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+.tab {
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--zx-muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+  cursor: pointer;
+}
+.tab:hover {
+  background: color-mix(in srgb, var(--zx-muted) 60%, transparent);
+  color: var(--zx-foreground);
+}
+.tab[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--zx-muted) 70%, transparent);
+  color: var(--zx-foreground);
 }
 .listRow {
   display: flex;
@@ -124,8 +177,7 @@
   border-style: dashed;
 }
 
-.segments,
-.tabs {
+.segments {
   display: flex;
   gap: var(--space-1);
 }
@@ -136,9 +188,6 @@
   background: transparent;
   color: var(--text-subtle);
   cursor: pointer;
-}
-.tabs .segment {
-  padding: var(--space-1) var(--space-3);
 }
 .segment:hover,
 .segment[aria-pressed="true"] {
@@ -175,20 +224,71 @@
   align-items: center;
   gap: var(--space-half);
 }
-.repoRow {
-  display: grid;
-  grid-template-columns: minmax(6rem, auto) 10rem auto;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
+/* Save to repository (RepoPicker.tsx), 0.X's sizes: the repository list
+   14rem wide, the folder step 16rem with the folders scrolling under 14rem. */
+.repoList {
+  display: flex;
+  flex-direction: column;
+  width: 14rem;
 }
-.folder {
-  min-width: 0;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-standard);
-  border-radius: var(--radius-control);
-  background: var(--surface-inset);
-  color: var(--text-primary);
+.folderPicker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 16rem;
+}
+/* The repository's name heads its folders, at the list's row size. */
+.repoName {
+  margin: 0;
+  padding-inline: 0.5rem;
+  overflow: hidden;
+  color: var(--zx-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folderRows {
+  max-height: 14rem;
+  overflow-y: auto;
+}
+.folderNote {
+  margin: 0;
+  padding: 0.375rem 0.5rem;
+  color: var(--zx-muted-foreground);
+  font-size: 0.75rem;
+}
+.pickRow,
+.backRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--zx-foreground);
+  font-size: 0.875rem;
+  text-align: start;
+  cursor: pointer;
+}
+.backRow {
+  gap: 0.375rem;
+  color: var(--zx-muted-foreground);
+  font-size: 0.75rem;
+}
+.pickRow:hover,
+.backRow:hover {
+  background: color-mix(in srgb, var(--zx-muted) 60%, transparent);
+}
+.between {
+  justify-content: space-between;
+}
+.pickLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .assetRow {
@@ -202,6 +302,28 @@
   flex-direction: column;
   min-width: 0;
   text-align: start;
+}
+.assetName,
+.assetNameLarge {
+  overflow: hidden;
+  color: var(--zx-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assetNameLarge {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.assetHint {
+  overflow: hidden;
+  color: var(--zx-muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .thumb {
   flex-shrink: 0;
@@ -225,26 +347,30 @@
 .square {
   border-radius: var(--radius-control);
 }
+/* 0.X: bg-muted, text-xs medium uppercase in the muted foreground. */
 .initials {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-inset);
-  color: var(--text-subtle);
+  background: var(--zx-muted);
+  color: var(--zx-muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
 }
 
-.tiles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
+/* A tile fills its slot in the composer's attachment strip, sized as an
+   attached image, with the strip's remove button placement. */
 .tileItem {
   position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
 }
 .tileRemove {
   position: absolute;
-  inset-block-start: calc(-1 * var(--space-1));
-  inset-inline-end: calc(-1 * var(--space-1));
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
 }
 @media (hover: hover) and (pointer: fine) {
   .tileItem .tileRemove {
@@ -261,11 +387,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 4rem;
-  height: 4rem;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
   overflow: hidden;
   border: 1px solid var(--border-standard);
-  border-radius: var(--radius-container);
+  border-radius: inherit;
   text-align: center;
 }
 .tile.round {
@@ -287,4 +414,9 @@
   color: var(--text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A round voice tile's label clears the circle's lower edge. */
+.tile.round .tileLabel {
+  bottom: 0.625rem;
+  background: transparent;
 }
