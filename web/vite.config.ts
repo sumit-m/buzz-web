@@ -2,6 +2,8 @@
 // upstream's browser-host broker running in a shared worker instead of the
 // Vite dev server. Upstream files are not edited; this config wraps them.
 import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/postcss";
+import type { Plugin as PostcssPlugin } from "postcss";
 import {
   defineConfig,
   mergeConfig,
@@ -92,6 +94,38 @@ function appHooks(): Plugin {
   };
 }
 
+/**
+ * Hover and pointer queries ask about any input device, not the primary one.
+ * A touchscreen PC with a mouse reports a coarse primary pointer without
+ * hover, which would show every hover-revealed control (message action bars,
+ * sidebar row menus) all the time. 0.X met the same hosts in
+ * desktop/src/shared/styles/globals.css. Coarse-pointer queries are left alone.
+ */
+const PRIMARY_POINTER =
+  /\((\s*)(hover|pointer)(\s*:\s*)(hover|none|fine)(\s*)\)/g;
+const anyPointer = (text: string) =>
+  text.replace(PRIMARY_POINTER, "($1any-$2$3$4$5)");
+
+const anyPointerCss: PostcssPlugin = {
+  postcssPlugin: "buzz-web-any-pointer",
+  // After every other plugin: Tailwind can rebuild a sheet's rules.
+  OnceExit(root) {
+    root.walkAtRules("media", (rule) => {
+      rule.params = anyPointer(rule.params);
+    });
+  },
+};
+
+function anyPointerScripts(): Plugin {
+  return {
+    name: "buzz-web-any-pointer",
+    renderChunk(code) {
+      const next = anyPointer(code);
+      return next === code ? null : { code: next, map: null };
+    },
+  };
+}
+
 /** index.html boots the web host, which loads the app once the key is unlocked. */
 function webEntry(): Plugin {
   return {
@@ -118,9 +152,24 @@ export default defineConfig(async (env: ConfigEnv) => {
   const base = (await (upstream as (env: ConfigEnv) => Promise<UserConfig>)(
     env,
   )) as UserConfig;
-  const plugins = [brokerModules(), appHooks(), webEntry()];
+  const plugins = [
+    brokerModules(),
+    appHooks(),
+    webEntry(),
+    anyPointerScripts(),
+  ];
   return mergeConfig(base, {
     plugins,
+    // Inline PostCSS replaces upstream's postcss.config.js, so Tailwind is
+    // restated with the options that file passes for a production build.
+    css: {
+      postcss: {
+        plugins: [
+          tailwindcss({ optimize: env.mode === "production" }),
+          anyPointerCss,
+        ],
+      },
+    },
     worker: { format: "es", plugins: () => [brokerModules()] },
     define: {
       "import.meta.env.VITE_BUZZ_LIVE": JSON.stringify("1"),

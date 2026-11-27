@@ -1,0 +1,103 @@
+/** 0.X's pinned day (TimelineMessageList.tsx): while history scrolls, the
+ * day of the topmost message floats 8px below the conversation's top edge in
+ * the day divider's pill, and the next day's divider pushes it up and takes
+ * its place. Styled by web/app/theme.css. */
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { formatDayGroupLabel } from "../../src/shared/datetime";
+
+const INSET = 8;
+const PILL = "[data-day]";
+
+function rowDay(row: Element): string | null {
+  const time = row.querySelector("time[datetime]")?.getAttribute("datetime");
+  const ms = time ? Date.parse(time) : Number.NaN;
+  return Number.isNaN(ms) ? null : formatDayGroupLabel(ms / 1000);
+}
+
+/** The pill of an in-flow divider: the label round the dated span. */
+function pillOf(day: Element): HTMLElement | null {
+  return day.parentElement;
+}
+
+export function FloatingDay({
+  scroller,
+}: {
+  scroller: RefObject<HTMLElement | null>;
+}) {
+  const [label, setLabel] = useState<string | null>(null);
+  const [top, setTop] = useState(INSET);
+  const pill = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const feed = scroller.current;
+    if (!feed) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const line = feed.getBoundingClientRect().top + INSET;
+      const height = pill.current?.offsetHeight ?? 0;
+      const rows = [...feed.querySelectorAll("[data-message-id]")];
+      const index = rows.findIndex(
+        (row) => row.getBoundingClientRect().bottom > line + height,
+      );
+      const row = rows[index];
+      const own = row?.querySelector(PILL);
+      // A day whose own divider is still below the line keeps the day before.
+      const shown =
+        own && (pillOf(own) ?? own).getBoundingClientRect().top > line
+          ? index > 0
+            ? rowDay(rows[index - 1] as Element)
+            : null
+          : row
+            ? rowDay(row)
+            : null;
+      setLabel(shown);
+      setTop(feed.offsetTop + INSET);
+      const next = [...feed.querySelectorAll(PILL)]
+        .map(pillOf)
+        .find((p) => p && p.getBoundingClientRect().top > line);
+      const shift = next
+        ? Math.max(
+            -height - INSET,
+            Math.min(0, next.getBoundingClientRect().top - line - height),
+          )
+        : 0;
+      if (pill.current) pill.current.style.translate = `0 ${shift}px`;
+      // The in-flow pill under the floating one would show twice.
+      for (const day of feed.querySelectorAll(PILL)) {
+        const own = pillOf(day);
+        if (!own) continue;
+        const box = own.getBoundingClientRect();
+        own.toggleAttribute(
+          "data-under-floating-day",
+          day.textContent === shown &&
+            box.bottom > line &&
+            box.top < line + height,
+        );
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    schedule();
+    feed.addEventListener("scroll", schedule, { passive: true });
+    const resize = new ResizeObserver(schedule);
+    resize.observe(feed);
+    return () => {
+      cancelAnimationFrame(frame);
+      feed.removeEventListener("scroll", schedule);
+      resize.disconnect();
+    };
+  }, [scroller]);
+  return (
+    <div
+      className="zx-floating-day"
+      aria-hidden="true"
+      data-visible={label ? "" : undefined}
+      style={{ top }}
+    >
+      <span className="zx-day-pill" ref={pill}>
+        {label}
+      </span>
+    </div>
+  );
+}

@@ -48,6 +48,20 @@ export function attachUploaded(
   for (const file of files) store.addUploaded(file);
 }
 
+/** Removes every file from one composer's draft. */
+export function detachAll(
+  session: ComposerSession,
+  scope: string,
+  channelId: string,
+  threadRootId: string | undefined,
+) {
+  attachmentDraft(
+    session,
+    attachmentKey(scope, channelId, threadRootId),
+    channelId,
+  ).clear();
+}
+
 const durations = new Map<File, number | null>();
 /** Attached videos' lengths in seconds, by uploaded URL: the send gate sees
  * only the uploaded attachments, after the composer has let go of its files. */

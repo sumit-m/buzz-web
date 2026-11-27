@@ -1,0 +1,551 @@
+/* One Dark Pro, as the 0.X desktop client derives it (adaptive-theme.ts from
+   editor bg #282c34 / fg #abb2bf), mapped onto upstream's dark neutral steps.
+   Loaded after upstream's tokens; unlayered like them, so it wins by order. */
+:root[data-color-mode="dark"],
+[data-color-mode="dark"],
+.dark {
+  --neutral-1: #181a1f;
+  --neutral-2: #1c1e24;
+  --neutral-inset-subtle: #22252b;
+  --neutral-3: #282c34;
+  --neutral-4: #2c313a;
+  --neutral-5: #3c4049;
+  --neutral-6: #4b5059;
+  --neutral-7: #5c6370;
+  --neutral-8: #6b717d;
+  --neutral-9: #7f848e;
+  --neutral-10: #9198a4;
+  --neutral-11: #abb2bf;
+  --neutral-action-pressed: #b6bdca;
+  --neutral-12: #d7dae0;
+
+  --neutral-navigation-quiet: #2c313a;
+  --neutral-raised: #393d44;
+  --neutral-quiet-hover: #353940;
+  --bubble-neutral: #353940;
+  --bubble-received: #2f333d;
+  --bubble-received-raised: #40454e;
+
+  --glass-1: #21252b5c;
+  --glass-2: #21252b85;
+  --glass-3: #21252ba8;
+  --glass-4: #21252bc7;
+  --glass-5: #21252be0;
+  --popover-glass-fill: rgb(57 61 68 / 92%);
+
+  /* 0.X's Blue accent as its window paints it (#527ff3, measured), in place
+     of upstream's cobalt. */
+  --cobalt-9-dark: #527ff3;
+  --cobalt-10-dark: #4370e6;
+  --cobalt-pressed-dark: #3461d6;
+  --cobalt-link-dark: #527ff3;
+
+  /* 0.X's own roles, read by the rules below (adaptive-theme.ts). */
+  --zx-chrome: #1c1e24;
+  --zx-background: #282c34;
+  --zx-muted: #353940;
+  --zx-border: #3c4049;
+  --zx-foreground: #abb2bf;
+  --zx-muted-foreground: #7f848e;
+  --zx-row-hover: #353940;
+  --zx-destructive: #9a353d;
+}
+
+/* One Light, 0.X's light pair for One Dark Pro, by the same derivation
+   (editor bg #fafafa / fg #383a42 / comment #a0a1a7), mapped onto upstream's
+   light steps, which run the other way: neutral-1 is the panel. */
+:root,
+[data-color-mode="light"],
+.light {
+  --neutral-standard-text: #383a42;
+  --neutral-navigation-text: #383a42;
+  --neutral-navigation-unread: #383a42;
+  --neutral-navigation-quiet: #ebebeb;
+  --neutral-1: #fafafa;
+  --neutral-inset-subtle: #f5f5f5;
+  --neutral-2: #f1f1f1;
+  --neutral-quiet-hover: #ebebeb;
+  --neutral-3: #e3e3e4;
+  /* The window round the sidebar and conversation is the chrome. */
+  --bg-app: #f1f1f1;
+
+  --cobalt-9-light: #527ff3;
+  --cobalt-10-light: #4370e6;
+  --cobalt-pressed-light: #3461d6;
+  --cobalt-link-light: #527ff3;
+
+  --zx-chrome: #f1f1f1;
+  --zx-background: #fafafa;
+  --zx-muted: #ebebeb;
+  --zx-border: #e3e3e4;
+  --zx-foreground: #383a42;
+  --zx-muted-foreground: #a0a1a7;
+  /* hover:bg-muted/50 over the background. */
+  --zx-row-hover: #f3f3f3;
+  /* One Light has no git colours; 0.X falls back to GitHub's red. */
+  --zx-destructive: #cf222e;
+}
+
+/* 0.X corners: --radius 10px with Tailwind's md 8px, lg 10px, xl 12px, sm 6px
+   (desktop/tailwind.config.js). Round things (avatars, pills) stay round. */
+:root,
+.light,
+.dark {
+  --corner-row: 0.5rem;
+  --corner-control: 0.625rem;
+  --corner-container: 0.75rem;
+  --corner-panel: 0.75rem;
+  --radius-card: 0.75rem;
+  --radius-icon-button: 0.5rem;
+  --radius-capsule: 0.75rem;
+  --radius-chip: 0.375rem;
+}
+
+/* Messages span the conversation, as in 0.X; the width setting has no say. */
+:root {
+  /* biome-ignore lint/complexity/noImportantStyles: The appearance service sets this inline on the root; only !important outranks it. */
+  --buzz-message-width: 100% !important;
+}
+
+/* The sidebar sits on the window chrome and its rows light up to the
+   conversation's surface on hover; the selected row is bold (0.X sidebar.tsx). */
+aside[aria-label="Sidebar"][data-shape="panel"] {
+  --surface-sidebar: var(--zx-chrome);
+  --affordance-sidebar-hover: var(--zx-background);
+  --text-sidebar-hover: var(--zx-foreground);
+  background: var(--zx-chrome);
+}
+.buzz-sidebar-navigation .navigation-item[data-selected] {
+  font-weight: var(--type-weight-semibold, 600);
+}
+/* A selected channel stays regular and an unread one is bold; a read,
+   unselected channel dims to 80% (0.X SidebarSection.tsx). */
+.buzz-sidebar-navigation
+  [data-channel-sidebar-row]
+  .navigation-item[data-selected] {
+  font-weight: 400;
+}
+.buzz-sidebar-navigation
+  [data-channel-sidebar-row][data-ordinary]
+  .navigation-item-label {
+  font-weight: 700;
+}
+.buzz-sidebar-navigation
+  [data-channel-sidebar-row]:not([data-ordinary], [data-selected])
+  .navigation-item
+  > :is(.navigation-item-label, [data-channel-row-icon]:has(> svg)) {
+  opacity: 0.8;
+}
+
+/* A message row's hover is a rounded fill of the muted surface at half
+   strength (0.X MessageRow: rounded-2xl, hover:bg-muted/50). */
+[data-message-id] > [data-highlight-surface]::before {
+  border-radius: 1rem;
+  background: var(--zx-row-hover);
+  /* 0.X's fill spans the composer's width: 8px out from its left edge, 6px
+     in from its right (the feed pads 12px left and 24px right, the composer
+     16px each side). */
+  inset-inline: -0.25rem -0.75rem;
+}
+
+/* The composer takes 0.X's corner. */
+form[data-message-composer][data-composer-surface] {
+  border-radius: 0.75rem;
+}
+
+/* Sidebar rows: 32px tall, 4px apart, 8px inset (0.X sidebar.tsx
+   SidebarMenuButton h-8 p-2 gap-2, SidebarMenu gap-1); section labels are
+   12px medium at 70% (SidebarGroupLabel). */
+.buzz-sidebar-navigation .navigation-item {
+  min-height: 2rem;
+  height: 2rem;
+  padding: 0 0.5rem;
+  gap: 0.5rem;
+}
+/* Channel rows stand 4px apart (0.X SidebarMenu gap-1); the wrapper paints
+   the selection, so the gap goes outside it. */
+.buzz-sidebar-navigation [data-channel-sidebar-row] {
+  margin-bottom: 0.25rem;
+}
+/* 0.X's sidebar groups: label flush above its rows, 24px from the group
+   above (SidebarGroup p-2, SidebarContent gap-2), page links 4px apart. */
+/* The list's own 2px gap and a hidden 3px cue add to each margin. */
+.buzz-sidebar-navigation [class*="_channelListContent_"] {
+  margin-top: -0.6875rem;
+}
+.buzz-sidebar-navigation [data-sidebar-section] {
+  margin-top: 1.1875rem;
+}
+.buzz-sidebar-navigation [data-sidebar-section][data-sidebar-section] {
+  --sidebar-section-gap: 1.1875rem;
+}
+.buzz-sidebar-navigation .shell-pages {
+  gap: 0.25rem;
+}
+.buzz-sidebar-navigation .shell-pages .navigation-item {
+  margin-block: 0;
+}
+/* Icons: 0.X's lucide glyphs at 16px fill more of their box than upstream's
+   Tabler ones, so these draw at 18px with lucide's 1.33px line. DM avatars
+   keep upstream's size, which places their presence dot. */
+.buzz-sidebar-navigation .navigation-item svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  stroke-width: 1.75;
+  /* Firefox sets the label's x-height 2px below the box centre; 0.X's
+     glyphs sit level with it. */
+  translate: 0 1px;
+}
+.buzz-sidebar-navigation [data-channel-row-icon] {
+  min-width: 1.125rem;
+}
+.buzz-sidebar-navigation summary {
+  font-size: 0.75rem;
+  color: color-mix(in srgb, var(--zx-foreground) 70%, transparent);
+}
+
+/* Message rows (0.X MessageRow, MessageHeader, MessageTimestamp): 36px
+   avatar 10px from the text, semibold 14px author, 14/20 text in the
+   foreground colour, 12px timestamps at 55%. */
+[data-message-id] > [data-highlight-surface] {
+  padding: 0.25rem 0.5rem;
+}
+/* A new author's row stands 58px from the last for one line of text, as
+   measured in 0.X; a continuation keeps the tight 4px. */
+[data-message-id]
+> [data-highlight-surface][data-layout="timeline"]:not([data-stack-previous]) {
+  margin-top: 0.25rem;
+  padding-block: 0.5rem;
+}
+[data-message-id] [class*="_messageAvatar_"] .buzz-avatar.buzz-avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+/* Your own avatar takes the accent, as 0.X's `accent` avatars do. */
+[data-viewer-author]
+  [class*="_messageAvatar_"]
+  .buzz-avatar:has(> [data-avatar-fallback]) {
+  background: var(--accent-9);
+  color: var(--accent-contrast);
+}
+[data-message-id] [class*="_author"] {
+  font-weight: 600;
+  line-height: 1rem;
+}
+[data-message-id] :is([class*="_byline_"], [class*="_text_"]) {
+  line-height: 1.25rem;
+}
+[data-message-id] [class*="_text_"] {
+  color: var(--zx-foreground);
+}
+[data-message-id] time {
+  color: color-mix(in srgb, var(--zx-foreground) 55%, transparent);
+}
+
+/* Avatars without a picture: 0.X's seven colours, by name (avatar-tone.ts). */
+.buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]) {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+.buzz-avatar[data-avatar-tone="0"]:has(> [data-avatar-fallback]) {
+  background: #3b82f6;
+}
+.buzz-avatar[data-avatar-tone="1"]:has(> [data-avatar-fallback]) {
+  background: #10b981;
+}
+.buzz-avatar[data-avatar-tone="2"]:has(> [data-avatar-fallback]) {
+  background: #fbbf24;
+  color: #451a03;
+}
+.buzz-avatar[data-avatar-tone="3"]:has(> [data-avatar-fallback]) {
+  background: #f43f5e;
+}
+.buzz-avatar[data-avatar-tone="4"]:has(> [data-avatar-fallback]) {
+  background: #22d3ee;
+  color: #083344;
+}
+.buzz-avatar[data-avatar-tone="5"]:has(> [data-avatar-fallback]) {
+  background: #8b5cf6;
+}
+.buzz-avatar[data-avatar-tone="6"]:has(> [data-avatar-fallback]) {
+  background: #f97316;
+}
+/* The sidebar and your account take 0.X's ProfileAvatar instead: accent
+   initials on accent tints. The account card stacks two 20% tints; a DM row
+   lays one over the editor background at 80% (SidebarSection.tsx). */
+.shell-account .buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]),
+[data-profile-menu]
+  .buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]),
+aside[aria-label="Sidebar"]
+  .buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]) {
+  background: color-mix(in srgb, var(--accent-9) 36%, transparent);
+  color: var(--accent-9);
+}
+aside[aria-label="Sidebar"]
+  [data-dm-identity]
+  .buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]) {
+  background:
+    linear-gradient(color-mix(in srgb, var(--accent-9) 20%, transparent) 0 0),
+    color-mix(in srgb, var(--zx-background) 80%, transparent);
+  font-size: 0.6875rem;
+}
+
+/* Mentions, yours included: accent text on a 15% accent tint, medium weight
+   (0.X markdown.css .mention-chip). */
+:root[data-color-mode],
+[data-color-mode],
+.light,
+.dark {
+  --affordance-mention: color-mix(in srgb, var(--accent-9) 15%, transparent);
+  --affordance-mention-hover: color-mix(
+    in srgb,
+    var(--accent-9) 25%,
+    transparent
+  );
+  --text-mention: var(--accent-9);
+  --affordance-mention-self: var(--affordance-mention);
+  --affordance-mention-self-hover: var(--affordance-mention-hover);
+  --text-mention-self: var(--text-mention);
+  --affordance-mention-own: var(--affordance-mention);
+  --affordance-mention-own-hover: var(--affordance-mention-hover);
+  --text-mention-own: var(--text-mention);
+}
+[data-message-id] [data-mention-kind] {
+  font-weight: 500;
+  /* 0.X's mention keeps the prose rhythm: no fill above or below the text,
+     so chips on consecutive lines stay apart. */
+  padding-block: 0;
+}
+/* Inline code in a message: 0.X's chip, 2px by 4px round the 12px text, a
+   6px corner and the muted fill (markdown.css .inline-code-chip). */
+[data-message-id] :not(pre) > code {
+  padding: 0.0625rem 0.25rem;
+  border-radius: 0.375rem;
+  background: var(--zx-muted);
+}
+
+/* The action bar is a bordered pill astride the row's top edge (0.X
+   MessageActionBar). The bar's code reads scroll-margin-block-start as its
+   overlap with the row: half the bar's 42px height centres it on the edge. */
+[role="group"][aria-label="Message actions"] {
+  --floating-radius: var(--radius-pill);
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border: 1px solid color-mix(in srgb, var(--zx-border) 70%, transparent);
+  background: color-mix(in srgb, var(--zx-background) 95%, transparent);
+  scroll-margin-block-start: 1.3125rem;
+  /* Read as its inset from the conversation's right edge: 8px inside the
+     row's hover fill, as in 0.X. */
+  scroll-margin-inline-end: 1.875rem;
+}
+
+/* Flat rows hang the avatar left of the text; 0.X leaves 10px between them. */
+[data-message-id] [class*="_messageAvatar_"] {
+  right: calc(100% + 0.625rem);
+  /* Its top lines up with the name's line, as in 0.X (MessageRow's avatar
+     column starts with the header), rather than centring on the byline's
+     foot; the 36px avatar overhangs its 32px box by 2px. */
+  top: 0.125rem;
+  translate: none;
+}
+/* 0.X leaves 2px between the name and the text (--conversation-body-gap). */
+[data-message-id] [class*="_byline_"] {
+  margin-bottom: 0.125rem;
+}
+
+/* Web links carry no globe, as in 0.X; Buzz and service links keep theirs. */
+/* biome-ignore lint/style/noDescendingSpecificity: Link icons and sidebar icons never share an element. */
+[data-link-kind="web"] svg {
+  display: none;
+}
+
+/* The account row ends the sidebar column (AppShell.tsx divergence), on the
+   sidebar's colour; the community switcher's own button stays in the DOM as
+   the anchor its popover opens beside, unseen at the row's end. */
+.shell-navigation[data-sidebar-collapsible] {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.shell-account {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--space-2);
+  background: var(--zx-chrome);
+}
+.shell-account-communities {
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  inset-block-end: var(--space-2);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* No floating New button: 0.X creates from each section's +. */
+[data-sidebar-floating-action] {
+  display: none;
+}
+
+/* No dock, so the sidebar needs no frame: no ring round the shell's panel
+   and no divider at the sidebar's edge (globals.css draws one). */
+.shell-body > div > .panel[data-joined] {
+  border: 0;
+  box-shadow: none;
+}
+.shell-navigation[data-sidebar-collapsible]::after {
+  display: none;
+}
+
+/* The account menu: "Set a status" sits on the menu like its other rows, and
+   rows darken on hover as 0.X's menus do (accent #353940 on #393d44). */
+.buzz-menu-popup[data-profile-menu] {
+  --interaction-row-hover: var(--neutral-quiet-hover);
+}
+.buzz-menu-popup[data-profile-menu] [class*="_statusAction_"] {
+  background: transparent;
+}
+
+/* Menus: 0.X's dividers run edge to edge, 4px above and below, in the muted
+   colour (bg-muted; in dark, #363940 on its #2b2e36 menu, so the same faint
+   lift on this lighter one), and destructive items take the theme's red:
+   One Dark Pro's git "deleted", One Light's fallback (context-menu.tsx,
+   theme-loader.ts). */
+.buzz-menu-separator {
+  margin: var(--space-1) calc(-1 * var(--floating-inset, var(--space-1)));
+  background: var(--zx-muted);
+}
+:root[data-color-mode="dark"] .buzz-menu-separator {
+  background: rgb(255 255 255 / 6%);
+}
+.buzz-menu-item[data-tone="danger"] {
+  color: var(--zx-destructive);
+}
+
+/* Every section heading puts its disclosure arrow after the name, as 0.X's
+   does, so custom groups (Team) line up with Solo and Direct messages. */
+.buzz-sidebar-navigation summary [class*="_sectionChevron"] {
+  order: 1;
+}
+
+/* The conversation is a card with all four corners rounded, on the sidebar's
+   colour (0.X SidebarInset rounded-xl). */
+.shell-body > div > .panel[data-joined] {
+  background: var(--zx-chrome);
+}
+#main-content > .panel[data-joined] {
+  border-radius: var(--radius-container);
+}
+
+/* The channel header (0.X ChatHeader): 52px tall with 20px sides, no rule
+   below, a 16px semibold title with tight tracking and a 16px muted glyph
+   4px before it. */
+#main-content [data-main-workspace] > header.panel-header,
+#main-content [class*="_soloHeader_"] > header.panel-header {
+  min-height: 3.25rem;
+  padding-inline: 0.75rem;
+  border-bottom: 0;
+}
+#main-content [data-workspace-identity] [class*="_identity_"],
+#main-content [class*="_soloHeader_"] [class*="_identity_"] {
+  gap: 0.25rem;
+}
+#main-content [data-workspace-identity] [class*="_name_"],
+#main-content [class*="_soloHeader_"] [class*="_name_"] {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  letter-spacing: -0.025em;
+}
+#main-content [data-workspace-identity] [class*="_avatars_"] > svg,
+#main-content [class*="_soloHeader_"] [class*="_avatars_"] > svg {
+  color: var(--zx-foreground);
+  translate: 0 1px;
+}
+
+/* Starred's name lines up with Solo and Team; its star follows the name. */
+.buzz-sidebar-navigation
+  summary[aria-label="Starred"]
+  [data-sidebar-group-icon] {
+  order: 1;
+  width: auto;
+  margin-inline: var(--space-1) 0;
+}
+
+/* Jump to latest (0.X UnreadPill): a 28px outlined pill, 11px medium text
+   in the muted foreground at 70%, on the background at 95% with a blur. */
+.buzz-button[data-jump-to-latest] {
+  height: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--zx-border) 70%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--zx-background) 95%, transparent);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 5%);
+  color: color-mix(in srgb, var(--zx-muted-foreground) 70%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.buzz-button[data-jump-to-latest]:hover {
+  background: color-mix(in srgb, var(--zx-muted) 70%, transparent);
+  color: var(--zx-foreground);
+}
+.buzz-button[data-jump-to-latest] .buzz-button-label {
+  gap: 0.375rem;
+}
+
+/* Day dividers (0.X DayDivider): the day in an outlined pill, 11px medium
+   in the muted foreground at 70%, on a 1px line at 35% of the border colour
+   running the width of the history; no calendar. The same pill floats at the
+   top while history scrolls (floating-day.tsx). */
+[class*="_day_"]:has(> [class*="_dayLabel_"]) {
+  gap: 0;
+}
+[class*="_day_"]:has(> [class*="_dayLabel_"])::before,
+[class*="_day_"]:has(> [class*="_dayLabel_"])::after {
+  height: 1px;
+  background: color-mix(in srgb, var(--zx-border) 35%, transparent);
+}
+[class*="_dayCalendar_"] {
+  display: none;
+}
+[class*="_dayLabel_"],
+.zx-day-pill {
+  flex: none;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid color-mix(in srgb, var(--zx-border) 70%, transparent);
+  border-radius: var(--radius-pill);
+  background: var(--zx-background);
+  color: color-mix(in srgb, var(--zx-muted-foreground) 70%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1rem;
+  letter-spacing: 0.02em;
+}
+[class*="_dayLabel_"][data-under-floating-day] {
+  visibility: hidden;
+}
+.zx-floating-day {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-fast, 150ms) ease;
+}
+.zx-floating-day[data-visible] {
+  opacity: 1;
+}
+
+/* The window round the sidebar and conversation is plain chrome, as in 0.X:
+   no dotted texture. */
+.shell-background {
+  background-color: var(--zx-chrome);
+  background-image: none;
+}

@@ -658,7 +658,13 @@ const auxiliaryKind = (event: RelayEvent) =>
   event.kind === 40003 || event.kind === 5 || event.kind === 9005;
 /** Resolve every owning channel through bounded reference-only auxiliary ancestry.
  * A missing target, cycle, or unsupported intermediary fails closed. */
-function channelOwnership(find: (id: string) => RelayEvent | undefined) {
+function channelOwnership(
+  find: (id: string) => RelayEvent | undefined,
+  // LOCAL DIVERGENCE (buzz-web): a kind 9005 the relay itself signs (its NIP-11
+  // `self`) belongs to its one `h` channel even when some targets are unknown;
+  // our relay build sends one naming every message when a channel is cleared.
+  relaySelf?: string,
+) {
   const memo = new Map<string, ReadonlySet<string> | undefined>();
   const visiting = new Set<string>();
   function owners(event: RelayEvent): ReadonlySet<string> | undefined {
@@ -668,6 +674,13 @@ function channelOwnership(find: (id: string) => RelayEvent | undefined) {
     const direct = channelOf(event);
     let resolved: Set<string> | undefined;
     if (contentKind(event)) {
+      if (direct) resolved = new Set([direct]);
+    } else if (
+      event.kind === 9005 &&
+      !!relaySelf &&
+      event.pubkey === relaySelf &&
+      event.tags.filter(([name]) => name === "h").length === 1
+    ) {
       if (direct) resolved = new Set([direct]);
     } else if (auxiliaryKind(event)) {
       resolved = direct ? new Set([direct]) : new Set();
@@ -3501,7 +3514,10 @@ export function createUnread({
       seenRows.delete(channel);
     }
     const retained = new Map(events);
-    const owners = channelOwnership((targetId) => retained.get(targetId));
+    const owners = channelOwnership(
+      (targetId) => retained.get(targetId),
+      signingAuthority,
+    );
     for (const [id, event] of retained) {
       const channels = owners(event);
       if (!channels || [...channels].some((channel) => !allowed(channel))) {
@@ -4311,7 +4327,10 @@ export function createUnread({
   function dropOrphans(affected: Set<string>) {
     for (let found = true; found; ) {
       found = false;
-      const owners = channelOwnership((id) => events.get(id));
+      const owners = channelOwnership(
+        (id) => events.get(id),
+        signingAuthority,
+      );
       for (const event of [...events.values()])
         if (events.has(event.id) && !owners(event)) {
           found = true;
@@ -4376,6 +4395,7 @@ export function createUnread({
     const visible = eventVisibility(
       allowed,
       (id) => incoming.get(id) ?? events.get(id),
+      signingAuthority,
     );
     for (const deletion of deletionsOf(received))
       if (visible(deletion)) incoming.set(deletion.id, deletion);
@@ -4395,7 +4415,10 @@ export function createUnread({
     retract(received);
     const changed = new Set<string>();
     const incoming = new Map(received.map((event) => [event.id, event]));
-    const owners = channelOwnership((id) => incoming.get(id) ?? events.get(id));
+    const owners = channelOwnership(
+      (id) => incoming.get(id) ?? events.get(id),
+      signingAuthority,
+    );
     // Only rows this will add count toward making room. Evict before a batch
     // that overflows, and add its newest rows last, so making room does not
     // drop the rows it just added.
@@ -6888,9 +6911,10 @@ export function createUnread({
         return allowed(channelOf(witnessed) ?? "") ? witnessed : undefined;
       const event = events.get(id);
       if (!event) return;
-      const owners = channelOwnership((targetId) => events.get(targetId))(
-        event,
-      );
+      const owners = channelOwnership(
+        (targetId) => events.get(targetId),
+        signingAuthority,
+      )(event);
       return owners && [...owners].every(allowed) ? event : undefined;
     },
     // Edits omitted by later relay queries can still affect the shared fold.
@@ -6899,7 +6923,7 @@ export function createUnread({
     retainedEditIds(ids: readonly string[]) {
       if (closed) return [];
       const targets = new Set(ids);
-      const owners = channelOwnership((id) => events.get(id));
+      const owners = channelOwnership((id) => events.get(id), signingAuthority);
       return [...events.values()].flatMap((event) => {
         if (event.kind !== 40003 || deleted(event)) return [];
         const channels = owners(event);
