@@ -12,7 +12,11 @@ page ── /api/relay/* ──> service worker (sw.js) ──port──> shared
 
 - **`broker/client.ts`** replaces `src/main.tsx` as the page entry. It registers
   the service worker and starts the broker. It also asks for the passphrase,
-  then loads the app.
+  then loads the app. The app's live stream (`/api/relay/<community>/stream`)
+  goes to the broker over the page's own port instead: a browser stopping an
+  idle service worker (Firefox, every few minutes) would cut a stream through
+  it without the broker hearing, and the lost streams filled the broker's
+  eight live slots until the app could no longer connect.
 - **`broker/sw.ts`** forwards the UI's same-origin `/api/relay/*` and
   `/api/builderlab/*` requests to the broker. It holds no state. Pages hand it
   a new port whenever it restarts.

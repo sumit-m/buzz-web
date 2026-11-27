@@ -1,7 +1,8 @@
 /** 0.X's pinned day (TimelineMessageList.tsx): while history scrolls, the
  * day of the topmost message floats 8px below the conversation's top edge in
  * the day divider's pill, and the next day's divider pushes it up and takes
- * its place. Styled by web/app/theme.css. */
+ * its place; at the very top of the history it goes. Styled by
+ * web/app/theme.css. */
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { formatDayGroupLabel } from "../../src/shared/datetime";
 
@@ -50,7 +51,8 @@ export function FloatingDay({
           : row
             ? rowDay(row)
             : null;
-      setLabel(shown);
+      // At the top of the history it goes, as Jump to latest does at the end.
+      setLabel(feed.scrollTop > 1 ? shown : null);
       setTop(feed.offsetTop + INSET);
       const next = [...feed.querySelectorAll(PILL)]
         .map(pillOf)
