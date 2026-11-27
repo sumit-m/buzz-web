@@ -26,14 +26,17 @@ When the draft mentions or addresses such an agent, the panel shows:
   `@handle` into the prompt;
 - `@` suggestions for the agent's assets, beside the people the composer
   offers;
-- tiles for the prompt's `@handles`, and a mark on handles the agent doesn't
+- tiles for the prompt's `@handles`, each with a remove button that takes
+  that handle out of the prompt, and a mark on handles the agent doesn't
   list;
 - an Image menu that puts `@image1`… into the prompt for models that take
   references;
 - Save to repository (a channel repo and folder).
 
 Each channel starts from its last request (browser `localStorage`, the same
-keys as 0.X). On send, the message goes out with the hidden
+keys as 0.X): the first mention in a composer brings back its picks, and its
+prompt while the draft has none. After a send the mention stays in the
+composer and the panel shows the request just sent. On send, the message goes out with the hidden
 `["buzz-composer", harness, json]` tag the agents read; the panel refuses to
 send what the agent can't take (too many images, a video too short to
 extend).
@@ -43,7 +46,7 @@ contributions share one store (`drafts.ts`):
 
 | Contribution | Gives the plugin |
 |---|---|
-| Toolbar tool (draws nothing) | Recipients, the insert commands, the attached files |
+| Toolbar tool (draws nothing) | Recipients, the insert and clear commands, the attached files |
 | Annotator | The draft's text; marks unknown handles |
 | Accessory above the composer | The panel |
 | `@` suggestion supplement | Asset suggestions |
@@ -63,9 +66,9 @@ agents post them) renders through a message renderer:
 - the sidecar's file card hidden. The sidecar is matched by its file name:
   on Linux the agents post it as `application/octet-stream`.
 
-**Edit** loads the request into the conversation's empty composer: the
-mention, the prompt, the sources as attachments and the panel set from the
-sidecar. **Regenerate** sends it again, top level in the channel, saving to
+**Edit** loads the request into the conversation's composer in place of
+what it held: the mention, the prompt, the sources as attachments and the
+panel set from the sidecar. **Regenerate** sends it again, top level in the channel, saving to
 the repository folder the file is in when the lookup finds it within 3 s.
 
 The **repository button** (from `files/`) shows where the file is saved and
@@ -100,8 +103,11 @@ channels. A repository opens as folders, with a Tiles/Details toggle
 - `.html` files render as in the viewer (with a Source toggle), `.json`
   files highlighted.
 
-In a repository, Edit opens the repository's channel with the request
-loaded, and Regenerate posts there; both save back to the file's folder.
+In a repository, Edit and Regenerate use a DM with the file's agent, as
+0.X's did: Edit opens the DM with the request loaded, Regenerate sends it
+there. Their sources come from the repository's `.sources/` copies, uploaded
+to the DM afresh, so they work after the original uploads are gone (a source
+the repository lacks keeps its upload). Both save back to the file's folder.
 The repository button moves the file (rename in one repository; copy, then
 remove, across two, carrying `.sources/`), and the page follows it.
 
@@ -115,14 +121,20 @@ See [web/README.md](../web/README.md) and [deploy/README.md](../deploy/README.md
 ## HTML and JSON files (`viewer/`)
 
 An `.html` or `.json` attachment (by name or type: the agents post JSON as
-`application/octet-stream`) keeps the host's file card, whose Preview opens
-it beside the conversation, as a dialog or a side tab:
+`application/octet-stream`) shows as 0.X's file card (icon, name, size and
+an eye), and the eye opens it beside the conversation, as a dialog or a side
+tab:
 
 - HTML in a sandboxed frame with no scripts, and a content policy with no
   network (images, fonts and styles only from inside the page), with a
   Source toggle;
 - JSON pretty-printed and highlighted;
 - a download button. Files over 5 MB only download.
+
+A link in message text to an `.html` or `.json` file on this server (where
+the relay keeps media) gets the same card under the message, and clicking
+the link opens the file there too: the document panel claims the link, as
+the file needs the signed-in session a plain browser tab lacks.
 
 Generated media's sidecars stay hidden: `media/` claims them first.
 
@@ -163,14 +175,79 @@ upstream change that breaks them breaks there:
   author's message. A moderator removal the relay signs the same way now
   removes the message too.
 
+- **Composer commands** (for Edit and tile removal): `clearText` on the
+  composer tool's commands, a LOCAL DIVERGENCE in
+  `src/features/conversation/contracts.ts` and
+  `src/features/messages/MessageComposer.tsx`. It empties the text and its
+  mentions and keeps files; removing a tile empties the draft and inserts it
+  again without the handle (mentions as mentions, line breaks as breaks).
+- **Solo's queued follow-ups** (LOCAL DIVERGENCE in `MessageComposer.tsx`):
+  send gates see a follow-up before it queues, so a panel request carries
+  its tag. A gate that takes it sends it at once, ahead of the queue; media
+  agents queue their jobs themselves.
+- **Open in Files** (LOCAL DIVERGENCE in `src/bundled/repos/RepoPage.tsx`):
+  the repository page's header imports `files/OpenInFiles.tsx` beside Copy
+  link.
+- **Clear channel in unread counts** (LOCAL DIVERGENCE in
+  `src/features/relay/unread.ts`): `channelOwnership` gives a relay-signed
+  kind 9005 its one `h` channel, so badges and Activity rows go when a
+  channel is cleared (upstream drops a deletion naming messages it never
+  loaded).
+- **0.X look** (`web/app/theme.css`, defaults in `web/broker/client.ts`,
+  query rewrite in `web/vite.config.ts`): One Dark Pro colours in dark and
+  One Light in light (0.X's pair, derived as its `adaptive-theme.ts` does,
+  with 0.X's Blue accent in both), 0.X corners, sidebar and chat styles over
+  upstream's tokens and selectors; the rules read the `--zx-*` roles, so
+  both modes share them. Also 0.X's Jump to latest pill, day dividers as
+  0.X's pill on a line (no calendar), the pinned day pill that floats at the
+  top of a scrolled history (`web/app/floating-day.tsx`, rendered by a LOCAL
+  DIVERGENCE in `src/features/messages/ChannelTimeline.tsx`), and Starred's
+  star after its name. Two LOCAL
+  DIVERGENCEs feed it: `src/shared/design-system/ui/Avatar.tsx` tags a
+  monogram with 0.X's colour slot (`web/app/avatar-tone.ts`), and
+  `src/features/messages/MessageRow.tsx` marks the viewer's rows
+  (`data-viewer-author`) for the accent avatar. The action bar's placement
+  rides on `scroll-margin-block-start`, which `useFloatingActionBar.ts` reads
+  as its overlap with the row.
+- **No app dock** (LOCAL DIVERGENCEs in `src/app/shell/AppShell.tsx`,
+  `ProfileButton.tsx` and `src/app/App.tsx`): the dock's pages (Messages,
+  Agents, Create an agent) join the sidebar's links, less the one you're on;
+  a page without a sidebar of its own keeps the Messages sidebar beside it;
+  the sidebar ends in 0.X's account row (avatar, name, community), whose
+  menu's community submenu switches, copies the URL, opens Community
+  settings, leaves, removes or adds a community; the last three run the
+  picker's own dialogs through its `request` prop (LOCAL DIVERGENCE in
+  `src/features/communities/CommunityPicker.tsx`). The floating New button
+  is hidden (`theme.css`); each section's + creates. Upstream's
+  `AppShell.test.tsx` has 11 tests that look for the dock and fail.
+- **0.X menu look** (`theme.css`; LOCAL DIVERGENCEs in
+  `src/bundled/channels/ChannelInventory.tsx` and `ChannelLifecycleMenu.tsx`):
+  a channel or DM's right-click menu falls into 0.X's groups (copy and
+  move, read state, preferences and plugin actions, lifecycle) with
+  edge-to-edge dividers, and Leave and Delete take 0.X's red (#9a353d).
+  Create an agent (Bestie) has no sidebar link; Team's arrow follows its
+  name like the other sections.
+- **0.X channel header** (`theme.css`; LOCAL DIVERGENCEs in
+  `src/bundled/channels/ChannelHeaderIdentity.tsx` (`icon`),
+  `ChannelsPage.tsx`, and for Solo chats `ChannelMembersDialog.tsx` (`icon`
+  passed through) and `SoloHeading.tsx`): a channel or Solo chat's header
+  shows its sidebar glyph in place of member avatars (a DM keeps its
+  person's avatar), a 16px semibold title
+  and no rule below; the conversation card has all four corners rounded.
+- **0.X sidebar avatars** (`theme.css`; LOCAL DIVERGENCE in
+  `ProfileButton.tsx`): DM rows, the account row and the profile menu
+  paint a pictureless avatar as 0.X's ProfileAvatar does (accent initials
+  on accent tints), not the chat's seven colours; a nameless account shows
+  its key-tail initials (`keyInitials` in `avatar-tone.ts`) where upstream
+  shows a person icon, so one `ProfileButton.test.tsx` test fails.
+
 ## Limits
 
-- In Solo with "queue follow-ups" on, a message to agents only skips send
-  gates, so it goes out without the panel's tag.
-- Edit needs an empty composer: a plugin can insert text, but not clear it.
-- Handle tiles have no remove button, for the same reason.
-- A mention doesn't put the channel's last prompt back into the draft, as
-  0.X did; the panel's picks do come back.
+- The restored prompt isn't selected, as 0.X's was (no selection command),
+  so typing adds to it.
+- Solo chats can't pick server agents: Solo lists only the viewer's own
+  agents, and the web client's agent library is empty (agents run on the
+  server).
 - Videos play in the browser's own player: 1.x's player isn't available to
   plugins.
 - The panel's icons are the design system's nearest to the Lucide names the
@@ -180,22 +257,21 @@ upstream change that breaks them breaks there:
   that has the file answers; a repository the server hasn't cloned yet
   takes a moment (1.4 s for 149 MB). Regenerate waits 3 s for it, then
   sends without a folder.
-- The viewer doesn't open plain links to `.html` files in message text, only
-  attachments.
+- The viewer opens links in message text only to this server's files;
+  other servers' files can't be read from the page.
+- Web links get no title-and-image card as in 0.X, which fetched the page
+  before posting; a page can't read other sites.
 - Commits are authored by the signed-in user (profile name, `<npub>@buzz`),
   not by the agent, as 0.X's were.
 - Tiles show no latest commit per file: the host's read has no per-file
   history.
 - Sorting by date counts only the last 100 commits this browser holds.
-- The upstream Repositories page has no link to Files; Files links there.
-- Regenerate from a repository posts in its channel, not a DM with the
-  agent as 0.X did, and reuses the sources' original uploads.
 
 ## Tests
 
 `cd web && pnpm run test` runs these with the web host's: the panel rules
-(`composer/state.test.mjs`, ported from 0.X), the panel event, the sidecar
-format, the Files folder, sort and relocation rules (`files/*.test.ts`,
+(`composer/state.test.mjs`, ported from 0.X), the panel event, removing a
+handle (`composer/handles.test.ts`), the sidecar format, the Files folder, sort and relocation rules (`files/*.test.ts`,
 ported from 0.X's `generatedImage.test.mjs`, `repositoryTiles` and
-`repositorySort`), the viewer's sandboxing and JSON tokens, and the
+`repositorySort`), the viewer's sandboxing, JSON tokens and links, and the
 relay-signed deletion rules (`channel-admin/clear.test.ts`).

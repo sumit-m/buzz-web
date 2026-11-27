@@ -2,8 +2,9 @@
  * One repository file: an image or video as wide as the free space, or as
  * tall as the visible pane when that is smaller, beside its info sidebar
  * when the folder holds its `.json` sidecar; text as text. Ported from 0.X's
- * `RepositoryImageView.tsx`. Edit and Regenerate go to the repository's
- * channel and save back to the file's folder.
+ * `RepositoryImageView.tsx`. Edit and Regenerate go to a DM with the agent,
+ * with the sources from the repository's `.sources/` copies, and save back to
+ * the file's folder.
  */
 import {
   type RefObject,
@@ -25,6 +26,7 @@ import { documentKind } from "../viewer/document";
 import { DocumentView } from "../viewer/DocumentView";
 import { blobUrl, readText } from "./client";
 import { LocationButton, useFileLocation } from "./Location";
+import { agentDirectMessage, sourcesFromRepository } from "./sources";
 import {
   fileName,
   formatSize,
@@ -175,7 +177,23 @@ function MediaSidebar({
   );
   const saved = repoValueFor(actions.location ?? location);
   const more = <LocationButton actions={actions} />;
-  const ready = request && channelId && scope;
+  const ready = request && scope;
+  const failed = (what: string) => (error: unknown) =>
+    setNotice(
+      `Couldn't ${what}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  /** The DM with the request's agent and the sources uploaded there. */
+  const inDirectMessage = async (agent: string, signal: AbortSignal) => {
+    const dm = await agentDirectMessage(session, agent, signal);
+    const files = await sourcesFromRepository(
+      session,
+      location.repository,
+      sidecar.origin?.sources ?? [],
+      dm,
+      signal,
+    );
+    return { dm, files };
+  };
   return (
     <Sidebar
       actions={
@@ -185,45 +203,52 @@ function MediaSidebar({
               notice: actions.notice ?? notice,
               more,
               edit: () => {
+                setBusy(true);
                 setNotice(null);
-                void open({
-                  version: 1,
-                  kind: "conversation",
-                  scope,
-                  channelId,
-                });
-                // The channel's composer registers once it mounts.
-                const started = Date.now();
-                const attempt = () => {
-                  const key = editTarget(channelId);
-                  if (key) {
-                    const why = edit(key, request, saved);
-                    if (why) setNotice(why);
-                  } else if (Date.now() - started < 8000)
+                const signal = AbortSignal.timeout(60_000);
+                inDirectMessage(request.panel.pubkey, signal)
+                  .then(({ dm, files }) => {
+                    void open({
+                      version: 1,
+                      kind: "conversation",
+                      scope,
+                      channelId: dm,
+                    });
+                    // The DM's composer registers once it mounts.
+                    const started = Date.now();
+                    const attempt = () => {
+                      const key = editTarget(dm);
+                      if (key) {
+                        const why = edit(key, request, saved, files);
+                        if (why) setNotice(why);
+                      } else if (Date.now() - started < 8000)
+                        setTimeout(attempt, 200);
+                    };
                     setTimeout(attempt, 200);
-                };
-                setTimeout(attempt, 200);
+                  })
+                  .catch(failed("edit"))
+                  .finally(() => setBusy(false));
               },
               regenerate: () => {
                 setBusy(true);
                 setNotice(null);
-                regenerate(
-                  (relay, outgoing) => conversation.publish(relay, outgoing),
-                  session,
-                  channelId,
-                  request,
-                  saved,
-                )
+                const signal = AbortSignal.timeout(60_000);
+                inDirectMessage(request.panel.pubkey, signal)
+                  .then(({ dm, files }) =>
+                    regenerate(
+                      (relay, outgoing) =>
+                        conversation.publish(relay, outgoing),
+                      session,
+                      dm,
+                      request,
+                      saved,
+                      files,
+                    ),
+                  )
                   .then(() =>
-                    setNotice(
-                      `Regenerating with ${request.name} in the repository's channel`,
-                    ),
+                    setNotice(`Regenerating in your DM with ${request.name}`),
                   )
-                  .catch((error: unknown) =>
-                    setNotice(
-                      `Couldn't regenerate: ${error instanceof Error ? error.message : String(error)}`,
-                    ),
-                  )
+                  .catch(failed("regenerate"))
                   .finally(() => setBusy(false));
               },
             }

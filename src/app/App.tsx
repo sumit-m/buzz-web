@@ -543,7 +543,7 @@ function ConnectedAppContent({ services }: { services: AppServices }) {
     () => registerNavigationShortcuts(services.shortcuts, services.navigation),
     [services],
   );
-  const sidebarOwner = navigationOwner(route.pages, workspace.selected);
+  const pageOwner = navigationOwner(route.pages, workspace.selected);
   useLayoutEffect(() => {
     if (parkedKey) return;
     const restore = parkedFocus.current;
@@ -556,12 +556,12 @@ function ConnectedAppContent({ services }: { services: AppServices }) {
         restore.element.isConnected &&
         (active === document.body ||
           active?.id === "main-content" ||
-          active?.id === `shell-page-${sidebarOwner}`)
+          active?.id === `shell-page-${pageOwner}`)
       )
         restore.element.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [parkedKey, sidebarOwner, workspace.key]);
+  }, [parkedKey, pageOwner, workspace.key]);
   const workspacePages = [
     ...(workspace.parked && workspace.parked.key !== workspace.key
       ? [
@@ -675,6 +675,16 @@ function ConnectedAppContent({ services }: { services: AppServices }) {
     services.sidebarSections.contextSubscribe,
     services.sidebarSections.contextSnapshot,
   );
+  // LOCAL DIVERGENCE: with no app dock, a primary page without a sidebar of
+  // its own keeps the Messages sidebar beside it, as 0.X's sidebar stays
+  // beside every page.
+  const sidebarOwner =
+    !workspace.page?.sidebar &&
+    !resolveSidebarContext(sidebarContexts, conversationTarget, pageOwner) &&
+    route.pages.some((page) => page.key === pageOwner && page.primary) &&
+    route.pages.some((page) => page.key === "buzz.channels/channels")
+      ? "buzz.channels/channels"
+      : pageOwner;
   const sidebarAvailable =
     !!workspace.page?.sidebar ||
     !!resolveSidebarContext(sidebarContexts, conversationTarget, sidebarOwner);

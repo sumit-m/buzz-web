@@ -200,6 +200,11 @@ function AppShellContent({
     useState<HTMLDivElement | null>(null);
   const [creationOpen, setCreationOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  // LOCAL DIVERGENCE: the account menu's community actions for the picker.
+  const [communityRequest, setCommunityRequest] = useState<{
+    kind: "leave" | "remove" | "join";
+    at: number;
+  }>();
   const openSwitcher = useCallback(() => setSwitcherOpen(true), []);
   const connection = useRelayConnection(communities.relay);
   const owner = navigationOwner(pages, selected);
@@ -266,8 +271,18 @@ function AppShellContent({
   // sidebar subtree instead of re-rendering every row on each click.
   const navigation = useMemo(() => {
     // Sidebars retain their documented app-link and creation slots.
+    // LOCAL DIVERGENCE: with no app dock (0.X has none), the dock's pages
+    // join the sidebar's links, as 0.X's Inbox, Pulse and Agents do. Messages
+    // needs none (its channels are the sidebar), nor Bestie (Create an agent).
     const sidebarPages = orderPages(
-      pages.filter((page) => pagePlacement(page) === "sidebar"),
+      pages.filter(
+        (page) =>
+          pagePlacement(page) === "sidebar" ||
+          (page.primary &&
+            pagePlacement(page) === "dock" &&
+            page.key !== "buzz.channels/channels" &&
+            page.key !== "buzz.bestie/bestie"),
+      ),
     );
     const content = sidebar
       ? sidebar(
@@ -373,45 +388,6 @@ function AppShellContent({
       </header>
 
       <div className="shell-workspace">
-        <nav className="shell-side-dock" aria-label="Apps dock">
-          <div className="shell-dock-pages">
-            <PageNavigation
-              pages={dockPages}
-              selected={owner}
-              currentPage={selected}
-              onSelect={onSelect}
-              placement="dock"
-              previews
-            />
-          </div>
-          <div className="shell-community-switcher">
-            <CommunityPicker
-              communities={communities}
-              unreads={communityUnreads}
-              invite={invite}
-              joinVisit={joinVisit}
-              onJoin={onJoin}
-              joinReports={joinReports}
-              onInviteClose={onInviteClose}
-              settingsCards={settingsCards}
-              federatedIdentity={federatedIdentity}
-              onSelect={onCommunitySelect}
-              onOpenTarget={onOpenTarget}
-              open={switcherOpen}
-              onOpenChange={setSwitcherOpen}
-            />
-            <ProfileButton
-              communities={communities}
-              accountActions={accountActions}
-              settingsSelected={selected === "settings"}
-              appearance={appearance}
-              pluginRecommendations={pluginRecommendations}
-              onSettings={(section) =>
-                onSelect("settings", section ? { section } : undefined)
-              }
-            />
-          </div>
-        </nav>
         <div
           ref={workspaceRef}
           className="shell-dialog-frame"
@@ -451,6 +427,47 @@ function AppShellContent({
                   }}
                 >
                   <div className="shell-navigation-content">{navigation}</div>
+                  {/* LOCAL DIVERGENCE: 0.X's account row ends the sidebar in
+                      place of the app dock's profile and community buttons. */}
+                  <div className="shell-account">
+                    <ProfileButton
+                      layout="row"
+                      onCommunity={(action) =>
+                        action === "switch"
+                          ? openSwitcher()
+                          : setCommunityRequest({
+                              kind: action,
+                              at: Date.now(),
+                            })
+                      }
+                      communities={communities}
+                      accountActions={accountActions}
+                      settingsSelected={selected === "settings"}
+                      appearance={appearance}
+                      pluginRecommendations={pluginRecommendations}
+                      onSettings={(section) =>
+                        onSelect("settings", section ? { section } : undefined)
+                      }
+                    />
+                    <div className="shell-account-communities">
+                      <CommunityPicker
+                        communities={communities}
+                        unreads={communityUnreads}
+                        invite={invite}
+                        joinVisit={joinVisit}
+                        onJoin={onJoin}
+                        joinReports={joinReports}
+                        onInviteClose={onInviteClose}
+                        settingsCards={settingsCards}
+                        federatedIdentity={federatedIdentity}
+                        onSelect={onCommunitySelect}
+                        onOpenTarget={onOpenTarget}
+                        open={switcherOpen}
+                        onOpenChange={setSwitcherOpen}
+                        request={communityRequest}
+                      />
+                    </div>
+                  </div>
                 </div>
                 <main
                   id="main-content"

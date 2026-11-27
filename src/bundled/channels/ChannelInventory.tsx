@@ -24,6 +24,7 @@ import {
   soloDraftTarget,
 } from "../../features/channel-navigation/routes";
 import {
+  isValidElement,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -167,6 +168,30 @@ import { avatarMedia } from "../../shared/avatar-source";
 import { useBestieConversation } from "../../app/shell/bestie-context";
 
 // Opening a DM quiets its row before read dwell; messages remain unread.
+/** LOCAL DIVERGENCE: a row menu in 0.X's groups (copy and move, read state,
+ * preferences and plugin actions, lifecycle) with a divider between groups;
+ * the lifecycle items draw their own. */
+const MENU_GROUPS: Readonly<Record<string, number>> = {
+  "chat-tools": 0,
+  "move-channel": 1,
+  "copy-link": 1,
+  read: 2,
+  lifecycle: 4,
+};
+function dividedMenu(actions: readonly ReactNode[]): ReactNode[] {
+  const group = (action: ReactNode) =>
+    isValidElement(action) ? (MENU_GROUPS[String(action.key)] ?? 3) : 3;
+  const ordered = actions
+    .map((action, at) => ({ action, at, group: group(action) }))
+    .sort((a, b) => a.group - b.group || a.at - b.at);
+  return ordered.flatMap(({ action, group }, index) => {
+    const previous = ordered[index - 1];
+    return previous && previous.group !== group && group !== 4
+      ? [<MenuSeparator key={`divider-${group}`} />, action]
+      : [action];
+  });
+}
+
 function conversationUnread(snapshot: UnreadSnapshot) {
   return snapshot.manual !== "none" || (snapshot.observedCount ?? 0) > 0;
 }
@@ -1470,7 +1495,8 @@ export function ChannelInventory({
       actions.push(
         <ChannelLifecycleMenu
           key="lifecycle"
-          separator={false}
+          // LOCAL DIVERGENCE: its own divider, drawn only when it has items.
+          separator
           noun={lifecycleNoun(channel)}
           channel={channel}
           session={queries}
@@ -1516,7 +1542,7 @@ export function ChannelInventory({
         </MenuItem>,
       );
     }
-    return actions;
+    return dividedMenu(actions);
   };
   const {
     rowMenu,

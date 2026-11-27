@@ -94,3 +94,51 @@
   gap: var(--space-3);
   font-size: var(--text-body);
 }
+
+/* LOCAL DIVERGENCE: 0.X's account row at the sidebar's foot (avatar, name,
+   community), the trigger when `layout="row"`. */
+.accountRow {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.625rem;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-standard);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.accountRow:hover,
+.accountRow[data-popup-open] {
+  background: var(--affordance-sidebar-hover, var(--affordance-panel-hover));
+}
+.accountAvatar {
+  display: flex;
+  flex: none;
+  width: var(--space-8);
+  height: var(--space-8);
+}
+.accountText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.accountName {
+  overflow: hidden;
+  font-weight: var(--type-weight-semibold, 600);
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.accountCommunity {
+  overflow: hidden;
+  color: var(--text-metadata);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

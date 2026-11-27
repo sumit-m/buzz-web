@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { useReadyImage } from "../useReadyImage";
+// LOCAL DIVERGENCE: 0.X's per-name colour for avatars without a picture.
+import { avatarTone } from "../../../../web/app/avatar-tone";
 
 /** The host may supply artwork for recognized sources; unknown images keep normal loading. */
 export const AvatarArtworkContext = createContext<
@@ -93,6 +95,8 @@ export function Avatar({
         data-size={size}
         data-avatar-shape={shape}
         data-fallback-surface={fallbackSurface}
+        // LOCAL DIVERGENCE: colour slot for the monogram, see avatar-tone.ts.
+        data-avatar-tone={avatarTone(fallback)}
         role={alt ? "img" : undefined}
         aria-label={
           alt ? `${alt}${statusBadge ? `, ${statusBadge}` : ""}` : undefined

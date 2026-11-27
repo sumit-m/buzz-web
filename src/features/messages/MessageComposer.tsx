@@ -2694,6 +2694,15 @@ function Composer({
     setError(undefined);
     return true;
   }
+  // LOCAL DIVERGENCE (buzz-web): a tool's `clearText` (contracts.ts).
+  function clearToolText() {
+    if (!editable() || editing.target) return false;
+    const empty = mentionDraft("");
+    completion.invalidate();
+    saveDraft(empty);
+    input.current?.reset(empty);
+    return true;
+  }
   function replaceRecipientsIfEmpty(recipients: readonly MentionRecipient[]) {
     const current = valueRef.current;
     const prose = [...current.recipients]
@@ -3759,6 +3768,26 @@ function Composer({
           if (gate) throw new Error(gate.refuse);
           return publishNow(uploaded, session);
         }
+        // LOCAL DIVERGENCE (buzz-web): send gates see a Solo follow-up before
+        // it queues; one that takes it sends it now (the agent panel plugin's
+        // requests, which media agents queue themselves).
+        const queuedGate =
+          !captured.forward &&
+          heldBySendGate(
+            extensions?.sendGates,
+            {
+              channelId,
+              text: content,
+              recipients,
+              references,
+              attachments: uploaded,
+              picks: sentPicks,
+              ...(tokens.length ? { tokens } : {}),
+            },
+            host,
+          );
+        if (queuedGate === true) return undefined;
+        if (queuedGate) throw new Error(queuedGate.refuse);
         const message = {
           channelId,
           ...(captured.forward ? { forward: captured.forward } : {}),
@@ -4041,6 +4070,7 @@ function Composer({
     replaceRecipients,
     replaceRecipientsIfEmpty,
     insertResource,
+    clearText: clearToolText,
     focus: () => input.current?.focus(),
   });
   const voiceCommands = useLatestCallbacks({ capture: voice.begin });
