@@ -160,7 +160,7 @@ export function PageNavigation({
         onClick={select}
         selected={selected === page.key}
         label={label}
-        title={page.preview && previewed(page) ? undefined : label}
+        // LOCAL DIVERGENCE: no tooltip repeating the row's visible label.
         variant="row"
         trailing={badge}
         icon={<span className="shell-page-icon">{pageIcon}</span>}
