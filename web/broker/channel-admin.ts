@@ -1,8 +1,10 @@
 // POST /api/web/channel/clear {channelId}: asks the relay to clear a channel
 // (kind 9010; our relay build removes every message and keeps the channel and
 // its members). The relay allows only the channel's owners and admins, and
-// upstream's broker has no route for the kind.
+// upstream's broker has no route for the kind. `community` names the relay
+// (community.ts).
 import type { BrokerRequest, BrokerResponse } from "./bridge.ts";
+import type { Community } from "./community.ts";
 import { publishSigned } from "./relay-socket.ts";
 
 export const CHANNEL_ROUTES = "/api/web/channel/";
@@ -20,9 +22,13 @@ const json = (status: number, value: unknown): BrokerResponse => ({
 });
 
 export async function channelAdmin(
+  community: Community,
   request: BrokerRequest,
 ): Promise<BrokerResponse> {
-  if (request.url !== `${CHANNEL_ROUTES}clear` || request.method !== "POST")
+  if (
+    request.url.split("?")[0] !== `${CHANNEL_ROUTES}clear` ||
+    request.method !== "POST"
+  )
     return json(404, { error: "Unknown channel route" });
   let channelId: unknown;
   try {
@@ -33,7 +39,7 @@ export async function channelAdmin(
   if (typeof channelId !== "string" || !UUID.test(channelId))
     return json(400, { error: "Invalid channel" });
   try {
-    const id = await publishSigned({
+    const id = await publishSigned(community.socket, {
       kind: 9010,
       created_at: Math.floor(Date.now() / 1000),
       content: "",
