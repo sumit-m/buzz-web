@@ -59,13 +59,21 @@ page ── /api/relay/* ──> service worker (sw.js) ──port──> shared
     pushed to the relay as the signed-in user.
   - `GET watch?owner&dtag` stays in the worker: a text stream, `head <oid>`
     per push and `reconnect` after the socket comes back.
-- **Our own relay socket** (`broker/relay-socket.ts`): one signed-in socket,
-  open only while needed, for what the broker has no route for: the
+
+  Every `/api/web/` route takes `community=<relay origin>`
+  (`broker/community.ts`) for the community the app has switched to in
+  place; without it, the page's own. The repository server is that
+  community's origin (`<origin>/repo-files/`), across origins with CORS.
+- **Our own relay sockets** (`broker/relay-socket.ts`): one signed-in socket
+  per community's relay, open only while needed, for what the broker has no
+  route for: the
   repository-state events (kind 30618) behind `watch`, and
   `POST /api/web/channel/clear` (`broker/channel-admin.ts`), which signs and
   publishes a kind 9010.
 - **Live mode:** the app is built with `VITE_BUZZ_LIVE=1`, and the community
-  to open is the page's own origin.
+  to open is the page's own origin. Other communities join and switch in
+  place (upstream's broker serves many relays); our plugins follow the
+  selected one (`app/community.ts`).
 
 - **App hooks:** where our plugins need something upstream has no extension
   point for, `APP_HOOKS` answers one upstream import with a module in `app/`
