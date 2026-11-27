@@ -1,4 +1,4 @@
-// The web client's own signed-in relay socket, beside upstream's broker, for
+// The web client's own signed-in relay sockets, beside upstream's broker, for
 // what the broker has no route for:
 // - Live repository pushes. The relay publishes a repository's ref state
 //   (kind 30618) after every push, from any pusher; the app's session never
@@ -8,7 +8,7 @@
 //   through git.
 // - Signed events of kinds the broker's signing routes refuse, such as
 //   clearing a channel (kind 9010).
-// The socket is open only while something needs it.
+// One socket per community's relay, open only while something needs it.
 import { type EventTemplate, finalizeEvent } from "nostr-tools";
 
 const KIND_REPO_STATE = 30618;
@@ -26,17 +26,8 @@ type Pending = {
 };
 
 const encoder = new TextEncoder();
-const watchers = new Map<string, Watcher>();
-const pending = new Map<string, Pending>();
-let socket: WebSocket | undefined;
-let ready = false;
-let failures = 0;
-let retry: ReturnType<typeof setTimeout> | undefined;
 let serial = 0;
-let relayUrl = "";
 let signer: (() => Uint8Array) | undefined;
-
-const wanted = () => watchers.size > 0 || pending.size > 0;
 
 function sign(template: EventTemplate) {
   if (!signer) throw new Error("The Buzz key is locked");
@@ -48,135 +39,176 @@ function sign(template: EventTemplate) {
   }
 }
 
-function request(watcher: Watcher) {
-  socket?.send(
-    JSON.stringify([
-      "REQ",
-      watcher.id,
-      {
-        kinds: [KIND_REPO_STATE],
-        "#d": [watcher.dtag],
-        since: Math.floor(Date.now() / 1000) - 5,
-      },
-    ]),
-  );
-}
-
-function close() {
-  socket?.close();
-  socket = undefined;
+/** One relay's socket and what waits on it. */
+class Link {
+  readonly watchers = new Map<string, Watcher>();
+  readonly pending = new Map<string, Pending>();
+  private socket: WebSocket | undefined;
   ready = false;
-}
+  private failures = 0;
+  private retry: ReturnType<typeof setTimeout> | undefined;
 
-function idle() {
-  if (!wanted()) close();
-}
+  constructor(readonly url: string) {}
 
-function connect() {
-  clearTimeout(retry);
-  retry = undefined;
-  if (socket || !wanted() || !signer) return;
-  const opened = new WebSocket(relayUrl);
-  socket = opened;
-  let authEvent = "";
-  const go = () => {
-    if (ready || socket !== opened) return;
-    ready = true;
-    for (const watcher of watchers.values()) request(watcher);
-    for (const { event } of pending.values())
-      opened.send(JSON.stringify(["EVENT", event]));
-  };
-  opened.onmessage = ({ data }) => {
-    let message: unknown[];
-    try {
-      message = JSON.parse(String(data));
-    } catch {
-      return;
-    }
-    const [type] = message;
-    if (type === "AUTH" && typeof message[1] === "string") {
-      const event = sign({
-        kind: 22242,
-        created_at: Math.floor(Date.now() / 1000),
-        content: "",
-        tags: [
-          ["relay", relayUrl],
-          ["challenge", message[1]],
-        ],
-      });
-      authEvent = event.id;
-      opened.send(JSON.stringify(["AUTH", event]));
-      setTimeout(go, 1_000);
-    } else if (type === "OK" && message[1] === authEvent) {
-      if (message[2] !== true) return;
-      if (failures)
-        for (const watcher of watchers.values()) watcher.send("reconnect");
-      failures = 0;
-      go();
-    } else if (type === "OK") {
-      const waiting = pending.get(String(message[1]));
-      if (!waiting) return;
-      pending.delete(String(message[1]));
-      waiting.settle(
-        message[2] === true
-          ? null
-          : new Error(String(message[3] || "The relay refused it")),
-      );
-      idle();
-    } else if (type === "EVENT") {
-      const event = message[2] as { kind?: number; tags?: string[][] };
-      if (event?.kind !== KIND_REPO_STATE) return;
-      const watcher = watchers.get(String(message[1]));
-      const tags = event.tags ?? [];
-      const head = tags
-        .find(([name]) => name === "HEAD")?.[1]
-        ?.replace(/^ref: /, "");
-      const oid =
-        tags.find(([name]) => name === head)?.[1] ??
-        tags.find(([name]) => name?.startsWith("refs/heads/"))?.[1];
-      if (watcher && oid && /^[0-9a-f]{40}$/.test(oid))
-        watcher.send(`head ${oid}`);
-    }
-  };
-  opened.onclose = () => {
-    if (socket !== opened) return;
-    socket = undefined;
-    ready = false;
-    if (!wanted()) return;
-    retry = setTimeout(
-      connect,
-      RETRY_MS[Math.min(failures, RETRY_MS.length - 1)],
+  private wanted() {
+    return this.watchers.size > 0 || this.pending.size > 0;
+  }
+
+  request(watcher: Watcher) {
+    this.socket?.send(
+      JSON.stringify([
+        "REQ",
+        watcher.id,
+        {
+          kinds: [KIND_REPO_STATE],
+          "#d": [watcher.dtag],
+          since: Math.floor(Date.now() / 1000) - 5,
+        },
+      ]),
     );
-    failures++;
-  };
-  opened.onerror = () => opened.close();
-}
+  }
 
-export function configureRelaySocket(
-  relay: string,
-  key: (() => Uint8Array) | undefined,
-) {
-  relayUrl = relay;
-  signer = key;
-  if (!key) {
-    for (const { settle } of pending.values())
-      settle(new Error("The Buzz key is locked"));
-    pending.clear();
-    close();
+  send(message: unknown[]) {
+    this.socket?.send(JSON.stringify(message));
+  }
+
+  close() {
+    clearTimeout(this.retry);
+    this.retry = undefined;
+    this.socket?.close();
+    this.socket = undefined;
+    this.ready = false;
+  }
+
+  idle() {
+    if (!this.wanted()) this.close();
+  }
+
+  /** Settles everything waiting with `error` and closes. */
+  fail(error: Error) {
+    for (const { settle } of this.pending.values()) settle(error);
+    this.pending.clear();
+    this.close();
+  }
+
+  connect() {
+    clearTimeout(this.retry);
+    this.retry = undefined;
+    if (this.socket || !this.wanted() || !signer) return;
+    const opened = new WebSocket(this.url);
+    this.socket = opened;
+    let authEvent = "";
+    const go = () => {
+      if (this.ready || this.socket !== opened) return;
+      this.ready = true;
+      for (const watcher of this.watchers.values()) this.request(watcher);
+      for (const { event } of this.pending.values())
+        opened.send(JSON.stringify(["EVENT", event]));
+    };
+    opened.onmessage = ({ data }) => {
+      let message: unknown[];
+      try {
+        message = JSON.parse(String(data));
+      } catch {
+        return;
+      }
+      const [type] = message;
+      if (type === "AUTH" && typeof message[1] === "string") {
+        const event = sign({
+          kind: 22242,
+          created_at: Math.floor(Date.now() / 1000),
+          content: "",
+          tags: [
+            ["relay", this.url],
+            ["challenge", message[1]],
+          ],
+        });
+        authEvent = event.id;
+        opened.send(JSON.stringify(["AUTH", event]));
+        setTimeout(go, 1_000);
+      } else if (type === "OK" && message[1] === authEvent) {
+        if (message[2] !== true) return;
+        if (this.failures)
+          for (const watcher of this.watchers.values())
+            watcher.send("reconnect");
+        this.failures = 0;
+        go();
+      } else if (type === "OK") {
+        const waiting = this.pending.get(String(message[1]));
+        if (!waiting) return;
+        this.pending.delete(String(message[1]));
+        waiting.settle(
+          message[2] === true
+            ? null
+            : new Error(String(message[3] || "The relay refused it")),
+        );
+        this.idle();
+      } else if (type === "EVENT") {
+        const event = message[2] as { kind?: number; tags?: string[][] };
+        if (event?.kind !== KIND_REPO_STATE) return;
+        const watcher = this.watchers.get(String(message[1]));
+        const tags = event.tags ?? [];
+        const head = tags
+          .find(([name]) => name === "HEAD")?.[1]
+          ?.replace(/^ref: /, "");
+        const oid =
+          tags.find(([name]) => name === head)?.[1] ??
+          tags.find(([name]) => name?.startsWith("refs/heads/"))?.[1];
+        if (watcher && oid && /^[0-9a-f]{40}$/.test(oid))
+          watcher.send(`head ${oid}`);
+      }
+    };
+    opened.onclose = () => {
+      if (this.socket !== opened) return;
+      this.socket = undefined;
+      this.ready = false;
+      if (!this.wanted()) return;
+      this.retry = setTimeout(
+        () => this.connect(),
+        RETRY_MS[Math.min(this.failures, RETRY_MS.length - 1)],
+      );
+      this.failures++;
+    };
+    opened.onerror = () => opened.close();
   }
 }
 
-/** A stream of the repository's new heads until the reader cancels it. */
-export function watchRepository(dtag: string): ReadableStream<Uint8Array> {
+const links = new Map<string, Link>();
+
+/** The link for a relay's WebSocket URL (`wss://host`). */
+function link(relay: string) {
+  let found = links.get(relay);
+  if (!found) {
+    found = new Link(relay);
+    links.set(relay, found);
+  }
+  return found;
+}
+
+/** Sets the key every socket signs in with; none locks them all. */
+export function configureRelaySocket(key: (() => Uint8Array) | undefined) {
+  signer = key;
+  if (!key)
+    for (const each of links.values())
+      each.fail(new Error("The Buzz key is locked"));
+}
+
+/** A stream of the repository's new heads on `relay` until the reader
+ * cancels it. */
+export function watchRepository(
+  relay: string,
+  dtag: string,
+): ReadableStream<Uint8Array> {
+  const on = link(relay);
   let watcher: Watcher | undefined;
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   const stop = () => {
     clearInterval(heartbeat);
     if (!watcher) return;
-    watchers.delete(watcher.id);
-    if (ready) socket?.send(JSON.stringify(["CLOSE", watcher.id]));
+    on.watchers.delete(watcher.id);
+    if (on.ready) on.send(["CLOSE", watcher.id]);
     watcher = undefined;
-    idle();
+    on.idle();
   };
   return new ReadableStream({
     start(controller) {
@@ -191,28 +223,32 @@ export function watchRepository(dtag: string): ReadableStream<Uint8Array> {
           }
         },
       };
-      watchers.set(watcher.id, watcher);
+      on.watchers.set(watcher.id, watcher);
       watcher.send("ready");
       // Lets a stopped reader show up as a failed enqueue.
       heartbeat = setInterval(() => watcher?.send(""), 30_000);
-      if (ready) request(watcher);
-      else connect();
+      if (on.ready) on.request(watcher);
+      else on.connect();
     },
     cancel: stop,
   });
 }
 
-/** Signs `template` with the viewer's key and publishes it, resolving once
- * the relay accepts it. */
-export function publishSigned(template: EventTemplate): Promise<string> {
+/** Signs `template` with the viewer's key and publishes it to `relay`,
+ * resolving once the relay accepts it. */
+export function publishSigned(
+  relay: string,
+  template: EventTemplate,
+): Promise<string> {
+  const on = link(relay);
   const event = sign(template);
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      pending.delete(event.id);
-      idle();
+      on.pending.delete(event.id);
+      on.idle();
       reject(new Error("The relay didn't answer"));
     }, PUBLISH_TIMEOUT_MS);
-    pending.set(event.id, {
+    on.pending.set(event.id, {
       event,
       settle: (error) => {
         clearTimeout(timer);
@@ -220,7 +256,7 @@ export function publishSigned(template: EventTemplate): Promise<string> {
         else resolve(event.id);
       },
     });
-    if (ready) socket?.send(JSON.stringify(["EVENT", event]));
-    else connect();
+    if (on.ready) on.send(["EVENT", event]);
+    else on.connect();
   });
 }

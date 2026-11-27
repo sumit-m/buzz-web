@@ -164,6 +164,12 @@ channel messages are cached per tab only.
 Places the plugin API has no contract for. Each sits in one file, so an
 upstream change that breaks them breaks there:
 
+- **The selected community** (`web/app/community.ts`): files, media, viewer
+  and channel-admin inject upstream's `communityReader`. Routes to the web
+  worker (`/api/web/*`) carry the selected community (`inCommunity`), and
+  the viewer matches links to that community's server (`communityOrigin`),
+  so they keep working after the app switches community in place.
+
 - **Outgoing tags** (`web/app/outgoing-tags.ts`): `web/vite.config.ts`
   answers `src/features/relay/messages.ts`'s import of `message-tokens` with
   `web/app/message-tokens.ts`, which adds the plugin's tags to the next
