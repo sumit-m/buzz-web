@@ -9,17 +9,13 @@ import {
   CheckIcon,
   ClockIcon,
   GitBranchIcon,
-  HexagonIcon,
   ImageIcon,
   MinusIcon,
   PaletteIcon,
   PlusIcon,
   SparklesIcon,
-  SpeakerHighIcon,
-  SquaresFourIcon,
   TimerIcon,
   UsersPlusIcon,
-  VideoCameraIcon,
   XIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
@@ -38,7 +34,6 @@ import {
   type ComposerPanelState,
   type ComposerSpec,
   controlShown,
-  imageRules,
   optionsFor,
   pickValue,
   presetControl,
@@ -50,6 +45,14 @@ import {
   setRepo,
   valueControls,
 } from "./state";
+import {
+  ImagePlayIcon,
+  LayersIcon,
+  ShapesIcon,
+  SpeechIcon,
+} from "./LucideIcons";
+import { type Repository, RepoPicker } from "./RepoPicker";
+import type { RelaySession } from "../../src/features/relay/session";
 import styles from "./Panel.module.css";
 
 type Icon = typeof SparklesIcon;
@@ -61,21 +64,17 @@ const ICONS: Record<string, Icon> = {
   "git-branch": GitBranchIcon,
   photo: ImageIcon,
   "user-plus": UsersPlusIcon,
-  shapes: HexagonIcon,
-  layers: SquaresFourIcon,
-  "image-play": VideoCameraIcon,
-  speech: SpeakerHighIcon,
+  shapes: ShapesIcon,
+  layers: LayersIcon,
+  "image-play": ImagePlayIcon,
+  speech: SpeechIcon,
   clock: ClockIcon,
   "clock-plus": TimerIcon,
 };
 const iconFor = (name: string | undefined, fallback: Icon) =>
   (name && ICONS[name]) || fallback;
 
-export type Repository = Readonly<{
-  owner: string;
-  dtag: string;
-  name: string;
-}>;
+export type { Repository } from "./RepoPicker";
 
 /** `16:9` as a shape to draw, for an option with no pixel size. */
 function ratioOf(value: string): [number, number] | undefined {
@@ -117,31 +116,49 @@ function Menu({
   onOpenChange,
   trigger,
   testId,
+  iconOnly = false,
 }: {
   children: ReactNode;
-  heading?: ReactNode;
+  /** False when the content draws its own heading. */
+  heading?: ReactNode | false;
   label: string;
   open: boolean;
   onOpenChange(open: boolean): void;
   trigger: ReactNode;
   testId: string;
+  /** The trigger is its icon alone, labelled by `label`. */
+  iconOnly?: boolean;
 }) {
   return (
     <PopoverRoot open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
         render={
-          <Button
-            variant="outline-subtle"
-            size="sm"
-            aria-label={label}
-            data-testid={testId}
-          >
-            {trigger}
-          </Button>
+          iconOnly ? (
+            <Button
+              variant="outline-subtle"
+              size="sm"
+              shape="icon"
+              aria-label={label}
+              data-testid={testId}
+            >
+              {trigger}
+            </Button>
+          ) : (
+            <Button
+              variant="outline-subtle"
+              size="sm"
+              aria-label={label}
+              data-testid={testId}
+            >
+              {trigger}
+            </Button>
+          )
         }
       />
-      <PopoverPopup side="top" align="start" sideOffset={6}>
-        <p className={`text-caption ${styles.heading}`}>{heading ?? label}</p>
+      <PopoverPopup side="top" align="start" sideOffset={6} data-agent-panel="">
+        {heading === false ? null : (
+          <p className={`text-caption ${styles.heading}`}>{heading ?? label}</p>
+        )}
         {children}
       </PopoverPopup>
     </PopoverRoot>
@@ -277,6 +294,7 @@ export function PanelControls({
   onInsert,
   onMenuOpen,
   repositories,
+  session,
   spec,
   state,
 }: {
@@ -287,12 +305,12 @@ export function PanelControls({
   /** A menu opened: read the agent's panel again. */
   onMenuOpen(): void;
   repositories: readonly Repository[];
+  session: RelaySession;
   spec: ComposerSpec;
   state: ComposerPanelState;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [assetTab, setAssetTab] = useState<Record<string, string>>({});
-  const [folder, setFolder] = useState<Record<string, string>>({});
   const toggle = (id: string) => (open: boolean) => {
     if (open) onMenuOpen();
     setOpenId(open ? id : null);
@@ -506,20 +524,30 @@ export function PanelControls({
           testId={`composer-control-${control.id}`}
           heading={
             groups.length > 0 ? (
-              <span className={styles.tabs}>
-                {groups.map((group) => (
-                  <button
-                    aria-pressed={group === tab}
-                    className={`text-caption ${styles.segment}`}
-                    key={group}
-                    onClick={() =>
-                      setAssetTab((tabs) => ({ ...tabs, [control.id]: group }))
-                    }
-                    type="button"
-                  >
-                    {group}
-                  </button>
-                ))}
+              // 0.X: the icon centred over the rows' thumbnails, the tabs
+              // starting where the rows' names do.
+              <span className={styles.groupHeading}>
+                <span className={styles.groupIcon}>
+                  <AssetIcon size={24} aria-hidden="true" />
+                </span>
+                <span className={styles.tabs}>
+                  {groups.map((group) => (
+                    <button
+                      aria-pressed={group === tab}
+                      className={styles.tab}
+                      key={group}
+                      onClick={() =>
+                        setAssetTab((tabs) => ({
+                          ...tabs,
+                          [control.id]: group,
+                        }))
+                      }
+                      type="button"
+                    >
+                      {group}
+                    </button>
+                  ))}
+                </span>
               </span>
             ) : (
               (control.title ?? control.label)
@@ -538,7 +566,7 @@ export function PanelControls({
             <div className={styles.assets}>
               {shown.map((option) => (
                 <button
-                  className={styles.listRow}
+                  className={styles.assetButton}
                   key={option.value}
                   onClick={() => {
                     onInsert(`@${option.value}`);
@@ -555,44 +583,11 @@ export function PanelControls({
       );
     });
 
-  const imageRefs =
-    imageRules(state, spec).refs && media.images.length > 0 ? (
-      <Menu
-        label="Image"
-        heading="Refer to an attached image"
-        open={openId === "@images"}
-        onOpenChange={toggle("@images")}
-        testId="composer-control-images"
-        trigger={
-          <>
-            <ImageIcon size={16} aria-hidden="true" />
-            Image
-          </>
-        }
-      >
-        <div className={styles.imageGrid}>
-          {media.images.map((image, at) => (
-            <button
-              className={styles.imageCell}
-              key={image.id}
-              onClick={() => {
-                onInsert(`@image${at + 1}`);
-                setOpenId(null);
-              }}
-              type="button"
-            >
-              <img alt="" className={styles.imageThumb} src={image.thumb} />
-              <span className="text-caption">@image{at + 1}</span>
-            </button>
-          ))}
-        </div>
-      </Menu>
-    ) : null;
-
   const repo = repoControl(spec);
   const RepoIcon = iconFor(repo?.icon, GitBranchIcon);
+  // 0.X: the icon alone until a repository is picked, then `name: folder`.
   const repoLabel = (() => {
-    if (!state.repo) return repo?.label ?? "";
+    if (!state.repo) return null;
     const at = state.repo.indexOf(":");
     const qualified = state.repo.slice(0, at);
     const dtag = qualified.slice(qualified.indexOf("/") + 1);
@@ -607,51 +602,22 @@ export function PanelControls({
           open={openId === repo.id}
           onOpenChange={toggle(repo.id)}
           testId={`composer-control-${repo.id}`}
+          iconOnly={!repoLabel}
+          heading={false}
           trigger={
             <>
               <RepoIcon size={16} aria-hidden="true" />
-              <span className={state.repo ? "" : styles.subtle}>
-                {repoLabel}
-              </span>
+              {repoLabel}
             </>
           }
         >
-          <div className={styles.list}>
-            {repositories.map((repository) => {
-              const id = `${repository.owner}/${repository.dtag}`;
-              const value = folder[id] ?? repo.defaultFolder ?? "";
-              return (
-                <form
-                  className={styles.repoRow}
-                  key={id}
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const path = value.trim().replace(/^\/+/, "");
-                    close(
-                      setRepo(
-                        state,
-                        `${id}:${path && !path.endsWith("/") ? `${path}/` : path}`,
-                      ),
-                    );
-                  }}
-                >
-                  <span className="text-body">{repository.name}</span>
-                  <input
-                    aria-label={`Folder in ${repository.name}`}
-                    className={`text-body ${styles.folder}`}
-                    onChange={(event) =>
-                      setFolder((all) => ({ ...all, [id]: event.target.value }))
-                    }
-                    placeholder="/"
-                    value={value}
-                  />
-                  <Button type="submit" variant="subtle" size="sm">
-                    Save here
-                  </Button>
-                </form>
-              );
-            })}
-          </div>
+          <RepoPicker
+            label={repo.label}
+            defaultFolder={repo.defaultFolder}
+            onPick={(value) => close(setRepo(state, value))}
+            repositories={repositories}
+            session={session}
+          />
         </Menu>
         {state.repo ? (
           <Button
@@ -674,7 +640,6 @@ export function PanelControls({
         .map(valueControl)}
       {presetMenu}
       {assetMenus}
-      {imageRefs}
       {repoMenu}
     </>
   );
