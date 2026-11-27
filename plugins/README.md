@@ -262,8 +262,10 @@ upstream change that breaks them breaks there:
   `src/bundled/channels/ChannelHeaderIdentity.tsx` (`icon`),
   `ChannelsPage.tsx`, and for Solo chats `ChannelMembersDialog.tsx` (`icon`
   passed through) and `SoloHeading.tsx`): a channel or Solo chat's header
-  shows its sidebar glyph in place of member avatars (a DM keeps its
-  person's avatar), a 16px semibold title
+  shows its sidebar glyph in place of member avatars (a DM with one person
+  shows theirs as its sidebar row does, agents included, from
+  `web/app/dm-header-avatar.tsx`; upstream's avatars leave agents out), a
+  16px semibold title
   and no rule below; the conversation card has all four corners rounded.
 - **0.X sidebar avatars** (`theme.css`; LOCAL DIVERGENCE in
   `ProfileButton.tsx`): DM rows, the account row and the profile menu
