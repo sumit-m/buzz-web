@@ -18,6 +18,12 @@
 //   GET  /repo-files/dates?owner&dtag                     each file's dates
 //   POST /repo-files/commit  multipart: plan, tokens, files  one commit, pushed
 //   GET  /repo-files/health
+//
+// One process serves every community on this server. The request's Host
+// picks the relay, from BUZZ_RELAY_URLS (comma-separated origins; or
+// BUZZ_RELAY_URL for one); any other host is refused. Pages of those
+// communities may call across them (a page switches community in place), so
+// their origins get CORS.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, stat, writeFile } from "node:fs/promises";
@@ -38,7 +44,10 @@ import {
 } from "../../src/features/repos/routes.ts";
 
 const env = process.env;
-const RELAY = (env.BUZZ_RELAY_URL ?? "").replace(/\/+$/, "");
+const RELAY_LIST = (env.BUZZ_RELAY_URLS ?? env.BUZZ_RELAY_URL ?? "")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
 const ROOT =
   env.BUZZ_REPO_FILES_DIR ?? join(homedir(), ".cache", "buzz-repo-files");
 const IDLE_MS = Number(env.BUZZ_REPO_FILES_IDLE_MINUTES ?? 120) * 60_000;
@@ -48,10 +57,20 @@ const MAX_BYTES = 1024 * 1024 * 1024;
 const TYPES =
   /^(image|video|audio)\/[\w.+-]+$|^(application\/json|text\/plain|application\/octet-stream)$/;
 
-if (!/^https?:\/\/[^/]+$/.test(RELAY)) {
-  console.error("repo-files: set BUZZ_RELAY_URL to the relay's origin");
+if (
+  !RELAY_LIST.length ||
+  RELAY_LIST.some((origin) => !/^https?:\/\/[^/]+$/.test(origin))
+) {
+  console.error(
+    "repo-files: set BUZZ_RELAY_URLS (or BUZZ_RELAY_URL) to the relays' origins",
+  );
   process.exit(2);
 }
+/** Each relay by the Host its requests arrive with. */
+const RELAYS = new Map(
+  RELAY_LIST.map((origin) => [new URL(origin).host, origin]),
+);
+const ORIGINS = new Set(RELAYS.values());
 
 const failure = (message: string, status: number) =>
   Object.assign(new Error(message), { status });
@@ -166,13 +185,23 @@ function coordinate(owner: unknown, dtag: unknown) {
   return { owner: owner.toLowerCase(), dtag };
 }
 
-function clone(owner: string, dtag: string): Clone {
-  const url = `${RELAY}/git/${owner}/${dtag}.git`;
+/** The relay a request is for, by its Host. */
+function relayFor(request: IncomingMessage) {
+  const relay = RELAYS.get((request.headers.host ?? "").toLowerCase());
+  if (!relay) throw failure("Unknown community", 404);
+  return relay;
+}
+
+function clone(relay: string, owner: string, dtag: string): Clone {
+  const url = `${relay}/git/${owner}/${dtag}.git`;
   let entry = clones.get(url);
   if (!entry) {
     entry = {
       url,
-      dir: join(ROOT, `${owner}-${dtag}`),
+      dir: join(
+        ROOT,
+        `${new URL(relay).host.replace(/[^\w.-]/g, "_")}-${owner}-${dtag}`,
+      ),
       queue: Promise.resolve(),
       head: undefined,
       branch: "main",
@@ -253,14 +282,18 @@ const hasObject = (entry: Clone, oid: string) =>
     () => false,
   );
 
-async function snapshot(query: URLSearchParams, header: string | undefined) {
+async function snapshot(
+  relay: string,
+  query: URLSearchParams,
+  header: string | undefined,
+) {
   const read = parseGitRead({
     owner: query.get("owner"),
     dtag: query.get("dtag"),
     ...(query.get("commit") ? { commit: query.get("commit") } : {}),
     ...(query.get("path") ? { path: query.get("path") } : {}),
   });
-  const entry = clone(read.owner, read.dtag);
+  const entry = clone(relay, read.owner, read.dtag);
   const token = tokenFor(header, entry.url);
   return exclusive(entry, async () => {
     await ready(entry, token, true);
@@ -297,6 +330,7 @@ async function snapshot(query: URLSearchParams, header: string | undefined) {
 }
 
 async function blob(
+  relay: string,
   query: URLSearchParams,
   request: IncomingMessage,
   response: ServerResponse,
@@ -306,7 +340,7 @@ async function blob(
   const type = query.get("type") ?? "application/octet-stream";
   if (!gitHash.test(oid) || !TYPES.test(type))
     throw failure("Invalid file", 400);
-  const entry = clone(owner, dtag);
+  const entry = clone(relay, owner, dtag);
   const token = tokenFor(request.headers.authorization, entry.url);
   const bytes = await exclusive(entry, async () => {
     // A blob is the same whenever it is read: no sync needed if the clone has it.
@@ -337,9 +371,13 @@ async function blob(
 
 /** Each file's first and latest commit time in the clone's history (up to 100
  * commits; a file older than that dates from the oldest one). */
-async function dates(query: URLSearchParams, header: string | undefined) {
+async function dates(
+  relay: string,
+  query: URLSearchParams,
+  header: string | undefined,
+) {
   const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
-  const entry = clone(owner, dtag);
+  const entry = clone(relay, owner, dtag);
   const token = tokenFor(header, entry.url);
   return exclusive(entry, async () => {
     await ready(entry, token, true);
@@ -465,7 +503,7 @@ async function readBody(request: IncomingMessage) {
   return Buffer.concat(parts);
 }
 
-async function commit(request: IncomingMessage) {
+async function commit(relay: string, request: IncomingMessage) {
   const body = await readBody(request);
   const form = await new Response(body, {
     headers: { "content-type": request.headers["content-type"] ?? "" },
@@ -483,7 +521,7 @@ async function commit(request: IncomingMessage) {
     const token = tokens[`${owner}/${dtag}`];
     return tokenFor(token ? `Nostr ${token}` : undefined, entry.url);
   };
-  const target = clone(plan.owner, plan.dtag);
+  const target = clone(relay, plan.owner, plan.dtag);
   const token = signed(target, plan.owner, plan.dtag);
   const bytes = new Map<string, Buffer>();
   for (const add of plan.adds) {
@@ -497,7 +535,7 @@ async function commit(request: IncomingMessage) {
   // Files from other repositories, read with their own tokens first.
   for (const add of plan.adds) {
     if (!add.from) continue;
-    const source = clone(add.from.owner, add.from.dtag);
+    const source = clone(relay, add.from.owner, add.from.dtag);
     const sourceToken = signed(source, add.from.owner, add.from.dtag);
     const from = add.from.path;
     const read = await exclusive(source, async () => {
@@ -680,26 +718,50 @@ const server = createServer(async (request, response) => {
   inFlight++;
   lastRequest = Date.now();
   const url = new URL(request.url ?? "/", "http://repo-files.invalid");
+  const origin = request.headers.origin;
+  if (origin && ORIGINS.has(origin)) {
+    response.setHeader("access-control-allow-origin", origin);
+    response.setHeader(
+      "access-control-expose-headers",
+      "content-length, content-range, accept-ranges",
+    );
+  }
+  response.setHeader("vary", "origin");
   try {
     const route = `${request.method} ${url.pathname}`;
-    if (route === "GET /repo-files/health")
+    if (request.method === "OPTIONS") {
+      response.writeHead(204, {
+        "access-control-allow-methods": "GET, POST",
+        "access-control-allow-headers": "authorization, range, content-type",
+        "access-control-max-age": "600",
+      });
+      response.end();
+    } else if (route === "GET /repo-files/health")
       send(response, 200, { ok: true, clones: clones.size });
     else if (route === "GET /repo-files/snapshot")
       send(
         response,
         200,
-        await snapshot(url.searchParams, request.headers.authorization),
+        await snapshot(
+          relayFor(request),
+          url.searchParams,
+          request.headers.authorization,
+        ),
       );
     else if (route === "GET /repo-files/blob")
-      await blob(url.searchParams, request, response);
+      await blob(relayFor(request), url.searchParams, request, response);
     else if (route === "GET /repo-files/dates")
       send(
         response,
         200,
-        await dates(url.searchParams, request.headers.authorization),
+        await dates(
+          relayFor(request),
+          url.searchParams,
+          request.headers.authorization,
+        ),
       );
     else if (route === "POST /repo-files/commit")
-      send(response, 200, await commit(request));
+      send(response, 200, await commit(relayFor(request), request));
     else send(response, 404, { error: "Unknown route" });
   } catch (error) {
     const status = (error as { status?: number }).status ?? 500;
@@ -732,4 +794,6 @@ else if (env.BUZZ_REPO_FILES_SOCKET) {
   await rm(env.BUZZ_REPO_FILES_SOCKET, { force: true });
   server.listen(env.BUZZ_REPO_FILES_SOCKET);
 } else server.listen(Number(env.BUZZ_REPO_FILES_PORT ?? 8091), "127.0.0.1");
-console.log(`repo-files: serving ${RELAY} repositories from ${ROOT}`);
+console.log(
+  `repo-files: serving ${RELAY_LIST.join(", ")} repositories from ${ROOT}`,
+);

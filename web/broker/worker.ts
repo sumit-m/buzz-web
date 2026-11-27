@@ -8,6 +8,7 @@ import { relayBrokerPlugin } from "../../browser-host/relay-broker.mjs";
 import { serve, type BrokerRequest } from "./bridge.ts";
 import { REPO_ROUTES, repoFiles } from "./repo-files.ts";
 import { CHANNEL_ROUTES, channelAdmin } from "./channel-admin.ts";
+import { communityOf } from "./community.ts";
 import { configureRelaySocket } from "./relay-socket.ts";
 import { forgetRepositoryTokens } from "./replacements/project-git.ts";
 import { forgetKey, sealKey, storedPubkey, unsealKey } from "./vault.ts";
@@ -85,7 +86,7 @@ async function start(secret: Uint8Array) {
   middleware = captured;
   viewer = getPublicKey(secret);
   ownKey = secret.slice();
-  configureRelaySocket(relayUrl, () => {
+  configureRelaySocket(() => {
     if (!ownKey) throw new Error("The Buzz key is locked");
     return ownKey.slice();
   });
@@ -100,7 +101,7 @@ function stop() {
   ownKey?.fill(0);
   ownKey = undefined;
   forgetRepositoryTokens();
-  configureRelaySocket(relayUrl, undefined);
+  configureRelaySocket(undefined);
 }
 
 function parseSecret(input: string): Uint8Array {
@@ -138,6 +139,16 @@ const locked = (request: BrokerRequest) => ({
   ]).stream(),
 });
 
+const badCommunity = () => ({
+  status: 400,
+  statusText: "Bad Request",
+  headers: [
+    ["content-type", "application/json"],
+    ["cache-control", "no-store"],
+  ] as [string, string][],
+  body: new Blob([JSON.stringify({ error: "Invalid community" })]).stream(),
+});
+
 async function handle(
   call: Call,
 ): Promise<{ value: unknown; transfer?: Transferable[] }> {
@@ -169,16 +180,26 @@ async function handle(
     case "diagnostics":
       return { value: [...recent] };
     case "fetch": {
+      const { url } = call.request;
+      const ours =
+        url.startsWith(REPO_ROUTES) || url.startsWith(CHANNEL_ROUTES);
+      let community: ReturnType<typeof communityOf> | undefined;
+      try {
+        community = ours
+          ? communityOf(url, `https://${self.location.host}`)
+          : undefined;
+      } catch {
+        community = undefined;
+      }
       const response = !middleware
         ? locked(call.request)
-        : call.request.url.startsWith(REPO_ROUTES) && ownKey
-          ? await repoFiles(
-              { relay: `https://${self.location.host}`, key: ownKey },
-              call.request,
-            )
-          : call.request.url.startsWith(CHANNEL_ROUTES) && ownKey
-            ? await channelAdmin(call.request)
-            : await serve(middleware, call.request);
+        : ours && !community
+          ? badCommunity()
+          : community && ownKey && url.startsWith(REPO_ROUTES)
+            ? await repoFiles({ community, key: ownKey }, call.request)
+            : community && ownKey && url.startsWith(CHANNEL_ROUTES)
+              ? await channelAdmin(community, call.request)
+              : await serve(middleware, call.request);
       return {
         value: response,
         transfer: response.body ? [response.body] : [],
