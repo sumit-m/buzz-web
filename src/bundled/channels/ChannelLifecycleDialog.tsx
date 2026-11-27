@@ -64,6 +64,29 @@ function copyFor(action: ChannelLifecycleAction, noun: LifecycleNoun) {
   };
 }
 
+// LOCAL DIVERGENCE: a channel's Delete and Leave confirmations take 0.X's
+// wording (ChannelManagementModerationActions.tsx, ChannelSectionDialogs.tsx).
+function zeroXCopy(
+  action: ChannelLifecycleAction,
+  noun: LifecycleNoun,
+  channelName: string,
+) {
+  if (noun !== "channel") return undefined;
+  if (action === "delete")
+    return {
+      title: "Delete channel?",
+      description: `Delete ${channelName} from the community list. This action cannot be undone.`,
+      confirm: "Delete channel",
+    };
+  if (action === "leave")
+    return {
+      title: "Leave channel",
+      description: `Leave "${channelName}"? You'll stop receiving its messages and can rejoin later.`,
+      confirm: "Leave",
+    };
+  return undefined;
+}
+
 // Enter confirms unarchive and hide. Archive affects everyone, so it starts on
 // Cancel while retaining the action's prominent treatment.
 const reversible = new Set<ChannelLifecycleAction>(["unarchive", "hide"]);
@@ -117,6 +140,7 @@ export function ChannelLifecycleDialog({
   const confirm = useRef<HTMLButtonElement>(null);
   const confirms = reversible.has(action);
   const copy = copyFor(action, noun);
+  const zeroX = zeroXCopy(action, noun, channelName);
   // The switch is hidden while archived, and Unarchive applies the flag again.
   const description =
     action === "archive" && autoJoin
@@ -237,13 +261,15 @@ export function ChannelLifecycleDialog({
           if (!open) close();
         }}
         title={
-          action === "delete"
-            ? `Delete ${channelName}?`
-            : `${copy.title}: ${channelName}`
+          zeroX
+            ? zeroX.title
+            : action === "delete"
+              ? `Delete ${channelName}?`
+              : `${copy.title}: ${channelName}`
         }
         description={
           pausedUntil === undefined
-            ? description
+            ? (zeroX?.description ?? description)
             : `${description} Relay requests ${
                 cooldown
                   ? `are paused, so nothing was deleted. You can retry in ${wait(cooldown)}.`
@@ -269,7 +295,9 @@ export function ChannelLifecycleDialog({
               focusableWhenDisabled
               onClick={() => void submit()}
             >
-              {pausedUntil === undefined ? copy.title : "Retry"}
+              {pausedUntil === undefined
+                ? (zeroX?.confirm ?? copy.title)
+                : "Retry"}
             </Button>
           </>
         }
