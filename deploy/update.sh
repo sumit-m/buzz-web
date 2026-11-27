@@ -57,6 +57,11 @@ if ((pull)); then
     src/bundled/channels/ChannelHeaderIdentity.tsx \
     src/bundled/channels/ChannelMembersDialog.tsx \
     src/bundled/channels/SoloHeading.tsx \
+    src/bundled/channels/sidebar-sections.ts \
+    src/features/messages/ComposerAttachments.tsx \
+    src/features/messages/composer-annotations.ts \
+    src/features/conversation/ComposerCompletions.tsx \
+    src/features/conversation/completion.ts \
     src/app/shell/PageNavigation.tsx \
     src/bundled/channels/ChannelLifecycleDialog.tsx \
     src/shared/design-system/icons/index.ts \

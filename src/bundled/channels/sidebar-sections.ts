@@ -233,7 +233,8 @@ const titles: Record<string, string> = {
   pages: "Plugins",
   starred: "Favorites",
   solo: "Solo",
-  channels: "Team",
+  // LOCAL DIVERGENCE: 0.X calls this section Channels.
+  channels: "Channels",
   dms: "Direct messages",
 };
 

@@ -35,8 +35,10 @@ export type AnnotationMark = Readonly<{
   end: number;
   text: string;
   label: string;
-  kind: "spelling" | "grammar" | undefined;
+  kind: "spelling" | "grammar" | "handle" | undefined;
   replacements: readonly Required<ComposerReplacement>[];
+  /** LOCAL DIVERGENCE (buzz-web): how a handle mark draws. */
+  handle?: Readonly<{ known: boolean; image?: string; display?: string }>;
 }>;
 
 const revisions = new WeakMap<EditorNode, number>();
@@ -219,6 +221,20 @@ export function acceptedAnnotations(
         if (choice && !choices.some((c) => c.text === choice.text))
           choices.push(choice);
       }
+    // LOCAL DIVERGENCE (buzz-web): agent asset handles (ComposerAnnotation).
+    const { known, image, display } = item as ComposerAnnotation;
+    const shown = label(display);
+    const handle =
+      kind === "handle"
+        ? Object.freeze({
+            known: known !== false,
+            ...(typeof image === "string" &&
+            /^(blob:|https:|\/(?!\/))/.test(image)
+              ? { image }
+              : {}),
+            ...(shown ? { display: shown } : {}),
+          })
+        : undefined;
     accepted.push(
       Object.freeze({
         key,
@@ -226,8 +242,12 @@ export function acceptedAnnotations(
         end,
         text: expected,
         label: name,
-        kind: kind === "spelling" || kind === "grammar" ? kind : undefined,
-        replacements: Object.freeze(choices),
+        kind:
+          kind === "spelling" || kind === "grammar" || kind === "handle"
+            ? kind
+            : undefined,
+        replacements: Object.freeze(handle ? [] : choices),
+        ...(handle ? { handle } : {}),
       }),
     );
   }
@@ -275,15 +295,34 @@ function decorate(
       Decoration.inline(
         source.position(mark.start),
         source.position(mark.end, -1),
-        {
-          class: className,
-          "aria-invalid": mark.kind ?? "true",
-          "data-annotation": "",
-        },
+        mark.handle
+          ? handleAttributes(mark.handle)
+          : {
+              class: className,
+              "aria-invalid": mark.kind ?? "true",
+              "data-annotation": "",
+            },
         { text: mark.text },
       ),
     ),
   );
+}
+
+/** LOCAL DIVERGENCE (buzz-web): a handle in 0.X's colours, or an attached
+ * image's reference as a pill (its thumbnail and `display`). */
+function handleAttributes(
+  handle: NonNullable<AnnotationMark["handle"]>,
+): Record<string, string> {
+  return {
+    "data-composer-handle": handle.known ? "known" : "unknown",
+    spellcheck: "false",
+    ...(handle.image && handle.display
+      ? {
+          "data-image-ref": handle.display,
+          style: `--image-ref: url("${handle.image.replace(/["\\\n]/g, "")}")`,
+        }
+      : {}),
+  };
 }
 
 /** Underlines for the marks shown at the current revision. After an edit the
@@ -354,8 +393,9 @@ export function shownAnnotations(
   state: EditorState,
 ): readonly AnnotationMark[] {
   const value = annotationKey.getState(state);
+  // LOCAL DIVERGENCE (buzz-web): handles are not errors and have no actions.
   return value && value.revision === annotationRevision(state.doc)
-    ? value.marks
+    ? value.marks.filter((mark) => !mark.handle)
     : [];
 }
 
@@ -367,7 +407,8 @@ export function annotationAt(state: EditorState, position: number) {
   const mark = value.marks.find(
     (mark) => mark.start <= offset && offset <= mark.end,
   );
-  return mark && word(state, mark) ? mark : undefined;
+  // LOCAL DIVERGENCE (buzz-web): handles have no actions.
+  return mark && !mark.handle && word(state, mark) ? mark : undefined;
 }
 
 /** The mark's text as one uniformly formatted run, or nothing. */

@@ -127,6 +127,8 @@ import {
   draftLinkSource,
   useSettledLinks,
 } from "./ComposerLinkPreviews";
+// LOCAL DIVERGENCE (buzz-web): the agent panel's tiles and Insert.
+import { stripKey } from "../../../web/app/composer-strip";
 import {
   attachmentDraft,
   MAX_ATTACHMENT_FILES,
@@ -5375,6 +5377,8 @@ function Composer({
             )}
             {!editing.target && (
               <ComposerAttachments
+                // LOCAL DIVERGENCE (buzz-web): the agent panel's tiles.
+                stripKey={stripKey(channelId, threadRootId)}
                 // A scheduled message's files are its conversation's media.
                 media={
                   replacing
