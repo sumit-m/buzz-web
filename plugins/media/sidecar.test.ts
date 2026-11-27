@@ -93,6 +93,17 @@ test("the message text loses the media links its boxes stand for", () => {
   ).toBe("@Owner\n\n[keep](https://x.test/)");
 });
 
+test("a mention link stays for the host to draw as a chip", () => {
+  const npub = nip19.npubEncode("ab".repeat(32));
+  expect(
+    bodyText(
+      `[@Owner](nostr:${npub})\n![6da4.jpg](<${media}>)`,
+      mediaPairs(attachments),
+      () => "Other",
+    ),
+  ).toBe(`[@Owner](nostr:${npub})`);
+});
+
 test("a request made again mentions the agent once", () => {
   expect(withoutMentions("@mage @Mage a red fox", ["mage"])).toBe("a red fox");
   expect(withoutMentions("@mages a red fox", ["mage"])).toBe(

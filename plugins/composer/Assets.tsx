@@ -52,12 +52,10 @@ export function AssetRow({
     <span className={styles.assetRow}>
       <AssetThumb option={option} size={large ? "large" : "small"} />
       <span className={styles.assetText}>
-        <span className={large ? "text-body" : "text-caption"}>
+        <span className={large ? styles.assetNameLarge : styles.assetName}>
           {option.label}
         </span>
-        <span className={`text-caption ${styles.subtle}`}>
-          {assetSubtitle(option)}
-        </span>
+        <span className={styles.assetHint}>{assetSubtitle(option)}</span>
       </span>
     </span>
   );

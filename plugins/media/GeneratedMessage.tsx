@@ -11,6 +11,8 @@ import type { Conversation } from "../../src/features/conversation/service";
 import type { ChannelMessage } from "../../src/features/relay/contracts";
 import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
+import { MessageMarkdown } from "../../src/features/messages/MessageMarkdown";
+import { useReferenceDirectory } from "../../src/features/messages/ReferenceText";
 import { assetIndex, imageEntries, withEntries } from "../composer/handles";
 import { LocationButton, useFileLocation } from "../files/Location";
 import { repoValueFor } from "../files/relocate";
@@ -76,8 +78,9 @@ function useSidecar(source: string | undefined) {
 }
 
 /** The message text without the media links the boxes stand for, and with
- * NIP-27 `nostr:npub…` mentions (how the agents address the requester) as
- * `@name`, since the host shows those as raw text. The `p` tag notifies. */
+ * bare NIP-27 `nostr:npub…` mentions as `@name`, which the host binds to the
+ * `p` tag as a mention chip. A `[@name](nostr:npub…)` link (how `buzz
+ * messages send --mention` writes it) is the host's own and stays. */
 export function bodyText(
   content: string,
   pairs: readonly MediaPair[],
@@ -90,16 +93,19 @@ export function bodyText(
     .replace(/!?\[[^\]\n]*\]\(<?([^)\s>]+)>?\)/g, (link, url: string) =>
       urls.has(url) ? "" : link,
     )
-    .replace(/nostr:(npub1[02-9ac-hj-np-z]+)/g, (mention, npub: string) => {
-      try {
-        const decoded = nip19.decode(npub);
-        if (decoded.type !== "npub") return mention;
-        // Without a profile, the short key the host shows for that person.
-        return `@${name(decoded.data) ?? decoded.data.slice(0, 10)}`;
-      } catch {
-        return mention;
-      }
-    })
+    .replace(
+      /(?<!\]\(<?)nostr:(npub1[02-9ac-hj-np-z]+)/g,
+      (mention, npub: string) => {
+        try {
+          const decoded = nip19.decode(npub);
+          if (decoded.type !== "npub") return mention;
+          // Without a profile, the short key the host shows for that person.
+          return `@${name(decoded.data) ?? decoded.data.slice(0, 10)}`;
+        } catch {
+          return mention;
+        }
+      },
+    )
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
@@ -350,6 +356,8 @@ export function GeneratedMessage({
   conversation,
   message,
   relay,
+  canOpen,
+  open,
 }: TargetOpener & {
   conversation: Conversation;
   message: ChannelMessage;
@@ -363,10 +371,23 @@ export function GeneratedMessage({
     pairs,
     (pubkey) => profiles?.get(pubkey)?.name,
   );
-  const Markdown = conversation.ui.Markdown;
+  // The host's message text, so the requester's `@name` (with its `p` tag)
+  // is a mention chip as in any other message.
+  const directory = useReferenceDirectory(session ?? undefined);
   return (
     <div className={styles.message}>
-      {text ? <Markdown content={text} session={session} /> : null}
+      {text ? (
+        <MessageMarkdown
+          canOpenLink={canOpen}
+          directory={directory}
+          media={(url) => session?.media(url, undefined, message.channelId)}
+          onOpenLink={open}
+          // The text is already without its media links (bodyText), so no
+          // attachment seams: a seam would read as an edit and unbind the name.
+          row={{ ...message, content: text, attachmentSeams: [] }}
+          session={session ?? undefined}
+        />
+      ) : null}
       {session
         ? pairs.map((pair) => (
             <Generated
