@@ -2,6 +2,7 @@
  * made it, loaded into the composer or sent again, saving to the repository
  * folder the file is in. Ported from 0.X's `useGeneratedImageActions.ts`;
  * the repository move is `plugins/files/Location.tsx`. */
+import type { UploadedAttachment } from "../../src/features/relay/attachments";
 import type { RelaySession } from "../../src/features/relay/session";
 import { draftKey, getDraft, updateDraft } from "../composer/drafts";
 import { withOutgoingTags } from "../composer/host";
@@ -49,13 +50,15 @@ function panelState({ panel, sidecar }: Request, repo: string | null) {
 const sources = (sidecar: ImageSidecar) =>
   (sidecar.origin?.sources ?? []).map(uploadedFromSource);
 
-/** Sends the request again, top level in the channel. */
+/** Sends the request again, top level in the channel. `files` stand in for
+ * the sidecar's uploads (a repository's `.sources/` copies). */
 export function regenerate(
   publish: Publish,
   session: RelaySession,
   channelId: string,
   request: Request,
   repo: string | null = null,
+  files: readonly UploadedAttachment[] = sources(request.sidecar),
 ) {
   const { panel, name, prompt } = request;
   const tag = composerTag(
@@ -68,7 +71,7 @@ export function regenerate(
       text: `@${name} ${prompt.replace(/\s+/g, " ").trim()}`,
       recipients: [panel.pubkey],
       references: [],
-      attachments: sources(request.sidecar),
+      attachments: files,
       picks: {},
     }),
   );
@@ -85,27 +88,28 @@ export function editTarget(channelId: string, threadRootId?: string) {
 }
 
 /**
- * Loads the request into an empty composer: the mention, the prompt, the
- * sources it started from and the panel set from the sidecar. Returns why it
- * can't, or null.
+ * Loads the request into the composer in place of what it held: the
+ * mention, the prompt, the sources it started from and the panel set from
+ * the sidecar. Returns why it can't, or null.
  */
 export function edit(
   key: string,
   request: Request,
   repo: string | null = null,
+  files: readonly UploadedAttachment[] = sources(request.sidecar),
 ): string | null {
   const draft = getDraft(key);
   const commands = draft.commands;
   if (!commands) return "Open the message box to edit this";
-  if (draft.text.trim() || draft.media.images.length || draft.media.videos)
-    return "Empty the message box first, then Edit";
+  if (draft.text.trim() && !commands.clearText())
+    return "The message box can't be changed right now";
+  if (draft.media.images.length || draft.media.videos) commands.detach();
   updateDraft(key, (current) => ({
     states: new Map(current.states).set(
       request.panel.pubkey,
       panelState(request, repo),
     ),
   }));
-  const files = sources(request.sidecar);
   if (files.length) commands.attach(files);
   commands.insertMention({ pubkey: request.panel.pubkey, name: request.name });
   commands.insertText(` ${request.prompt.replace(/\s+/g, " ").trim()}`);
