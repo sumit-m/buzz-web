@@ -378,7 +378,16 @@ export type ComposerAnnotation = Readonly<{
   end: number;
   text: string;
   label: string;
-  kind?: "spelling" | "grammar" | undefined;
+  /** LOCAL DIVERGENCE (buzz-web): "handle" marks an agent asset's `@handle`
+   * rather than an error: no underline or actions, styled by
+   * `data-composer-handle` (web/app/theme.css). */
+  kind?: "spelling" | "grammar" | "handle" | undefined;
+  /** LOCAL DIVERGENCE (buzz-web), handles only: false for a handle the agent
+   * doesn't list; `image` and `display` draw it as a pill with that
+   * thumbnail and text in place of the handle (an attached `@imageN`). */
+  known?: boolean | undefined;
+  image?: string | undefined;
+  display?: string | undefined;
   replacements?: readonly ComposerReplacement[] | undefined;
 }>;
 export type ComposerAnnotatorProps = CompletionContext &
@@ -489,6 +498,10 @@ export type CompletionResult = Readonly<{
    * shown rows, has or extends the typed name, or that source is still
    * loading. A terminator then never accepts the winner's exact match. */
   holdAutoSelect?: boolean;
+  /** LOCAL DIVERGENCE (buzz-web), supplements only: while set, the popup
+   * shows only supplement rows and a terminator accepts nothing (the agent
+   * panel's assets, without people or agents). */
+  exclusive?: boolean;
 }>;
 export type ComposerCompletionProps = CompletionContext &
   Readonly<{

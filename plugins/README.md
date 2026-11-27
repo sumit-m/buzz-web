@@ -24,14 +24,20 @@ When the draft mentions or addresses such an agent, the panel shows:
   duration and other menus, with the model-switch keep/fallback rule;
 - preset and asset menus (group tabs, round voice tiles), which put
   `@handle` into the prompt;
-- `@` suggestions for the agent's assets, beside the people the composer
-  offers;
-- tiles for the prompt's `@handles`, each with a remove button that takes
-  that handle out of the prompt, and a mark on handles the agent doesn't
-  list;
-- an Image menu that puts `@image1`… into the prompt for models that take
-  references;
-- Save to repository (a channel repo and folder).
+- `@` suggestions for the agent's assets and attached images only: people
+  and agents leave the menu while the panel shows;
+- in the prompt, as 0.X: known handles in bold amber, unknown ones in bold
+  grey, and an attached image's `@imageN` as a pill with its thumbnail and
+  "Image N";
+- tiles for the prompt's asset handles in the composer's attachment strip,
+  after the files, each with a remove button that takes that handle out of
+  the prompt (a dashed "Not found" for one the agent doesn't list);
+- Insert on an attached image (hover), which puts its `@imageN` into the
+  prompt, for models that take references;
+- Save to repository, as 0.X: an icon until one is picked, then a menu of
+  the channel's repositories and, for one, its folders (from the repository
+  server, kept in memory a minute) under a "Filter or new folder" box that
+  also creates a folder.
 
 Each channel starts from its last request (browser `localStorage`, the same
 keys as 0.X): the first mention in a composer brings back its picks, and its
@@ -47,9 +53,9 @@ contributions share one store (`drafts.ts`):
 | Contribution | Gives the plugin |
 |---|---|
 | Toolbar tool (draws nothing) | Recipients, the insert and clear commands, the attached files |
-| Annotator | The draft's text; marks unknown handles |
+| Annotator | The draft's text; marks its handles (colour, image pills) |
 | Accessory above the composer | The panel |
-| `@` suggestion supplement | Asset suggestions |
+| `@` suggestion supplement | Asset suggestions, in place of people |
 | Send gate | The refusal, then the message again with the tag |
 
 ## Generated media (`media/`)
@@ -185,6 +191,16 @@ upstream change that breaks them breaks there:
   `src/features/messages/MessageComposer.tsx`. It empties the text and its
   mentions and keeps files; removing a tile empties the draft and inserts it
   again without the handle (mentions as mentions, line breaks as breaks).
+- **Panel tiles, Insert, handle marks and asset-only `@`** (LOCAL
+  DIVERGENCEs): `ComposerAttachments.tsx` (given `stripKey` by
+  `MessageComposer.tsx`) shows the tiles and Insert the plugin puts in
+  `web/app/composer-strip.ts`; a `"handle"` annotation kind with `known`,
+  `image` and `display` (`contracts.ts`, drawn by `composer-annotations.ts`
+  as `data-composer-handle` / `data-image-ref`, styled in `theme.css`); and
+  `exclusive` on a supplement's result (`contracts.ts`, `completion.ts`,
+  `ComposerCompletions.tsx`) hides the people rows and stops Space from
+  completing a person. The pill hides the handle's text rather than
+  replacing it, so the caret steps through it one character at a time.
 - **Solo's queued follow-ups** (LOCAL DIVERGENCE in `MessageComposer.tsx`):
   send gates see a follow-up before it queues, so a panel request carries
   its tag. A gate that takes it sends it at once, ahead of the queue; media
@@ -235,8 +251,13 @@ upstream change that breaks them breaks there:
   `ChannelLifecycleDialog.tsx`; Solo chats keep upstream's); 22 tests in
   `ChannelLifecycleDialog.test.tsx`, `ChannelLifecycleMenu.test.tsx` and
   `ChannelsPage.solo.test.tsx` look for upstream's titles and fail.
-  Create an agent (Bestie) has no sidebar link; Team's arrow follows its
-  name like the other sections.
+  Create an agent (Bestie) has no sidebar link; the Channels section's
+  arrow follows its name like the other sections. The sidebar has no Solo
+  section (a Solo-only account keeps it, having no Channels section;
+  starred Solo chats still show under Starred), and Team is named Channels
+  as in 0.X (LOCAL DIVERGENCE in `sidebar-sections.ts`; a test each in
+  `sidebar-sections.test.ts` and `PrimarySidebar.test.tsx` looks for
+  "Team" and fails).
 - **0.X channel header** (`theme.css`; LOCAL DIVERGENCEs in
   `src/bundled/channels/ChannelHeaderIdentity.tsx` (`icon`),
   `ChannelsPage.tsx`, and for Solo chats `ChannelMembersDialog.tsx` (`icon`
@@ -261,7 +282,9 @@ upstream change that breaks them breaks there:
 - Videos play in the browser's own player: 1.x's player isn't available to
   plugins.
 - The panel's icons are the design system's nearest to the Lucide names the
-  agents declare.
+  agents declare, except `shapes`, `speech`, `image-play` and `layers` (Reference,
+  Voice, First frame, image count), which are
+  Lucide's own (`composer/LucideIcons.tsx`).
 - Finding where a chat file is saved reads the candidate repositories (the
   one the sidecar names, then the channel's), two at a time, and the first
   that has the file answers; a repository the server hasn't cloned yet
