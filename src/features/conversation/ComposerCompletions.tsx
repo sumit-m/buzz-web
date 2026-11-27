@@ -538,8 +538,18 @@ function OwnedCompletion({
         {node}
       </ContributionBoundary>
     );
+  // LOCAL DIVERGENCE (buzz-web): an exclusive supplement hides the owner's
+  // rows (CompletionResult.exclusive).
+  const exclusive = sources.some(
+    (source) =>
+      source.provider.supplement === true &&
+      results?.[slot(source)]?.exclusive === true,
+  );
+  const listed = exclusive
+    ? sources.filter((source) => source.provider.supplement === true)
+    : sources;
   const rows: Row[] = [];
-  for (const source of sources) {
+  for (const source of listed) {
     const shown = results?.[slot(source)];
     const own: Row[] = [
       ...(shown?.items ?? []).map((item) => ({
@@ -557,7 +567,7 @@ function OwnedCompletion({
       own[0] = { ...first, heading: source.provider.title };
     rows.push(...own);
   }
-  const statuses = sources.flatMap((source) => {
+  const statuses = listed.flatMap((source) => {
     const status = results?.[slot(source)]?.status;
     return status ? [{ source, status }] : [];
   });
@@ -584,6 +594,7 @@ function OwnedCompletion({
   const selectedIndex = index < 0 ? 0 : index;
   function accept(index: number, event: Event, key = "click") {
     const terminator = terminates(key);
+    if (terminator && exclusive) return false;
     const row = terminator ? undefined : rows[index];
     const source = row?.source ?? { provider, query };
     const published = latest.current.get(slot(source));
@@ -687,6 +698,7 @@ function OwnedCompletion({
       const spacePending = published?.spacePending;
       if (
         terminates(event.key) &&
+        !exclusive &&
         spacePending &&
         !published?.spaceId &&
         withHumanMentionSelection(event.nativeEvent, () =>

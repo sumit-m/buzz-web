@@ -28,7 +28,12 @@ import {
   updateDraft,
   useDraft,
 } from "./drafts";
-import { findHandles, handleQueryAtEnd, matchAssets } from "./handles";
+import {
+  findHandles,
+  handleQueryAtEnd,
+  IMAGES_CONTROL,
+  matchAssets,
+} from "./handles";
 import {
   attachUploaded,
   detachAll,
@@ -115,20 +120,30 @@ function TextWatcher({
   useEffect(() => {
     if (!spec || !state) return;
     const index = shownIndex(spec, state, draft.media);
+    const agent = draft.active?.panel.label ?? "This agent";
+    // 0.X's colours: known handles yellow, unknown grey; an attached image's
+    // reference as a pill with its thumbnail.
     const marks = findHandles(observation.text, skipNames(draft))
-      .filter(
-        (span) =>
-          !index.has(span.handle.toLowerCase()) &&
-          observation.prose.some(
-            (run) => run.start <= span.start && span.end <= run.end,
-          ),
+      .filter((span) =>
+        observation.prose.some(
+          (run) => run.start <= span.start && span.end <= run.end,
+        ),
       )
-      .map((span) => ({
-        start: span.start,
-        end: span.end,
-        text: observation.text.slice(span.start, span.end),
-        label: `${draft.active?.panel.label ?? "This agent"} has no asset @${span.handle}`,
-      }));
+      .map((span) => {
+        const entry = index.get(span.handle.toLowerCase());
+        const image = entry?.control === IMAGES_CONTROL ? entry.option : null;
+        return {
+          start: span.start,
+          end: span.end,
+          text: observation.text.slice(span.start, span.end),
+          label: entry
+            ? entry.option.label
+            : `${agent} has no asset @${span.handle}`,
+          kind: "handle" as const,
+          known: !!entry,
+          ...(image?.image ? { image: image.image, display: image.label } : {}),
+        };
+      });
     const withdraw = publish(marks);
     return withdraw || undefined;
   }, [observation, publish, spec, state, draft]);
@@ -150,7 +165,9 @@ function AssetSuggestions({
       query.query,
       shownIndex(spec, state, draft.media),
     );
+    // Only the agent's assets: people and agents leave the menu.
     const withdraw = publish({
+      exclusive: true,
       items: matches.map(({ control, option }) => ({
         id: `${control.id}:${option.value}`,
         label: option.label,
