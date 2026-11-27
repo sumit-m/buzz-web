@@ -94,7 +94,9 @@ export function ChannelLifecycleMenu({
       ) : (
         <>
           {shows("canLeave") && (
+            // LOCAL DIVERGENCE: red, as 0.X's Leave channel is.
             <MenuItem
+              tone="danger"
               disabled={blocked("canLeave")}
               onClick={() => choose("leave")}
             >

@@ -1,5 +1,7 @@
 import { PluginUpdatesMenu } from "../PluginUpdates";
 import { formatPublicKey } from "../../shared/identity/public-key";
+// LOCAL DIVERGENCE: see the avatar fallback below.
+import { keyInitials } from "../../../web/app/avatar-tone";
 import { usePresenceStatus } from "../../features/presence/react";
 import { useRelayConnection } from "../../features/relay/react";
 import { avatarMedia, avatarSource } from "../../shared/avatar-source";
@@ -19,7 +21,14 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  ArrowsLeftRightIcon,
   CircleNotchIcon,
+  GlobeIcon,
+  LinkIcon,
+  PlusIcon,
+  SignOutIcon,
+  SlidersHorizontalIcon,
+  TrashIcon,
   SmileyIcon,
   CheckIcon,
   GearIcon,
@@ -56,6 +65,10 @@ import type {
 } from "../../features/account-actions/service";
 import type { Communities } from "../../features/communities/service";
 import type { EventData } from "../../features/relay/events";
+import { communityName } from "../../features/communities/names";
+import { communityDestination } from "../../features/communities/destination";
+import { writeClipboardText } from "../../shared/clipboard";
+import { useToastNotification } from "../../shared/design-system/ui/Toast";
 import styles from "./ProfileButton.module.css";
 import * as communityApi from "../../features/communities/api";
 import {
@@ -83,6 +96,8 @@ export function ProfileButton({
   settingsOpen = false,
   pluginRecommendations = 0,
   onSettings,
+  layout,
+  onCommunity,
 }: {
   communities: Communities;
   accountActions: AccountActionsService;
@@ -92,13 +107,31 @@ export function ProfileButton({
   settingsOpen?: boolean;
   pluginRecommendations?: number;
   /** Opens Settings, optionally at one of its own sections. */
-  onSettings(section?: "profile" | "plugins"): void;
+  onSettings(section?: "profile" | "plugins" | "community"): void;
+  /** LOCAL DIVERGENCE: "row" is 0.X's account row at the sidebar's foot
+   * (avatar, name and community) in place of the dock's avatar. */
+  layout?: "row";
+  /** LOCAL DIVERGENCE: the menu's community submenu, as 0.X's account menu
+   * holds the community: switch, leave, remove or add one. */
+  onCommunity?(action: "switch" | "leave" | "remove" | "join"): void;
 }) {
   const {
     profile: localProfile,
     viewer,
     selected,
+    memberships,
   } = useSyncExternalStore(communities.subscribe, communities.snapshot);
+  const activeCommunity = memberships?.find(
+    (membership) => membership.id === selected,
+  );
+  const communityLabel = activeCommunity
+    ? communityName(activeCommunity)
+    : "Personal space";
+  const notify = useToastNotification();
+  const community = (action: "switch" | "leave" | "remove" | "join") => {
+    setMenuOpen(false);
+    onCommunity?.(action);
+  };
   const presence = useSyncExternalStore(
     communities.presence.subscribe,
     communities.presence.snapshot,
@@ -332,7 +365,12 @@ export function ProfileButton({
       src={picture}
       alt=""
       fallback={name}
-      fallbackContent={displayName ? undefined : <UserIcon size={19} />}
+      // LOCAL DIVERGENCE: 0.X shows a nameless identity's key-tail initials.
+      fallbackContent={
+        displayName
+          ? undefined
+          : ((viewer && keyInitials(viewer)) ?? <UserIcon size={19} />)
+      }
       size="fill"
       statusBadge={viewer && observed !== "unknown" ? observed : undefined}
     />
@@ -368,36 +406,53 @@ export function ProfileButton({
       >
         <MenuTrigger
           render={
-            <IconButton
-              type="button"
-              aria-label="Your profile"
-              ref={profileTrigger}
-              title={name}
-              variant="avatar"
-              shape="round"
-              icon={
-                <span
-                  className={styles.triggerAvatar}
-                  role="img"
-                  aria-label={
-                    viewer
-                      ? observed === "unknown"
-                        ? "Your availability is unknown"
-                        : `Your status: ${label}`
-                      : "Your avatar"
-                  }
-                >
-                  {avatar}
+            layout === "row" ? (
+              <button
+                type="button"
+                ref={profileTrigger}
+                className={styles.accountRow}
+                aria-label={`Your profile, ${communityLabel}`}
+              >
+                <span className={styles.accountAvatar}>{avatar}</span>
+                <span className={styles.accountText}>
+                  <span className={styles.accountName}>{name}</span>
+                  <span className={styles.accountCommunity}>
+                    {communityLabel}
+                  </span>
                 </span>
-              }
-            />
+              </button>
+            ) : (
+              <IconButton
+                type="button"
+                aria-label="Your profile"
+                ref={profileTrigger}
+                title={name}
+                variant="avatar"
+                shape="round"
+                icon={
+                  <span
+                    className={styles.triggerAvatar}
+                    role="img"
+                    aria-label={
+                      viewer
+                        ? observed === "unknown"
+                          ? "Your availability is unknown"
+                          : `Your status: ${label}`
+                        : "Your avatar"
+                    }
+                  >
+                    {avatar}
+                  </span>
+                }
+              />
+            )
           }
         />
         <MenuPopup
           data-profile-menu=""
-          side="right"
+          side={layout === "row" ? "top" : "right"}
           collisionAvoidance={{ fallbackAxisSide: "start" }}
-          align="end"
+          align={layout === "row" ? "start" : "end"}
           sideOffset={8}
           aria-labelledby={accountLabel}
           finalFocus={() => !handoff.current && !openingStatus.current}
@@ -557,6 +612,86 @@ export function ProfileButton({
             >
               Status updates are unavailable in this community.
             </p>
+          )}
+          {onCommunity && (
+            <>
+              <MenuSeparator />
+              <MenuSubmenu>
+                <MenuSubmenuTrigger>
+                  <MenuIcon>
+                    <GlobeIcon size={16} aria-hidden="true" />
+                  </MenuIcon>
+                  {communityLabel}
+                </MenuSubmenuTrigger>
+                <MenuSubmenuPopup aria-label={communityLabel}>
+                  {activeCommunity && (
+                    <>
+                      <MenuItem
+                        onClick={() =>
+                          void writeClipboardText(
+                            communityDestination(activeCommunity.id).url,
+                          ).then(
+                            () => notify("Community URL copied.", "success"),
+                            () =>
+                              notify(
+                                "Couldn’t copy the community URL.",
+                                "error",
+                              ),
+                          )
+                        }
+                      >
+                        <MenuIcon>
+                          <LinkIcon size={16} aria-hidden="true" />
+                        </MenuIcon>
+                        Copy community URL
+                      </MenuItem>
+                      <MenuItem
+                        onClick={() => {
+                          handoff.current = true;
+                          onSettings("community");
+                        }}
+                      >
+                        <MenuIcon>
+                          <SlidersHorizontalIcon size={16} aria-hidden="true" />
+                        </MenuIcon>
+                        Community settings
+                      </MenuItem>
+                      <MenuItem
+                        tone="danger"
+                        onClick={() => community("leave")}
+                      >
+                        <MenuIcon>
+                          <SignOutIcon size={16} aria-hidden="true" />
+                        </MenuIcon>
+                        Leave community
+                      </MenuItem>
+                      <MenuItem
+                        tone="danger"
+                        onClick={() => community("remove")}
+                      >
+                        <MenuIcon>
+                          <TrashIcon size={16} aria-hidden="true" />
+                        </MenuIcon>
+                        Remove from this device
+                      </MenuItem>
+                    </>
+                  )}
+                  <MenuSeparator />
+                  <MenuItem onClick={() => community("join")}>
+                    <MenuIcon>
+                      <PlusIcon size={16} aria-hidden="true" />
+                    </MenuIcon>
+                    Add a community
+                  </MenuItem>
+                  <MenuItem onClick={() => community("switch")}>
+                    <MenuIcon>
+                      <ArrowsLeftRightIcon size={16} aria-hidden="true" />
+                    </MenuIcon>
+                    Switch community
+                  </MenuItem>
+                </MenuSubmenuPopup>
+              </MenuSubmenu>
+            </>
           )}
           <MenuSeparator />
           <MenuSubmenu>

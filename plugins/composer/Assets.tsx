@@ -2,6 +2,8 @@
  * look in the panel's menus, the `@` suggestions and the tiles above the
  * composer. Ported from 0.X's `HarnessAssets.tsx`. */
 import { useState } from "react";
+import { XIcon } from "../../src/shared/design-system/icons/index";
+import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import type { AssetEntry } from "./handles";
 import type { ComposerOption } from "./state";
 import styles from "./Panel.module.css";
@@ -69,31 +71,50 @@ const VOICE_CONTROL = "voice";
 export function HandleTile({
   entry,
   handle,
+  onRemove,
 }: {
   entry: AssetEntry | undefined;
   handle: string;
+  /** Takes every `@handle` out of the prompt. */
+  onRemove: () => void;
 }) {
   const title = entry
     ? `${assetSubtitle(entry.option)} · ${entry.option.label}`
     : `@${handle} · not found`;
   const round = entry?.control.id === VOICE_CONTROL;
   return (
-    <div
-      className={`${styles.tile} ${round ? styles.round : ""} ${entry ? "" : styles.missing}`}
-      data-testid={`composer-handle-tile-${handle}`}
-      title={title}
-    >
-      {entry ? (
-        <>
-          <AssetThumb option={entry.option} size="fill" />
-          <span className={`text-caption ${styles.tileLabel}`}>@{handle}</span>
-        </>
-      ) : (
-        <>
-          <span className="text-caption">@{handle}</span>
-          <span className={`text-caption ${styles.subtle}`}>Not found</span>
-        </>
-      )}
+    <div className={styles.tileItem}>
+      <div
+        className={`${styles.tile} ${round ? styles.round : ""} ${entry ? "" : styles.missing}`}
+        data-testid={`composer-handle-tile-${handle}`}
+        title={title}
+      >
+        {entry ? (
+          <>
+            <AssetThumb option={entry.option} size="fill" />
+            <span className={`text-caption ${styles.tileLabel}`}>
+              @{handle}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="text-caption">@{handle}</span>
+            <span className={`text-caption ${styles.subtle}`}>Not found</span>
+          </>
+        )}
+      </div>
+      <span className={styles.tileRemove}>
+        <IconButton
+          size="xs"
+          shape="round"
+          variant="media"
+          type="button"
+          aria-label={`Remove @${handle}`}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onRemove}
+          icon={<XIcon />}
+        />
+      </span>
     </div>
   );
 }

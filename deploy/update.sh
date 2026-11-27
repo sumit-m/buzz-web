@@ -45,9 +45,22 @@ if ((pull)); then
     src/features/repos/git.ts src/features/repos/destinations.ts \
     src/features/repos/routes.ts src/features/relay/persistence.ts \
     src/features/relay/service.ts src/features/relay/event-access.ts \
-    src/features/relay/fold.ts src/features/relay/session.ts | grep -v '\.test\.' || true)"
+    src/features/relay/fold.ts src/features/relay/session.ts \
+    src/features/relay/unread.ts src/features/relay/direct-messages.ts \
+    src/bundled/repos/RepoPage.tsx src/shared/design-system/ui/Avatar.tsx \
+    src/shared/design-system/styles/tokens.css \
+    src/features/messages/useFloatingActionBar.ts src/app/shell/AppShell.tsx \
+    src/app/shell/ProfileButton.tsx src/app/App.tsx \
+    src/features/communities/CommunityPicker.tsx \
+    src/bundled/channels/ChannelInventory.tsx \
+    src/bundled/channels/ChannelLifecycleMenu.tsx \
+    src/bundled/channels/ChannelHeaderIdentity.tsx \
+    src/bundled/channels/ChannelMembersDialog.tsx \
+    src/bundled/channels/SoloHeading.tsx \
+    src/features/messages/ChannelTimeline.tsx \
+    src/bundled/channels/ChannelsPage.tsx | grep -v '\.test\.' || true)"
   if [[ -n "$plugin_changes" ]]; then
-    echo "update: upstream changed files our plugins rely on; check the composer panel, generated media and the Files page in the app (plugins/README.md):"
+    echo "update: upstream changed files our plugins rely on; check the composer panel, generated media, the Files page and the 0.X look (web/app/theme.css) in the app (plugins/README.md):"
     sed 's/^/  /' <<<"$plugin_changes"
   fi
 fi

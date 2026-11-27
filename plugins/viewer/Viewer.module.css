@@ -76,3 +76,42 @@
 .literal {
   color: var(--text-categorical-blue);
 }
+/* 0.X's file card: an icon tile, name over size, an eye at the end. */
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: fit-content;
+  min-width: 12rem;
+  max-width: 24rem;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-2);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+  background: var(--surface-panel);
+}
+.cardIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-row);
+  background: var(--neutral-quiet-hover);
+  color: var(--text-subtle);
+}
+.cardText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cardName {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cardDetail {
+  color: var(--text-metadata);
+  font-size: 0.75rem;
+}
