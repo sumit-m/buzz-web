@@ -2,11 +2,13 @@
  * (prompt, settings, sources; Copy Prompt, Edit, Regenerate). The browser
  * counterpart of 0.X's image sidecar view. */
 import type { PluginModule } from "../../src/plugins/api";
+import { followCommunities } from "../../web/app/community";
 import { GeneratedMessage } from "./GeneratedMessage";
 import { mediaPairs } from "./sidecar";
 
-export const inject = ["conversation", "relay"];
+export const inject = ["conversation", "relay", "communityReader"];
 export const apply: PluginModule["apply"] = (ctx) => {
+  followCommunities(ctx.communityReader);
   const { conversation, relay } = ctx;
   ctx.conversation.registerMessage({
     id: "generated-media",
