@@ -81,6 +81,8 @@ import {
 } from "./useChannelTabState";
 import { ChannelMembersDialog } from "./ChannelMembersDialog";
 import { ChannelHeaderIdentity, memberAccess } from "./ChannelHeaderIdentity";
+// LOCAL DIVERGENCE (buzz-web): a DM header shows who the DM is with.
+import { DmHeaderAvatar } from "../../../web/app/dm-header-avatar";
 import {
   matchesConversation,
   newMessage,
@@ -3841,10 +3843,16 @@ function ChannelWorkspace({
                           name={current.name}
                           access={memberAccess(current)}
                           // LOCAL DIVERGENCE: a channel shows its glyph, as
-                          // in the sidebar; a DM keeps its person's avatar.
+                          // in the sidebar; a DM with one person shows theirs,
+                          // agents included (web/app/dm-header-avatar.tsx).
                           icon={
                             current.channelType === "dm"
-                              ? undefined
+                              ? current.participants?.length === 1
+                                ? createElement(DmHeaderAvatar, {
+                                    channel: current,
+                                    session: queries,
+                                  })
+                                : undefined
                               : createElement(channelIcon(current), {
                                   size: 16,
                                   "aria-hidden": true,
