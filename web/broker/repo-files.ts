@@ -2,7 +2,8 @@
 // worker signs a NIP-98 token for each repository involved (it alone holds
 // the key) and passes the request to the repository server
 // (server/repo-files, next to the relay), which keeps the clones. Nothing of a
-// repository is stored in the browser.
+// repository is stored in the browser. Each route takes `community` (see
+// community.ts); the repository server answers for that community's relay.
 //   GET  /api/web/repo/blob?owner&dtag&oid&type   a file's bytes (byte ranges)
 //   GET  /api/web/repo/dates?owner&dtag           each file's created and last
 //                                                 changed time
@@ -10,12 +11,13 @@
 //   POST /api/web/repo/commit                     one commit, pushed as the user
 import { entityDtag, entityHex } from "../../src/features/repos/routes.ts";
 import type { BrokerRequest, BrokerResponse } from "./bridge.ts";
+import type { Community } from "./community.ts";
 import { watchRepository } from "./relay-socket.ts";
 import { repositoryToken, repositoryUrl } from "./replacements/project-git.ts";
 
 export const REPO_ROUTES = "/api/web/repo/";
 
-type Context = { relay: string; key: Uint8Array };
+type Context = { community: Community; key: Uint8Array };
 
 const json = (status: number, value: unknown): BrokerResponse => ({
   status,
@@ -38,8 +40,8 @@ function coordinate(owner: unknown, dtag: unknown) {
   return { owner: owner.toLowerCase(), dtag };
 }
 
-const token = ({ relay, key }: Context, owner: string, dtag: string) =>
-  repositoryToken(repositoryUrl(relay, owner, dtag), key);
+const token = ({ community, key }: Context, owner: string, dtag: string) =>
+  repositoryToken(repositoryUrl(community.origin, owner, dtag), key);
 
 /** The server's answer, passed on with the headers the page needs. */
 function passOn(response: Response): BrokerResponse {
@@ -65,12 +67,13 @@ async function read(
   route: "blob" | "dates",
 ) {
   const query = new URL(request.url, "https://web.invalid").searchParams;
+  query.delete("community");
   const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
   const range = Object.entries(request.headers).find(
     ([name]) => name.toLowerCase() === "range",
   )?.[1];
   return passOn(
-    await fetch(`${context.relay}/repo-files/${route}?${query}`, {
+    await fetch(`${context.community.origin}/repo-files/${route}?${query}`, {
       headers: {
         Authorization: `Nostr ${token(context, owner, dtag)}`,
         ...(range ? { Range: range } : {}),
@@ -111,7 +114,7 @@ async function commit(context: Context, request: BrokerRequest) {
     ),
   );
   return passOn(
-    await fetch(`${context.relay}/repo-files/commit`, {
+    await fetch(`${context.community.origin}/repo-files/commit`, {
       method: "POST",
       body: form,
       redirect: "error",
@@ -119,7 +122,7 @@ async function commit(context: Context, request: BrokerRequest) {
   );
 }
 
-function watch(request: BrokerRequest): BrokerResponse {
+function watch(context: Context, request: BrokerRequest): BrokerResponse {
   const query = new URL(request.url, "https://web.invalid").searchParams;
   const { dtag } = coordinate(query.get("owner"), query.get("dtag"));
   return {
@@ -129,7 +132,7 @@ function watch(request: BrokerRequest): BrokerResponse {
       ["content-type", "text/plain; charset=utf-8"],
       ["cache-control", "no-store"],
     ],
-    body: watchRepository(dtag),
+    body: watchRepository(context.community.socket, dtag),
   };
 }
 
@@ -145,7 +148,7 @@ export async function repoFiles(
     if (path === `${REPO_ROUTES}dates` && request.method === "GET")
       return await read(context, request, "dates");
     if (path === `${REPO_ROUTES}watch` && request.method === "GET")
-      return watch(request);
+      return watch(context, request);
     if (path === `${REPO_ROUTES}commit` && request.method === "POST")
       return await commit(context, request);
     return json(404, { error: "Unknown repository route" });

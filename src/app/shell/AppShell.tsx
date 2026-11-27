@@ -514,6 +514,11 @@ function AppShellContent({
                               at: Date.now(),
                             })
                       }
+                      onSwitchCommunity={(id) =>
+                        onCommunitySelect
+                          ? onCommunitySelect(id)
+                          : communities.select(id)
+                      }
                       communities={communities}
                       accountActions={accountActions}
                       settingsSelected={selected === "settings"}

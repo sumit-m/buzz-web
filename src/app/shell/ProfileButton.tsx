@@ -66,6 +66,8 @@ import type {
 import type { Communities } from "../../features/communities/service";
 import type { EventData } from "../../features/relay/events";
 import { communityName } from "../../features/communities/names";
+// LOCAL DIVERGENCE: the Switch community submenu's community icons.
+import { communityIcon } from "../../features/communities/community-icon";
 import { communityDestination } from "../../features/communities/destination";
 import { writeClipboardText } from "../../shared/clipboard";
 import { useToastNotification } from "../../shared/design-system/ui/Toast";
@@ -98,6 +100,7 @@ export function ProfileButton({
   onSettings,
   layout,
   onCommunity,
+  onSwitchCommunity,
 }: {
   communities: Communities;
   accountActions: AccountActionsService;
@@ -107,13 +110,16 @@ export function ProfileButton({
   settingsOpen?: boolean;
   pluginRecommendations?: number;
   /** Opens Settings, optionally at one of its own sections. */
-  onSettings(section?: "profile" | "plugins" | "community"): void;
+  onSettings(section?: "profile" | "plugins" | "local-settings"): void;
   /** LOCAL DIVERGENCE: "row" is 0.X's account row at the sidebar's foot
    * (avatar, name and community) in place of the dock's avatar. */
   layout?: "row";
   /** LOCAL DIVERGENCE: the menu's community submenu, as 0.X's account menu
    * holds the community: switch, leave, remove or add one. */
   onCommunity?(action: "switch" | "leave" | "remove" | "join"): void;
+  /** LOCAL DIVERGENCE: picks a community (null: Personal space) from the
+   * Switch community submenu, as 0.X's list with the active one checked. */
+  onSwitchCommunity?(id: string | null): void;
 }) {
   const {
     profile: localProfile,
@@ -648,7 +654,7 @@ export function ProfileButton({
                       <MenuItem
                         onClick={() => {
                           handoff.current = true;
-                          onSettings("community");
+                          onSettings("local-settings");
                         }}
                       >
                         <MenuIcon>
@@ -656,6 +662,75 @@ export function ProfileButton({
                         </MenuIcon>
                         Community settings
                       </MenuItem>
+                    </>
+                  )}
+                  <MenuItem onClick={() => community("join")}>
+                    <MenuIcon>
+                      <PlusIcon size={16} aria-hidden="true" />
+                    </MenuIcon>
+                    Add a community
+                  </MenuItem>
+                  {onSwitchCommunity ? (
+                    // LOCAL DIVERGENCE: a submenu of the communities, as
+                    // 0.X's, not the dock's switcher popup.
+                    <MenuSubmenu>
+                      <MenuSubmenuTrigger>
+                        <MenuIcon>
+                          <ArrowsLeftRightIcon size={16} aria-hidden="true" />
+                        </MenuIcon>
+                        Switch community
+                      </MenuSubmenuTrigger>
+                      <MenuSubmenuPopup aria-label="Switch community">
+                        <MenuRadioGroup
+                          value={selected ?? ""}
+                          onValueChange={(value) => {
+                            setMenuOpen(false);
+                            onSwitchCommunity(
+                              typeof value === "string" && value ? value : null,
+                            );
+                          }}
+                        >
+                          <MenuRadioItem value="">
+                            <MenuIcon>
+                              <GlobeIcon size={16} aria-hidden="true" />
+                            </MenuIcon>
+                            Personal space
+                          </MenuRadioItem>
+                          {(memberships ?? []).map((membership) => (
+                            <MenuRadioItem
+                              key={membership.id}
+                              value={membership.id}
+                            >
+                              <MenuIcon>
+                                <Avatar
+                                  size="tiny"
+                                  shape="squircle"
+                                  alt=""
+                                  fallback={communityName(membership)}
+                                  src={communityIcon(
+                                    membership.publishedIcon ?? membership.icon,
+                                  )}
+                                />
+                              </MenuIcon>
+                              {communityName(membership)}
+                            </MenuRadioItem>
+                          ))}
+                        </MenuRadioGroup>
+                      </MenuSubmenuPopup>
+                    </MenuSubmenu>
+                  ) : (
+                    <MenuItem onClick={() => community("switch")}>
+                      <MenuIcon>
+                        <ArrowsLeftRightIcon size={16} aria-hidden="true" />
+                      </MenuIcon>
+                      Switch community
+                    </MenuItem>
+                  )}
+                  {/* LOCAL DIVERGENCE: the destructive actions last, below a
+                      divider. */}
+                  {activeCommunity && (
+                    <>
+                      <MenuSeparator />
                       <MenuItem
                         tone="danger"
                         onClick={() => community("leave")}
@@ -676,19 +751,6 @@ export function ProfileButton({
                       </MenuItem>
                     </>
                   )}
-                  <MenuSeparator />
-                  <MenuItem onClick={() => community("join")}>
-                    <MenuIcon>
-                      <PlusIcon size={16} aria-hidden="true" />
-                    </MenuIcon>
-                    Add a community
-                  </MenuItem>
-                  <MenuItem onClick={() => community("switch")}>
-                    <MenuIcon>
-                      <ArrowsLeftRightIcon size={16} aria-hidden="true" />
-                    </MenuIcon>
-                    Switch community
-                  </MenuItem>
                 </MenuSubmenuPopup>
               </MenuSubmenu>
             </>

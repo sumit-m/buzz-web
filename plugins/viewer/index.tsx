@@ -5,6 +5,7 @@ import type { AttachmentRendererProps } from "../../src/features/conversation/co
 import { formatFileSize } from "../../src/features/messages/FileAttachment";
 import type { RelayData } from "../../src/features/relay/service";
 import type { PluginModule } from "../../src/plugins/api";
+import { communityOrigin, followCommunities } from "../../web/app/community";
 import { useRelaySession } from "../media/GeneratedMessage";
 import { DocumentCard } from "./DocumentCard";
 import {
@@ -42,7 +43,7 @@ function Attachment(props: AttachmentRendererProps) {
  * file itself needs the signed-in session, so a browser tab can't open it. */
 function LinkedDocument({ url, relay }: { url: string; relay: RelayData }) {
   const session = useRelaySession(relay);
-  const document = linkedDocument(url, location.origin);
+  const document = linkedDocument(url, communityOrigin());
   if (!document) return null;
   return (
     <div className={styles.panel} data-testid="viewer-panel">
@@ -56,8 +57,9 @@ function LinkedDocument({ url, relay }: { url: string; relay: RelayData }) {
   );
 }
 
-export const inject = ["conversation", "panels", "relay"];
+export const inject = ["conversation", "panels", "relay", "communityReader"];
 export const apply: PluginModule["apply"] = (ctx) => {
+  followCommunities(ctx.communityReader);
   ctx.conversation.registerAttachment({
     id: "document",
     title: "HTML and JSON files",
@@ -72,7 +74,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
     title: "HTML and JSON links",
     // Ahead of the host's web card for this server's own files.
     order: -1,
-    matches: (url) => linkedDocument(url, location.origin) !== null,
+    matches: (url) => linkedDocument(url, communityOrigin()) !== null,
     component: (props) => <LinkCard {...props} relay={relay} />,
   });
   ctx.panels.register({
@@ -82,7 +84,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
     keepOpen: true,
     matches: (target) =>
       parseViewTarget(target, location.origin) !== null ||
-      linkedDocument(target, location.origin) !== null,
+      linkedDocument(target, communityOrigin()) !== null,
     component: ({ target }) => {
       const view = parseViewTarget(target, location.origin);
       if (!view) return <LinkedDocument url={target} relay={relay} />;

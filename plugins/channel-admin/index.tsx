@@ -15,6 +15,7 @@ import { EraserIcon } from "../../src/shared/design-system/icons";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import type { PluginModule } from "../../src/plugins/api";
+import { followCommunities, inCommunity } from "../../web/app/community";
 import styles from "./ChannelAdmin.module.css";
 
 export function canClear(channel: ChannelSummary) {
@@ -42,7 +43,7 @@ const subscribe = (listener: () => void) => {
 };
 
 async function clearChannel(channelId: string) {
-  const response = await fetch("/api/web/channel/clear", {
+  const response = await fetch(inCommunity("/api/web/channel/clear"), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ channelId }),
@@ -126,7 +127,9 @@ function requestClear(channel: ChannelSummary) {
   setTarget({ id: channel.id, name: channel.name });
 }
 
+export const inject = ["communityReader"];
 export const apply: PluginModule["apply"] = (ctx) => {
+  followCommunities(ctx.communityReader);
   // A row menu item serves the sidebar's menu and the channel header's alike.
   ctx.reflect.get("sidebarRows")?.register({
     version: 1,

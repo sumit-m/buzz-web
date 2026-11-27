@@ -8,6 +8,7 @@
 import { nip19 } from "nostr-tools";
 import type { GitSnapshot } from "../../src/features/repos/git";
 import type { RelaySession } from "../../src/features/relay/session";
+import { inCommunity } from "../../web/app/community";
 import { sidecarPathFor } from "../media/sidecar";
 import { fileName, type RepoFile } from "./paths";
 import type { FileDates } from "./sort";
@@ -31,7 +32,7 @@ export function blobUrl(
     oid: file.hash,
     type,
   });
-  return `${ROUTES}/blob?${query}`;
+  return inCommunity(`${ROUTES}/blob?${query}`);
 }
 
 export async function readText(
@@ -185,7 +186,7 @@ export async function commit(
       ...(email ? { email } : {}),
     }),
   );
-  const response = await fetch(`${ROUTES}/commit`, {
+  const response = await fetch(inCommunity(`${ROUTES}/commit`), {
     method: "POST",
     body: form,
   });
@@ -208,7 +209,9 @@ export async function readDates(
     owner: repository.owner,
     dtag: repository.dtag,
   });
-  const response = await fetch(`${ROUTES}/dates?${query}`, { signal });
+  const response = await fetch(inCommunity(`${ROUTES}/dates?${query}`), {
+    signal,
+  });
   if (!response.ok) throw new Error("File dates are unavailable");
   return response.json();
 }
@@ -232,7 +235,9 @@ export function watchHeads(
   const follow = async () => {
     for (let first = true; !signal.aborted; first = false) {
       try {
-        const response = await fetch(`${ROUTES}/watch?${query}`, { signal });
+        const response = await fetch(inCommunity(`${ROUTES}/watch?${query}`), {
+          signal,
+        });
         if (!response.ok || !response.body) throw new Error("No watch");
         if (!first) changed(null);
         const reader = response.body
