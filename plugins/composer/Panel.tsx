@@ -13,6 +13,7 @@ import {
   draftKey,
   type DraftMedia,
   getDraft,
+  promptText,
   setActiveState,
   updateDraft,
   useDraft,
@@ -24,6 +25,7 @@ import {
   imageEntries,
   uniqueHandles,
   withEntries,
+  withoutHandle,
 } from "./handles";
 import { loadMemory } from "./memory";
 import { usePanels } from "./panels";
@@ -37,6 +39,9 @@ import {
   type ComposerPanelState,
 } from "./state";
 import styles from "./Panel.module.css";
+
+/** Composers (and agents) whose first mention has restored a prompt. */
+const prompted = new Set<string>();
 
 /** The addressed agent's own name never counts as a handle. */
 export const skipNames = (draft: Draft) => [
@@ -124,12 +129,18 @@ export function PanelAccessory({
   const state = pubkey ? draft.states.get(pubkey) : undefined;
   const { media } = draft;
 
-  // First mention in this composer: the channel's last request.
+  // First mention in this composer: the channel's last request, its prompt
+  // too while the draft has none. After a send (which keeps the mention) the
+  // request just sent, without its prompt.
+  const name = target?.name;
+  const missing = !!pubkey && !draft.states.has(pubkey);
   useEffect(() => {
-    if (!spec || !pubkey || !harnessId || getDraft(key).states.has(pubkey))
-      return;
+    if (!missing || !spec || !pubkey || !harnessId) return;
+    const first = !prompted.has(`${key}|${pubkey}`);
+    prompted.add(`${key}|${pubkey}`);
+    const saved = loadMemory(channelId, harnessId);
     const initial = followAttachments(
-      initialPanelState(spec, loadMemory(channelId, harnessId)),
+      initialPanelState(spec, saved),
       spec,
       getDraft(key).media.images.length,
       getDraft(key).media.videos,
@@ -137,7 +148,11 @@ export function PanelAccessory({
     updateDraft(key, (current) => ({
       states: new Map(current.states).set(pubkey, initial),
     }));
-  }, [key, channelId, spec, pubkey, harnessId]);
+    const prompt = saved?.prompt?.trim();
+    const { commands, text } = getDraft(key);
+    if (first && prompt && name && commands && !promptText(text, name))
+      commands.insertText(`${/\s$/.test(text) ? "" : " "}${prompt}`);
+  }, [key, channelId, spec, pubkey, harnessId, name, missing]);
 
   // Attachments drive Auto, the image limit and (in a file with one) the mode.
   useEffect(() => {
@@ -167,6 +182,31 @@ export function PanelAccessory({
     commands.insertText(`${before && !/\s$/.test(before) ? " " : ""}${text} `);
     commands.focus();
   };
+  /** The host has no command to delete a range, so the draft is emptied and
+   * written again without the handle. */
+  const remove = (handle: string) => {
+    const current = getDraft(key);
+    const commands = current.commands;
+    if (!commands) return;
+    const pieces = withoutHandle(
+      current.text,
+      current.prose,
+      handle,
+      current.recipients,
+    );
+    if (!commands.clearText()) return;
+    let afterMention = false;
+    for (const piece of pieces) {
+      if ("mention" in piece) commands.insertMention(piece.mention);
+      // The host puts a space after each mention it inserts.
+      else
+        commands.insertText(
+          afterMention ? piece.text.replace(/^ /, "") : piece.text,
+        );
+      afterMention = "mention" in piece;
+    }
+    commands.focus();
+  };
   return (
     <fieldset className={styles.panel} data-testid="composer-panel">
       <legend className="sr-only">{`${target.panel.label} settings`}</legend>
@@ -189,6 +229,7 @@ export function PanelAccessory({
               entry={index.get(handle.toLowerCase())}
               handle={handle}
               key={handle.toLowerCase()}
+              onRemove={() => remove(handle)}
             />
           ))}
         </div>

@@ -3,5 +3,6 @@
 // come first and unchanged, then ours from plugins/.
 import { bundledPlugins as upstream } from "../../src/bundled/index";
 import { webPlugins } from "../../plugins";
+import "./theme.css";
 
 export const bundledPlugins = [...upstream, ...webPlugins];

@@ -238,6 +238,11 @@ function AppShellContent({
     useState<HTMLDivElement | null>(null);
   const [creationOpen, setCreationOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  // LOCAL DIVERGENCE: the account menu's community actions for the picker.
+  const [communityRequest, setCommunityRequest] = useState<{
+    kind: "leave" | "remove" | "join";
+    at: number;
+  }>();
   const openSwitcher = useCallback(() => setSwitcherOpen(true), []);
   const connection = useRelayConnection(communities.relay);
   const owner = navigationOwner(pages, selected);
@@ -457,46 +462,6 @@ function AppShellContent({
       {chrome}
 
       <div className="shell-workspace">
-        <nav className="shell-side-dock" aria-label="Apps dock">
-          <div className="shell-dock-pages">
-            <PageNavigation
-              pages={dockPages}
-              selected={owner}
-              currentPage={selected}
-              onSelect={onSelect}
-              placement="dock"
-              previews
-            />
-          </div>
-          <div className="shell-community-switcher">
-            <CommunityPicker
-              communities={communities}
-              unreads={communityUnreads}
-              invite={invite}
-              joinVisit={joinVisit}
-              onJoin={onJoin}
-              joinReports={joinReports}
-              onInviteClose={onInviteClose}
-              settingsCards={settingsCards}
-              federatedIdentity={federatedIdentity}
-              onSelect={onCommunitySelect}
-              onOpenTarget={onOpenTarget}
-              open={switcherOpen}
-              onOpenChange={setSwitcherOpen}
-            />
-            <ProfileButton
-              communities={communities}
-              accountActions={accountActions}
-              settingsSelected={selected === "settings"}
-              settingsOpen={settingsOpen}
-              appearance={appearance}
-              pluginRecommendations={pluginRecommendations}
-              onSettings={(section) =>
-                onSelect("settings", section ? { section } : undefined)
-              }
-            />
-          </div>
-        </nav>
         <div
           ref={workspaceRef}
           className="shell-dialog-frame"
@@ -536,6 +501,48 @@ function AppShellContent({
                   }}
                 >
                   <div className="shell-navigation-content">{navigation}</div>
+                  {/* LOCAL DIVERGENCE: 0.X's account row ends the sidebar in
+                      place of the app dock's profile and community buttons. */}
+                  <div className="shell-account">
+                    <ProfileButton
+                      layout="row"
+                      onCommunity={(action) =>
+                        action === "switch"
+                          ? openSwitcher()
+                          : setCommunityRequest({
+                              kind: action,
+                              at: Date.now(),
+                            })
+                      }
+                      communities={communities}
+                      accountActions={accountActions}
+                      settingsSelected={selected === "settings"}
+                      settingsOpen={settingsOpen}
+                      appearance={appearance}
+                      pluginRecommendations={pluginRecommendations}
+                      onSettings={(section) =>
+                        onSelect("settings", section ? { section } : undefined)
+                      }
+                    />
+                    <div className="shell-account-communities">
+                      <CommunityPicker
+                        communities={communities}
+                        unreads={communityUnreads}
+                        invite={invite}
+                        joinVisit={joinVisit}
+                        onJoin={onJoin}
+                        joinReports={joinReports}
+                        onInviteClose={onInviteClose}
+                        settingsCards={settingsCards}
+                        federatedIdentity={federatedIdentity}
+                        onSelect={onCommunitySelect}
+                        onOpenTarget={onOpenTarget}
+                        open={switcherOpen}
+                        onOpenChange={setSwitcherOpen}
+                        request={communityRequest}
+                      />
+                    </div>
+                  </div>
                 </div>
                 <main
                   id="main-content"

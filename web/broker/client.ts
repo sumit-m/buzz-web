@@ -268,7 +268,26 @@ async function dropRetiredStores() {
       indexedDB.deleteDatabase(name);
 }
 
+/** 0.X's look until the viewer changes it in Settings: dark (One Dark, see
+ * web/app/theme.css), the blue accent, flat, left-aligned message rows, and
+ * threads, profiles and links in the side pane. The keys are upstream's
+ * APPEARANCE_KEY, ACCENT_KEY, DENSITY_KEY and thread-preferences.ts's. */
+const APPEARANCE_DEFAULTS: Record<string, string> = {
+  "buzz-appearance.v1": "dark",
+  "buzz-accent.v1": "cobalt",
+  "buzz-message-density.v1": "compact",
+  "buzz-thread-placement.v1": "side",
+};
+
+function defaultAppearance() {
+  try {
+    for (const [key, value] of Object.entries(APPEARANCE_DEFAULTS))
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+  } catch {}
+}
+
 async function boot() {
+  defaultAppearance();
   if (!("serviceWorker" in navigator) || typeof SharedWorker === "undefined") {
     fatal(
       "This browser lacks service workers or shared workers, which Buzz needs. Use a current Chrome, Edge or Firefox.",

@@ -2,34 +2,61 @@
  * rendered without scripts or network, JSON highlighted. The browser
  * counterpart of 0.X's in-app HTML viewer docked in the channel panel. */
 import type { AttachmentRendererProps } from "../../src/features/conversation/contracts";
+import { formatFileSize } from "../../src/features/messages/FileAttachment";
+import type { RelayData } from "../../src/features/relay/service";
 import type { PluginModule } from "../../src/plugins/api";
-import { documentKind, parseViewTarget, viewTarget } from "./document";
+import { useRelaySession } from "../media/GeneratedMessage";
+import { DocumentCard } from "./DocumentCard";
+import {
+  documentKind,
+  linkedDocument,
+  parseViewTarget,
+  viewTarget,
+} from "./document";
 import { DocumentFromUrl } from "./DocumentView";
+import { LinkCard } from "./LinkCard";
 import styles from "./Viewer.module.css";
 
 function Attachment(props: AttachmentRendererProps) {
-  const { attachment, FileCard, source } = props;
+  const { attachment, source } = props;
   const kind = documentKind(attachment.name, attachment.mime);
-  if (!FileCard || !kind) return null;
-  const target = viewTarget({
-    source,
-    name: attachment.name ?? (kind === "html" ? "Page" : "JSON"),
-    kind,
-  });
+  if (!kind) return null;
+  const name = attachment.name ?? (kind === "html" ? "Page" : "JSON");
+  const target = viewTarget({ source, name, kind });
   return (
-    <FileCard
-      attachment={attachment}
-      onOpenLink={props.open}
-      onPreview={() => {
-        props.open(target);
-      }}
-      source={source}
-      typeLabel={kind === "html" ? "HTML page" : "JSON file"}
+    <DocumentCard
+      testId="viewer-attachment-card"
+      name={name}
+      detail={
+        attachment.size !== undefined
+          ? formatFileSize(attachment.size)
+          : undefined
+      }
+      canPreview={!!source}
+      onPreview={() => props.open(target)}
     />
   );
 }
 
-export const inject = ["conversation", "panels"];
+/** A link to this server's HTML or JSON file, opened in the side tab: the
+ * file itself needs the signed-in session, so a browser tab can't open it. */
+function LinkedDocument({ url, relay }: { url: string; relay: RelayData }) {
+  const session = useRelaySession(relay);
+  const document = linkedDocument(url, location.origin);
+  if (!document) return null;
+  return (
+    <div className={styles.panel} data-testid="viewer-panel">
+      <p className="text-heading">{document.name}</p>
+      <DocumentFromUrl
+        kind={document.kind}
+        name={document.name}
+        source={session?.media(url) ?? url}
+      />
+    </div>
+  );
+}
+
+export const inject = ["conversation", "panels", "relay"];
 export const apply: PluginModule["apply"] = (ctx) => {
   ctx.conversation.registerAttachment({
     id: "document",
@@ -39,15 +66,27 @@ export const apply: PluginModule["apply"] = (ctx) => {
       documentKind(attachment.name, attachment.mime) !== null,
     component: Attachment,
   });
+  const { relay } = ctx;
+  ctx.conversation.registerLinkPreview({
+    id: "document-link",
+    title: "HTML and JSON links",
+    // Ahead of the host's web card for this server's own files.
+    order: -1,
+    matches: (url) => linkedDocument(url, location.origin) !== null,
+    component: (props) => <LinkCard {...props} relay={relay} />,
+  });
   ctx.panels.register({
     id: "document",
     title: "Document",
     channelPlacement: "tab",
     keepOpen: true,
-    matches: (target) => parseViewTarget(target, location.origin) !== null,
+    matches: (target) =>
+      parseViewTarget(target, location.origin) !== null ||
+      linkedDocument(target, location.origin) !== null,
     component: ({ target }) => {
       const view = parseViewTarget(target, location.origin);
-      return view ? (
+      if (!view) return <LinkedDocument url={target} relay={relay} />;
+      return (
         <div className={styles.panel} data-testid="viewer-panel">
           <p className="text-heading">{view.name}</p>
           <DocumentFromUrl
@@ -56,7 +95,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
             source={view.source}
           />
         </div>
-      ) : null;
+      );
     },
   });
 };

@@ -23,6 +23,7 @@ import {
   draftKey,
   type DraftMedia,
   getDraft,
+  promptText,
   type Recipient,
   updateDraft,
   useDraft,
@@ -30,6 +31,7 @@ import {
 import { findHandles, handleQueryAtEnd, matchAssets } from "./handles";
 import {
   attachUploaded,
+  detachAll,
   useDraftMedia,
   videoLengths,
   withOutgoingTags,
@@ -43,16 +45,6 @@ import {
   sendBlockReason,
   toSavedState,
 } from "./state";
-
-const escapePattern = (text: string) =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** The draft text without the agent's mention. */
-const promptText = (text: string, name: string) =>
-  text
-    .replace(new RegExp(`@${escapePattern(name)}\\b`, "gi"), "")
-    .replace(/\s+/g, " ")
-    .trim();
 
 function DraftWatcher(props: ComposerToolProps) {
   const { session, scope, channelId, threadRootId } = props;
@@ -90,6 +82,11 @@ function DraftWatcher(props: ComposerToolProps) {
           const { session, scope, channelId, threadRootId } = latest.current;
           attachUploaded(session, scope, channelId, threadRootId, files);
         },
+        clearText: () => latest.current.clearText?.() ?? false,
+        detach: () => {
+          const { session, scope, channelId, threadRootId } = latest.current;
+          detachAll(session, scope, channelId, threadRootId);
+        },
       },
     });
     return () => updateDraft(key, { commands: undefined });
@@ -111,8 +108,8 @@ function TextWatcher({
   const key = draftKey(channelId, threadRootId);
   const draft = useDraft(key);
   useEffect(() => {
-    updateDraft(key, { text: observation.text });
-  }, [key, observation.text]);
+    updateDraft(key, { text: observation.text, prose: observation.prose });
+  }, [key, observation.text, observation.prose]);
   const state = activeState(draft);
   const spec = draft.active?.panel.composer;
   useEffect(() => {
