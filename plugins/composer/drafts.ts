@@ -23,12 +23,18 @@ export type Commands = Pick<
 > & {
   /** Attaches files already on the relay, as if uploaded here. */
   attach(files: readonly UploadedAttachment[]): void;
+  /** Empties the text and its mentions (the web host's `clearText`). */
+  clearText(): boolean;
+  /** Removes every attached file. */
+  detach(): void;
 };
 
 export type Draft = Readonly<{
   recipients: readonly Recipient[];
   commands?: Commands | undefined;
   text: string;
+  /** The text's runs of ordinary prose, outside chips and line breaks. */
+  prose: readonly Readonly<{ start: number; end: number }>[];
   media: DraftMedia;
   /** The addressed agent's panel, and the name the draft mentions it by. */
   active?: Readonly<{ panel: AgentPanel; name: string }> | undefined;
@@ -45,6 +51,7 @@ export const NO_MEDIA: DraftMedia = {
 const EMPTY: Draft = {
   recipients: [],
   text: "",
+  prose: [],
   media: NO_MEDIA,
   states: new Map(),
   error: null,
@@ -52,6 +59,16 @@ const EMPTY: Draft = {
 
 const drafts = new Map<string, Draft>();
 const listeners = new Map<string, Set<() => void>>();
+
+const escapePattern = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The draft text without the agent's mention. */
+export const promptText = (text: string, name: string) =>
+  text
+    .replace(new RegExp(`@${escapePattern(name)}\\b`, "gi"), "")
+    .replace(/\s+/g, " ")
+    .trim();
 
 export const draftKey = (channelId: string, threadRootId?: string) =>
   `${channelId}|${threadRootId ?? ""}`;

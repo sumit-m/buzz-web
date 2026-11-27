@@ -1,4 +1,4 @@
-import { useEffect, type ComponentProps } from "react";
+import { useEffect, type ComponentProps, type ReactNode } from "react";
 import type { ChannelSummary } from "../../features/relay/contracts";
 import type { RelaySession } from "../../features/relay/session";
 import { useHeaderChannel } from "../../features/relay/listed-channel";
@@ -53,6 +53,7 @@ export function ChannelHeaderIdentity({
   name,
   detail,
   access,
+  icon,
   ...props
 }: Omit<
   ComponentProps<typeof SurfaceButton>,
@@ -65,6 +66,9 @@ export function ChannelHeaderIdentity({
   detail?: string | undefined;
   /** From `memberAccess`, so the name matches the dialog it opens. */
   access: ReturnType<typeof memberAccess>;
+  /** LOCAL DIVERGENCE: the channel's glyph in place of its members'
+   * avatars, as 0.X's channel header shows it. */
+  icon?: ReactNode;
 }) {
   // A temporary conversation always shows a clock after its name, and its
   // hint says how long is left. The deadline follows live activity.
@@ -98,11 +102,13 @@ export function ChannelHeaderIdentity({
       className={styles.identity}
     >
       <span className={styles.avatars} aria-hidden="true">
-        <ChannelMemberAvatars
-          key={channelId}
-          session={session}
-          channelId={channelId}
-        />
+        {icon ?? (
+          <ChannelMemberAvatars
+            key={channelId}
+            session={session}
+            channelId={channelId}
+          />
+        )}
       </span>
       <span className={styles.label}>
         <span className={`${styles.name} text-body-sm`}>
