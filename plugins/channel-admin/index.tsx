@@ -1,15 +1,19 @@
-/** "Clear channel…" in a channel's menu, for its owners and admins: after a
- * confirmation, the relay removes every message in the channel and keeps the
- * channel and its members. Ported from 0.X's `ClearChannelDialog.tsx`.
+/** "Clear channel…" in a channel's menu, in the sidebar and the channel header
+ * alike, for its owners and admins: a confirmation dialog with 0.X's wording
+ * (`ClearChannelDialog.tsx`), then the relay removes every message in the
+ * channel and keeps the channel and its members.
  * The relay tells open apps with a kind 9005 it signs itself, which this
  * build applies (LOCAL DIVERGENCE in src/features/relay/event-access.ts and
  * fold.ts), so the messages disappear at once wherever the channel is open;
  * channel messages are cached per tab only (web/app/persistence.ts), so
  * nothing older comes back after a restart. */
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { createRoot } from "react-dom/client";
+import type { SidebarRow } from "../../src/features/channel-navigation/sidebar-rows-service";
 import type { ChannelSummary } from "../../src/features/relay/contracts";
-import type { PanelProps } from "../../src/features/panels/service";
+import { EraserIcon } from "../../src/shared/design-system/icons";
 import { Button } from "../../src/shared/design-system/ui/Button";
+import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import type { PluginModule } from "../../src/plugins/api";
 import styles from "./ChannelAdmin.module.css";
 
@@ -22,88 +26,122 @@ export function canClear(channel: ChannelSummary) {
   );
 }
 
-function ClearChannel({ channelContext, close }: PanelProps) {
-  const [state, setState] = useState<
-    | { status: "asking" | "clearing" | "done" }
-    | { status: "failed"; message: string }
-  >({ status: "asking" });
-  if (!channelContext) return null;
-  const name = channelContext.channelName;
+type Target = Readonly<{ id: string; name: string }>;
+
+/** The menu closes as the item is chosen, so the dialog lives in a host of
+ * its own, mounted once, as 0.X's sidebar does it. */
+let target: Target | null = null;
+const listeners = new Set<() => void>();
+const setTarget = (next: Target | null) => {
+  target = next;
+  for (const listener of listeners) listener();
+};
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+async function clearChannel(channelId: string) {
+  const response = await fetch("/api/web/channel/clear", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ channelId }),
+  });
+  const body = (await response.json().catch(() => ({}))) as {
+    error?: string;
+  };
+  if (!response.ok)
+    throw new Error(body.error ?? `Clearing failed (${response.status})`);
+}
+
+function ClearChannelDialog() {
+  const channel = useSyncExternalStore(subscribe, () => target);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+  const close = () => {
+    if (pending) return;
+    setError(undefined);
+    setTarget(null);
+  };
+  const name = channel ? `#${channel.name}` : "";
   const clear = async () => {
-    setState({ status: "clearing" });
+    if (!channel) return;
+    setPending(true);
+    setError(undefined);
     try {
-      const response = await fetch("/api/web/channel/clear", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ channelId: channelContext.channelId }),
-      });
-      const body = (await response.json().catch(() => ({}))) as {
-        error?: string;
-      };
-      if (!response.ok)
-        throw new Error(body.error ?? `Clearing failed (${response.status})`);
-      setState({ status: "done" });
-    } catch (error) {
-      setState({
-        status: "failed",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await clearChannel(channel.id);
+      setTarget(null);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setPending(false);
     }
   };
   return (
-    <div className={styles.panel} data-testid="clear-channel">
-      <p className="text-heading">Clear #{name}?</p>
-      {state.status === "done" ? (
+    <Dialog
+      size="compact"
+      open={channel !== null}
+      dismissOnOutsideClick
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+      title={`Clear all messages in ${name}?`}
+      description={`This will permanently remove all messages in ${name}. This action cannot be undone.`}
+      actions={
         <>
-          <p className="text-body" role="status">
-            #{name} is cleared.
-          </p>
-          <div className={styles.actions}>
-            <Button onClick={close}>Close</Button>
-          </div>
+          <Button type="button" disabled={pending} onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            data-testid="clear-channel-confirm"
+            loading={pending}
+            disabled={pending}
+            onClick={() => void clear()}
+          >
+            {pending ? "Clearing..." : "Clear All Messages"}
+          </Button>
         </>
-      ) : (
-        <>
-          <p className="text-body">
-            This removes every message in #{name} for everyone, threads and
-            files included. The channel and its members stay. It can't be
-            undone.
-          </p>
-          {state.status === "failed" ? (
-            <p className={`text-body ${styles.error}`} role="alert">
-              {state.message}
-            </p>
-          ) : null}
-          <div className={styles.actions}>
-            <Button variant="outline-subtle" onClick={close}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              data-testid="clear-channel-confirm"
-              loading={state.status === "clearing"}
-              disabled={state.status === "clearing"}
-              onClick={() => void clear()}
-            >
-              Clear channel
-            </Button>
-          </div>
-        </>
-      )}
-    </div>
+      }
+    >
+      {error ? (
+        <p className={`text-body ${styles.error}`} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </Dialog>
   );
 }
 
-export const inject = ["panels"];
+let mounted = false;
+function requestClear(channel: ChannelSummary) {
+  if (!mounted) {
+    mounted = true;
+    const host = document.createElement("div");
+    host.dataset.clearChannelHost = "";
+    document.body.append(host);
+    createRoot(host).render(<ClearChannelDialog />);
+  }
+  setTarget({ id: channel.id, name: channel.name });
+}
+
 export const apply: PluginModule["apply"] = (ctx) => {
-  ctx.panels.register({
+  // A row menu item serves the sidebar's menu and the channel header's alike.
+  ctx.reflect.get("sidebarRows")?.register({
+    version: 1,
     id: "clear-channel",
-    title: "Clear channel",
-    matches: () => false,
-    channelMenu: {
-      label: "Clear channel…",
-      eligible: (channel) => canClear(channel),
-    },
-    component: ClearChannel,
+    menuItems: (row: SidebarRow) =>
+      canClear(row.channel)
+        ? [
+            {
+              id: "clear",
+              label: "Clear channel…",
+              // Marks the item red, as 0.X's is (web/app/theme.css).
+              icon: <EraserIcon size={14} data-menu-tone="danger" />,
+              onSelect: () => requestClear(row.channel),
+            },
+          ]
+        : [],
   });
 };

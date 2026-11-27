@@ -142,10 +142,9 @@ aside[aria-label="Sidebar"][data-shape="panel"] {
 [data-message-id] > [data-highlight-surface]::before {
   border-radius: 1rem;
   background: var(--zx-row-hover);
-  /* 0.X's fill spans the composer's width: 8px out from its left edge, 6px
-     in from its right (the feed pads 12px left and 24px right, the composer
-     16px each side). */
-  inset-inline: -0.25rem -0.75rem;
+  /* The fill spans exactly the composer's width: the feed pads 12px left
+     and 24px right, the composer sits 16px in from each side. */
+  inset-inline: 0.25rem -1.125rem;
 }
 
 /* The composer takes 0.X's corner. */
@@ -194,6 +193,14 @@ form[data-message-composer][data-composer-surface] {
   stroke-width: 1.75;
   /* Firefox sets the label's x-height 2px below the box centre; 0.X's
      glyphs sit level with it. */
+  translate: 0 1px;
+}
+/* A plugin page's tinted icon is a masked span: the same 18px and 1px drop. */
+.buzz-sidebar-navigation .shell-page-icon > span[aria-hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: PageIcon sizes the span inline. */
+  width: 1.125rem !important;
+  /* biome-ignore lint/complexity/noImportantStyles: PageIcon sizes the span inline. */
+  height: 1.125rem !important;
   translate: 0 1px;
 }
 .buzz-sidebar-navigation [data-channel-row-icon] {
@@ -337,7 +344,7 @@ aside[aria-label="Sidebar"]
   scroll-margin-block-start: 1.3125rem;
   /* Read as its inset from the conversation's right edge: 8px inside the
      row's hover fill, as in 0.X. */
-  scroll-margin-inline-end: 1.875rem;
+  scroll-margin-inline-end: 1.5rem;
 }
 
 /* Flat rows hang the avatar left of the text; 0.X leaves 10px between them. */
@@ -548,4 +555,60 @@ aside[aria-label="Sidebar"]
 .shell-background {
   background-color: var(--zx-chrome);
   background-image: none;
+}
+
+/* A red menu item lights up like the others on hover (0.X context-menu.tsx:
+   only its text is destructive). A plugin's row item marks its icon to take
+   the red (Clear channel). */
+.buzz-menu-item[data-tone="danger"]:is(
+  [data-highlighted],
+  [data-popup-open],
+  :active
+):not([data-disabled]) {
+  background: var(--interaction-row-hover);
+}
+.buzz-menu-item:has([data-menu-tone="danger"]) {
+  color: var(--zx-destructive);
+}
+.buzz-menu-item:has([data-menu-tone="danger"]) .buzz-menu-icon {
+  color: inherit;
+}
+
+/* Channel messages show no presence on their avatars: no dot and no cutout
+   for it (a squircle keeps its own outline). */
+[data-message-id] .buzz-avatar-status-dot {
+  display: none;
+}
+[data-message-id] .buzz-avatar-status[data-status] > .buzz-avatar {
+  mask: none;
+}
+[data-message-id]
+  .buzz-avatar-status[data-status][data-shape="squircle"]
+  > .buzz-avatar {
+  mask:
+    url("../../src/shared/design-system/styles/avatar-squircle.svg") center /
+    100% 100% no-repeat;
+}
+
+/* The composer: a round send button and its notices in red, as in 0.X
+   (MessageComposer's send button rounded-full; errors text-destructive). */
+form[data-message-composer] button[type="submit"] {
+  border-radius: var(--radius-pill);
+}
+form[data-message-composer] p[role="alert"] {
+  color: var(--zx-destructive);
+}
+
+/* The sidebar's icons and section names stand under the title bar's sidebar
+   button, as 0.X's do: no inner inset round the sidebar; page links take the
+   channel rows' highlight (4px in from each side) and icon position. */
+aside[aria-label="Sidebar"] > [class*="_sidebar_"] {
+  padding-inline: 0;
+}
+.buzz-sidebar-navigation .shell-pages .navigation-item {
+  margin-inline: 0.25rem -0.25rem;
+  padding-inline-start: 0.3125rem;
+}
+.buzz-sidebar-navigation summary [class*="_sectionLabel_"] {
+  margin-inline-start: 0.1875rem;
 }
