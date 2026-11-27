@@ -3,11 +3,18 @@
 import type { PluginModule } from "../../src/plugins/api";
 import { FilesPage, PAGE_ID, parseFilesRoute } from "./Browser";
 
+/** Tabler's folder, as the design system's FolderSimpleIcon draws it; it paints
+ * with currentColor, so the host tints it like its own page icons. */
+const FOLDER_ICON = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2"/></svg>',
+)}`;
+
 export const inject = ["pages", "relay", "navigation", "conversation"];
 export const apply: PluginModule["apply"] = (ctx) => {
   ctx.pages.register({
     id: PAGE_ID,
     title: "Files",
+    icon: FOLDER_ICON,
     layout: "workspace",
     primary: true,
     route: {
