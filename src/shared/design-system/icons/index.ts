@@ -356,6 +356,9 @@ export const TerminalWindowIcon = defineIcon(
 );
 import TablerTrashIcon from "@tabler/icons-react/dist/esm/icons/IconTrash.mjs";
 export const TrashIcon = defineIcon("tabler", TablerTrashIcon);
+// LOCAL DIVERGENCE: 0.X's Clear channel glyph (plugins/channel-admin).
+import TablerEraserIcon from "@tabler/icons-react/dist/esm/icons/IconEraser.mjs";
+export const EraserIcon = defineIcon("tabler", TablerEraserIcon);
 import TablerUserCircleIcon from "@tabler/icons-react/dist/esm/icons/IconUserCircle.mjs";
 export const UserCircleIcon = defineIcon("tabler", TablerUserCircleIcon);
 import TablerUserIcon from "@tabler/icons-react/dist/esm/icons/IconUser.mjs";
