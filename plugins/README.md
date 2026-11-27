@@ -140,7 +140,11 @@ Generated media's sidecars stay hidden: `media/` claims them first.
 
 ## Clear channel (`channel-admin/`)
 
-"Clear channel…" in a channel's menu, for its owners and admins. After a
+"Clear channel…" in red in a channel's menu, in the sidebar and the
+channel header alike (a `sidebarRows` menu item, with `EraserIcon` added to
+the icon gateway as a LOCAL DIVERGENCE), for its owners and admins. It opens
+0.X's confirmation dialog, with 0.X's wording, from a host the plugin mounts
+once (the menu unmounts as it closes). After a
 confirmation, the worker signs a kind 9010 and publishes it (upstream's
 broker signs only its own kinds); our relay build removes every message in
 the channel, keeping the channel and its members, and sends open apps a
@@ -224,7 +228,13 @@ upstream change that breaks them breaks there:
   `src/bundled/channels/ChannelInventory.tsx` and `ChannelLifecycleMenu.tsx`):
   a channel or DM's right-click menu falls into 0.X's groups (copy and
   move, read state, preferences and plugin actions, lifecycle) with
-  edge-to-edge dividers, and Leave and Delete take 0.X's red (#9a353d).
+  edge-to-edge dividers, and Leave and Delete take 0.X's red (#9a353d)
+  while hovering grey like the rest. Leave stays hidden from a channel's
+  last owner, as upstream has it (the relay refuses that leave). A channel's
+  Delete and Leave confirmations take 0.X's wording (LOCAL DIVERGENCE in
+  `ChannelLifecycleDialog.tsx`; Solo chats keep upstream's); 22 tests in
+  `ChannelLifecycleDialog.test.tsx`, `ChannelLifecycleMenu.test.tsx` and
+  `ChannelsPage.solo.test.tsx` look for upstream's titles and fail.
   Create an agent (Bestie) has no sidebar link; Team's arrow follows its
   name like the other sections.
 - **0.X channel header** (`theme.css`; LOCAL DIVERGENCEs in
