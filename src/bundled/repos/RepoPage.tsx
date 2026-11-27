@@ -49,6 +49,8 @@ import { Button } from "../../shared/design-system/ui/Button";
 import { IconButton } from "../../shared/design-system/ui/IconButton";
 import { Tabs } from "../../shared/design-system/ui/Tabs";
 import { CopyIcon, FileTextIcon } from "../../shared/design-system/icons";
+// LOCAL DIVERGENCE (buzz-web): the header links to our Files page.
+import { OpenInFiles } from "../../../plugins/files/OpenInFiles";
 import type {
   CodeBlockRenderer,
   ContributionReader,
@@ -375,7 +377,18 @@ function Destination({
               : detail.entity.name}
           </h1>
         </div>
-        {route && <CopyLink route={route} />}
+        {/* LOCAL DIVERGENCE (buzz-web): Open in Files beside Copy link. */}
+        <div style={{ display: "flex", gap: "var(--space-1)" }}>
+          {route && <CopyLink route={route} />}
+          {detail.entity.type === "repo" && (
+            <OpenInFiles
+              owner={detail.entity.owner}
+              dtag={detail.entity.dtag}
+              scope={scope}
+              open={open}
+            />
+          )}
+        </div>
       </header>
       {detail.item && (
         <Button variant="link" onClick={() => go(base)}>

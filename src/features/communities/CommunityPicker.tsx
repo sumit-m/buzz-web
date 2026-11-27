@@ -99,6 +99,7 @@ export function CommunityPicker({
   settingsCards,
   open,
   onOpenChange,
+  request,
 }: {
   communities: Communities;
   /** Badges communities other than the selected one; absent shows none. */
@@ -118,6 +119,9 @@ export function CommunityPicker({
   onSelect?: ((id: string | null) => void) | undefined;
   /** Menu destinations (Invites, hosting) open through the host's navigation. */
   onOpenTarget?: ((target: OpenTarget) => void) | undefined;
+  /** LOCAL DIVERGENCE: the account menu's community actions, run through the
+   * picker's own Leave, Remove and Join flows; `at` tells repeats apart. */
+  request?: { kind: DepartureIntent | "join"; at: number } | undefined;
 } & SwitcherState) {
   const [localOpen, setLocalOpen] = useState(false);
   const switcherOpen = open ?? localOpen;
@@ -148,6 +152,21 @@ export function CommunityPicker({
     communities.subscribe,
     communities.snapshot,
   );
+  // LOCAL DIVERGENCE: see `request`.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Each request runs once, when it arrives.
+  useEffect(() => {
+    if (!request) return;
+    if (request.kind === "join") {
+      if (onJoin) onJoin();
+      else setJoining(true);
+      return;
+    }
+    const active = client.memberships.find(
+      (membership) => membership.id === client.selected,
+    );
+    if (active)
+      setLeaving({ membership: active, intent: request.kind, pending: false });
+  }, [request]);
   useEffect(() => {
     // The picker closes before confirmation. Its surviving trigger owns
     // return focus whether the community was retained or removed.

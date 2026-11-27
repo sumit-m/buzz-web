@@ -70,7 +70,12 @@ export function ChannelLifecycleMenu({
       ) : (
         <>
           {state.canLeave && (
-            <MenuItem disabled={disabled} onClick={() => choose("leave")}>
+            // LOCAL DIVERGENCE: red, as 0.X's Leave channel is.
+            <MenuItem
+              tone="danger"
+              disabled={disabled}
+              onClick={() => choose("leave")}
+            >
               <MenuIcon>
                 <SignOutIcon size={14} />
               </MenuIcon>

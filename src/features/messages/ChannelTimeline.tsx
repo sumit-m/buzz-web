@@ -80,6 +80,8 @@ import {
   useReading,
 } from "./use-reading";
 import { useTrailingSheet } from "./use-trailing-sheet";
+// LOCAL DIVERGENCE: 0.X's pinned day pill over the history.
+import { FloatingDay } from "../../../web/app/floating-day";
 import { useMessageReveal } from "./use-message-reveal";
 import { useArrivalAnnouncement } from "./ArrivalAnnouncement";
 import { useComposerWrites } from "./composer-writes";
@@ -3214,6 +3216,8 @@ function Timeline({
   return (
     <>
       <MessageContextMenus>{feed}</MessageContextMenus>
+      {/* LOCAL DIVERGENCE: 0.X's pinned day pill. */}
+      <FloatingDay scroller={scroller} />
       {/* After the history, so keyboard order follows the card's place
           between the history and the composer. */}
       {sheet}

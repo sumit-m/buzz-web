@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   documentKind,
   jsonTokens,
+  linkedDocument,
   parseViewTarget,
   sandboxedHtml,
   viewTarget,
@@ -68,4 +69,19 @@ test("view targets stay on the page's origin", () => {
     ),
   ).toBe(null);
   expect(parseViewTarget("https://buzz.test/a.html", origin)).toBe(null);
+});
+
+test("links to this server's HTML and JSON files open in the viewer", () => {
+  const origin = "https://buzz.example";
+  expect(linkedDocument(`${origin}/media/report%20one.html`, origin)).toEqual({
+    name: "report one.html",
+    kind: "html",
+  });
+  expect(linkedDocument(`${origin}/media/data.json?x=1`, origin)).toEqual({
+    name: "data.json",
+    kind: "json",
+  });
+  expect(linkedDocument("https://elsewhere.example/a.html", origin)).toBeNull();
+  expect(linkedDocument(`${origin}/media/photo.png`, origin)).toBeNull();
+  expect(linkedDocument("not a url", origin)).toBeNull();
 });
