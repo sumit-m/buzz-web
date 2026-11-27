@@ -57,6 +57,9 @@ if ((pull)); then
     src/bundled/channels/ChannelHeaderIdentity.tsx \
     src/bundled/channels/ChannelMembersDialog.tsx \
     src/bundled/channels/SoloHeading.tsx \
+    src/app/shell/PageNavigation.tsx \
+    src/bundled/channels/ChannelLifecycleDialog.tsx \
+    src/shared/design-system/icons/index.ts \
     src/features/messages/ChannelTimeline.tsx \
     src/bundled/channels/ChannelsPage.tsx | grep -v '\.test\.' || true)"
   if [[ -n "$plugin_changes" ]]; then
