@@ -17,8 +17,9 @@ mkdir -p "$config" "$units" "$HOME/.local/state/buzz-repo-files"
 chmod 700 "$config" "$HOME/.local/state/buzz-repo-files"
 if [[ ! -f "$config/env" ]]; then
   {
-    echo "# The relay's public origin; tokens are signed for its git URLs."
-    echo "BUZZ_RELAY_URL=${BUZZ_RELAY_URL:-https://localhost:8443}"
+    echo "# Each community's public origin on this server, comma-separated; a request's"
+    echo "# Host picks one, and tokens are signed for its git URLs."
+    echo "BUZZ_RELAY_URLS=${BUZZ_RELAY_URLS:-${BUZZ_RELAY_URL:-https://localhost:8443}}"
     echo "# CA bundle for a relay on Caddy's local authority (tls internal); remove on a public certificate."
     [[ -f "$HOME/.config/buzz-agents/ca-bundle.pem" ]] &&
       echo "BUZZ_REPO_FILES_CA=$HOME/.config/buzz-agents/ca-bundle.pem"

@@ -14,3 +14,6 @@ activation) and installed with `deploy/repo-files/install.sh`; see
 Each request needs the user's NIP-98 token for the repository
 (`Authorization: Nostr …`, or `tokens` in a commit form), which the broker
 worker signs. The server passes it to the relay, which decides access.
+One process serves every community on the server: the request's `Host`
+picks the relay from `BUZZ_RELAY_URLS`, and those origins get CORS, since a
+page switches community in place and calls the others across origins.
