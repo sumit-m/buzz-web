@@ -472,6 +472,58 @@ aside[aria-label="Sidebar"]
   border-radius: var(--radius-container);
 }
 
+/* Confirmations as 0.X's AlertDialog (Delete channel, Clear channel, Leave
+   channel, Delete agent; their confirm button carries data-zerox-confirm):
+   28rem wide, 24px padding and corners, a 20px semibold title and no close
+   button. Their buttons are the app's own, as the team form's: Cancel, then
+   the confirm in the prominent style. */
+.buzz-dialog:has([data-zerox-confirm]) {
+  width: min(28rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border-radius: 1.5rem;
+  background: var(--zx-background);
+}
+.buzz-dialog:has([data-zerox-confirm]) .buzz-dialog-header-actions {
+  display: none;
+}
+.buzz-dialog:has([data-zerox-confirm]) .buzz-dialog-header {
+  margin: -1.5rem -1.5rem 0;
+  padding: 1.5rem 1.5rem 0;
+}
+.buzz-dialog:has([data-zerox-confirm]) .buzz-dialog-actions {
+  margin: 1rem 0 0;
+  padding: 0;
+  overflow: visible;
+}
+.buzz-dialog:has([data-zerox-confirm]) .buzz-dialog-heading > h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  letter-spacing: -0.025em;
+}
+.buzz-dialog:has([data-zerox-confirm]) .buzz-dialog-description {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.buzz-dialog:has([data-zerox-confirm]) .buzz-dialog-action-row {
+  gap: 0.5rem;
+  padding: 0.25rem;
+  margin: -0.25rem;
+}
+.buzz-dialog:has([data-zerox-confirm]) .buzz-dialog-bar-material {
+  display: none;
+}
+.buzz-dialog:has([data-zerox-confirm])
+  .buzz-dialog-action-row
+  > .buzz-button[data-variant="subtle"] {
+  background: var(--affordance-subtle);
+}
+.buzz-dialog:has([data-zerox-confirm])
+  .buzz-dialog-action-row
+  > .buzz-button[data-variant="subtle"]:hover {
+  background: var(--affordance-subtle-hover);
+}
+
 /* The channel header (0.X ChatHeader): 52px tall with 20px sides, no rule
    below, a 16px semibold title with tight tracking and a 16px muted glyph
    4px before it. Every page and pane header takes it (Agents, Activity,
