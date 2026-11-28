@@ -1,89 +1,184 @@
+/* The sign-in screen, styled as the app's Create agent card. It shows before
+   the app and its theme load, so dark mode names web/app/theme.css's One
+   Dark colours here; light mode keeps upstream's tokens. */
 .buzz-unlock {
+  --unlock-page: var(--bg-app);
+  --unlock-border: var(--border-standard);
+  --unlock-focus: var(--text-tertiary);
+  --unlock-text: var(--text);
+  --unlock-text-2: var(--text-secondary);
+  --unlock-text-3: var(--text-tertiary);
+  --unlock-prominent: var(--affordance-prominent);
+  --unlock-prominent-hover: var(--affordance-prominent-hover);
+  --unlock-on-prominent: var(--text-on-prominent);
+  --unlock-danger: var(--text-color-danger);
+  --unlock-quiet-hover: var(--neutral-quiet-hover);
+
   position: fixed;
   inset: 0;
   z-index: 10001;
   display: grid;
   place-items: center;
-  background: var(--bg-app);
-  color: var(--text);
-  font: inherit;
+  overflow: auto;
+  background: var(--unlock-page);
+  color: var(--unlock-text);
+  font: 400 14px / 20px var(--font-sans);
+}
+
+:root[data-color-mode="dark"] .buzz-unlock {
+  --unlock-page: #282c34;
+  --unlock-border: #3c4049;
+  --unlock-focus: #6b717d;
+  --unlock-text: #d7dae0;
+  --unlock-text-2: #abb2bf;
+  --unlock-text-3: #7f848e;
+  --unlock-prominent: #d7dae0;
+  --unlock-prominent-hover: #abb2bf;
+  --unlock-on-prominent: #181a1f;
+  --unlock-danger: #ffd1d9;
+  --unlock-quiet-hover: #353940;
 }
 
 .buzz-unlock form {
-  width: min(360px, calc(100vw - 32px));
-  display: grid;
+  width: min(400px, calc(100vw - 32px));
+  margin: 16px;
+  border: 1px solid var(--unlock-border);
+  border-radius: 16px;
+  background: var(--unlock-page);
+}
+
+.buzz-unlock header {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  padding: 24px;
-  background: var(--surface-panel);
-  border: 1px solid var(--border-standard);
-  border-radius: var(--radius-panel);
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--unlock-border);
+}
+
+.buzz-unlock header img {
+  width: 28px;
+  height: 28px;
+}
+
+:root[data-color-mode="dark"] .buzz-unlock header img {
+  filter: invert(1);
 }
 
 .buzz-unlock h1 {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 500;
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.buzz-unlock .buzz-unlock-body {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
 }
 
 .buzz-unlock p {
   margin: 0;
-  color: var(--text-chrome-subtle);
+}
+
+.buzz-unlock .buzz-unlock-lead {
+  color: var(--unlock-text-2);
+  overflow-wrap: anywhere;
+}
+
+.buzz-unlock .buzz-unlock-hint {
+  margin-top: -8px;
+  color: var(--unlock-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.buzz-unlock .buzz-unlock-alert {
+  margin-top: -8px;
+  color: var(--unlock-danger);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.buzz-unlock .buzz-unlock-alert:empty {
+  display: none;
 }
 
 .buzz-unlock label {
   display: grid;
-  gap: 4px;
+  gap: 6px;
+  font-weight: 500;
 }
 
 .buzz-unlock input {
-  font: inherit;
-  color: var(--text);
-  background: var(--surface-inset);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-control);
-  padding: 8px 10px;
+  height: 40px;
+  padding: 0 12px;
+  font: 400 14px / 20px var(--font-sans);
+  color: var(--unlock-text);
+  background: transparent;
+  border: 1px solid var(--unlock-border);
+  border-radius: 12px;
+  outline: none;
 }
 
-.buzz-unlock input:focus-visible,
-.buzz-unlock button:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
+.buzz-unlock input::placeholder {
+  color: var(--unlock-text-3);
+}
+
+.buzz-unlock input:focus {
+  border-color: var(--unlock-focus);
+  box-shadow: 0 0 0 1px var(--unlock-focus);
+}
+
+.buzz-unlock input[aria-invalid="true"] {
+  border-color: var(--unlock-danger);
+}
+
+.buzz-unlock footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--unlock-border);
 }
 
 .buzz-unlock button {
-  font: inherit;
-  font-weight: 500;
-  border-radius: var(--radius-control);
-  padding: 8px 12px;
+  height: 40px;
+  padding: 0 20px;
+  font: 500 14px / 20px var(--font-sans);
+  border: 0;
+  border-radius: 12px;
   cursor: pointer;
-  border: 1px solid var(--border-control);
-  background: transparent;
-  color: var(--text);
 }
 
-.buzz-unlock button[type="submit"] {
-  background: var(--affordance-prominent);
-  border-color: var(--affordance-prominent);
-  color: var(--text-on-prominent);
+.buzz-unlock button:focus-visible {
+  outline: 2px solid var(--unlock-focus);
+  outline-offset: 2px;
 }
 
-.buzz-unlock button[type="submit"]:hover {
-  background: var(--affordance-prominent-hover);
+.buzz-unlock .buzz-unlock-primary {
+  margin-left: auto;
+  background: var(--unlock-prominent);
+  color: var(--unlock-on-prominent);
 }
 
-.buzz-unlock button:disabled {
+.buzz-unlock .buzz-unlock-primary:hover {
+  background: var(--unlock-prominent-hover);
+}
+
+.buzz-unlock .buzz-unlock-primary:disabled {
   cursor: progress;
-  opacity: 1;
-}
-
-.buzz-unlock [role="alert"] {
-  color: var(--text-color-danger);
-  min-height: 1.2em;
 }
 
 .buzz-unlock .buzz-unlock-switch {
-  border: none;
-  padding: 0;
-  text-decoration: underline;
-  justify-self: start;
+  padding: 0 10px;
+  margin-left: -10px;
+  background: transparent;
+  color: var(--unlock-text-2);
+}
+
+.buzz-unlock .buzz-unlock-switch:hover {
+  background: var(--unlock-quiet-hover);
+  color: var(--unlock-text);
 }
