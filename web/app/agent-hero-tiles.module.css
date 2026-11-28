@@ -1,0 +1,28 @@
+/* An agent profile's actions as square tiles, icon over label, as 0.X's
+   profile panel shows them (LOCAL DIVERGENCE in AgentDetails). Only the
+   row's own buttons (shared Buttons carry data-button-shape): the name
+   editor's Cancel and Save keep their shape. */
+.tiles {
+  align-items: stretch;
+}
+.tiles > [data-button-shape] {
+  width: 5.25rem;
+  min-height: 4.75rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-card);
+  white-space: normal;
+}
+.tiles > [data-button-shape] > [class~="buzz-button-label"] {
+  flex-direction: column;
+  gap: var(--space-1h);
+  text-align: center;
+  line-height: 1.2;
+}
+.tiles > [data-button-shape] > [class~="buzz-button-label"] > svg {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+/* An icon-only action (the ⋯ menu) is a narrower tile of the same height. */
+.tiles > [data-icon-shape] {
+  width: 3rem;
+}
