@@ -17,7 +17,6 @@ import {
   historyPresentation,
   type HistoryPresentation,
 } from "../../features/agents/history-presentation";
-import { ConfigHistoryRow } from "../../features/agents/AgentConfigHistoryRow";
 import { usePanelSplit } from "../../features/panels/usePanelSplit";
 import { AgentDetails, useSyncLine } from "./AgentDetails";
 import { communityDestination } from "../../features/communities/destination";
@@ -106,7 +105,6 @@ import {
   GearIcon,
   PlusIcon,
   RobotIcon,
-  WarningCircleIcon,
   XIcon,
 } from "../../shared/design-system/icons";
 import { AlertDialog } from "../../shared/design-system/ui/AlertDialog";
@@ -163,10 +161,6 @@ import type { ConversationExtensions } from "../../features/conversation/contrac
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 const noSubscribe = () => () => {};
-const names = (agents: readonly Agent[]) =>
-  new Intl.ListFormat(undefined, { type: "conjunction" }).format(
-    agents.map((agent) => agent.name),
-  );
 const importReminderKey = "agent-community-import:dismissed";
 
 /** The type's one-line summary of an agent; its title when it has none. */
@@ -182,22 +176,11 @@ function summaryOf(agent: Agent, type: RegisteredAgentType | undefined) {
   }
 }
 
-/** Pack avatars for the marketplace tile, apart from New agent's. */
-const MARKETPLACE_ART = [
-  "gloopies-7",
-  "fuzzies-10",
-  "pollies-9",
-  "gloopies-14",
-  "fuzzies-6",
-  "pollies-21",
-  "gloopies-11",
-  "fuzzies-15",
-];
-
 type Tab = "yours" | "teams" | "marketplace";
 const TABS = [
-  { value: "yours", label: "Your agents", panelId: "agents-yours" },
-  { value: "teams", label: "Your teams", panelId: "agents-teams" },
+  // LOCAL DIVERGENCE (buzz-web): "Agents" and "Teams", as pills.
+  { value: "yours", label: "Agents", panelId: "agents-yours" },
+  { value: "teams", label: "Teams", panelId: "agents-teams" },
   { value: "marketplace", label: "Marketplace", panelId: "agents-marketplace" },
 ] as const;
 
@@ -574,14 +557,15 @@ export function AgentsPage({
     document.getElementById("agents-yours-tab")?.focus();
   };
 
+  // LOCAL DIVERGENCE (buzz-web): New team always sits beside the tabs, with
+  // no artwork tile while there are no teams.
   const toolbarAction =
-    (tab === "teams" ? teams.length > 0 : snapshot.agents.length > 0) ||
+    tab === "teams" ||
+    snapshot.agents.length > 0 ||
     snapshot.status === "error" ||
     snapshot.status === "unavailable";
   // Import is a dialog over the page, so an open agent and its draft stay.
   const openImport = () => setFlow("import");
-  const openMarketplace = () =>
-    browse(undefined, () => changeTab("marketplace"));
   // Shown only beside the tabs; with no agents yet, the tiles stand in for it.
   const newAgentMenu = (
     <MenuRoot onOpenChange={refreshOnOpen}>
@@ -634,12 +618,7 @@ export function AgentsPage({
         disabled={snapshot.status !== "ready" || !types.length}
         onClick={() => setCreating(true)}
       />
-      <NewAgentTile
-        label="Explore the marketplace"
-        art={MARKETPLACE_ART}
-        secondary={canImport}
-        onClick={openMarketplace}
-      />
+      {/* LOCAL DIVERGENCE (buzz-web): no marketplace to explore. */}
       {firstAgent && !canImport && (
         <NewAgentTile
           label="Import from a file"
@@ -858,11 +837,12 @@ export function AgentsPage({
       <div className={styles.content}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Tabs
-            variant="panel"
+            variant="capsule"
             label="Agent tabs"
             value={tab}
             onValueChange={changeTab}
-            items={TABS}
+            // LOCAL DIVERGENCE (buzz-web): no Marketplace tab.
+            items={TABS.filter((item) => item.value !== "marketplace")}
           />
           {tab !== "marketplace" &&
             toolbarAction &&
@@ -1528,6 +1508,9 @@ function InventoryCard({
   const automatic =
     !!type && !type.remote && onAutomatic(agent.config, type.id);
   const summary = summaryOf(agent, type);
+  // LOCAL DIVERGENCE (buzz-web): a remote agent shows its type's icon as a
+  // badge in the card's lower-left corner in place of its summary line.
+  const RemoteIcon = editable && !Model && type?.remote ? type.icon : undefined;
   const modelLabel =
     automatic && type
       ? (candidatesFor(type.id).find(
@@ -1599,8 +1582,16 @@ function InventoryCard({
       card={
         <AgentCard
           {...props}
+          badge={
+            RemoteIcon &&
+            type && (
+              <span role="img" aria-label={type.title} title={type.title}>
+                <RemoteIcon size={32} aria-hidden="true" />
+              </span>
+            )
+          }
           icon={
-            automatic ? (
+            RemoteIcon ? undefined : automatic ? (
               <span className="inline-flex text-primary">
                 <AISettingsIcon automatic harnessIcon={type?.icon} compact />
               </span>
@@ -1609,7 +1600,7 @@ function InventoryCard({
             )
           }
           detail={
-            automatic ? (
+            RemoteIcon ? undefined : automatic ? (
               <span className="text-primary">{modelLabel} (Automatic)</span>
             ) : Model ? undefined : (
               props.detail
@@ -2735,7 +2726,6 @@ function TeamEditor({
   saved,
   team,
   onRemove,
-  historyPresentation,
   onBusy,
   onSaved,
   onDone,
@@ -2755,17 +2745,9 @@ function TeamEditor({
   onSaved(id: string): void;
   onDone(): void;
 }) {
-  // A saved revert, until the team shows its new version.
+  // A saved revert, until the team shows its new version. LOCAL DIVERGENCE
+  // (buzz-web): the editor shows no history, so nothing reverts here.
   const [reverted, setReverted] = useState(false);
-  const synced = team && agents.teamHistory(team.id);
-  const history = synced && {
-    ...synced,
-    revise: async (...args: Parameters<typeof synced.revise>) => {
-      const outcome = await synced.revise(...args);
-      if (outcome.status === "accepted") setReverted(true);
-      return outcome;
-    },
-  };
   const [name, setName] = useState(team?.name ?? "");
   const [instructions, setInstructions] = useState(team?.instructions ?? "");
   const [members, setMembers] = useState<readonly string[]>(
@@ -2878,10 +2860,6 @@ function TeamEditor({
       !choices.some((agent) => agent.pubkey === pubkey) &&
       agents.memberships(pubkey).length > 0,
   ).length;
-  // Their provider runs them, so they may not get the team's instructions.
-  const remote = choices.filter(
-    (agent) => agent.place === "hosted" && members.includes(agent.pubkey),
-  );
   const act = async (work: () => Promise<unknown>) => {
     if (pending) return;
     setPending(true);
@@ -2909,7 +2887,8 @@ function TeamEditor({
     );
   return (
     <form
-      className={styles.sideBody}
+      // LOCAL DIVERGENCE (buzz-web): laid out as 0.X's Create team dialog.
+      className={`${styles.sideBody} ${styles.teamForm}`}
       aria-label={team ? `Edit ${team.name}` : "New team"}
       onSubmit={(event) => {
         event.preventDefault();
@@ -2928,62 +2907,64 @@ function TeamEditor({
         onDone();
       }}
     >
-      <SideHeader
-        title={
-          <h3 className="m-0 text-heading">
-            {team ? "Edit team" : "New team"}
-          </h3>
-        }
-        onClose={onDone}
-      />
+      <div className={styles.teamHead}>
+        <SideHeader
+          title={
+            <h3 className="m-0 text-heading">
+              {team ? "Edit team" : "Create team"}
+            </h3>
+          }
+          onClose={onDone}
+        />
+        <p className="m-0 text-body-sm text-secondary">
+          Group agents together for quick deployment to channels.
+        </p>
+      </div>
       {team && <TeamSyncLine agents={agents} id={team.id} />}
       <Field label="Name">
         <Input
           autoFocus
+          placeholder="Engineering Squad"
           value={name}
           disabled={pending}
           onChange={(event) => setName(event.target.value)}
         />
       </Field>
-      <Field
-        label="Instructions"
-        description={
-          <>
-            {remote.length > 0
-              ? "Agents on your devices follow these after their own instructions."
-              : "Every member follows these after its own instructions."}
-            {remote.length > 0 && (
-              <>
-                {" "}
-                <span className="mt-1 flex items-start gap-1 text-warning">
-                  <WarningCircleIcon className="mt-0.5 shrink-0" aria-hidden />
-                  {`Agents run by their provider (${names(remote)}) will not get these team instructions.`}
-                </span>
-              </>
-            )}
-          </>
-        }
-      >
+      {/* LOCAL DIVERGENCE (buzz-web): a description, as 0.X's teams have,
+          kept in the team's instructions field; no agent is given it. */}
+      <Field label="Description">
         <Textarea
-          rows={5}
+          appearance="outlined"
+          rows={3}
+          placeholder="Optional description for this team."
           value={instructions}
           disabled={pending}
           onChange={(event) => setInstructions(event.target.value)}
         />
       </Field>
-      {history && (
-        <ConfigHistoryRow
-          history={history}
-          presentation={historyPresentation}
-        />
-      )}
-      <Section title="Members">
+      {/* LOCAL DIVERGENCE (buzz-web): no Previous versions; a team is only
+          a convenience for adding several agents to a channel. */}
+      <section className={styles.teamAgents} aria-label="Agents">
+        <h4 className="m-0 buzz-field-label">Agents</h4>
+        <p className="m-0 text-caption text-secondary">
+          Select the agents to include in this team.
+        </p>
         {choices.length ? (
-          <div className="grid gap-2">
+          <div className={styles.teamAgentList}>
             {ordered.map((agent) => (
               <Checkbox
                 key={agent.pubkey}
-                label={agent.name}
+                label={
+                  <span className={styles.teamAgent}>
+                    <span className={styles.teamAgentAvatar} aria-hidden>
+                      <AgentPortrait
+                        agent={agent}
+                        community={agent.relay || undefined}
+                      />
+                    </span>
+                    {agent.name}
+                  </span>
+                }
                 checked={members.includes(agent.pubkey)}
                 disabled={pending}
                 onCheckedChange={(checked) => {
@@ -3006,21 +2987,13 @@ function TeamEditor({
             {`+${away} in your other communities, who stay on the team.`}
           </p>
         )}
-      </Section>
+      </section>
       {error && !deleting && (
         <p role="alert" className="m-0 text-body-sm text-danger">
           {error}
         </p>
       )}
-      <div className="flex items-center gap-2">
-        <Button
-          type="submit"
-          variant="primary"
-          loading={pending}
-          disabled={!name.trim()}
-        >
-          {team ? "Save" : "Create team"}
-        </Button>
+      <div className={styles.teamFoot}>
         {team && (
           <Button
             ref={deleteButton}
@@ -3031,11 +3004,23 @@ function TeamEditor({
             Delete team
           </Button>
         )}
+        <span className="flex-1" />
+        <Button disabled={pending} onClick={onDone}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={pending}
+          disabled={!name.trim()}
+        >
+          {team ? "Save" : "Create team"}
+        </Button>
       </div>
       {team && deleting && (
         <AlertDialog
           title={`Delete ${team.name}?`}
-          description={`${team.revision ? "It's deleted on all your devices. " : ""}Its agents aren't deleted, but they stop getting its instructions. It can't be undone.`}
+          description={`${team.revision ? "It's deleted on all your devices. " : ""}Its agents aren't deleted. It can't be undone.`}
           pending={pending}
           // While pending, it closes only with the editor, once the delete
           // ends. The editor also goes if the team is deleted elsewhere, and
