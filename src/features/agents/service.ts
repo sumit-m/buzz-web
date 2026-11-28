@@ -320,6 +320,7 @@ import type {
   GatewayHarnessSource,
   HandoffSource,
   HostedAgentType,
+  HostedAttention,
   HostedInstructions,
   Models,
   ModelSettings,
@@ -4984,6 +4985,29 @@ export class AgentsService extends Service implements Agents {
         this.bindingOf(entry) === binding,
     );
     return owned || conversation.reports(pubkey) ? binding : undefined;
+  }
+  // LOCAL DIVERGENCE (buzz-web): see RemoteAgentType's `attention`.
+  hostedAttention(pubkey: AgentKey): HostedAttention | undefined {
+    const agent = this.state.agents.find(
+      (entry) => entry.pubkey === pubkey && entry.place === "hosted",
+    );
+    const provider = this.types().find((entry) => entry.key === agent?.type)
+      ?.remote?.attention;
+    if (!provider) return undefined;
+    const call = (signal?: AbortSignal) => {
+      const { agent, binding } = this.hosted(pubkey);
+      return {
+        pubkey,
+        community: agent.relay,
+        signal: signal
+          ? AbortSignal.any([signal, binding.controller.signal])
+          : binding.controller.signal,
+      };
+    };
+    return {
+      read: (signal) => provider.read(call(signal)),
+      save: (change, signal) => provider.save({ ...call(signal), change }),
+    };
   }
   hostedInstructions(pubkey: AgentKey): HostedInstructions | undefined {
     const agent = this.state.agents.find(

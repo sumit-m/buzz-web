@@ -1403,9 +1403,41 @@ export type RemoteAgentType = Readonly<{
       }>,
     ): Promise<void>;
   }>;
+  // LOCAL DIVERGENCE (buzz-web): a provider may run a hosted agent's timers
+  // (Bestie's check-ins), which upstream runs only for local agents.
+  /** Attention objects its provider keeps and runs for the agent, by slug,
+   * as a local agent's are: an Interest and the timer that wakes it. `save`
+   * sets each slug to its value, or removes it for null, and rejects what
+   * the provider can't run. Without it, a hosted agent has no timers. */
+  attention?: Readonly<{
+    read(
+      input: Readonly<{
+        pubkey: string;
+        community: string;
+        signal: AbortSignal;
+      }>,
+    ): Promise<Readonly<Record<string, AttentionValue>>>;
+    save(
+      input: Readonly<{
+        pubkey: string;
+        community: string;
+        change: Readonly<Record<string, AttentionValue | null>>;
+        signal: AbortSignal;
+      }>,
+    ): Promise<void>;
+  }>;
   /** Stops it and deletes its key. An agent already gone counts as removed. */
   remove(
     input: Readonly<{ pubkey: string; community: string; signal: AbortSignal }>,
+  ): Promise<void>;
+}>;
+// LOCAL DIVERGENCE (buzz-web): see RemoteAgentType's `attention`.
+/** A hosted agent's attention, read and changed through its provider. */
+export type HostedAttention = Readonly<{
+  read(signal?: AbortSignal): Promise<Readonly<Record<string, AttentionValue>>>;
+  save(
+    change: Readonly<Record<string, AttentionValue | null>>,
+    signal?: AbortSignal,
   ): Promise<void>;
 }>;
 /** A hosted agent's instructions, read and replaced through its provider. */
@@ -2075,6 +2107,10 @@ export type Agents = {
    * the agent is hosted here and its provider offers them. Each call stops
    * with the agent's community connection. */
   hostedInstructions(agent: AgentKey): HostedInstructions | undefined;
+  // LOCAL DIVERGENCE (buzz-web): see RemoteAgentType's `attention`.
+  /** A hosted agent's attention, through its provider; undefined unless the
+   * agent is hosted here and its provider runs timers. */
+  hostedAttention(agent: AgentKey): HostedAttention | undefined;
   /** Session controls are available only in the copy holding this agent. */
   sessionState(agent: AgentKey, place: SessionPlace): SessionState;
   session(

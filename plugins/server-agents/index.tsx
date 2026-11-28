@@ -28,7 +28,11 @@ import {
   remove,
   type ServerAgent,
   cancelTurn,
+  readInstructions,
+  writeInstructions,
 } from "./client";
+import { createCheckIns } from "./checkins";
+import { createInstructionsTab } from "./instructions";
 import { RuntimeTab, ServerAgentActions } from "./runtime";
 
 export const inject = ["agents", "settingsCards", "relay"];
@@ -226,6 +230,13 @@ export const apply: PluginModule["apply"] = (ctx) => {
         title: "Runtime",
         component: RuntimeTab as AgentTab<Config>["component"],
       },
+      {
+        id: "instructions",
+        title: "Instructions",
+        component: createInstructionsTab(
+          ctx.agents,
+        ) as AgentTab<Config>["component"],
+      },
     ],
     remote: {
       provision: async ({ community, config, signal }) => {
@@ -252,6 +263,15 @@ export const apply: PluginModule["apply"] = (ctx) => {
       // refuses as ambiguous.
       interrupt: ({ pubkey, community, channelId, signal }) =>
         cancelTurn(community, pubkey, channelId, signal).then(() => true),
+      // Bestie's check-ins, as relay workflows in the owner's DM with it.
+      attention: createCheckIns(ctx.relay, ctx.agents),
+      // Kept on the server; Bestie's "Remembers you" is a section of them.
+      instructions: {
+        get: ({ pubkey, community, signal }) =>
+          readInstructions(community, pubkey, signal),
+        set: ({ pubkey, community, instructions, signal }) =>
+          writeInstructions(community, pubkey, instructions, signal),
+      },
     },
   };
   ctx.agents.register(type as AgentType);
