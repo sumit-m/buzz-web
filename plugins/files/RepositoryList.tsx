@@ -8,16 +8,34 @@ import { formatPublicKey } from "../../src/shared/identity/public-key";
 import { useProfileGeneration } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
-  RepositoryIcon,
+  PlusIcon,
   TrashIcon,
+  XIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
+import { Field } from "../../src/shared/design-system/ui/Field";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
-import { inCommunity } from "../../web/app/community";
+import { Input } from "../../src/shared/design-system/ui/Input";
+import {
+  MenuItem,
+  MenuPopup,
+  MenuRoot,
+  MenuTrigger,
+} from "../../src/shared/design-system/ui/Menu";
+import { Select } from "../../src/shared/design-system/ui/Select";
+import { NewAgentTile } from "../../src/bundled/agents/NewAgentTile";
 import type { FilesRoute } from "./Browser";
 import styles from "./Files.module.css";
 import type { Repository } from "./relocate";
+import {
+  createRepository,
+  deleteRepository,
+  ownsRepository,
+  useAccessChannels,
+} from "./manage";
+import { AccessMenu } from "./AccessMenu";
+import { FolderGitIcon } from "./icons";
 import { useRepositories } from "./repositories";
 
 /** Each repository's default branch, from the relay-signed ref state
@@ -87,21 +105,6 @@ function useOwnerNames(session: RelaySession, owners: readonly string[]) {
   };
 }
 
-/** The broker signs a kind 5 naming the announcement; the relay then erases
- * the repository (web/broker/repo-files.ts). Only the owner's own. */
-async function deleteRepository(repository: Repository) {
-  const response = await fetch(inCommunity("/api/web/repo/delete"), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ dtag: repository.dtag }),
-  });
-  const body = (await response.json().catch(() => ({}))) as {
-    error?: string;
-  };
-  if (!response.ok)
-    throw new Error(body.error ?? `Deleting failed (${response.status})`);
-}
-
 function DeleteRepositoryDialog({
   repository,
   onClose,
@@ -123,7 +126,7 @@ function DeleteRepositoryDialog({
     setPending(true);
     setError(undefined);
     try {
-      await deleteRepository(repository);
+      await deleteRepository(repository.dtag);
       onDeleted();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -170,6 +173,201 @@ function DeleteRepositoryDialog({
   );
 }
 
+const NAME = /^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/;
+
+/** 0.X's Create repository, drawn in the page as Create agent is: a name and
+ * the channel whose members get access. */
+function CreateRepositoryForm({
+  onClose,
+  onCreated,
+  session,
+  viewer,
+}: {
+  onClose(): void;
+  onCreated(): void;
+  session: RelaySession;
+  viewer: string;
+}) {
+  const channels = useAccessChannels(session);
+  const [name, setName] = useState("");
+  const [channelId, setChannelId] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+  const trimmed = name.trim();
+  const invalid = trimmed !== "" && !NAME.test(trimmed);
+  const create = async () => {
+    setPending(true);
+    setError(undefined);
+    try {
+      if (await ownsRepository(session, viewer, trimmed))
+        throw new Error(`You already have a repository named ${trimmed}.`);
+      await createRepository(trimmed, trimmed, channelId);
+      onCreated();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <section
+      aria-label="Create repository"
+      className={styles.createForm}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || pending) return;
+        event.stopPropagation();
+        onClose();
+      }}
+    >
+      <div className={styles.createHead}>
+        <h3>Create repository</h3>
+        <IconButton
+          aria-label="Close"
+          size="sm"
+          disabled={pending}
+          icon={<XIcon size={16} aria-hidden="true" />}
+          onClick={onClose}
+        />
+      </div>
+      <Field
+        label="Name"
+        error={
+          invalid
+            ? "Letters, digits, dots, dashes and underscores, up to 64."
+            : undefined
+        }
+      >
+        <Input
+          autoFocus
+          placeholder="mobile-app"
+          value={name}
+          disabled={pending}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </Field>
+      <Select
+        label="Access channel"
+        variant="field"
+        placeholder="Select a channel"
+        description="Members of this channel can access the repository."
+        value={channelId}
+        disabled={pending || !channels.length}
+        groups={[
+          {
+            label: "Channels",
+            options: channels.map((channel) => ({
+              value: channel.id,
+              label: `#${channel.name}`,
+            })),
+          },
+        ]}
+        onValueChange={setChannelId}
+      />
+      {error ? (
+        <p className={`text-body ${styles.error}`} role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className={styles.createFoot}>
+        <Button disabled={pending} onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          variant="prominent"
+          loading={pending}
+          disabled={pending || !trimmed || invalid || !channelId}
+          onClick={() => void create()}
+        >
+          Create repository
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function Cards({
+  go,
+  onDelete,
+  onMoved,
+  repositories,
+  session,
+  viewer,
+}: {
+  go(route: FilesRoute): void;
+  onDelete(repository: Repository): void;
+  onMoved(): void;
+  repositories: readonly Repository[];
+  session: RelaySession;
+  viewer: string | undefined;
+}) {
+  const branches = useBranches(session, repositories);
+  const ownerName = useOwnerNames(
+    session,
+    repositories.map((r) => r.owner),
+  );
+  if (!repositories.length)
+    return (
+      <p className={`text-body ${styles.subtle}`} role="status">
+        No repositories yet.
+      </p>
+    );
+  return (
+    <div className={styles.repoGrid} data-testid="files-repositories">
+      {repositories.map((repository) => {
+        const id = `${repository.owner}/${repository.dtag}`;
+        const branch = branches.get(id);
+        return (
+          <div className={styles.repoCard} key={id}>
+            <button
+              className={styles.repoOpen}
+              onClick={() =>
+                go({ owner: repository.owner, dtag: repository.dtag })
+              }
+              type="button"
+            >
+              <span className={styles.repoIcon}>
+                <FolderGitIcon size={18} />
+              </span>
+              <span className={styles.repoText}>
+                <span className={`${styles.repoName} ${styles.truncate}`}>
+                  {repository.name}
+                </span>
+                <span className={`${styles.repoMeta} ${styles.truncate}`}>
+                  {ownerName(repository.owner)}/{repository.dtag}
+                  {branch ? ` · ${branch}` : ""}
+                </span>
+              </span>
+            </button>
+            {repository.owner === viewer ? (
+              <span className={styles.repoMenu}>
+                <AccessMenu
+                  current={repository.channelId}
+                  dtag={repository.dtag}
+                  onMoved={onMoved}
+                  owner={repository.owner}
+                  session={session}
+                />
+                <span className={styles.repoDelete}>
+                  <IconButton
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Delete ${repository.name}`}
+                    title="Delete repository"
+                    onClick={() => onDelete(repository)}
+                    icon={<TrashIcon size={16} aria-hidden="true" />}
+                  />
+                </span>
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The repositories as the Agents page lists agents: a centred column under
+ * a Repositories title, with New repository on its right. */
 export function RepositoryList({
   go,
   session,
@@ -185,62 +383,53 @@ export function RepositoryList({
   const repositories = listed.filter(
     (r) => !deleted.has(`${r.owner}/${r.dtag}`),
   );
-  const branches = useBranches(session, repositories);
-  const ownerName = useOwnerNames(
-    session,
-    repositories.map((r) => r.owner),
-  );
   const [deleting, setDeleting] = useState<Repository | null>(null);
-  if (!repositories.length)
-    return (
-      <p className="text-body" role="status">
-        No repositories yet.
-      </p>
-    );
+  const [creating, setCreating] = useState(false);
+  const refresh = () => {
+    session.repositories.clearHomes();
+    setReload((n) => n + 1);
+  };
   return (
-    <>
-      <div className={styles.repoGrid} data-testid="files-repositories">
-        {repositories.map((repository) => {
-          const id = `${repository.owner}/${repository.dtag}`;
-          const branch = branches.get(id);
-          return (
-            <div className={styles.repoCard} key={id}>
-              <button
-                className={styles.repoOpen}
-                onClick={() =>
-                  go({ owner: repository.owner, dtag: repository.dtag })
-                }
-                type="button"
-              >
-                <span className={styles.repoIcon}>
-                  <RepositoryIcon size={18} aria-hidden="true" />
-                </span>
-                <span className={styles.repoText}>
-                  <span className={`${styles.repoName} ${styles.truncate}`}>
-                    {repository.name}
-                  </span>
-                  <span className={`${styles.repoMeta} ${styles.truncate}`}>
-                    {ownerName(repository.owner)}/{repository.dtag}
-                    {branch ? ` · ${branch}` : ""}
-                  </span>
-                </span>
-              </button>
-              {repository.owner === viewer ? (
-                <span className={styles.repoMenu}>
-                  <IconButton
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Delete ${repository.name}`}
-                    title="Delete repository"
-                    onClick={() => setDeleting(repository)}
-                    icon={<TrashIcon size={16} aria-hidden="true" />}
-                  />
-                </span>
-              ) : null}
-            </div>
-          );
-        })}
+    <div className={styles.listContent}>
+      <div className={styles.listHead}>
+        <h2 className={styles.listTitle}>
+          <FolderGitIcon size={18} />
+          Repositories
+        </h2>
+        {!creating && viewer ? (
+          <MenuRoot>
+            <MenuTrigger
+              render={<NewAgentTile variant="button" label="New repository" />}
+            />
+            <MenuPopup align="end">
+              <MenuItem onClick={() => setCreating(true)}>
+                <PlusIcon size={16} aria-hidden="true" /> Create a new
+                repository
+              </MenuItem>
+            </MenuPopup>
+          </MenuRoot>
+        ) : null}
       </div>
+      {creating && viewer ? (
+        <CreateRepositoryForm
+          onClose={() => setCreating(false)}
+          onCreated={() => {
+            setCreating(false);
+            refresh();
+          }}
+          session={session}
+          viewer={viewer}
+        />
+      ) : (
+        <Cards
+          go={go}
+          onDelete={setDeleting}
+          onMoved={refresh}
+          repositories={repositories}
+          session={session}
+          viewer={viewer}
+        />
+      )}
       <DeleteRepositoryDialog
         repository={deleting}
         onClose={() => setDeleting(null)}
@@ -251,10 +440,9 @@ export function RepositoryList({
                 new Set([...current, `${deleting.owner}/${deleting.dtag}`]),
             );
           setDeleting(null);
-          session.repositories.clearHomes();
-          setReload((n) => n + 1);
+          refresh();
         }}
       />
-    </>
+    </div>
   );
 }

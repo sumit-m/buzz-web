@@ -146,13 +146,21 @@ copied there from the message's uploads, with its sources in `.sources/`.
 ## Files (`files/`)
 
 A page in the sidebar listing the repositories bound to the viewer's
-channels, as 0.X's cards: the name, then owner/repository and the default
-branch (the `HEAD` of the relay's kind 30618 ref state). A repository the
-viewer owns has a delete button; the worker signs the kind 5
-naming its announcement (`/api/web/repo/delete`, since upstream's broker
-signs no such deletion), and the relay erases the repository. The card glyph
-is Tabler's folder-root (`RepositoryIcon`, LOCAL DIVERGENCE in
-`icons/index.ts`).
+channels, laid out as the Agents page: a Repositories title (the Agents
+page's tab label without its pill, after the repository glyph), New
+repository on its right (Create a new repository opens 0.X's Create
+repository in the page: a name and the access channel), and 0.X's cards: the
+name, then owner/repository and the default branch (the `HEAD` of the
+relay's kind 30618 ref state). A repository the viewer owns has a shield,
+then a delete button; the shield (`AccessMenu.tsx`) moves it to another
+channel they've joined (not DMs, Solo or archived ones), history and all;
+that channel's members then have access. The worker signs these
+(`/api/web/repo/announce` and `/api/web/repo/delete` in
+`web/broker/repo-files.ts`): upstream's broker signs neither a kind 30617
+announcement nor its kind 5 deletion. A new repository is protected as
+agents' are (members push; no force-push or branch deletion). The title's and
+cards' glyph and the shield are 0.X's, Lucide's folder-git-2 and
+shield-check (`icons.tsx`).
 
 A repository opens in 0.X's repository view (`RepositoryPage.tsx`): Back and
 the section pills (Overview, Files, Commits, Tasks, Review, Channels,
