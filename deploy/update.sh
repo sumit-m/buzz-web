@@ -80,7 +80,7 @@ staging="$repo/web/dist.next"
 rm -rf "$staging"
 BUZZ_WEB_OUT="$staging" node web/build.mjs
 # The repository server (deploy/repo-files), when this host runs it.
-if [[ -f "$HOME/.config/systemd/user/buzz-repo-files.socket" ]]; then
+if [[ -f /etc/systemd/system/buzz-repo-files.socket ]]; then
   deploy/repo-files/install.sh
 fi
 
