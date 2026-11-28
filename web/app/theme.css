@@ -647,10 +647,17 @@ form[data-message-composer] p[role="alert"] {
 }
 
 /* The sidebar's icons and section names stand under the title bar's sidebar
-   button, as 0.X's do: no inner inset round the sidebar; page links take the
-   channel rows' highlight (4px in from each side) and icon position. */
+   button, as 0.X's do: no inner inset at the sidebar's left and 6px at its
+   right, and no reserved scrollbar gutter (Chromium's is 10px, Firefox's
+   overlay none), so a highlight sits 10px in from each side in both; page
+   links take the channel rows' highlight and icon position. */
 aside[aria-label="Sidebar"] > [class*="_sidebar_"] {
-  padding-inline: 0;
+  --sidebar-padding-end: 0.375rem;
+  padding-inline: 0 var(--sidebar-padding-end);
+}
+aside[aria-label="Sidebar"] [class*="_destinations_"],
+aside[aria-label="Sidebar"] [class*="_channelList_"] {
+  scrollbar-gutter: auto;
 }
 .buzz-sidebar-navigation .shell-pages .navigation-item {
   margin-inline: 0.25rem -0.25rem;
@@ -782,4 +789,17 @@ aside[aria-label="Sidebar"] > [class*="_sidebar_"] {
     background: transparent;
     cursor: default;
   }
+}
+
+/* Agents' tabs (Agents, Teams, Marketplace) are pills in the page header's
+   type, 16px semibold; the selected one is filled. */
+.buzz-tabs-list[aria-label="Agent tabs"] .buzz-tabs-tab {
+  border: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  letter-spacing: -0.025em;
+}
+.buzz-tabs-list[aria-label="Agent tabs"] .buzz-tabs-tab[data-selected] {
+  background: color-mix(in srgb, var(--zx-foreground) 14%, transparent);
 }
