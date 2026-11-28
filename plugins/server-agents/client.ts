@@ -152,6 +152,30 @@ export const readLog = async (
     )
   )?.lines ?? [];
 
+/** The owner's instructions for the agent, as the server keeps them. */
+export async function readInstructions(
+  community: string,
+  pubkey: string,
+  signal: AbortSignal,
+) {
+  const found = await call<{ instructions: string }>(
+    route(community, `/${pubkey}/instructions`),
+    signal,
+  );
+  return found?.instructions ?? "";
+}
+
+/** Replaces them; the server restarts the agent, if it runs, to carry them. */
+export const writeInstructions = (
+  community: string,
+  pubkey: string,
+  instructions: string,
+  signal: AbortSignal,
+) =>
+  call<void>(route(community, `/${pubkey}/instructions`), signal, {
+    instructions,
+  });
+
 /** Asks the agent to cancel its turn in the channel, over the relay. */
 export const cancelTurn = (
   community: string,
