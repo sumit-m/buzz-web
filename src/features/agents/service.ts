@@ -6121,6 +6121,11 @@ export class AgentsService extends Service implements Agents {
     await this.writeUnfinished(
       this.unfinished.filter((entry) => entry !== setup),
     );
+    // LOCAL DIVERGENCE (buzz-web): a provider may hand back a key a Delete
+    // archived here (server agents keep theirs); added again, it comes back.
+    await unarchive(binding.session.archives, pubkey).catch((error) =>
+      console.warn(`Agent ${setup.name} archive state was not checked`, error),
+    );
     // Only its record makes a hosted agent a choice, so Solo chats can tag it.
     await binding.session.agentChoices.refresh(true, { fresh: true });
     const agent = this.find(pubkey);
