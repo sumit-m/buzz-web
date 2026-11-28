@@ -95,8 +95,10 @@ function ClearChannelDialog() {
           </Button>
           <Button
             type="button"
-            variant="destructive"
+            variant="prominent"
             data-testid="clear-channel-confirm"
+            // 0.X's confirmation look (web/app/theme.css).
+            data-zerox-confirm=""
             loading={pending}
             disabled={pending}
             onClick={() => void clear()}
