@@ -9,14 +9,9 @@ import type { Conversation } from "../../src/features/conversation/service";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type { NavigationScope } from "../../src/features/navigation/targets";
 import { useChannelList } from "../../src/features/relay/react";
-import type { EventData } from "../../src/features/relay/events";
 import type { RelaySession } from "../../src/features/relay/session";
-import {
-  type EntityDetail,
-  value,
-} from "../../src/features/repos/destinations";
+import type { EntityDetail } from "../../src/features/repos/destinations";
 import type { GitSnapshot } from "../../src/features/repos/git";
-import { entityTarget } from "../../src/features/repos/routes";
 import { Body } from "../../src/bundled/repos/RepoPage";
 import { writeClipboardText } from "../../src/shared/clipboard";
 import {
@@ -45,6 +40,7 @@ import { AuthorAvatar, EmptyState, SectionHeader, timeAgo } from "./RepoParts";
 import type { Repository } from "./relocate";
 import { useBranches } from "./RepositoryList";
 import { useRepositories } from "./repositories";
+import { WorkItems } from "./WorkItems";
 
 const LABELS: Record<RepositoryTab, string> = {
   overview: "Overview",
@@ -302,89 +298,6 @@ function Commits({
   );
 }
 
-function Items({
-  kind,
-  open,
-  profiles,
-  route,
-  scope,
-  session,
-}: {
-  kind: "issues" | "prs";
-  open: Navigation["open"];
-  profiles: Profiles;
-  route: FilesRoute;
-  scope: NavigationScope | undefined;
-  session: RelaySession;
-}) {
-  const state = useDetail(session, route, kind);
-  const items = state.status === "ready" ? state.detail.items : [];
-  useProfiles(
-    session,
-    items.map((item) => item.pubkey),
-  );
-  if (state.status === "loading")
-    return (
-      <p className={styles.note} role="status">
-        Loading…
-      </p>
-    );
-  if (state.status === "error") return <Failed />;
-  if (!items.length)
-    return kind === "issues" ? (
-      <EmptyState
-        title="No tasks yet"
-        text="Tasks created for this repository will appear here."
-      />
-    ) : (
-      <EmptyState
-        title="No reviews yet"
-        text="Pull requests opened for this repository will appear here."
-      />
-    );
-  const Icon = kind === "issues" ? CircleDotIcon : GitPullRequestIcon;
-  return (
-    <ul className={styles.rows}>
-      {[...items]
-        .sort((a, b) => b.created_at - a.created_at)
-        .map((item: EventData) => (
-          <li key={item.id}>
-            <button
-              className={styles.row}
-              onClick={() =>
-                scope &&
-                void open(
-                  entityTarget(
-                    {
-                      type: kind === "issues" ? "issue" : "pr",
-                      owner: route.owner,
-                      dtag: route.dtag,
-                      id: item.id,
-                    },
-                    scope,
-                  ),
-                )
-              }
-              type="button"
-            >
-              <Icon className={styles.rowIcon} size={16} aria-hidden="true" />
-              <span className={`${styles.rowTitle} ${styles.truncate}`}>
-                {value(item, "subject") ?? item.content.split("\n")[0]}
-              </span>
-              <span title={profileName(profiles, item.pubkey)}>
-                <AuthorAvatar
-                  name={profileName(profiles, item.pubkey)}
-                  picture={profiles.get(item.pubkey)?.picture}
-                />
-              </span>
-              <span className={styles.rowTime}>{timeAgo(item.created_at)}</span>
-            </button>
-          </li>
-        ))}
-    </ul>
-  );
-}
-
 function Channels({
   open,
   route,
@@ -532,8 +445,6 @@ function Contributors({
 
 const SECTION_ICONS = {
   commits: GitCommitIcon,
-  tasks: CircleDotIcon,
-  review: GitPullRequestIcon,
   channels: HashIcon,
   contributors: UsersIcon,
 };
@@ -643,14 +554,17 @@ export function RepositoryPage({
             state={state}
           />
         ) : tab === "tasks" || tab === "review" ? (
-          <Items
+          <WorkItems
             key={tab}
+            go={go}
             kind={tab === "tasks" ? "issues" : "prs"}
             open={open}
+            profileName={(pubkey) => profileName(profiles, pubkey)}
             profiles={profiles}
             route={route}
             scope={scope}
             session={session}
+            viewer={viewer}
           />
         ) : tab === "channels" ? (
           <Channels open={open} route={route} scope={scope} session={session} />

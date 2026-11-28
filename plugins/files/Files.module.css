@@ -797,3 +797,104 @@ button.row:hover {
   flex: 1;
   min-width: 0;
 }
+
+/* Tasks and reviews (WorkItems.tsx), as 0.X's: state icons in git's
+   colours, one item's head, description and discussion. */
+.stateOpen {
+  color: #3fb950;
+}
+.stateDone {
+  color: #a371f7;
+}
+.stateClosed {
+  color: var(--zx-muted-foreground);
+}
+.itemForm {
+  margin: 0 1rem;
+}
+.item {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+.itemHead {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.itemTitle {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  color: var(--zx-foreground);
+  overflow-wrap: anywhere;
+}
+.itemMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  font-size: 0.8125rem;
+  color: var(--zx-muted-foreground);
+}
+.itemState {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--zx-muted) 60%, transparent);
+  color: var(--zx-foreground);
+  font-weight: 500;
+}
+.itemActions {
+  display: inline-flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+.itemBody {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-standard);
+}
+.itemSection {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--zx-foreground);
+}
+.comments {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.comment {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.commentMain {
+  min-width: 0;
+  flex: 1;
+}
+.commentHead {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  font-size: 0.8125rem;
+}
+.commentBox {
+  display: grid;
+  gap: var(--space-2);
+}
+.commentActions {
+  display: flex;
+  justify-content: flex-end;
+}
