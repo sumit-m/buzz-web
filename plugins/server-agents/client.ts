@@ -34,20 +34,38 @@ export type UnitStatus = Readonly<{
   }>;
 }>;
 
-export type Runtime = Readonly<{
-  status: UnitStatus;
-  /** Deleted in the web app and kept off until added again. */
-  removed: boolean;
-  harness: string;
-  command: string;
-  acp: string;
-  model?: string | null;
-  effort?: string | null;
-  permissionMode?: string | null;
-  respondTo: string;
-  allowlist: number;
+export type Runtime = Readonly<
+  {
+    status: UnitStatus;
+    /** Deleted in the web app and kept off until added again. */
+    removed: boolean;
+    harness: string;
+    command: string;
+    acp: string;
+    model?: string | null;
+    permissionMode?: string | null;
+    memoryMax?: string | null;
+  } & Settings & {
+      /** The owner's effort, or agents.toml's; null for the harness's default. */
+      effort: string | null;
+      /** The levels the harness offers for its model, as it last reported. */
+      effortLevels: readonly EffortLevel[];
+    }
+>;
+
+/** What the owner sets in the profile, laid over agents.toml on the server
+ * (buzz-agents `settings.rs`). */
+export type Settings = Readonly<{
+  respondTo: "owner-only" | "allowlist" | "anyone" | string;
+  allowlist: readonly string[];
+  sessionPolicy: "channel" | "thread" | string;
   parallel: number;
-  memoryMax?: string | null;
+}>;
+
+export type EffortLevel = Readonly<{
+  value: string;
+  name?: string;
+  description?: string;
 }>;
 
 export type LogLine = Readonly<{ at: number; priority: number; text: string }>;
@@ -175,6 +193,15 @@ export const writeInstructions = (
   call<void>(route(community, `/${pubkey}/instructions`), signal, {
     instructions,
   });
+
+/** Keeps the owner's settings; the server restarts the agent, if it runs.
+ * An empty `effort` is the harness's default. */
+export const writeSettings = (
+  community: string,
+  pubkey: string,
+  settings: Settings & { effort: string },
+  signal: AbortSignal,
+) => call<void>(route(community, `/${pubkey}/settings`), signal, settings);
 
 /** Asks the agent to cancel its turn in the channel, over the relay. */
 export const cancelTurn = (
