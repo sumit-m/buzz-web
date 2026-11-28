@@ -140,7 +140,9 @@ function anyPointerScripts(): Plugin {
   };
 }
 
-/** index.html boots the web host, which loads the app once the key is unlocked. */
+/** index.html boots the web host, which loads the app once the key is unlocked,
+ * paints the loading screen in our colours (web/app/launch.css) and shows the
+ * bee glyph as the tab icon (web/app/favicon.svg). */
 function webEntry(): Plugin {
   return {
     name: "buzz-web-entry",
@@ -149,14 +151,33 @@ function webEntry(): Plugin {
       handler(html, context) {
         if (!context.filename.endsWith("/index.html")) return html;
         const app = '<script type="module" src="/src/main.tsx"></script>';
-        if (!html.includes(app))
+        const startup = '<link rel="stylesheet" href="/src/app/startup.css" />';
+        const icons = [
+          '<link rel="icon" href="/favicon.ico" sizes="any" />',
+          '<link rel="icon" type="image/png" href="/favicon.png" sizes="32x32" />',
+        ];
+        if (
+          !html.includes(app) ||
+          !html.includes(startup) ||
+          !icons.every((icon) => html.includes(icon))
+        )
           throw new Error(
-            "index.html no longer loads /src/main.tsx; update web/vite.config.ts",
+            "index.html no longer loads /src/main.tsx, startup.css and the favicons; update web/vite.config.ts",
           );
-        return html.replace(
-          app,
-          '<script type="module" src="/web/broker/client.ts"></script>',
-        );
+        return html
+          .replace(
+            startup,
+            `${startup}\n    <link rel="stylesheet" href="/web/app/launch.css" />`,
+          )
+          .replace(
+            icons[0] as string,
+            '<link rel="icon" type="image/svg+xml" href="/web/app/favicon.svg" />',
+          )
+          .replace(icons[1] as string, "")
+          .replace(
+            app,
+            '<script type="module" src="/web/broker/client.ts"></script>',
+          );
       },
     },
   };

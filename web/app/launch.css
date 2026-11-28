@@ -1,0 +1,7 @@
+/* The loading mark and the unlock screen on 0.X's One Dark grey (the panel
+   colour in web/app/theme.css), not upstream's near-black: both show before
+   the app and its theme load. Linked from index.html (web/vite.config.ts). */
+:root[data-color-mode="dark"] .buzz-launch,
+:root[data-color-mode="dark"] .buzz-unlock {
+  background: #282c34;
+}
