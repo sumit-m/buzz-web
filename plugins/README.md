@@ -26,6 +26,13 @@ and New message offers it. Requests go through the web worker
 (`web/broker/server-agents.ts`), which signs them as the owner (NIP-98), to
 buzz-agents' API (`/server-agents/*` in Caddy).
 
+Each server agent has an **Activity** tab (upstream's live activity view,
+as Builderlab's agents have): its turns, tool calls, thinking and replies,
+from the observer frames buzz-acp streams to the owner over the relay
+(`BUZZ_ACP_RELAY_OBSERVER`, on in buzz-agents). The channel's "working" row
+opens it for that conversation. Live only: frames aren't stored, and the
+browser keeps no history, so turns from before the page opened don't show.
+
 The browser has no native agent store; `web/app/agents-native.ts` stands in
 for it with an empty, keyless one (APP_HOOKS in `web/vite.config.ts`), so
 the agents service reads the owner's records instead of staying
