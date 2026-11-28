@@ -175,15 +175,19 @@ Contributors), each under its rounded title row (glyphs `FilesIcon` and
 `CircleDotIcon`, LOCAL DIVERGENCE in `icons/index.ts`). Overview is the
 README; Commits lists the latest 100 with the default branch and opens a
 commit's diff; Tasks and Review list the repository's issues and pull
-requests, which open on upstream's page; Contributors counts commits by
-author name (matched to a loaded profile for its key), and their reviews and
-tasks. No right panel: its Remote, Fetch and Terminal are a local clone's.
-Upstream's repository page sends a repository (not a task or review) here:
-`web/app/repo-page.tsx` stands in for `RepoPage.tsx` where
-`src/bundled/repos/index.tsx` imports it (APP_HOOKS) and resolves the visit
-to this page, so Back skips it. The Files section shows its folders, with
-a Tiles/Details toggle
-(0.X's `localStorage` key, tiles by default):
+requests with their state, and open one in place (`WorkItems.tsx`): its
+description, Close, Mark done or Reopen for its author or the repository's
+owner, a review's commit, and the discussion with a comment box; Tasks has
+0.X's Create task (+ on its title row) in the page. The worker signs tasks
+(1621), states (1630–1632) and comments (kind 1 notes rooted on the task, as
+0.X wrote them; the relay refuses NIP-22 1111) through `/api/web/repo/item`.
+Contributors counts commits by author name (matched to a loaded profile for
+its key), and their reviews and tasks. No right panel: its Remote, Fetch and
+Terminal are a local clone's. Upstream's repository page sends a repository,
+task or review here: `web/app/repo-page.tsx` stands in for `RepoPage.tsx`
+where `src/bundled/repos/index.tsx` imports it (APP_HOOKS) and resolves the
+visit to this page, so Back skips it. The Files section shows its folders,
+with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default):
 
 - details: 0.X's rows, each with a tinted icon, its latest commit (subject ·
   author; a folder's is its newest file's), the size and when it changed; the
@@ -376,7 +380,12 @@ upstream change that breaks them breaks there:
   (an `inline` mode on `AgentCreateDialog`, LOCAL DIVERGENCE in
   `AgentCreateDialog.tsx` and `AgentsPage.tsx`; requests, cards and
   proposed edits still open the dialog; tests that create through the
-  dialog fail). New agent's menu has no Import an agent. Every editable
+  dialog fail). An agent card's link opens Create agent in the page too
+  (`inline` on `AgentCardCreate`, LOCAL DIVERGENCE; 2 agent-card tests in
+  `AgentsPage.test.tsx` look for the dialog and fail). New agent's menu has
+  no Import an agent, and an empty Agents page offers only Create your first
+  agent (LOCAL DIVERGENCE in `AgentsPage.tsx`; 13 tests in
+  `AgentsPage.test.tsx` that import from those tiles fail). Every editable
   field is outlined, as 0.X's are: inputs, field-style selects, text areas,
   input groups and search fields have no inset fill and a border in the
   border colour that focus still takes over (`web/app/theme.css`); inline
@@ -450,7 +459,8 @@ upstream change that breaks them breaks there:
 
 - **Solo agent picker** (LOCAL DIVERGENCE in
   `src/bundled/mentions/MentionPicker.tsx`): one agent shows as several do,
-  its avatar and the menu's arrow, without its name.
+  its avatar and the menu's arrow, without its name, 32px tall as the
+  toolbar's other buttons (`data-agent-picker`, `theme.css`).
 
 - **0.X confirmations** (`theme.css`, keyed on a `data-zerox-confirm`
   confirm button; LOCAL DIVERGENCEs in `ChannelLifecycleDialog.tsx` and

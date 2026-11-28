@@ -876,3 +876,11 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
 .search-field:not([data-variant="palette"]):focus-within {
   border-color: var(--interaction-border);
 }
+
+/* The composer's agent picker (MentionPicker) stands as tall as the
+   toolbar's other buttons, 32px, its avatar and caret centred. */
+form[data-message-composer] [data-agent-picker] {
+  height: 2rem;
+  min-height: 2rem;
+  padding-block: 0;
+}
