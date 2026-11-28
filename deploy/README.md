@@ -17,17 +17,19 @@ The web client and the relay on one HTTPS origin, behind Caddy.
   - `RELAY_URL=wss://<domain>[:port]`, `BUZZ_MEDIA_BASE_URL=https://<domain>[:port]/media`
     and `BUZZ_CORS_ORIGINS=https://<domain>[:port]`
   - `BUZZ_REPO_FILES_RUN` (optional): the folder holding the repository
-    server's socket, mounted into Caddy (default
-    `~/.local/state/buzz-repo-files`).
+    server's socket, mounted into Caddy (default `/run/buzz-repo-files`).
 - **`repo-files/`:** the web client's repository server
-  (`server/repo-files`), on demand. `install.sh` builds it into
-  `~/.local/lib/buzz-repo-files`, installs the user units
-  `buzz-repo-files.socket` and `.service`, and (first time) writes
-  `~/.config/buzz-repo-files/env` naming each community's origin
+  (`server/repo-files`), on demand, as a system service with a throwaway
+  user (`DynamicUser`) and the agents' sandbox. `sudo install.sh --system`
+  once installs the units `buzz-repo-files.socket` and `.service`, a polkit
+  rule letting the `buzz-agents-admin` group restart it, and (first time)
+  `/etc/buzz-repo-files/env` naming each community's origin
   (`BUZZ_RELAY_URLS`, comma-separated; a request's `Host` picks one, any
   other host is refused; on `tls internal`, `BUZZ_REPO_FILES_CA`). systemd starts the server on the
   first request to `/repo-files/*`, which Caddy passes to the socket.
-  - Clones: bare, shallow (101 commits), in `~/.cache/buzz-repo-files`, at
+  `install.sh` (an admin, no sudo) builds the code into
+  `/opt/buzz-repo-files`.
+  - Clones: bare, shallow (101 commits), in `/var/cache/buzz-repo-files`, at
     most 8 (`BUZZ_REPO_FILES_MAX_CLONES`), each removed 120 minutes after
     its last use (`BUZZ_REPO_FILES_IDLE_MINUTES`); all at start and exit.
     The server exits once it holds none, and the socket starts it again.
