@@ -71,6 +71,12 @@ const APP_HOOKS: Record<string, Record<string, string>> = {
   // Agents lists hosted agents (plugins/server-agents) with no native store.
   [at("../src/features/agents/service.ts")]: {
     "./native": at("./app/agents-native.ts"),
+    // A community's NIP-11 document, which tells whether it syncs teams, is
+    // read with the browser's fetch rather than the desktop app's.
+    "../relay/native": at("./app/relay-native.ts"),
+  },
+  [at("../src/bundled/workflows/useWorkflowAgentMentions.ts")]: {
+    "../../features/relay/native": at("./app/relay-native.ts"),
   },
 };
 

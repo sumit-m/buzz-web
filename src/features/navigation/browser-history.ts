@@ -79,8 +79,23 @@ export function createBrowserHistory(host: Window): NavigationHistory {
   ) {
     current = { ...current, entry: navigationEntry(addressed) };
   }
-  current = { ...current, invalidAddress: addressed === null };
-  host.history.replaceState({ ...host.history.state, [KEY]: current }, "");
+  // LOCAL DIVERGENCE: with the address dropped, a visit stays invalid by
+  // its saved stamp.
+  current = {
+    ...current,
+    invalidAddress:
+      addressed === null ||
+      (addressed === undefined && current.invalidAddress === true),
+  };
+  // LOCAL DIVERGENCE: an opened `#buzz=` link is adopted, then dropped from
+  // the address bar.
+  host.history.replaceState(
+    { ...host.history.state, [KEY]: current },
+    "",
+    addressed === undefined
+      ? undefined
+      : `${host.location.pathname}${host.location.search}`,
+  );
   let stamp: Stamp = current;
   let returning: string | undefined;
   // Every retained visit whose target this document knows. A reload restores
@@ -283,7 +298,9 @@ export function createBrowserHistory(host: Window): NavigationHistory {
         ? stamp.previous && { previous: stamp.previous }
         : { previous: stamp.entry }),
     };
-    const url = `${host.location.pathname}${host.location.search}${PREFIX}${encodeURIComponent(targetKey(entry.target))}`;
+    // LOCAL DIVERGENCE: the address bar stays plain; each visit's target
+    // lives in its history state, which back, forward and reload restore.
+    const url = `${host.location.pathname}${host.location.search}`;
     host.history[replace ? "replaceState" : "pushState"](
       { ...host.history.state, [KEY]: next },
       "",
@@ -347,11 +364,16 @@ export function createBrowserHistory(host: Window): NavigationHistory {
       return;
     }
     if (next.index === skipping) skipping = undefined;
+    // LOCAL DIVERGENCE: with the address dropped, a visit stays invalid by
+    // its saved stamp.
+    const invalid =
+      addressed === null ||
+      (addressed === undefined && next.invalidAddress === true);
     if (
       next.entry.id === stamp.entry.id &&
       next.chain === stamp.chain &&
       next.index === stamp.index &&
-      (addressed === null) === (stamp.invalidAddress === true)
+      invalid === (stamp.invalidAddress === true)
     ) {
       // A bounce completes on popstate even if replacement kept this stamp.
       // A late hashchange must not unlock or skip a newly started dismissal.
@@ -369,7 +391,7 @@ export function createBrowserHistory(host: Window): NavigationHistory {
       }
       return;
     }
-    next = { ...next, invalidAddress: addressed === null };
+    next = { ...next, invalidAddress: invalid };
     const newChain = next.chain !== stamp.chain;
     if (newChain) {
       end = next.index;
@@ -384,7 +406,15 @@ export function createBrowserHistory(host: Window): NavigationHistory {
         /* Forward affordance is best effort across documents. */
       }
     }
-    host.history.replaceState({ ...host.history.state, [KEY]: next }, "");
+    // LOCAL DIVERGENCE: a `#buzz=` address typed or pasted in is adopted,
+    // then dropped from the address bar.
+    host.history.replaceState(
+      { ...host.history.state, [KEY]: next },
+      "",
+      addressed === undefined
+        ? undefined
+        : `${host.location.pathname}${host.location.search}`,
+    );
     stamp = next;
     returning = undefined;
     if (newChain) {
