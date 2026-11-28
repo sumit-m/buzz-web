@@ -439,6 +439,23 @@ html[data-keyboard-navigation] .card:focus-visible {
   color: var(--text-standard);
 }
 
+/* LOCAL DIVERGENCE (buzz-web): a remote agent's type icon in the lower-left
+   corner, the Bestie icon's size. */
+.badge {
+  position: absolute;
+  bottom: var(--space-2);
+  left: var(--space-2);
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  color: var(--text-standard);
+  pointer-events: none;
+}
+.badge > * {
+  display: inline-flex;
+}
+
 /* Fade in the whole badge while the star celebrates, without moving the pill. */
 .bestie[data-celebrating] {
   animation: bestie-reveal calc(var(--duration-settle) * 2) ease-out both;
