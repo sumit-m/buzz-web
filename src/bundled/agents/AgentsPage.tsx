@@ -539,13 +539,9 @@ export function AgentsPage({
     document.getElementById("agents-yours-tab")?.focus();
   };
 
-  // LOCAL DIVERGENCE (buzz-web): New team always sits beside the tabs, with
-  // no artwork tile while there are no teams.
-  const toolbarAction =
-    tab === "teams" ||
-    snapshot.agents.length > 0 ||
-    snapshot.status === "error" ||
-    snapshot.status === "unavailable";
+  // LOCAL DIVERGENCE (buzz-web): New agent and New team always sit beside the
+  // tabs, with no artwork tile while there are none: an empty tab is blank.
+  const toolbarAction = true;
   // Shown only beside the tabs; with no agents yet, the tiles stand in for it.
   const newAgentMenu = (
     <MenuRoot onOpenChange={refreshOnOpen}>
