@@ -110,7 +110,9 @@ function parseSecret(input: string): Uint8Array {
   if (/^[0-9a-f]{64}$/i.test(value)) return hexToBytes(value.toLowerCase());
   const decoded = nip19.decode(value);
   if (decoded.type !== "nsec")
-    throw new Error("Enter an nsec or a 64-character hex private key");
+    throw new Error(
+      "Enter your private key: an nsec1… key or 64 hex characters.",
+    );
   return decoded.data;
 }
 
