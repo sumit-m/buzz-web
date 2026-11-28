@@ -26,7 +26,7 @@
 // their origins get CORS.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import {
   createServer,
   type IncomingMessage,
@@ -701,8 +701,17 @@ async function sweep() {
     await stop(0);
 }
 
+/** Removes every clone, keeping ROOT itself: under systemd it can be a
+ * cache folder the service may write in but not remove. */
+async function clearRoot() {
+  const names = await readdir(ROOT).catch(() => [] as string[]);
+  await Promise.all(
+    names.map((name) => rm(join(ROOT, name), { recursive: true, force: true })),
+  );
+}
+
 async function stop(code: number) {
-  await rm(ROOT, { recursive: true, force: true }).catch(() => {});
+  await clearRoot().catch(() => {});
   process.exit(code);
 }
 
@@ -784,8 +793,8 @@ const server = createServer(async (request, response) => {
   }
 });
 
-await rm(ROOT, { recursive: true, force: true });
 await mkdir(ROOT, { recursive: true, mode: 0o700 });
+await clearRoot();
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.on(signal, () => void stop(0));
 setInterval(() => void sweep(), 60_000).unref();
