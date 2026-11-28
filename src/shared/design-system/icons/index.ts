@@ -230,9 +230,6 @@ import TablerFolderOpenIcon from "@tabler/icons-react/dist/esm/icons/IconFolderO
 export const FolderOpenIcon = defineIcon("tabler", TablerFolderOpenIcon);
 import TablerFolderPlusIcon from "@tabler/icons-react/dist/esm/icons/IconFolderPlus.mjs";
 export const FolderPlusIcon = defineIcon("tabler", TablerFolderPlusIcon);
-// LOCAL DIVERGENCE: 0.X's repository card glyph (plugins/files).
-import TablerFolderRootIcon from "@tabler/icons-react/dist/esm/icons/IconFolderRoot.mjs";
-export const RepositoryIcon = defineIcon("tabler", TablerFolderRootIcon);
 // LOCAL DIVERGENCE: 0.X's repository section glyphs (plugins/files): Files
 // and Tasks.
 import TablerFilesIcon from "@tabler/icons-react/dist/esm/icons/IconFiles.mjs";
