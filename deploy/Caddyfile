@@ -31,6 +31,11 @@
 	handle /repo-files/* {
 		reverse_proxy unix//run/buzz-repo-files/repo-files.sock
 	}
+	# The Server agents plugin's requests, signed by the agents' owner:
+	# buzz-agents' API (buzz-agents-api.socket), over a mounted socket.
+	handle /server-agents/* {
+		reverse_proxy unix//run/buzz-agents-api/api.sock
+	}
 	handle @static {
 		root * /srv/web
 		file_server
