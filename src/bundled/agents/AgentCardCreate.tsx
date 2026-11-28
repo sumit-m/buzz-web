@@ -26,7 +26,11 @@ export function AgentCardCreate({
   community,
   onClose,
   onCreated,
+  inline,
 }: {
+  /** LOCAL DIVERGENCE (buzz-web): drawn in the Agents page, as Create agent
+   * is there, not as a dialog. */
+  inline?: boolean;
   card: string;
   agents: Agents;
   types: readonly RegisteredAgentType[];
@@ -57,6 +61,7 @@ export function AgentCardCreate({
     return (
       <AgentCreateDialog
         key={card}
+        inline={inline === true}
         agents={agents}
         types={types}
         community={community}
@@ -64,6 +69,25 @@ export function AgentCardCreate({
         onClose={onClose}
         onCreated={onCreated}
       />
+    );
+  // LOCAL DIVERGENCE (buzz-web): in the page, the card loads in place.
+  if (inline)
+    return current ? (
+      <div className="grid justify-items-start gap-3">
+        <p role="alert" className="m-0 text-body-sm text-danger">
+          {current.error}
+        </p>
+        <span className="flex gap-2">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </Button>
+        </span>
+      </div>
+    ) : (
+      <p role="status" className="m-0 text-body-sm text-secondary">
+        Loading agent card…
+      </p>
     );
   return (
     <Dialog

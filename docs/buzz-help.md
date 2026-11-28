@@ -485,6 +485,14 @@ if that desktop app is up and running.
   sessions once current work finishes, including messages that arrive meanwhile.
   On gateway-forwarded turns, new delegates in a follow-up turn work normally,
   while resuming a prior turn's subagent cannot reach the new turn's Buzz tools.
+- **Fresh start or stop, for a server agent:** send `@agent !rotate` to start
+  that conversation's next turn in a new session (it still reads the
+  conversation's recent messages), or `@agent !cancel` to stop the turn it's
+  running there. Only the agent's owner can. <!-- LOCAL DIVERGENCE (buzz-web): server agents' owner commands. -->
+- **A server agent's Runtime tab** sets who can send it instructions (only
+  you, anyone, or people you choose), whether each thread is its own
+  conversation, how many it works on at once, and its effort, from the levels
+  its model offers. Saving restarts it. <!-- LOCAL DIVERGENCE (buzz-web): server agent settings. -->
 - **Settings → Agent setup → Base instructions** shows the instructions Buzz
   gives agents on this device. Open a section to read it. For editable
   sections, use **Save** or **Cancel**. **Options** lets you disable or enable

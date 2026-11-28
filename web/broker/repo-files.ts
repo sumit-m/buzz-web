@@ -14,6 +14,11 @@
 //                                                 its announcement; the relay
 //                                                 erases the rest). Upstream's
 //                                                 broker signs no such kind 5.
+//   POST /api/web/repo/item {kind, content, tags}  a task (1621), its status
+//                                                 (1630–1632) or a comment (a
+//                                                 kind 1 note rooted on a task
+//                                                 or review, as 0.X wrote
+//                                                 them), as the user
 //   POST /api/web/repo/announce {dtag, channelId, name?, tags?}
 //                                                 announces one of the user's
 //                                                 repositories (kind 30617)
@@ -245,6 +250,51 @@ async function announce(context: Context, request: BrokerRequest) {
   }
 }
 
+const ITEM_KINDS = new Set([1621, 1, 1630, 1631, 1632]);
+const REPO_ADDRESS = /^30617:[0-9a-f]{64}:[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/;
+const EVENT_ID = /^[0-9a-f]{64}$/;
+
+/** A task, a status or a comment, signed as the user; the relay checks who
+ * may set a status. Each must name what it belongs to. */
+async function item(context: Context, request: BrokerRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await new Response(request.body).json();
+  } catch {
+    return json(400, { error: "Invalid request" });
+  }
+  const { kind, content, tags } = body;
+  if (
+    typeof kind !== "number" ||
+    !ITEM_KINDS.has(kind) ||
+    typeof content !== "string" ||
+    content.length > 64 * 1024 ||
+    !isTags(tags)
+  )
+    return json(400, { error: "Invalid item" });
+  const names = (name: string) => tags.filter((tag) => tag[0] === name);
+  const anchored =
+    names("a").some((tag) => REPO_ADDRESS.test(tag[1] ?? "")) &&
+    (kind === 1621 ||
+      names("e").some(
+        (tag) => EVENT_ID.test(tag[1] ?? "") && tag[3] === "root",
+      ));
+  if (!anchored) return json(400, { error: "The item names no repository" });
+  try {
+    const id = await publishSigned(context.community.socket, {
+      kind,
+      created_at: Math.floor(Date.now() / 1000),
+      content,
+      tags,
+    });
+    return json(200, { id });
+  } catch (error) {
+    return json(409, {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 /** Answers a /api/web/repo/ request. */
 export async function repoFiles(
   context: Context,
@@ -260,6 +310,8 @@ export async function repoFiles(
       return watch(context, request);
     if (path === `${REPO_ROUTES}commit` && request.method === "POST")
       return await commit(context, request);
+    if (path === `${REPO_ROUTES}item` && request.method === "POST")
+      return await item(context, request);
     if (path === `${REPO_ROUTES}announce` && request.method === "POST")
       return await announce(context, request);
     if (path === `${REPO_ROUTES}delete` && request.method === "POST")
