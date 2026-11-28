@@ -100,7 +100,7 @@ export async function unsealKey(passphrase: string): Promise<Uint8Array> {
       ),
     );
   } catch {
-    throw new Error("Wrong passphrase");
+    throw new Error("Incorrect password. Try again.");
   }
 }
 
