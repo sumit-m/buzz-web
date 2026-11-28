@@ -396,6 +396,9 @@ export function MentionPicker({
                 style={{ maxWidth: "100%" }}
                 // Folded, the name moves to the tooltip.
                 title={compact ? audience.recipients[0]?.name : undefined}
+                // LOCAL DIVERGENCE (buzz-web): as tall as the toolbar's
+                // other buttons (web/app/theme.css).
+                data-agent-picker=""
                 aria-label={
                   audience.recipients.length
                     ? `Sending to ${audience.recipients
