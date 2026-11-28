@@ -131,9 +131,9 @@ export function useBestieChoice(
     // A dialog's close reads an error as its own failed save.
     setError("");
     const previous = choices.identities.find((agent) => agent.pubkey === saved);
-    if (previous) setReplacement({ current: previous, replacing });
-    else if (remoteAgent(placeOf?.(pubkey))) setRemote(replacing);
-    else save(pubkey);
+    // LOCAL DIVERGENCE (buzz-web): switching Bestie, or making a remote agent
+    // one, happens at once, with no confirmation (its DM stays either way).
+    save(pubkey, previous?.pubkey);
   };
   const view = (
     <>
