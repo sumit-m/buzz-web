@@ -78,6 +78,8 @@ export type FilesRoute = {
   tab?: RepositoryTab;
   path?: string;
   commit?: string;
+  /** On Tasks or Review, one task or review. */
+  item?: string;
 };
 
 export function parseFilesRoute(
@@ -85,7 +87,10 @@ export function parseFilesRoute(
 ): FilesRoute | null {
   if (!params || typeof params !== "object" || Array.isArray(params))
     return null;
-  const { owner, dtag, tab, path, commit } = params as Record<string, unknown>;
+  const { owner, dtag, tab, path, commit, item } = params as Record<
+    string,
+    unknown
+  >;
   if (
     typeof owner !== "string" ||
     !/^[0-9a-f]{64}$/.test(owner) ||
@@ -94,7 +99,9 @@ export function parseFilesRoute(
     (tab !== undefined && !REPOSITORY_TABS.includes(tab as RepositoryTab)) ||
     (path !== undefined && (typeof path !== "string" || path.length > 4096)) ||
     (commit !== undefined &&
-      (typeof commit !== "string" || !/^[0-9a-f]{40,64}$/.test(commit)))
+      (typeof commit !== "string" || !/^[0-9a-f]{40,64}$/.test(commit))) ||
+    (item !== undefined &&
+      (typeof item !== "string" || !/^[0-9a-f]{64}$/.test(item)))
   )
     return null;
   return {
@@ -103,6 +110,7 @@ export function parseFilesRoute(
     ...(tab && tab !== "files" ? { tab: tab as RepositoryTab } : {}),
     ...(path ? { path: path as string } : {}),
     ...(commit ? { commit: commit as string } : {}),
+    ...(item ? { item: item as string } : {}),
   };
 }
 

@@ -253,12 +253,12 @@ export function AgentsPage({
     if (open) readLegacy();
   };
   const joinable = agents.joinable();
-  const agentImports = [...joinable, ...(legacy?.agents ?? [])];
+  // LOCAL DIVERGENCE (buzz-web): no agent Import tiles, so no agentImports,
+  // firstAgent or openImport.
   const discoveryIncomplete = !legacy || legacy.warnings.length > 0;
   const canImportTeam =
     discoveryIncomplete ||
     legacy.teams.length + teamsToJoin(snapshot.teams, joinable).length > 0;
-  const firstAgent = snapshot.status === "ready" && !snapshot.agents.length;
   const [localProviderKey, setLocalProviderKey] = useState<string>();
   const routed = !!navigation && !!navigator;
   const providerKey = routed
@@ -546,8 +546,6 @@ export function AgentsPage({
     snapshot.agents.length > 0 ||
     snapshot.status === "error" ||
     snapshot.status === "unavailable";
-  // Import is a dialog over the page, so an open agent and its draft stay.
-  const openImport = () => setFlow("import");
   // Shown only beside the tabs; with no agents yet, the tiles stand in for it.
   const newAgentMenu = (
     <MenuRoot onOpenChange={refreshOnOpen}>
@@ -567,44 +565,15 @@ export function AgentsPage({
   );
   // With no agents yet, each way to get one is its own tile; bringing the
   // owner's own agents leads when there are any.
-  const canImport =
-    firstAgent &&
-    (agentImports.length > 0 || legacy === null || !!legacy?.warnings.length);
+  // LOCAL DIVERGENCE (buzz-web): no Import tiles, as New agent's menu has no
+  // Import an agent; only Create your first agent.
   const starts = (
     <div className={cardStyles.starts}>
-      {canImport && (
-        <NewAgentTile
-          fullWidth
-          crew={agentImports}
-          description={
-            joinable.length
-              ? "You have agents in your other communities."
-              : agentImports.length
-                ? "You have agents in Buzz (Legacy)."
-                : "Check other communities and Buzz (Legacy) for agents."
-          }
-          label={
-            agentImports.length
-              ? "Import them now"
-              : "Check for agents to import"
-          }
-          onClick={openImport}
-        />
-      )}
       <NewAgentTile
         label="Create your first agent"
-        secondary={canImport}
         disabled={snapshot.status !== "ready" || !types.length}
         onClick={() => setCreating(true)}
       />
-      {/* LOCAL DIVERGENCE (buzz-web): no marketplace to explore. */}
-      {firstAgent && !canImport && (
-        <NewAgentTile
-          label="Import from a file"
-          secondary
-          onClick={openImport}
-        />
-      )}
     </div>
   );
   // Teams have no marketplace, so New team offers only making and importing.
@@ -834,7 +803,26 @@ export function AgentsPage({
           role="tabpanel"
           aria-labelledby={`agents-${tab}-tab`}
         >
-          {tab === "yours" ? (
+          {card ? (
+            // LOCAL DIVERGENCE (buzz-web): an agent card's Create agent in
+            // the page too.
+            <AgentCardCreate
+              inline
+              key={`${routedEntry}:${card}`}
+              card={card}
+              agents={agents}
+              types={types}
+              community={
+                connection.status === "ready" ? connection.origin : undefined
+              }
+              onClose={closeCard}
+              onCreated={(agent) => {
+                closeCard();
+                changeTab("yours");
+                build(agent.pubkey);
+              }}
+            />
+          ) : tab === "yours" ? (
             creating ? (
               // LOCAL DIVERGENCE (buzz-web): Create agent in the page, as a
               // team's form is, not as a dialog.
@@ -1055,23 +1043,7 @@ export function AgentsPage({
           }}
         />
       )}
-      {card && (
-        <AgentCardCreate
-          key={`${routedEntry}:${card}`}
-          card={card}
-          agents={agents}
-          types={types}
-          community={
-            connection.status === "ready" ? connection.origin : undefined
-          }
-          onClose={closeCard}
-          onCreated={(agent) => {
-            closeCard();
-            changeTab("yours");
-            build(agent.pubkey);
-          }}
-        />
-      )}
+      {/* LOCAL DIVERGENCE (buzz-web): an agent card opens in the page. */}
       {providerKey && (
         <ProviderDialog
           type={types.find((type) => type.key === providerKey)}
