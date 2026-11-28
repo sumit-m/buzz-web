@@ -13,6 +13,30 @@ step with.
 | `files/` (`buzz-web.files`) | The Files page: repository folders as tiles, files beside their sidebar, moving generated files |
 | `viewer/` (`buzz-web.viewer`) | HTML and JSON attachments opened beside the conversation |
 | `channel-admin/` (`buzz-web.channel-admin`) | Clear channel, for a channel's owners and admins |
+| `server-agents/` (`buzz-web.server-agents`) | The server's agents in Agents as yours (a hosted agent type), so New message can DM them; Settings → Server agents adds them |
+
+## Server agents (`server-agents/`)
+
+A hosted agent type (upstream's `RemoteAgentType`) whose provider is
+buzz-agents on the community's server: it holds the keys and runs the agents.
+Adding one (Settings → Server agents, or New agent → Server agent) takes its
+existing key from the server, then upstream signs the owner's attestation
+(NIP-OA) and writes the owner's kind 30177 record, so every device lists it
+and New message offers it. Requests go through the web worker
+(`web/broker/server-agents.ts`), which signs them as the owner (NIP-98), to
+buzz-agents' API (`/server-agents/*` in Caddy).
+
+The browser has no native agent store; `web/app/agents-native.ts` stands in
+for it with an empty, keyless one (APP_HOOKS in `web/vite.config.ts`), so
+the agents service reads the owner's records instead of staying
+"unavailable". Local agent types (Codex) register only in the desktop app.
+
+Names and pictures live in the server's `agents.toml`, so a rename is
+refused. Delete is upstream's: the agent leaves every channel and is archived
+in that community, and the server stops it and keeps it off. Adding it again
+starts it and unarchives it (a `LOCAL DIVERGENCE` in hosted setup,
+`src/features/agents/service.ts`, since upstream's providers never hand back
+a key a Delete archived); its channels have to be added back by hand.
 
 ## Agent panels (`composer/`)
 
