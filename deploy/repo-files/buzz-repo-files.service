@@ -1,17 +1,33 @@
-# User unit: ~/.config/systemd/user/buzz-repo-files.service (deploy/repo-files/install.sh)
-# Started by buzz-repo-files.socket; never enabled on its own.
+# System unit: /etc/systemd/system/buzz-repo-files.service (deploy/repo-files/install.sh --system)
+# Started by buzz-repo-files.socket; never enabled on its own. It holds no
+# key, so it runs as a throwaway user systemd makes for it, sandboxed like
+# the agents: only its clone cache is writable.
 [Unit]
 Description=Buzz web client repository reads
 Requires=buzz-repo-files.socket
 
 [Service]
 Type=simple
-ExecStart=@NODE@ %h/.local/lib/buzz-repo-files/repo-files.mjs
-EnvironmentFile=%h/.config/buzz-repo-files/env
-Environment=BUZZ_REPO_FILES_DIR=%h/.cache/buzz-repo-files
+DynamicUser=yes
+ExecStart=@NODE@ /opt/buzz-repo-files/repo-files.mjs
+EnvironmentFile=/etc/buzz-repo-files/env
+CacheDirectory=buzz-repo-files
+Environment=BUZZ_REPO_FILES_DIR=%C/buzz-repo-files
 # Exits by itself when idle; the socket starts it again.
 Restart=no
 TimeoutStopSec=15
 UMask=0077
-NoNewPrivileges=yes
 MemoryMax=3G
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+# An empty /mnt hides WSL's Windows drives; WSL's resolver config, which
+# /etc/resolv.conf points at, is bound back.
+TemporaryFileSystem=/mnt:ro
+BindReadOnlyPaths=-/mnt/wsl/resolv.conf
+IPAddressDeny=169.254.169.254

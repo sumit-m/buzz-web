@@ -3,7 +3,7 @@
 #   docker compose -f compose.yml -f compose.caddy.yml -f <this file> up -d
 # BUZZ_WEB_DIST is the absolute path of the built client (web/dist).
 # BUZZ_REPO_FILES_RUN is the folder holding the repository server's socket
-# (deploy/repo-files; default ~/.local/state/buzz-repo-files).
+# (deploy/repo-files; default /run/buzz-repo-files).
 services:
   caddy:
     environment:
@@ -15,4 +15,4 @@ services:
     volumes:
       - ${BUZZ_WEB_CADDYFILE:?set BUZZ_WEB_CADDYFILE to deploy/Caddyfile}:/etc/caddy/Caddyfile:ro
       - ${BUZZ_WEB_DIST:?set BUZZ_WEB_DIST to the built web/dist}:/srv/web:ro
-      - ${BUZZ_REPO_FILES_RUN:-${HOME}/.local/state/buzz-repo-files}:/run/buzz-repo-files
+      - ${BUZZ_REPO_FILES_RUN:-/run/buzz-repo-files}:/run/buzz-repo-files

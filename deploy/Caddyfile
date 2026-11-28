@@ -26,7 +26,7 @@
 		not header Accept *application/nostr+json*
 	}
 
-	# The web client's repository reads and writes (deploy/repo-files): a user
+	# The web client's repository reads and writes (deploy/repo-files): a
 	# service systemd starts on the first request, over a mounted socket.
 	handle /repo-files/* {
 		reverse_proxy unix//run/buzz-repo-files/repo-files.sock
