@@ -9,6 +9,8 @@ import * as files from "./files";
 import filesManifest from "./files/manifest.json";
 import * as media from "./media";
 import mediaManifest from "./media/manifest.json";
+import * as serverAgents from "./server-agents";
+import serverAgentsManifest from "./server-agents/manifest.json";
 import * as viewer from "./viewer";
 import viewerManifest from "./viewer/manifest.json";
 
@@ -36,6 +38,11 @@ export const webPlugins: readonly BundledPlugin[] = [
   {
     manifest: { ...channelAdminManifest, apiVersion: 1 },
     module: channelAdmin,
+    enabledByDefault: true,
+  },
+  {
+    manifest: { ...serverAgentsManifest, apiVersion: 1 },
+    module: serverAgents,
     enabledByDefault: true,
   },
 ];
