@@ -384,8 +384,7 @@ upstream change that breaks them breaks there:
   at the right of the top row, always shown and disabled when the page has
   no pane; the page on screen registers its pane through `useShellPane`
   (Agents closes its profile pane and reopens the last agent's). Every page
-  and pane header takes the channel header's look (`theme.css`), and a pane
-  holding only a profile shows its title with no close button or pill.
+  and pane header takes the channel header's look (`theme.css`).
   Bestie's header is a DM's: the 32px avatar and name, opening its members
   (LOCAL DIVERGENCE in `BestieConversation.tsx`). The pages' own toggles
   (main header, Solo heading, the pane's tab strip) are gone, so one
