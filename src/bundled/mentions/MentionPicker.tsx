@@ -342,7 +342,9 @@ export function MentionPicker({
                     shape: "squircle",
                   }))}
                 />
-                {audience.recipients[0]?.name ?? "Choose agent"}
+                {/* LOCAL DIVERGENCE (buzz-web): one agent shows as several
+                    do, its avatar alone; the button's label names it. */}
+                {audience.recipients.length ? null : "Choose agent"}
                 <CaretDownIcon size={12} aria-hidden="true" />
               </Button>
             ) : (
