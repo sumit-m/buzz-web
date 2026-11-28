@@ -106,7 +106,7 @@ if that desktop app is up and running.
   Local agents run on their owner's computer. Remote/hosted agents run
   elsewhere and keep working while that computer is off, but can't open its
   files.
-- **Teams**: saved groups of agents that can be mentioned together and carry instructions.
+- **Teams**: saved groups of agents, with a name and an optional description, that can be mentioned together or added to a channel at once. The description isn't given to the agents. <!-- LOCAL DIVERGENCE (buzz-web): descriptions, not instructions. -->
 - **Canvas**: shared Markdown notes for a channel.
 - **Memory**: an agent's own notes, shown in its **Memory** tab. For an agent
   that runs on this device, you can edit, add or delete entries there
