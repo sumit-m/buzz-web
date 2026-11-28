@@ -11,17 +11,17 @@ import type {
   NavigationScope,
 } from "../../src/features/navigation/targets";
 import type { PageProps } from "../../src/features/pages/service";
-import { entityTarget } from "../../src/features/repos/routes";
 import type { GitSnapshot } from "../../src/features/repos/git";
 import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
-  ArrowClockwiseIcon,
-  ArrowSquareOutIcon,
+  FilesIcon,
   FolderSimpleIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { FullPageSurface } from "../../src/shared/design-system/ui/FullPageSurface";
+import { PanelHeader } from "../../src/shared/design-system/ui/PanelHeader";
+import { Tabs } from "../../src/shared/design-system/ui/Tabs";
 import { useRelay } from "../media/GeneratedMessage";
 import { blobUrl, readDates, readRepository, watchHeads } from "./client";
 import { FileView } from "./FileView";
@@ -39,8 +39,12 @@ import {
   writeViewMode,
 } from "./paths";
 import type { Repository } from "./relocate";
-import { useRepositories } from "./repositories";
+import { RepositoryList } from "./RepositoryList";
+import { RepositoryPage } from "./RepositoryPage";
+import { SectionHeader, timeAgo } from "./RepoParts";
 import {
+  entryChanges,
+  type FileCommits,
   type FileDates,
   needsDates,
   readSort,
@@ -54,23 +58,52 @@ import styles from "./Files.module.css";
 export const PLUGIN_ID = "buzz-web.files";
 export const PAGE_ID = "files";
 
-export type FilesRoute = { owner: string; dtag: string; path?: string };
+/** A repository's sections, as 0.X's repository view named them. */
+export const REPOSITORY_TABS = [
+  "overview",
+  "files",
+  "commits",
+  "tasks",
+  "review",
+  "channels",
+  "contributors",
+] as const;
+export type RepositoryTab = (typeof REPOSITORY_TABS)[number];
+
+/** A repository on its `tab` (Files when absent), a file or folder there, or
+ * on Commits one commit. */
+export type FilesRoute = {
+  owner: string;
+  dtag: string;
+  tab?: RepositoryTab;
+  path?: string;
+  commit?: string;
+};
 
 export function parseFilesRoute(
   params: JsonValue | undefined,
 ): FilesRoute | null {
   if (!params || typeof params !== "object" || Array.isArray(params))
     return null;
-  const { owner, dtag, path } = params as Record<string, unknown>;
+  const { owner, dtag, tab, path, commit } = params as Record<string, unknown>;
   if (
     typeof owner !== "string" ||
     !/^[0-9a-f]{64}$/.test(owner) ||
     typeof dtag !== "string" ||
     !/^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/.test(dtag) ||
-    (path !== undefined && (typeof path !== "string" || path.length > 4096))
+    (tab !== undefined && !REPOSITORY_TABS.includes(tab as RepositoryTab)) ||
+    (path !== undefined && (typeof path !== "string" || path.length > 4096)) ||
+    (commit !== undefined &&
+      (typeof commit !== "string" || !/^[0-9a-f]{40,64}$/.test(commit)))
   )
     return null;
-  return { owner, dtag, ...(path ? { path } : {}) };
+  return {
+    owner,
+    dtag,
+    ...(tab && tab !== "files" ? { tab: tab as RepositoryTab } : {}),
+    ...(path ? { path: path as string } : {}),
+    ...(commit ? { commit: commit as string } : {}),
+  };
 }
 
 export function filesTarget(route: FilesRoute | null, scope?: NavigationScope) {
@@ -89,16 +122,20 @@ const READ_ATTEMPTS = 3;
 /** The repository's files; a first read of a large repository can outlast
  * the read deadline while its clone goes on, so a timed-out read is tried
  * again. */
+export type SnapshotState =
+  | { status: "loading"; attempt: number }
+  | { status: "ready"; snapshot: GitSnapshot }
+  | { status: "error"; message: string };
+
 function useSnapshot(
   session: RelaySession,
   route: FilesRoute,
   refresh: number,
 ) {
-  const [state, setState] = useState<
-    | { status: "loading"; attempt: number }
-    | { status: "ready"; snapshot: GitSnapshot }
-    | { status: "error"; message: string }
-  >({ status: "loading", attempt: 0 });
+  const [state, setState] = useState<SnapshotState>({
+    status: "loading",
+    attempt: 0,
+  });
   // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` reads again
   useEffect(() => {
     const controller = new AbortController();
@@ -143,7 +180,7 @@ const isMediaPath = (path: string) =>
  * live watch), with thumbnails for the images and videos a push adds or
  * changes made in the background, as 0.X's live refresh did.
  */
-function useLiveSnapshot(session: RelaySession, route: FilesRoute) {
+export function useLiveSnapshot(session: RelaySession, route: FilesRoute) {
   const [refresh, setRefresh] = useState(0);
   const state = useSnapshot(session, route, refresh);
   const head = state.status === "ready" ? state.snapshot.head : undefined;
@@ -188,7 +225,8 @@ function useLiveSnapshot(session: RelaySession, route: FilesRoute) {
   return { state, reload: () => setRefresh((n) => n + 1) };
 }
 
-/** Each file's dates for sorting by them, read once per head. */
+/** Each file's dates for sorting by them, and its latest commit for the
+ * details, read once per head. */
 function useDates(
   route: FilesRoute,
   head: string | null | undefined,
@@ -197,6 +235,7 @@ function useDates(
   const [dates, setDates] = useState<{
     head: string | null;
     dates: FileDates;
+    last: FileCommits;
   } | null>(null);
   const { owner, dtag } = route;
   useEffect(() => {
@@ -208,80 +247,36 @@ function useDates(
     );
     return () => controller.abort();
   }, [owner, dtag, head, wanted, dates?.head]);
-  return dates?.dates ?? null;
+  return dates;
 }
 
-function RepositoryList({
-  go,
-  session,
-}: {
-  go(route: FilesRoute): void;
-  session: RelaySession;
-}) {
-  const repositories = useRepositories(session);
-  return (
-    <>
-      <h1 className="text-title">Files</h1>
-      <p className={`text-body ${styles.subtle}`}>
-        Repositories in your channels.
-      </p>
-      {repositories.length ? (
-        <div className={styles.iconGrid} data-testid="files-repositories">
-          {repositories.map((repository) => (
-            <button
-              className={styles.iconTile}
-              key={`${repository.owner}/${repository.dtag}`}
-              onClick={() =>
-                go({ owner: repository.owner, dtag: repository.dtag })
-              }
-              type="button"
-            >
-              <FolderSimpleIcon size={18} aria-hidden="true" />
-              <span className={`text-body ${styles.truncate}`}>
-                {repository.name}
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <p className="text-body" role="status">
-          No repositories yet.
-        </p>
-      )}
-    </>
-  );
-}
-
-function RepositoryView({
+/** The repository's Files tab: its folders as tiles or details, and its
+ * files, under 0.X's section header and latest-commit row. */
+export function FilesTab({
   conversation,
   go,
   open,
+  reload,
+  repository,
   route,
   scope,
   session,
+  state,
   viewer,
 }: {
   conversation: Conversation;
   go(route: FilesRoute | null): void;
   open: Navigation["open"];
+  reload(): void;
+  repository: Repository;
   route: FilesRoute;
   scope: NavigationScope | undefined;
   session: RelaySession;
+  state: SnapshotState;
   viewer: string | undefined;
 }) {
-  const { state, reload } = useLiveSnapshot(session, route);
   const [mode, setMode] = useState(readViewMode);
   const [sort, setSort] = useState(readSort);
-  const known = useRepositories(session).find(
-    (candidate) =>
-      candidate.owner === route.owner && candidate.dtag === route.dtag,
-  );
-  const repository: Repository = known ?? {
-    owner: route.owner,
-    dtag: route.dtag,
-    name: route.dtag,
-    channelId: null,
-  };
   const path = route.path ?? "";
   const ready = state.status === "ready";
   const files = ready ? state.snapshot.files : [];
@@ -298,148 +293,146 @@ function RepositoryView({
     ready && folder !== asked
       ? `${fileName(path.replace(/\/$/, ""))} is no longer in ${repository.name}.`
       : null;
-  const dates = useDates(
+  const history = useDates(
     route,
     ready ? state.snapshot.head : undefined,
-    needsDates(sort),
+    needsDates(sort) || mode === "details",
   );
+  const dates = history?.dates ?? null;
   const entries = sortEntries(folderEntries(files, folder), files, dates, sort);
+  const changes =
+    mode === "details"
+      ? entryChanges(entries, files, dates, history?.last ?? null)
+      : undefined;
   const openEntry = (entry: Entry) =>
     go({ owner: route.owner, dtag: route.dtag, path: entry.path });
   const at = (path: string) =>
     go({ owner: route.owner, dtag: route.dtag, ...(path ? { path } : {}) });
+  const latest = ready ? state.snapshot.commits[0] : undefined;
 
   return (
     <>
-      <header className={styles.header}>
+      <SectionHeader icon={<FilesIcon size={16} aria-hidden="true" />}>
         <nav aria-label="Folder" className={styles.crumbs}>
-          <Button variant="link" size="text" onClick={() => go(null)}>
-            Files
-          </Button>
-          <span className={styles.subtle}>/</span>
-          <Button variant="link" size="text" onClick={() => at("")}>
-            <span className="text-heading">{repository.name}</span>
-          </Button>
+          {folder || file ? (
+            <button
+              className={styles.crumbLink}
+              onClick={() => at("")}
+              type="button"
+            >
+              Files
+            </button>
+          ) : (
+            <h2 className={styles.sectionTitle}>Files</h2>
+          )}
           {folderTrail(folder).map((crumb) => (
             <span className={styles.crumb} key={crumb.path}>
               <span className={styles.subtle}>/</span>
-              <Button variant="link" size="text" onClick={() => at(crumb.path)}>
+              <button
+                className={styles.crumbLink}
+                onClick={() => at(crumb.path)}
+                type="button"
+              >
                 {crumb.name}
-              </Button>
+              </button>
             </span>
           ))}
           {file ? (
             <span className={styles.crumb}>
               <span className={styles.subtle}>/</span>
-              <span className="text-body">
+              <span className={styles.sectionTitle}>
                 {file.path.slice(folder.length)}
               </span>
             </span>
           ) : null}
         </nav>
-        <div className={styles.headerActions}>
-          {!file ? (
-            <>
-              <SortMenu
-                sort={sort}
-                onChange={(next) => {
-                  setSort(next);
-                  writeSort(next);
-                }}
-              />
-              <ViewModeToggle
-                mode={mode}
-                onChange={(next) => {
-                  setMode(next);
-                  writeViewMode(next);
-                }}
-              />
-            </>
+      </SectionHeader>
+      {ready && !file ? (
+        <div className={styles.commitRow}>
+          <span>
+            {files.length} {files.length === 1 ? "file" : "files"}
+          </span>
+          <span className={styles.commitActions}>
+            <SortMenu
+              sort={sort}
+              onChange={(next) => {
+                setSort(next);
+                writeSort(next);
+              }}
+            />
+            <ViewModeToggle
+              mode={mode}
+              onChange={(next) => {
+                setMode(next);
+                writeViewMode(next);
+              }}
+            />
+          </span>
+          {latest ? (
+            <time className={styles.subtle}>{timeAgo(latest.date)}</time>
           ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            shape="icon"
-            aria-label="Refresh"
-            title="Refresh"
-            onClick={reload}
-          >
-            <ArrowClockwiseIcon size={16} aria-hidden="true" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            shape="icon"
-            aria-label="Open in Repositories"
-            title="Open in Repositories"
-            onClick={() =>
-              scope &&
-              void open(
-                entityTarget(
-                  { type: "repo", owner: route.owner, dtag: route.dtag },
-                  scope,
-                ),
-              )
-            }
-          >
-            <ArrowSquareOutIcon size={16} aria-hidden="true" />
-          </Button>
         </div>
-      </header>
-      {state.status === "loading" ? (
-        <p className="text-body" role="status">
-          {state.attempt
-            ? "Still downloading the repository. A first visit to a large repository takes a while…"
-            : "Loading the repository…"}
-        </p>
-      ) : state.status === "error" ? (
-        <div role="alert">
-          <p className="text-body">The repository couldn't be read.</p>
-          <Button onClick={reload}>Retry</Button>
-        </div>
-      ) : file ? (
-        <FileView
-          conversation={conversation}
-          file={file}
-          files={files}
-          key={file.path}
-          onMoved={(moved) => {
-            reload();
-            go({
-              owner: moved.repository.owner,
-              dtag: moved.repository.dtag,
-              path: moved.imagePath,
-            });
-          }}
-          open={open}
-          repository={repository}
-          scope={scope}
-          session={session}
-          viewer={viewer}
-        />
       ) : null}
-      {gone ? (
-        <p
-          className={`text-body ${styles.notice}`}
-          role="status"
-          data-testid="files-gone"
-        >
-          {gone}
-        </p>
-      ) : null}
-      {state.status !== "ready" || file ? null : !entries.length ? (
-        <p className="text-body" role="status">
-          {files.length ? "This folder is empty." : "No files yet."}
-        </p>
-      ) : mode === "tiles" ? (
-        <FolderTiles
-          entries={entries}
-          onOpen={openEntry}
-          repository={repository}
-        />
-      ) : (
-        <FolderDetails entries={entries} onOpen={openEntry} />
-      )}
+      <div className={styles.filesBody}>
+        {state.status === "loading" ? (
+          <p className="text-body" role="status">
+            {state.attempt
+              ? "Still downloading the repository. A first visit to a large repository takes a while…"
+              : "Loading the repository…"}
+          </p>
+        ) : state.status === "error" ? (
+          <div role="alert">
+            <p className="text-body">The repository couldn't be read.</p>
+            <Button onClick={reload}>Retry</Button>
+          </div>
+        ) : file ? (
+          <FileView
+            conversation={conversation}
+            file={file}
+            files={files}
+            key={file.path}
+            onMoved={(moved) => {
+              reload();
+              go({
+                owner: moved.repository.owner,
+                dtag: moved.repository.dtag,
+                path: moved.imagePath,
+              });
+            }}
+            open={open}
+            repository={repository}
+            scope={scope}
+            session={session}
+            viewer={viewer}
+          />
+        ) : null}
+        {gone ? (
+          <p
+            className={`text-body ${styles.notice}`}
+            role="status"
+            data-testid="files-gone"
+          >
+            {gone}
+          </p>
+        ) : null}
+        {state.status !== "ready" || file ? null : !entries.length ? (
+          <p className="text-body" role="status">
+            {files.length ? "This folder is empty." : "No files yet."}
+          </p>
+        ) : mode === "tiles" ? (
+          <FolderTiles
+            entries={entries}
+            onOpen={openEntry}
+            repository={repository}
+          />
+        ) : (
+          <FolderDetails
+            changes={changes}
+            entries={entries}
+            onOpen={openEntry}
+          />
+        )}
+      </div>
     </>
   );
 }
@@ -464,26 +457,51 @@ export function FilesPage({
     void open(filesTarget(next, pageScope));
   return (
     <FullPageSurface aria-label="Files">
-      <div className={styles.page}>
-        {!session ? (
-          <p className="text-body" role="status">
-            Connecting to your community…
-          </p>
-        ) : route ? (
-          <RepositoryView
-            conversation={conversation}
-            go={go}
-            key={`${route.owner}/${route.dtag}`}
-            open={open}
-            route={route}
-            scope={pageScope}
-            session={session}
-            viewer={viewer}
+      {session && route ? (
+        // A repository's own tabs head the page, as in 0.X.
+        <RepositoryPage
+          back={() => go(null)}
+          conversation={conversation}
+          go={go}
+          key={`${route.owner}/${route.dtag}`}
+          open={open}
+          route={route}
+          scope={pageScope}
+          session={session}
+          viewer={viewer}
+        />
+      ) : (
+        <div className={styles.frame}>
+          {/* The page title as a channel's header, as on Agents. */}
+          <PanelHeader
+            title={
+              <Tabs
+                variant="navigation"
+                label="Files header"
+                value="files"
+                onValueChange={() => {}}
+                showSelection={false}
+                items={[
+                  {
+                    value: "files",
+                    label: "Files",
+                    icon: <FolderSimpleIcon size="1rem" />,
+                  },
+                ]}
+              />
+            }
           />
-        ) : (
-          <RepositoryList go={go} session={session} />
-        )}
-      </div>
+          <div className={styles.page}>
+            {session ? (
+              <RepositoryList go={go} session={session} viewer={viewer} />
+            ) : (
+              <p className="text-body" role="status">
+                Connecting to your community…
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </FullPageSurface>
   );
 }
