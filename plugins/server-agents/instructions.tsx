@@ -67,7 +67,6 @@ export function createInstructionsTab(agents: Agents) {
         ) : (
           <Textarea
             aria-label="Instructions"
-            appearance="outlined"
             rows={16}
             value={draft}
             disabled={base === undefined || !!state.saving}

@@ -46,9 +46,16 @@ channel and refuses a channel with turns in several threads.
 
 The **Runtime** tab shows the unit's state (since, memory, restarts, last
 exit), the harness log (the tail of its journal: buzz-acp and the harness,
-refreshed every 30 s, with Copy) and how it is set up in `agents.toml`
-(harness, buzz-acp, who can send instructions, parallel turns, permission
-mode, memory limit, model, effort), read-only.
+refreshed every 30 s, with Copy) and how it is set up (harness, buzz-acp,
+permission mode, memory limit and model, read-only from `agents.toml`). The
+owner sets, as 0.X's agent profile offered them (`settings.tsx`): who can
+send instructions (Only me, Anyone with 0.X's warning, or Selected people,
+found in the directory), conversation context (one conversation per
+channel or per thread), parallel turns (1–32) and effort, from the levels
+the harness advertises for its model (Default first; hidden for a harness
+with none, such as grok, mage and imagine). The server keeps them over
+`agents.toml` (buzz-agents' `settings` route) and restarts the agent; the
+worker forwards the route (`web/broker/server-agents.ts`).
 
 Its **Instructions** tab edits the agent's instructions, which the server
 keeps (buzz-agents' API, one file per agent) and buzz-acp gives the agent
@@ -348,9 +355,9 @@ upstream change that breaks them breaks there:
   cloud, for a server agent) at 32px in the lower-left corner in place of
   its summary line (a `badge` slot on `AgentCard`, LOCAL DIVERGENCE in
   `AgentsPage.tsx`). The team editor is laid out as 0.X's Create team
-  dialog: "Create team" and its description over a rule, outlined fields,
-  the agents as a bordered list of checkbox, avatar and name, Cancel and
-  Create team at the end (LOCAL DIVERGENCE in `AgentsPage.tsx` and
+  dialog: "Create team" and its description over a rule, the agents as a
+  bordered list of checkbox, avatar and name, Cancel and Create team at the
+  end (LOCAL DIVERGENCE in `AgentsPage.tsx` and
   `AgentsPage.module.css`; `AgentsPage.test.tsx` tests that look for "New
   team" or "Members" fail). A team has a description, not instructions,
   as 0.X's: the text stays in the team's `instructions` field so the
@@ -369,9 +376,11 @@ upstream change that breaks them breaks there:
   (an `inline` mode on `AgentCreateDialog`, LOCAL DIVERGENCE in
   `AgentCreateDialog.tsx` and `AgentsPage.tsx`; requests, cards and
   proposed edits still open the dialog; tests that create through the
-  dialog fail). New agent's menu has no Import an agent. A channel's
-  canvas editor is outlined, as the other text areas (LOCAL DIVERGENCE in
-  `CanvasEditor.tsx`);
+  dialog fail). New agent's menu has no Import an agent. Every editable
+  field is outlined, as 0.X's are: inputs, field-style selects, text areas,
+  input groups and search fields have no inset fill and a border in the
+  border colour that focus still takes over (`web/app/theme.css`); inline
+  title edits, chips and the search palette keep their look;
   a page without a sidebar of its own keeps the Messages sidebar beside it;
   the sidebar ends in 0.X's account row (avatar, name, community), whose
   menu's community submenu switches, copies the URL, opens Community
