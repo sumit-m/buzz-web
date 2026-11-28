@@ -12,6 +12,8 @@
 //   POST /api/web/server-agents/agents/<pubkey>/start|stop|restart
 //   POST /api/web/server-agents/agents/<pubkey>/cancel     {channelId}
 //   GET|POST /api/web/server-agents/agents/<pubkey>/instructions  {instructions}
+//   GET|POST /api/web/server-agents/agents/<pubkey>/settings  who instructs it,
+//            conversation context, parallel turns and effort
 // Cancel (a running turn) doesn't reach the API: it is an observer control
 // frame (kind 24200, NIP-44 to the agent) the owner signs, which buzz-acp
 // takes over the relay.
@@ -26,7 +28,7 @@ import { publishSigned } from "./relay-socket.ts";
 export const AGENT_ROUTES = "/api/web/server-agents/";
 
 const ROUTE =
-  /^agents(?:\/([0-9a-f]{64})\/(activate|profile|remove|runtime|start|stop|restart|log|cancel|instructions))?$/;
+  /^agents(?:\/([0-9a-f]{64})\/(activate|profile|remove|runtime|start|stop|restart|log|cancel|instructions|settings))?$/;
 const READS = new Set(["runtime", "log"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const OBSERVER_KIND = 24200;
@@ -52,11 +54,12 @@ export async function serverAgents(
   const route = ROUTE.exec(path);
   if (!route) return json(404, { error: "Unknown agents route" });
   const [, agent, action] = route;
-  // Instructions are read with GET and replaced with POST.
+  // Instructions and settings are read with GET and replaced with POST.
   const method =
     !action ||
     READS.has(action) ||
-    (action === "instructions" && request.method === "GET")
+    ((action === "instructions" || action === "settings") &&
+      request.method === "GET")
       ? "GET"
       : "POST";
   if (request.method !== method)
