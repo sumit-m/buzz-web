@@ -102,7 +102,6 @@ import { SoloHeading, SoloToolbar, useSoloMoveRecovery } from "./SoloHeading";
 import { NewMessage } from "../../features/direct-messages/NewMessage";
 import { Panel } from "../../shared/design-system/ui/Panel";
 import { Button } from "../../shared/design-system/ui/Button";
-import { IconButton } from "../../shared/design-system/ui/IconButton";
 import { ChannelHeaderMenu } from "./ChannelHeaderMenu";
 import { ChannelSettingsPanel } from "./ChannelSettingsPanel";
 import { ChannelJoinNotice } from "../../features/messages/ChannelJoinNotice";
@@ -155,7 +154,6 @@ import {
   type RefObject,
 } from "react";
 import {
-  SidebarRightIcon,
   PlugIcon,
   CloudOffIcon,
   LockIcon,
@@ -211,6 +209,8 @@ import {
   type FocusPublisher,
   useConversationFocus,
 } from "./useConversationFocus";
+// LOCAL DIVERGENCE: the shell draws the tab pane toggle.
+import { useShellPane } from "../../app/shell/ShellPaneToggle";
 
 /** The open Solo conversation's Archive, published for the shortcut while its visit is live. */
 export type ArchiveShortcut = {
@@ -1965,7 +1965,6 @@ function ChannelWorkspace({
     selectPanelTab,
     afterClose,
     panelTrigger,
-    splitTrigger,
   } = secondary;
   // The repeated opening whose thread was last reselected: once each.
   const reselected = useRef<string>(undefined);
@@ -2907,6 +2906,12 @@ function ChannelWorkspace({
     (settings || secondary.items.length > 0 || drawer.side);
   const hasPanel = companion || hasChannelPanel;
   const showingChannelPanel = tabState.paneOpen && hasChannelPanel;
+  // LOCAL DIVERGENCE: the shell's right toggle opens and closes this pane.
+  useShellPane({
+    available: !!current && !!hasChannelPanel,
+    open: !!showingChannelPanel,
+    toggle: () => tabState.setPaneOpen(!showingChannelPanel),
+  });
   const showingPanel = companion || showingChannelPanel;
   const highlightedThread =
     showingChannelPanel && !companion
@@ -3802,24 +3807,6 @@ function ChannelWorkspace({
                     chooseLifecycle(current, action, trigger)
                   }
                   onMove={(move) => trackSoloMove(current.id, move)}
-                  paneToggle={
-                    hasChannelPanel &&
-                    !showingChannelPanel && (
-                      <span className={panelStyles.paneToggle}>
-                        <IconButton
-                          hint="familiar"
-                          ref={splitTrigger}
-                          data-tab-pane-toggle=""
-                          size="toolbar"
-                          aria-label="Toggle tab pane"
-                          title="Open tab pane"
-                          aria-expanded={false}
-                          icon={<SidebarRightIcon size="1rem" />}
-                          onClick={() => tabState.setPaneOpen(true)}
-                        />
-                      </span>
-                    )
-                  }
                 >
                   {drawer.launchers}
                 </SoloHeading>
@@ -3876,32 +3863,7 @@ function ChannelWorkspace({
                       <>
                         {drawer.launchers}
                         {channelHeaderMenu(settingsTrigger)}
-                        {current && hasChannelPanel && !showingChannelPanel && (
-                          <span className={panelStyles.paneToggle}>
-                            <IconButton
-                              hint="familiar"
-                              ref={splitTrigger}
-                              data-tab-pane-toggle=""
-                              size="toolbar"
-                              aria-label="Toggle tab pane"
-                              title={
-                                showingChannelPanel
-                                  ? "Close tab pane"
-                                  : "Open tab pane"
-                              }
-                              aria-expanded={!!showingChannelPanel}
-                              onClick={() =>
-                                tabState.setPaneOpen(!showingChannelPanel)
-                              }
-                              icon={
-                                <SidebarRightIcon
-                                  size="1rem"
-                                  aria-hidden="true"
-                                />
-                              }
-                            />
-                          </span>
-                        )}
+                        {/* LOCAL DIVERGENCE: the tab pane toggle is the shell\'s. */}
                       </>
                     }
                     items={[
@@ -3972,20 +3934,6 @@ function ChannelWorkspace({
               >
                 <PanelWorkspace
                   key={currentId}
-                  actions={
-                    <IconButton
-                      hint="familiar"
-                      data-tab-pane-toggle=""
-                      data-highlight-expanded="false"
-                      variant="subtle"
-                      size="toolbar"
-                      aria-label="Toggle tab pane"
-                      title="Close tab pane"
-                      aria-expanded={true}
-                      onClick={secondary.closePane}
-                      icon={<SidebarRightIcon size="1rem" aria-hidden="true" />}
-                    />
-                  }
                   tabMenu={tabMenu}
                   drag={secondary.drag.side}
                   value={selectedTab}

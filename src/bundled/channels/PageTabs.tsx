@@ -26,10 +26,9 @@ import { PanelWorkspace } from "../../features/panels/PanelWorkspace";
 import { PanelDock } from "../../features/panels/PanelDock";
 import { usePanelSplit } from "../../features/panels/usePanelSplit";
 import { IconButton } from "../../shared/design-system/ui/IconButton";
-import {
-  DotsThreeIcon,
-  SidebarRightIcon,
-} from "../../shared/design-system/icons";
+import { DotsThreeIcon } from "../../shared/design-system/icons";
+// LOCAL DIVERGENCE: the shell draws the tab pane toggle.
+import { useShellPane } from "../../app/shell/ShellPaneToggle";
 import {
   MenuRoot,
   MenuTrigger,
@@ -430,6 +429,12 @@ export function PageTabs({
   );
   const hasTabs = secondary.items.length > 0;
   const showingPanel = tabState.paneOpen && hasTabs;
+  // LOCAL DIVERGENCE: the shell's right toggle opens and closes this pane.
+  useShellPane({
+    available: hasTabs,
+    open: showingPanel,
+    toggle: () => tabState.setPaneOpen(!showingPanel),
+  });
   const covered = useCoveredByDock(split.ref, fallbackFocus, showingPanel);
   const [primaryFocus] = useState(() =>
     document.activeElement?.closest('input, textarea, [contenteditable="true"]')
@@ -488,22 +493,6 @@ export function PageTabs({
     key: JSON.stringify([scope, id]),
     closeAll,
   };
-  const paneToggle = (
-    onClick: () => void,
-    ref?: typeof secondary.splitTrigger,
-  ) => (
-    <IconButton
-      hint="familiar"
-      ref={ref}
-      data-tab-pane-toggle=""
-      size="toolbar"
-      aria-label="Toggle tab pane"
-      title={showingPanel ? "Close tab pane" : "Open tab pane"}
-      aria-expanded={showingPanel}
-      onClick={onClick}
-      icon={<SidebarRightIcon size="1rem" aria-hidden="true" />}
-    />
-  );
   return (
     <ConversationActionProviders
       session={session}
@@ -551,17 +540,6 @@ export function PageTabs({
                 value={secondary.selectedMain}
                 select={(tab) =>
                   tabState.selectMain(tab === "conversation" ? undefined : tab)
-                }
-                actions={
-                  hasTabs &&
-                  !showingPanel && (
-                    <span className={panelStyles.paneToggle}>
-                      {paneToggle(
-                        () => tabState.setPaneOpen(true),
-                        secondary.splitTrigger,
-                      )}
-                    </span>
-                  )
                 }
                 items={[
                   {
@@ -682,7 +660,6 @@ export function PageTabs({
                 <div className={styles.retainedPanel}>
                   <PanelWorkspace
                     drag={secondary.drag.side}
-                    actions={paneToggle(secondary.closePane)}
                     tabMenu={tabMenu}
                     value={secondary.selectedTab}
                     select={secondary.selectPanelTab}

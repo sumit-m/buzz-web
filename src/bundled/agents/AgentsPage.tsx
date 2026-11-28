@@ -28,6 +28,8 @@ import type {
   Membership,
 } from "../../features/communities/service";
 import { PanelWorkspace } from "../../features/panels/PanelWorkspace";
+// LOCAL DIVERGENCE: the shell draws the profile pane toggle.
+import { useShellPane } from "../../app/shell/ShellPaneToggle";
 import { AgentMessageButton } from "./AgentMessageButton";
 import { ProviderDialog } from "./ProviderDialog";
 // Agents, teams, and marketplace, with creation and import from their menus.
@@ -396,6 +398,23 @@ export function AgentsPage({
         : undefined,
     );
   };
+  // LOCAL DIVERGENCE: the shell's right toggle closes the profile pane, and
+  // reopens the last agent's.
+  const lastKey = useRef<string>(undefined);
+  if (selectedKey) lastKey.current = selectedKey;
+  const sharedOpen = tab === "marketplace" && !!shared;
+  const profileOpen = tab === "yours" && !!selected;
+  const reopen =
+    tab === "yours" && !selected ? find(lastKey.current) : undefined;
+  useShellPane({
+    available: sharedOpen || profileOpen || !!reopen,
+    open: sharedOpen || profileOpen,
+    toggle: () => {
+      if (sharedOpen) closeShared();
+      else if (profileOpen) closePanel();
+      else if (reopen) browse(reopen.pubkey);
+    },
+  });
   // Importing gives an agent a key here, so a hosted type cannot take one.
   const runnable = types.filter((type) => !type.remote);
   // Teams are shared by every community; this one shows each with a member
