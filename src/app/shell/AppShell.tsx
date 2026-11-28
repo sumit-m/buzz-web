@@ -273,15 +273,14 @@ function AppShellContent({
     // Sidebars retain their documented app-link and creation slots.
     // LOCAL DIVERGENCE: with no app dock (0.X has none), the dock's pages
     // join the sidebar's links, as 0.X's Inbox, Pulse and Agents do. Messages
-    // needs none (its channels are the sidebar), nor Bestie (Create an agent).
+    // needs none (its channels are the sidebar).
     const sidebarPages = orderPages(
       pages.filter(
         (page) =>
           pagePlacement(page) === "sidebar" ||
           (page.primary &&
             pagePlacement(page) === "dock" &&
-            page.key !== "buzz.channels/channels" &&
-            page.key !== "buzz.bestie/bestie"),
+            page.key !== "buzz.channels/channels"),
       ),
     );
     const content = sidebar

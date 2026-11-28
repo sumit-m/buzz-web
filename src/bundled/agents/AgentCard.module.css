@@ -417,6 +417,16 @@ html[data-keyboard-navigation] .card:focus-visible {
   pointer-events: none;
 }
 
+/* LOCAL DIVERGENCE (buzz-web): the badge is Bestie's icon alone, in the
+   card's top-left corner. */
+.bestieIcon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  color: var(--text-standard);
+}
+
 /* Fade in the whole badge while the star celebrates, without moving the pill. */
 .bestie[data-celebrating] {
   animation: bestie-reveal calc(var(--duration-settle) * 2) ease-out both;
