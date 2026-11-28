@@ -79,8 +79,11 @@ export function AgentCard({
   onBestieCelebrated,
   children,
   menu,
+  badge,
   ...props
 }: Omit<ComponentProps<"div">, "className" | "children"> & {
+  /** LOCAL DIVERGENCE (buzz-web): a badge in the lower-left corner. */
+  badge?: ReactNode;
   /** Marks the explicitly saved Bestie without adding another card action. */
   isBestie?: boolean;
   celebrateBestie?: boolean;
@@ -117,6 +120,7 @@ export function AgentCard({
           </span>
         </span>
       )}
+      {badge && <span className={styles.badge}>{badge}</span>}
       {menu && <div className={styles.menu}>{menu}</div>}
       <span className={styles.portrait} aria-hidden="true">
         <AgentPortrait agent={agent} community={community} />

@@ -54,7 +54,7 @@ if that desktop app is up and running.
   Local agents run on their owner's computer. Remote/hosted agents run
   elsewhere and keep working while that computer is off, but can't open its
   files.
-- **Teams**: saved groups of agents that can be mentioned together and carry instructions.
+- **Teams**: saved groups of agents, with a name and an optional description, that can be mentioned together or added to a channel at once. The description isn't given to the agents. <!-- LOCAL DIVERGENCE (buzz-web): descriptions, not instructions. -->
 - **Canvas**: shared Markdown notes for a channel.
 - **Memory**: an agent's own notes, readable in its **Memory** tab.
 - **Attention**: lets agents follow things with Interests, watches and timers. A timer repeats on a time interval or at a specific time.
