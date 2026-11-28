@@ -351,6 +351,19 @@ upstream change that breaks them breaks there:
   on accent tints), not the chat's seven colours; a nameless account shows
   its key-tail initials (`keyInitials` in `avatar-tone.ts`) where upstream
   shows a person icon, so one `ProfileButton.test.tsx` test fails.
+- **0.X right panel toggle** (`src/app/shell/ShellPaneToggle.tsx`; LOCAL
+  DIVERGENCEs in `AppShell.tsx`, `ChannelsPage.tsx`, `PageTabs.tsx`,
+  `BestieConversation.tsx` and `AgentsPage.tsx`): one tab pane toggle sits
+  at the right of the top row, always shown and disabled when the page has
+  no pane; the page on screen registers its pane through `useShellPane`
+  (Agents closes its profile pane and reopens the last agent's). Every page
+  and pane header takes the channel header's look (`theme.css`), and a pane
+  holding only a profile shows its title with no close button or pill.
+  Bestie's header is a DM's: the 32px avatar and name, opening its members
+  (LOCAL DIVERGENCE in `BestieConversation.tsx`). The pages' own toggles
+  (main header, Solo heading, the pane's tab strip) are gone, so one
+  `PinnedBestie.test.tsx` test and the `tests/browser` journeys that click
+  them fail.
 
 ## Limits
 
