@@ -50,11 +50,9 @@ import { PanelDock } from "../../features/panels/PanelDock";
 import { PaneShownScope } from "../../features/panels/pane-shown";
 import { usePanelSplit } from "../../features/panels/usePanelSplit";
 import { IconButton } from "../../shared/design-system/ui/IconButton";
-import {
-  DotsThreeIcon,
-  SidebarRightIcon,
-  XIcon,
-} from "../../shared/design-system/icons";
+import { DotsThreeIcon } from "../../shared/design-system/icons";
+// LOCAL DIVERGENCE: the shell draws the tab pane toggle.
+import { useShellPane } from "../../app/shell/ShellPaneToggle";
 import {
   MenuRoot,
   MenuTrigger,
@@ -632,6 +630,12 @@ export function PageTabs({
   );
   const hasTabs = secondary.items.length > 0;
   const showingPanel = tabState.paneOpen && hasTabs;
+  // LOCAL DIVERGENCE: the shell's right toggle opens and closes this pane.
+  useShellPane({
+    available: hasTabs,
+    open: showingPanel,
+    toggle: () => tabState.setPaneOpen(!showingPanel),
+  });
   const covered = useCoveredByDock(split.ref, fallbackFocus, showingPanel);
   const [primaryFocus] = useState(() =>
     document.activeElement?.closest('input, textarea, [contenteditable="true"]')
@@ -1001,29 +1005,6 @@ export function PageTabs({
                         tab === "conversation" ? undefined : tab,
                       )
                     }
-                    actions={
-                      hasTabs &&
-                      !showingPanel && (
-                        <span className={panelStyles.paneToggle}>
-                          <IconButton
-                            hint="familiar"
-                            ref={secondary.splitTrigger}
-                            data-tab-pane-toggle=""
-                            size="toolbar"
-                            aria-label="Toggle tab pane"
-                            title="Open tab pane"
-                            aria-expanded={false}
-                            onClick={() => tabState.setPaneOpen(true)}
-                            icon={
-                              <SidebarRightIcon
-                                size="1rem"
-                                aria-hidden="true"
-                              />
-                            }
-                          />
-                        </span>
-                      )
-                    }
                     items={[
                       {
                         id: "conversation",
@@ -1232,16 +1213,6 @@ export function PageTabs({
                   <Panel as="div" flat joined clip>
                     <PanelWorkspace
                       drag={secondary.drag.side}
-                      actions={
-                        <IconButton
-                          hint="familiar"
-                          size="toolbar"
-                          aria-label="Close all tabs in side pane"
-                          title="Close all tabs in side pane"
-                          onClick={secondary.closeSidePane}
-                          icon={<XIcon size="1rem" aria-hidden="true" />}
-                        />
-                      }
                       tabMenu={tabMenu}
                       value={secondary.selectedTab}
                       select={secondary.selectPanelTab}
