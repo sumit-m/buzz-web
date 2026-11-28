@@ -4,7 +4,8 @@
 // hands it the owner's attestation (NIP-OA) and asks it through buzz-agents'
 // API (client.ts). Server agents already exist, so adding one takes its key
 // from the server rather than making one: Settings → Server agents adds them
-// in one step, and Agents → New agent → Server agent does it by name.
+// in one step, and Agents → New agent → Server agent does it by name. Their
+// profile has Stop and Restart and a Runtime tab (runtime.tsx).
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { PluginModule } from "../../src/plugins/api";
 import type {
@@ -26,7 +27,9 @@ import {
   listServerAgents,
   remove,
   type ServerAgent,
+  cancelTurn,
 } from "./client";
+import { RuntimeTab, ServerAgentActions } from "./runtime";
 
 export const inject = ["agents", "settingsCards", "relay"];
 
@@ -205,6 +208,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
     defaults: () => ({ config: {} }),
     summary: () => "On the server",
     Create: PickServerAgent,
+    HeroActions: ServerAgentActions,
     // Each agent's session as buzz-acp streams it to the owner over the relay
     // (observer frames, on by buzz-agents' `run`): upstream's live activity
     // view, as Builderlab's agents have. Live only; nothing is kept.
@@ -216,6 +220,11 @@ export const apply: PluginModule["apply"] = (ctx) => {
         component: createActivityTab(
           ctx.relay,
         ) as AgentTab<Config>["component"],
+      },
+      {
+        id: "runtime",
+        title: "Runtime",
+        component: RuntimeTab as AgentTab<Config>["component"],
       },
     ],
     remote: {
@@ -239,6 +248,10 @@ export const apply: PluginModule["apply"] = (ctx) => {
         ),
       remove: ({ pubkey, community, signal }) =>
         remove(community, pubkey, signal),
+      // buzz-acp cancels by channel; a channel with turns in several threads
+      // refuses as ambiguous.
+      interrupt: ({ pubkey, community, channelId, signal }) =>
+        cancelTurn(community, pubkey, channelId, signal).then(() => true),
     },
   };
   ctx.agents.register(type as AgentType);

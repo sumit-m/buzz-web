@@ -266,6 +266,16 @@ form[data-message-composer][data-composer-surface] {
   font-weight: 600;
   color: #ffffff;
 }
+/* A fill avatar (agent cards, profile heroes, pickers) sizes its initial to
+   its own square, as 0.X does (the letter about 22% of its side); never
+   below the fixed size. */
+.buzz-avatar[data-size="fill"][data-avatar-tone]:has(> [data-avatar-fallback]) {
+  container-type: size;
+}
+.buzz-avatar[data-size="fill"][data-avatar-tone] > [data-avatar-fallback] {
+  font-size: max(0.75rem, 22cqmin);
+  line-height: 1;
+}
 .buzz-avatar[data-avatar-tone="0"]:has(> [data-avatar-fallback]) {
   background: #3b82f6;
 }
