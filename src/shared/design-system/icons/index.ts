@@ -230,6 +230,15 @@ import TablerFolderOpenIcon from "@tabler/icons-react/dist/esm/icons/IconFolderO
 export const FolderOpenIcon = defineIcon("tabler", TablerFolderOpenIcon);
 import TablerFolderPlusIcon from "@tabler/icons-react/dist/esm/icons/IconFolderPlus.mjs";
 export const FolderPlusIcon = defineIcon("tabler", TablerFolderPlusIcon);
+// LOCAL DIVERGENCE: 0.X's repository card glyph (plugins/files).
+import TablerFolderRootIcon from "@tabler/icons-react/dist/esm/icons/IconFolderRoot.mjs";
+export const RepositoryIcon = defineIcon("tabler", TablerFolderRootIcon);
+// LOCAL DIVERGENCE: 0.X's repository section glyphs (plugins/files): Files
+// and Tasks.
+import TablerFilesIcon from "@tabler/icons-react/dist/esm/icons/IconFiles.mjs";
+export const FilesIcon = defineIcon("tabler", TablerFilesIcon);
+import TablerCircleDotIcon from "@tabler/icons-react/dist/esm/icons/IconCircleDot.mjs";
+export const CircleDotIcon = defineIcon("tabler", TablerCircleDotIcon);
 import TablerCube3dSphereIcon from "@tabler/icons-react/dist/esm/icons/IconCube3dSphere.mjs";
 export const Cube3dSphereIcon = defineIcon("tabler", TablerCube3dSphereIcon);
 import TablerFolderSimpleIcon from "@tabler/icons-react/dist/esm/icons/IconFolder.mjs";

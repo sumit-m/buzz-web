@@ -16,6 +16,7 @@
 //   GET  /repo-files/snapshot?owner&dtag[&commit][&path]  upstream's snapshot
 //   GET  /repo-files/blob?owner&dtag&oid&type             a file's bytes
 //   GET  /repo-files/dates?owner&dtag                     each file's dates
+//                                                         and last commit
 //   POST /repo-files/commit  multipart: plan, tokens, files  one commit, pushed
 //   GET  /repo-files/health
 //
@@ -370,7 +371,8 @@ async function blob(
 }
 
 /** Each file's first and latest commit time in the clone's history (up to 100
- * commits; a file older than that dates from the oldest one). */
+ * commits; a file older than that dates from the oldest one), and its latest
+ * commit's subject and author. */
 async function dates(
   relay: string,
   query: URLSearchParams,
@@ -381,13 +383,13 @@ async function dates(
   const token = tokenFor(header, entry.url);
   return exclusive(entry, async () => {
     await ready(entry, token, true);
-    if (!entry.head) return { head: entry.head ?? null, dates: {} };
+    if (!entry.head) return { head: entry.head ?? null, dates: {}, last: {} };
     const changes = async (filter: string[]) => {
       const out = (
         await git(entry.dir, [
           "log",
           "-100",
-          "--format=%x01%ct",
+          "--format=%x01%ct%x02%an%x02%s",
           "--name-only",
           "--no-renames",
           "-z",
@@ -396,26 +398,39 @@ async function dates(
           "--",
         ])
       ).toString("utf8");
-      const found: [string, number][] = [];
+      const found: [string, number, string, string][] = [];
       let at = 0;
+      let author = "";
+      let subject = "";
       for (const part of out.split("\0")) {
         for (const piece of part.split("\n")) {
-          if (piece.startsWith("\x01")) at = Number(piece.slice(1));
-          else if (piece) found.push([piece, at]);
+          if (piece.startsWith("\x01")) {
+            const [time = "0", name = "", text = ""] = piece
+              .slice(1)
+              .split("\x02");
+            at = Number(time);
+            author = name;
+            subject = text;
+          } else if (piece) found.push([piece, at, subject, author]);
         }
       }
       return found;
     };
     const result: Record<string, [number, number]> = {};
-    for (const [path, at] of await changes([])) {
+    // Each file's latest commit: its subject and author.
+    const last: Record<string, [string, string]> = {};
+    for (const [path, at, subject, author] of await changes([])) {
       const known = result[path];
-      if (!known) result[path] = [at, at];
+      if (!known) {
+        result[path] = [at, at];
+        last[path] = [subject, author];
+      }
     }
     for (const [path, at] of await changes(["--diff-filter=A"])) {
       const known = result[path];
       if (known) known[0] = at;
     }
-    return { head: entry.head, dates: result };
+    return { head: entry.head, dates: result, last };
   });
 }
 
