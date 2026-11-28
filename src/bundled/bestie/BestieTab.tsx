@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { interestSlug, watchSlug } from "../../features/agents/attention";
+import {
+  type AttentionValue,
+  interestSlug,
+  watchSlug,
+} from "../../features/agents/attention";
 import type {
   Agent,
   AgentAddedTab,
@@ -142,6 +146,9 @@ function useHostedInstructions(agents: FeatureAgents, agent: Agent) {
   const capable =
     agent.place === "hosted" && !!agents.hostedInstructions?.(agent.pubkey);
   const [text, setText] = useState<{ text: string } | { error: string }>();
+  // LOCAL DIVERGENCE (buzz-web): its timers, where its provider runs them.
+  const [timers, setTimers] =
+    useState<Readonly<Record<string, AttentionValue>>>();
   // Only the latest read started shows: an earlier one ending later is old.
   const latest = useRef(0);
   const read = async (signal?: AbortSignal) => {
@@ -151,9 +158,15 @@ function useHostedInstructions(agents: FeatureAgents, agent: Agent) {
     // Abandoned as soon as the tab closes, before its provider answers.
     const recording = startHostedRead(agent.pubkey, signal);
     try {
-      const next = await hosted.get(signal);
+      const [next, attention] = await Promise.all([
+        hosted.get(signal),
+        agents.hostedAttention?.(agent.pubkey)?.read(signal),
+      ]);
       recording.read(next);
-      if (order === latest.current) setText({ text: next });
+      if (order === latest.current) {
+        setTimers(attention);
+        setText({ text: next });
+      }
     } catch (cause) {
       if (signal?.aborted) return;
       recording.failed();
@@ -177,7 +190,21 @@ function useHostedInstructions(agents: FeatureAgents, agent: Agent) {
     shown:
       instructions === undefined
         ? agent
-        : { ...agent, config: { instructions } },
+        : {
+            ...agent,
+            config: { instructions },
+            // LOCAL DIVERGENCE (buzz-web): its provider runs them, so they
+            // are always running.
+            ...(timers && {
+              attention: Object.fromEntries(
+                Object.entries(timers).map(([slug, value]) => [
+                  slug,
+                  { slug, value, modifiedAt: 0 },
+                ]),
+              ),
+              attentionEnabled: true,
+            }),
+          },
     hosted: {
       loaded: instructions !== undefined,
       error: text && "error" in text ? text.error : undefined,

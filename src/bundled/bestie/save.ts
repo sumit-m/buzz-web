@@ -22,7 +22,9 @@ import {
 /** What saving a feature needs. A caller of agents here only can leave out
  * `hostedInstructions`. */
 export type FeatureAgents = Pick<Agents, "save" | "types"> &
-  Partial<Pick<Agents, "hostedInstructions">>;
+  // LOCAL DIVERGENCE (buzz-web): `hostedAttention` runs a hosted agent's
+  // check-ins through its provider.
+  Partial<Pick<Agents, "hostedInstructions" | "hostedAttention">>;
 
 /** The agent's instructions, as its synced editor shows them. */
 export function instructionsOf(agent: Agent) {
@@ -44,7 +46,8 @@ export function cannotEdit(
   if (agent.place !== "here")
     return agent.place === "hosted" &&
       feature &&
-      !feature.timer &&
+      // LOCAL DIVERGENCE (buzz-web): a timer, where its provider runs them.
+      (!feature.timer || agents.hostedAttention?.(agent.pubkey)) &&
       agents.hostedInstructions?.(agent.pubkey)
       ? undefined
       : "Not available with remote agents yet.";
@@ -175,7 +178,7 @@ export async function saveFeature(
   const attention = featureAttention(agent, feature, on, { channel, paused });
   const timer = on && feature.timer;
   if (Object.keys(attention).length)
-    await agents.save(agent.key, { attention });
+    await saveAttention(agents, agent, attention);
   if (timerOnly) return;
   const instructions = instructionsOf(agent);
   const next = on
@@ -190,20 +193,20 @@ export async function saveFeature(
     // A failed On undoes what it saved, so no timer runs behind a switch
     // that reads off.
     if (timer)
-      await agents
-        .save(agent.key, {
-          attention: Object.fromEntries(
-            Object.keys(attention).map((slug) => [
-              slug,
-              agent.attention[slug]?.value ?? null,
-            ]),
-          ),
-        })
-        .catch(() => {
-          throw new Error(
-            `${cause instanceof Error ? cause.message : String(cause)} Its timer may still be saved; remove it below.`,
-          );
-        });
+      await saveAttention(
+        agents,
+        agent,
+        Object.fromEntries(
+          Object.keys(attention).map((slug) => [
+            slug,
+            agent.attention[slug]?.value ?? null,
+          ]),
+        ),
+      ).catch(() => {
+        throw new Error(
+          `${cause instanceof Error ? cause.message : String(cause)} Its timer may still be saved; remove it below.`,
+        );
+      });
     throw cause;
   }
 }
@@ -283,6 +286,23 @@ export async function restoreFeature(
   if (next === undefined)
     throw new Error(`Fix ${feature.title}'s markers in Instructions.`);
   await saveInstructions(agents, agent, next);
+}
+
+// LOCAL DIVERGENCE (buzz-web): a hosted agent's timers save through its
+// provider.
+/** Saves an Attention change for the agent, or, for a hosted agent, through
+ * its provider. */
+function saveAttention(
+  agents: FeatureAgents,
+  agent: Agent,
+  attention: Readonly<Record<string, AttentionValue | null>>,
+) {
+  if (agent.place === "hosted") {
+    const hosted = agents.hostedAttention?.(agent.pubkey);
+    if (!hosted) throw new Error("Not available with remote agents yet.");
+    return hosted.save(attention);
+  }
+  return agents.save(agent.key, { attention });
 }
 
 /** Saves `instructions` as the next revision of the copy `agent` shows, or,
