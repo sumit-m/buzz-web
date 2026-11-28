@@ -765,13 +765,6 @@ button.row:hover {
   font-weight: 600;
   line-height: 1.75rem;
 }
-.createForm input[data-buzz-ui],
-.createForm button[data-buzz-ui][role="combobox"] {
-  --border: var(--border-standard);
-  border-color: var(--border-standard);
-  background: transparent;
-  border-radius: var(--radius-container);
-}
 .createForm label:not(:has(input, button)) {
   font-weight: 500;
 }
