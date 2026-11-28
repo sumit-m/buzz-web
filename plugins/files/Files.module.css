@@ -9,7 +9,6 @@
   min-height: 0;
   min-width: 0;
   overflow: auto;
-  padding: var(--space-6);
   color: var(--text-standard);
 }
 .subtle {
@@ -384,7 +383,7 @@
   gap: var(--space-3);
   min-width: 0;
   padding: var(--space-4);
-  padding-inline-end: calc(var(--space-4) + 1.75rem);
+  padding-inline-end: calc(var(--space-4) + 3.75rem);
   border: 0;
   border-radius: inherit;
   background: none;
@@ -423,6 +422,17 @@
   position: absolute;
   top: var(--space-2);
   right: var(--space-2);
+}
+.repoMenu {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+/* The delete icon is always red, as 0.X's destructive actions; its hover is
+   the usual one. */
+.repoDelete button,
+.repoDelete button:hover {
+  color: var(--zx-destructive);
 }
 
 /* A repository, as 0.X's repository view (ProjectWorkspaceTabList,
@@ -700,4 +710,97 @@ button.row:hover {
   min-width: 3.5rem;
   font-size: 0.8125rem;
   color: var(--zx-muted-foreground);
+}
+
+/* The repositories as the Agents page's column (AgentsPage.module.css
+   .content), and Create repository as its inline Create agent form. */
+.listContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: clamp(var(--space-4), 6vh, calc(var(--space-16) + var(--space-4)))
+    var(--space-6) var(--space-8);
+}
+/* The Agents page's tab label (16px semibold) without its pill, after the
+   repository glyph. */
+.listTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  letter-spacing: -0.025em;
+  color: var(--text-standard);
+}
+.listHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.createForm {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-5) var(--space-6);
+}
+.createHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-5));
+  padding: 0 var(--space-5) var(--space-4);
+  border-bottom: 1px solid var(--border-standard);
+}
+.createHead h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+}
+.createForm input[data-buzz-ui],
+.createForm button[data-buzz-ui][role="combobox"] {
+  --border: var(--border-standard);
+  border-color: var(--border-standard);
+  background: transparent;
+  border-radius: var(--radius-container);
+}
+.createForm label:not(:has(input, button)) {
+  font-weight: 500;
+}
+.createFoot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-5));
+  padding: var(--space-4) var(--space-5) 0;
+  border-top: 1px solid var(--border-standard);
+}
+
+/* The access channel's shield, on the owner's repository cards. */
+.access {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.accessError {
+  max-width: 20rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  color: var(--text-danger);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.accessItem {
+  flex: 1;
+  min-width: 0;
 }
