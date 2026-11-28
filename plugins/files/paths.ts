@@ -12,6 +12,8 @@ export type Entry = Readonly<{
   type: "directory" | "file";
   /** Files only. */
   file?: RepoFile;
+  /** Folders only: the files inside, at any depth. */
+  count?: number;
 }>;
 
 const IMAGE_MIME_BY_EXTENSION: Record<string, string> = {
@@ -73,7 +75,7 @@ export function folderEntries(
   files: readonly RepoFile[],
   folder: string,
 ): Entry[] {
-  const directories = new Map<string, Entry>();
+  const directories = new Map<string, { name: string; count: number }>();
   const entries: Entry[] = [];
   for (const file of files) {
     if (!file.path.startsWith(folder)) continue;
@@ -86,12 +88,19 @@ export function folderEntries(
     const name = rest.slice(0, slash);
     if (name.startsWith(".")) continue;
     const path = `${folder}${name}/`;
-    if (!directories.has(path))
-      directories.set(path, { name, path, type: "directory" });
+    const directory = directories.get(path);
+    if (directory) directory.count++;
+    else directories.set(path, { name, count: 1 });
   }
   const byName = (a: Entry, b: Entry) =>
     a.name.localeCompare(b.name, undefined, { numeric: true });
-  return [...[...directories.values()].sort(byName), ...entries.sort(byName)];
+  const folders: Entry[] = [...directories].map(([path, { name, count }]) => ({
+    name,
+    path,
+    type: "directory",
+    count,
+  }));
+  return [...folders.sort(byName), ...entries.sort(byName)];
 }
 
 function stem(name: string): string {

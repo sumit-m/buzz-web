@@ -146,10 +146,35 @@ copied there from the message's uploads, with its sources in `.sources/`.
 ## Files (`files/`)
 
 A page in the sidebar listing the repositories bound to the viewer's
-channels. A repository opens as folders, with a Tiles/Details toggle
+channels, as 0.X's cards: the name, then owner/repository and the default
+branch (the `HEAD` of the relay's kind 30618 ref state). A repository the
+viewer owns has a delete button; the worker signs the kind 5
+naming its announcement (`/api/web/repo/delete`, since upstream's broker
+signs no such deletion), and the relay erases the repository. The card glyph
+is Tabler's folder-root (`RepositoryIcon`, LOCAL DIVERGENCE in
+`icons/index.ts`).
+
+A repository opens in 0.X's repository view (`RepositoryPage.tsx`): Back and
+the section pills (Overview, Files, Commits, Tasks, Review, Channels,
+Contributors), each under its rounded title row (glyphs `FilesIcon` and
+`CircleDotIcon`, LOCAL DIVERGENCE in `icons/index.ts`). Overview is the
+README; Commits lists the latest 100 with the default branch and opens a
+commit's diff; Tasks and Review list the repository's issues and pull
+requests, which open on upstream's page; Contributors counts commits by
+author name (matched to a loaded profile for its key), and their reviews and
+tasks. No right panel: its Remote, Fetch and Terminal are a local clone's.
+Upstream's repository page sends a repository (not a task or review) here:
+`web/app/repo-page.tsx` stands in for `RepoPage.tsx` where
+`src/bundled/repos/index.tsx` imports it (APP_HOOKS) and resolves the visit
+to this page, so Back skips it. The Files section shows its folders, with
+a Tiles/Details toggle
 (0.X's `localStorage` key, tiles by default):
 
-- tiles: folders and other files as icon tiles, then images and videos in a
+- details: 0.X's rows, each with a tinted icon, its latest commit (subject ·
+  author; a folder's is its newest file's), the size and when it changed; the
+  repository server's `dates` read returns each file's latest commit;
+- tiles: folders and other files as the chat's HTML attachment card (icon,
+  name, then size or file count), then images and videos in a
   masonry grid that keeps each one's shape, videos with a play badge, the
   sidecars hidden;
 - thumbnails drawn in the browser from the file's bytes (an image on a
