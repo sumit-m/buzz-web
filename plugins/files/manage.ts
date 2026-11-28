@@ -33,6 +33,68 @@ export const moveRepository = (
   channelId: string,
 ) => post("announce", { dtag, tags, channelId }, "Moving failed");
 
+async function postItem(
+  kind: number,
+  content: string,
+  tags: readonly (readonly string[])[],
+) {
+  const response = await fetch(inCommunity("/api/web/repo/item"), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ kind, content, tags }),
+  });
+  const answer = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    id?: string;
+  };
+  if (!response.ok || !answer.id)
+    throw new Error(answer.error ?? `Saving failed (${response.status})`);
+  return answer.id;
+}
+
+type Coordinate = Readonly<{ owner: string; dtag: string }>;
+const address = ({ owner, dtag }: Coordinate) => `30617:${owner}:${dtag}`;
+
+/** A task, as 0.X's Create task wrote one (NIP-34 kind 1621). */
+export const createTask = (
+  repository: Coordinate,
+  title: string,
+  body: string,
+) =>
+  postItem(1621, body.trim(), [
+    ["a", address(repository)],
+    ["p", repository.owner],
+    ["subject", title.trim()],
+    ["t", "issue"],
+  ]);
+
+/** A task's or review's status: 1630 open, 1631 done or merged, 1632
+ * closed. */
+export const setItemStatus = (
+  repository: Coordinate,
+  item: Readonly<{ id: string; pubkey: string }>,
+  kind: 1630 | 1631 | 1632,
+) =>
+  postItem(kind, "", [
+    ["e", item.id, "", "root"],
+    ["a", address(repository)],
+    ["p", repository.owner],
+    ["p", item.pubkey],
+  ]);
+
+/** A comment on a task or review, as 0.X wrote them: a note rooted on it,
+ * naming the repository and telling its owner and author. */
+export const commentOn = (
+  repository: Coordinate,
+  item: Readonly<{ id: string; pubkey: string }>,
+  text: string,
+) =>
+  postItem(1, text.trim(), [
+    ["e", item.id, "", "root"],
+    ["a", address(repository)],
+    ...[...new Set([repository.owner, item.pubkey])].map((p) => ["p", p]),
+  ]);
+
 /** A kind 5 naming the announcement; the relay then erases the repository
  * (buzz-relay `handlers/repo_delete.rs`). */
 export const deleteRepository = (dtag: string) =>
