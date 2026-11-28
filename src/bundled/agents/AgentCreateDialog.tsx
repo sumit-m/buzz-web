@@ -52,13 +52,16 @@ import {
   applySettingsProposal,
   type AgentSettingsProposal,
 } from "../../features/agents/settings-proposal";
-import { PlugIcon, RobotIcon } from "../../shared/design-system/icons";
+import { PlugIcon, RobotIcon, XIcon } from "../../shared/design-system/icons";
+import { IconButton } from "../../shared/design-system/ui/IconButton";
 import { Tooltip } from "../../shared/design-system/ui/Tooltip";
 import { Button } from "../../shared/design-system/ui/Button";
 import { Dialog } from "../../shared/design-system/ui/Dialog";
 import { Select } from "../../shared/design-system/ui/Select";
 import { AgentAvatarPicker, type AvatarSelection } from "./AgentAvatarPicker";
 import styles from "./AgentCreate.module.css";
+// LOCAL DIVERGENCE (buzz-web): the inline form takes the team form's look.
+import pageStyles from "./AgentsPage.module.css";
 import { SettingsGroup } from "../../shared/design-system/ui/SettingsGroup";
 import { PreferenceRow } from "../../shared/design-system/ui/PreferenceRow";
 import { Field } from "../../shared/design-system/ui/Field";
@@ -276,7 +279,11 @@ export function AgentCreateDialog({
   onCreate,
   update,
   openSettings,
+  inline,
 }: {
+  /** LOCAL DIVERGENCE (buzz-web): drawn in the page as the team form is,
+   * not as a dialog, with no avatar picker (the agent gets initials). */
+  inline?: boolean;
   agents: Agents;
   types: readonly RegisteredAgentType[];
   community?: string | undefined;
@@ -312,7 +319,9 @@ export function AgentCreateDialog({
       ? (update.request.picture ?? update.agent.picture ?? "")
       : (request?.picture ?? draft?.picture);
     if (picture === undefined)
-      return { kind: "gloopie", picture: randomAgentAvatar().url };
+      return inline
+        ? { kind: "image", picture: "" }
+        : { kind: "gloopie", picture: randomAgentAvatar().url };
     // A card or request can name a pack avatar, which then animates.
     return agentAvatars.some((avatar) => avatar.url === picture)
       ? { kind: "gloopie", picture }
@@ -438,6 +447,12 @@ export function AgentCreateDialog({
   const [configurationReady, setConfigurationReady] = useState(false);
   const avatarRef = useRef<{ prepare(): Promise<string> }>(null);
   const nameField = useRef<HTMLInputElement>(null);
+  // LOCAL DIVERGENCE (buzz-web): the inline form starts on Name, as the
+  // dialog's initial focus does.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on open.
+  useEffect(() => {
+    if (inline) nameField.current?.focus();
+  }, []);
   const proposalHeading = useRef<HTMLHeadingElement>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const settingsSaveButton = useRef<HTMLButtonElement>(null);
@@ -485,7 +500,7 @@ export function AgentCreateDialog({
   const canCreate =
     admission.state === "open" &&
     (!Configuration || configurationReady || picked);
-  const close = () => setOpen(false);
+  const close = () => (inline ? onClose() : setOpen(false));
   const chooseModel = (
     item: RegisteredAgentType,
     next: unknown,
@@ -702,92 +717,62 @@ export function AgentCreateDialog({
       )}
     </>
   );
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) showRemoteIntro ? setShowRemoteIntro(false) : close();
-      }}
-      onOpenChangeComplete={(next) => {
-        if (!next) onClose();
-      }}
-      title={
-        showRemoteIntro
-          ? "Meet your remote agent"
-          : edited
-            ? `Edit ${edited.name}`
-            : "Create agent"
-      }
-      description={
-        showRemoteIntro
-          ? undefined
-          : update
-            ? `${update.request.requesterName} proposed these changes. Nothing changes until you save.`
-            : request
-              ? `${request.requesterName} requested this agent. Review its settings before creating it.`
-              : draft
-                ? "From an agent card. Review its settings before creating it."
-                : undefined
-      }
-      size={showRemoteIntro ? "compact" : "default"}
-      closeLabel={showRemoteIntro ? "Back to agent settings" : "Close"}
-      height="content"
-      chromeSpacing="padded"
-      initialFocus={reviewingSettings ? proposalHeading : nameField}
-      // A started draft only closes from the close button.
-      dismissOnOutsideClick={!dirty}
-      onEscape={() => {
-        if (showRemoteIntro) return false;
-        if (pending || avatarBusy) return true;
-        return dirty || pending;
-      }}
-      preventClose={pending || avatarBusy}
-      actions={
-        showRemoteIntro ? (
-          <>
-            <Button
-              disabled={pending}
-              onClick={() => setShowRemoteIntro(false)}
-            >
-              Back
-            </Button>
-            <Button
-              ref={introContinue}
-              variant="primary"
-              loading={pending}
-              disabled={!canCreate || avatarBusy}
-              onClick={() => void create(true)}
-            >
-              Let’s go
-            </Button>
-          </>
-        ) : reviewingSettings ? (
-          <div ref={setSettingsActions} />
-        ) : (
-          <SetUpFirst when={nothingSetUp}>
-            <Button
-              ref={createButton}
-              variant="primary"
-              type="submit"
-              form={form}
-              loading={pending}
-              // Still focusable, so its reason can be read.
-              focusableWhenDisabled={nothingSetUp}
-              disabled={
-                avatarBusy ||
-                pending ||
-                !type ||
-                !canCreate ||
-                waiting ||
-                !name.trim()
-              }
-            >
-              {update ? "Save changes" : "Create agent"}
-            </Button>
-          </SetUpFirst>
-        )
-      }
-    >
+  const dialogTitle = showRemoteIntro
+    ? "Meet your remote agent"
+    : edited
+      ? `Edit ${edited.name}`
+      : "Create agent";
+  const dialogDescription = showRemoteIntro
+    ? undefined
+    : update
+      ? `${update.request.requesterName} proposed these changes. Nothing changes until you save.`
+      : request
+        ? `${request.requesterName} requested this agent. Review its settings before creating it.`
+        : draft
+          ? "From an agent card. Review its settings before creating it."
+          : undefined;
+  const dialogActions = showRemoteIntro ? (
+    <>
+      <Button disabled={pending} onClick={() => setShowRemoteIntro(false)}>
+        Back
+      </Button>
+      <Button
+        ref={introContinue}
+        variant="primary"
+        loading={pending}
+        disabled={!canCreate || avatarBusy}
+        onClick={() => void create(true)}
+      >
+        Let’s go
+      </Button>
+    </>
+  ) : reviewingSettings ? (
+    <div ref={setSettingsActions} />
+  ) : (
+    <SetUpFirst when={nothingSetUp}>
+      <Button
+        ref={createButton}
+        variant="primary"
+        type="submit"
+        form={form}
+        loading={pending}
+        // Still focusable, so its reason can be read.
+        focusableWhenDisabled={nothingSetUp}
+        disabled={
+          avatarBusy ||
+          pending ||
+          !type ||
+          !canCreate ||
+          waiting ||
+          !name.trim()
+        }
+      >
+        {update ? "Save changes" : "Create agent"}
+      </Button>
+    </SetUpFirst>
+  );
+  const dialogBody = (
+    <>
       {/* Preserve the draft and avatar preparation while showing the introduction. */}
       <Form
         hidden={showRemoteIntro}
@@ -827,7 +812,11 @@ export function AgentCreateDialog({
               draft={proposedConfig}
             />
           )}
-          <section aria-label="Identity" className={styles.profileIdentity}>
+          <section
+            aria-label="Identity"
+            className={styles.profileIdentity}
+            hidden={inline}
+          >
             <div>
               <AgentAvatarPicker
                 name={name}
@@ -1079,6 +1068,76 @@ export function AgentCreateDialog({
           }}
         />
       )}
+    </>
+  );
+  if (inline)
+    return (
+      <section
+        className={`${pageStyles.sideBody} ${pageStyles.teamForm}`}
+        aria-label={dialogTitle}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || event.shiftKey || pending || avatarBusy)
+            return;
+          event.stopPropagation();
+          showRemoteIntro ? setShowRemoteIntro(false) : close();
+        }}
+      >
+        <div className={pageStyles.teamHead}>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="m-0 text-heading">{dialogTitle}</h3>
+            <IconButton
+              aria-label="Close"
+              size="sm"
+              disabled={pending || avatarBusy}
+              icon={<XIcon size={16} aria-hidden="true" />}
+              onClick={close}
+            />
+          </div>
+          {dialogDescription && (
+            <p className="m-0 text-body-sm text-secondary">
+              {dialogDescription}
+            </p>
+          )}
+        </div>
+        {dialogBody}
+        <div className={pageStyles.teamFoot}>
+          <span className="flex-1" />
+          {!showRemoteIntro && (
+            <Button disabled={pending} onClick={close}>
+              Cancel
+            </Button>
+          )}
+          {dialogActions}
+        </div>
+      </section>
+    );
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) showRemoteIntro ? setShowRemoteIntro(false) : close();
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) onClose();
+      }}
+      title={dialogTitle}
+      description={dialogDescription}
+      size={showRemoteIntro ? "compact" : "default"}
+      closeLabel={showRemoteIntro ? "Back to agent settings" : "Close"}
+      height="content"
+      chromeSpacing="padded"
+      initialFocus={reviewingSettings ? proposalHeading : nameField}
+      // A started draft only closes from the close button.
+      dismissOnOutsideClick={!dirty}
+      onEscape={() => {
+        if (showRemoteIntro) return false;
+        if (pending || avatarBusy) return true;
+        return dirty || pending;
+      }}
+      preventClose={pending || avatarBusy}
+      actions={dialogActions}
+    >
+      {dialogBody}
     </Dialog>
   );
 }
