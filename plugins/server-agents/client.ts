@@ -17,14 +17,52 @@ export type ServerAgent = Readonly<{
   attested: boolean;
 }>;
 
+/** How systemd sees the agent's unit (buzz-agents' `AgentStatus`). */
+export type UnitStatus = Readonly<{
+  /** The agent's name in agents.toml: its unit is `buzz-agent@<name>`. */
+  name: string;
+  state: "running" | "starting" | "waiting" | "stopping" | "failed" | "stopped";
+  pid?: number | null;
+  /** Unix seconds it has run since. */
+  since?: number | null;
+  restarts: number;
+  last_exit?: string | null;
+  memory: Readonly<{
+    current?: number | null;
+    peak?: number | null;
+    max?: number | null;
+  }>;
+}>;
+
+export type Runtime = Readonly<{
+  status: UnitStatus;
+  /** Deleted in the web app and kept off until added again. */
+  removed: boolean;
+  harness: string;
+  command: string;
+  acp: string;
+  model?: string | null;
+  effort?: string | null;
+  permissionMode?: string | null;
+  respondTo: string;
+  allowlist: number;
+  parallel: number;
+  memoryMax?: string | null;
+}>;
+
+export type LogLine = Readonly<{ at: number; priority: number; text: string }>;
+
 /** A route for `community` (its wss:// or https:// URL). */
-function route(community: string, path = "") {
+function route(
+  community: string,
+  path = "",
+  params: Record<string, string> = {},
+) {
   const origin = relayOrigin(community);
-  const query =
-    origin === location.origin
-      ? ""
-      : `?community=${encodeURIComponent(origin)}`;
-  return `${ROUTES}${path}${query}`;
+  const query = new URLSearchParams(params);
+  if (origin !== location.origin) query.set("community", origin);
+  const search = query.toString();
+  return `${ROUTES}${path}${search ? `?${search}` : ""}`;
 }
 
 async function call<T>(
@@ -79,3 +117,45 @@ export const remove = (
   pubkey: string,
   signal: AbortSignal,
 ) => call<void>(route(community, `/${pubkey}/remove`), signal, {});
+
+export async function runtime(
+  community: string,
+  pubkey: string,
+  signal: AbortSignal,
+) {
+  const found = await call<Runtime>(
+    route(community, `/${pubkey}/runtime`),
+    signal,
+  );
+  if (!found) throw new Error("The server sent no runtime");
+  return found;
+}
+
+/** Starts, stops or restarts the agent's unit on the server. */
+export const control = (
+  community: string,
+  pubkey: string,
+  verb: "start" | "stop" | "restart",
+  signal: AbortSignal,
+) => call<void>(route(community, `/${pubkey}/${verb}`), signal, {});
+
+export const readLog = async (
+  community: string,
+  pubkey: string,
+  lines: number,
+  signal: AbortSignal,
+) =>
+  (
+    await call<{ lines: LogLine[] }>(
+      route(community, `/${pubkey}/log`, { lines: String(lines) }),
+      signal,
+    )
+  )?.lines ?? [];
+
+/** Asks the agent to cancel its turn in the channel, over the relay. */
+export const cancelTurn = (
+  community: string,
+  pubkey: string,
+  channelId: string,
+  signal: AbortSignal,
+) => call<void>(route(community, `/${pubkey}/cancel`), signal, { channelId });

@@ -90,6 +90,8 @@ import styles from "./AgentsPage.module.css";
 import { PackedAgentAvatar } from "./PackedAgentAvatar";
 import { ProfileBackdrop } from "../../features/profiles/ProfileBackdrop";
 import hero from "../../features/profiles/ProfileHero.module.css";
+// LOCAL DIVERGENCE (buzz-web): profile actions as tiles.
+import tiles from "../../../web/app/agent-hero-tiles.module.css";
 import { writeClipboardText } from "../../shared/clipboard";
 import { useCopyFeedback } from "../../shared/CopyFeedback";
 import { SettingsSectionLink } from "../../features/navigation/SettingsSectionLink";
@@ -400,7 +402,15 @@ export function AgentDetails({
                 </div>
               )}
             </motion.div>
-            <div className={hero.actions}>
+            {/* LOCAL DIVERGENCE (buzz-web): tiles, and the type's own actions
+                before Message. */}
+            <div className={`${hero.actions} ${tiles.tiles}`}>
+              {!editingName && type?.HeroActions && (
+                <type.HeroActions
+                  agent={agent}
+                  variant={backdrop ? "glass" : "subtle"}
+                />
+              )}
               {!editingName && messageAction(backdrop ? "glass" : "subtle")}
               <ProfileActions
                 {...(type?.ProfileActions

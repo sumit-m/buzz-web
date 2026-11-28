@@ -13,7 +13,7 @@ step with.
 | `files/` (`buzz-web.files`) | The Files page: repository folders as tiles, files beside their sidebar, moving generated files |
 | `viewer/` (`buzz-web.viewer`) | HTML and JSON attachments opened beside the conversation |
 | `channel-admin/` (`buzz-web.channel-admin`) | Clear channel, for a channel's owners and admins |
-| `server-agents/` (`buzz-web.server-agents`) | The server's agents in Agents as yours (a hosted agent type), so New message can DM them; Settings → Server agents adds them |
+| `server-agents/` (`buzz-web.server-agents`) | The server's agents in Agents as yours (a hosted agent type), so New message can DM them; Settings → Server agents adds them; Stop, Restart, Activity and Runtime on their profile |
 
 ## Server agents (`server-agents/`)
 
@@ -32,6 +32,23 @@ from the observer frames buzz-acp streams to the owner over the relay
 (`BUZZ_ACP_RELAY_OBSERVER`, on in buzz-agents). The channel's "working" row
 opens it for that conversation. Live only: frames aren't stored, and the
 browser keeps no history, so turns from before the page opened don't show.
+
+Its profile has **Stop** (or **Start** while it is stopped) and **Restart**
+before Message, as 0.X's has: they act at once on its process on the
+server (the API's `start`, `stop`, `restart`); Stop keeps it off until Start
+or the server restarts. Every agent profile shows its actions as square
+tiles, as 0.X's panel does (a `LOCAL DIVERGENCE` in `AgentDetails` and
+`AgentMessageButton`: the type's `HeroActions` slot, styles in
+`web/app/agent-hero-tiles.module.css`). A running turn is cancelled from the
+channel's working row (the type's `interrupt`): the worker sends buzz-acp an
+owner-signed `cancel_turn` control frame over the relay. buzz-acp cancels by
+channel and refuses a channel with turns in several threads.
+
+The **Runtime** tab shows the unit's state (since, memory, restarts, last
+exit), the harness log (the tail of its journal: buzz-acp and the harness,
+refreshed every 30 s, with Copy) and how it is set up in `agents.toml`
+(harness, buzz-acp, who can send instructions, parallel turns, permission
+mode, memory limit, model, effort), read-only.
 
 The browser has no native agent store; `web/app/agents-native.ts` stands in
 for it with an empty, keyless one (APP_HOOKS in `web/vite.config.ts`), so
