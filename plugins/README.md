@@ -50,6 +50,20 @@ refreshed every 30 s, with Copy) and how it is set up in `agents.toml`
 (harness, buzz-acp, who can send instructions, parallel turns, permission
 mode, memory limit, model, effort), read-only.
 
+Its **Instructions** tab edits the agent's instructions, which the server
+keeps (buzz-agents' API, one file per agent) and buzz-acp gives the agent
+every session; saving restarts the agent if it runs. Bestie's switches use
+the same provider, so a server Bestie can have "Remembers you".
+
+Bestie's **check-ins** (Hourly notes, Nightly review) run as relay workflows
+the owner owns, in the owner's DM with the agent (`checkins.ts`): the relay
+runs them whether or not Buzz is open, and each run posts "@agent <wake>"
+with the check-in's steps, which wakes the agent as the owner's request.
+Upstream runs timers only for local agents; a hosted type's `attention`
+provider (a `LOCAL DIVERGENCE` in the agents service and Bestie's
+`save.ts` and `BestieTab.tsx`) lets Bestie's switches save them. With the
+Workflows plugin on, they show in the DM's workflows.
+
 The browser has no native agent store; `web/app/agents-native.ts` stands in
 for it with an empty, keyless one (APP_HOOKS in `web/vite.config.ts`), so
 the agents service reads the owner's records instead of staying
@@ -284,8 +298,20 @@ upstream change that breaks them breaks there:
   rides on `scroll-margin-block-start`, which `useFloatingActionBar.ts` reads
   as its overlap with the row.
 - **No app dock** (LOCAL DIVERGENCEs in `src/app/shell/AppShell.tsx`,
-  `ProfileButton.tsx` and `src/app/App.tsx`): the dock's pages (Messages,
-  Agents, Create an agent) join the sidebar's links, less the one you're on;
+  `ProfileButton.tsx` and `src/app/App.tsx`): the dock's pages (Agents,
+  Bestie) join the sidebar's links, less the one you're on. Bestie's row
+  shows Tabler's heart-handshake (`BestieIcon`, LOCAL DIVERGENCE in
+  `icons/index.ts`, and in `presentation.ts`) and the agent's name in the
+  rows' own style, not its avatar (LOCAL DIVERGENCE in
+  `BestieNavigation.tsx`; 3 tests in `BestieNavigation.test.tsx` look for the
+  avatar and fail). Choosing another Bestie, or a remote agent as one,
+  switches at once with no confirmation (LOCAL DIVERGENCE in
+  `src/bundled/agents/BestieChoice.tsx`; 8 tests in `BestieTab.test.tsx`
+  and 6 in `AgentsPage.test.tsx` click through the dialog and fail). In
+  Agents, the Bestie's card is marked by Bestie's icon alone, with no pill,
+  star or label (LOCAL DIVERGENCE in `AgentCard.tsx` and
+  `AgentCard.module.css`; a test in `AgentsPage.test.tsx` looks for the
+  label and fails);
   a page without a sidebar of its own keeps the Messages sidebar beside it;
   the sidebar ends in 0.X's account row (avatar, name, community), whose
   menu's community submenu switches, copies the URL, opens Community
@@ -305,10 +331,8 @@ upstream change that breaks them breaks there:
   `ChannelLifecycleDialog.tsx`; Solo chats keep upstream's); 22 tests in
   `ChannelLifecycleDialog.test.tsx`, `ChannelLifecycleMenu.test.tsx` and
   `ChannelsPage.solo.test.tsx` look for upstream's titles and fail.
-  Create an agent (Bestie) has no sidebar link; the Channels section's
-  arrow follows its name like the other sections. The sidebar has no Solo
-  section (a Solo-only account keeps it, having no Channels section;
-  starred Solo chats still show under Starred), and Team is named Channels
+  The Channels section's arrow follows its name like the other sections,
+  and Team is named Channels
   as in 0.X (LOCAL DIVERGENCE in `sidebar-sections.ts`; a test each in
   `sidebar-sections.test.ts` and `PrimarySidebar.test.tsx` looks for
   "Team" and fails).
