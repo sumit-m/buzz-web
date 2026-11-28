@@ -11,7 +11,7 @@ import type { RelaySession } from "../../src/features/relay/session";
 import { inCommunity } from "../../web/app/community";
 import { sidecarPathFor } from "../media/sidecar";
 import { fileName, type RepoFile } from "./paths";
-import type { FileDates } from "./sort";
+import type { FileCommits, FileDates } from "./sort";
 import {
   type CommitPlan,
   type FileLocation,
@@ -199,12 +199,13 @@ export async function commit(
   return body.commit ?? null;
 }
 
-/** Each file's created and last changed times, from the history this
- * browser holds (the last 100 commits). */
+/** Each file's created and last changed times, and its latest commit's
+ * subject and author, from the history the repository server holds (the
+ * last 100 commits). */
 export async function readDates(
   repository: Pick<Repository, "owner" | "dtag">,
   signal: AbortSignal,
-): Promise<{ head: string | null; dates: FileDates }> {
+): Promise<{ head: string | null; dates: FileDates; last: FileCommits }> {
   const query = new URLSearchParams({
     owner: repository.owner,
     dtag: repository.dtag,
@@ -213,7 +214,8 @@ export async function readDates(
     signal,
   });
   if (!response.ok) throw new Error("File dates are unavailable");
-  return response.json();
+  const body = await response.json();
+  return { ...body, last: body.last ?? {} };
 }
 
 const WATCH_RETRY_MS = 5_000;

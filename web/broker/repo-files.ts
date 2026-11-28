@@ -9,10 +9,16 @@
 //                                                 changed time
 //   GET  /api/web/repo/watch?owner&dtag           new heads as pushes land
 //   POST /api/web/repo/commit                     one commit, pushed as the user
+//   POST /api/web/repo/delete {dtag}              deletes one of the user's
+//                                                 repositories (kind 5 naming
+//                                                 its announcement; the relay
+//                                                 erases the rest). Upstream's
+//                                                 broker signs no such kind 5.
+import { getPublicKey } from "nostr-tools";
 import { entityDtag, entityHex } from "../../src/features/repos/routes.ts";
 import type { BrokerRequest, BrokerResponse } from "./bridge.ts";
 import type { Community } from "./community.ts";
-import { watchRepository } from "./relay-socket.ts";
+import { publishSigned, watchRepository } from "./relay-socket.ts";
 import { repositoryToken, repositoryUrl } from "./replacements/project-git.ts";
 
 export const REPO_ROUTES = "/api/web/repo/";
@@ -136,6 +142,32 @@ function watch(context: Context, request: BrokerRequest): BrokerResponse {
   };
 }
 
+async function remove(context: Context, request: BrokerRequest) {
+  let dtag: unknown;
+  try {
+    ({ dtag } = await new Response(request.body).json());
+  } catch {
+    return json(400, { error: "Invalid request" });
+  }
+  const repository = coordinate(getPublicKey(context.key), dtag);
+  try {
+    const id = await publishSigned(context.community.socket, {
+      kind: 5,
+      created_at: Math.floor(Date.now() / 1000),
+      content: "",
+      tags: [
+        ["a", `30617:${repository.owner}:${repository.dtag}`],
+        ["k", "30617"],
+      ],
+    });
+    return json(200, { id });
+  } catch (error) {
+    return json(409, {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 /** Answers a /api/web/repo/ request. */
 export async function repoFiles(
   context: Context,
@@ -151,6 +183,8 @@ export async function repoFiles(
       return watch(context, request);
     if (path === `${REPO_ROUTES}commit` && request.method === "POST")
       return await commit(context, request);
+    if (path === `${REPO_ROUTES}delete` && request.method === "POST")
+      return await remove(context, request);
     return json(404, { error: "Unknown repository route" });
   } catch (error) {
     const status = (error as { status?: number }).status;

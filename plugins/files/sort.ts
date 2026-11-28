@@ -14,6 +14,9 @@ export type Sort = { field: SortField; direction: SortDirection };
 
 /** Per file path: when it was first added and last changed (Unix seconds). */
 export type FileDates = Readonly<Record<string, readonly [number, number]>>;
+/** Each file's latest commit: its subject and author. */
+export type FileCommits = Readonly<Record<string, readonly [string, string]>>;
+export type Change = Readonly<{ at: number; subject: string; author: string }>;
 
 export const DEFAULT_SORT: Sort = { field: "name", direction: "asc" };
 
@@ -135,4 +138,38 @@ export function sortEntries(
     }
     return byName(left, right);
   });
+}
+
+/** Each entry's latest change, as 0.X's details listed it: a file's own last
+ * commit, a folder's that of its most recently changed file. */
+export function entryChanges(
+  entries: readonly Entry[],
+  files: readonly RepoFile[],
+  dates: FileDates | null,
+  last: FileCommits | null,
+): ReadonlyMap<string, Change> {
+  const changes = new Map<string, Change>();
+  if (!dates || !last) return changes;
+  const change = (path: string) => {
+    const at = dates[path]?.[1];
+    const commit = last[path];
+    return at !== undefined && commit
+      ? { at, subject: commit[0], author: commit[1] }
+      : undefined;
+  };
+  for (const entry of entries) {
+    if (entry.type === "file") {
+      const found = change(entry.path);
+      if (found) changes.set(entry.path, found);
+      continue;
+    }
+    let newest: Change | undefined;
+    for (const file of files) {
+      if (!file.path.startsWith(entry.path)) continue;
+      const found = change(file.path);
+      if (found && (!newest || found.at > newest.at)) newest = found;
+    }
+    if (newest) changes.set(entry.path, newest);
+  }
+  return changes;
 }
