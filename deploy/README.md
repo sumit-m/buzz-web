@@ -3,7 +3,8 @@
 The web client and the relay on one HTTPS origin, behind Caddy.
 
 - **`Caddyfile`:** serves `web/dist`, passes `/repo-files/*` to the
-  repository server's socket, and proxies everything else to the relay:
+  repository server's socket and `/server-agents/*` to buzz-agents' API
+  (the Server agents plugin), and proxies everything else to the relay:
   WebSocket upgrades, NIP-11, `/media`, `/git` and the relay's HTTP API.
   - `BUZZ_DOMAIN` sets the host name (default `localhost`).
   - `BUZZ_TLS` is `internal` (Caddy's local authority, the default) or the
@@ -18,6 +19,9 @@ The web client and the relay on one HTTPS origin, behind Caddy.
     and `BUZZ_CORS_ORIGINS=https://<domain>[:port]`
   - `BUZZ_REPO_FILES_RUN` (optional): the folder holding the repository
     server's socket, mounted into Caddy (default `/run/buzz-repo-files`).
+  - `BUZZ_AGENTS_API_RUN` (optional): the folder holding buzz-agents' API
+    socket (`sudo buzz-agents install` sets it up), mounted into Caddy
+    (default `/run/buzz-agents-api`).
 - **`repo-files/`:** the web client's repository server
   (`server/repo-files`), on demand, as a system service with a throwaway
   user (`DynamicUser`) and the agents' sandbox. `sudo install.sh --system`
