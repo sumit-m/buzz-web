@@ -300,7 +300,7 @@ upstream change that breaks them breaks there:
 - **No app dock** (LOCAL DIVERGENCEs in `src/app/shell/AppShell.tsx`,
   `ProfileButton.tsx` and `src/app/App.tsx`): the dock's pages (Agents,
   Bestie) join the sidebar's links, less the one you're on. Bestie's row
-  shows Tabler's heart-handshake (`BestieIcon`, LOCAL DIVERGENCE in
+  shows an agent with a heart (`BestieIcon`, `RobotHeart.tsx`, LOCAL DIVERGENCE in
   `icons/index.ts`, and in `presentation.ts`) and the agent's name in the
   rows' own style, not its avatar (LOCAL DIVERGENCE in
   `BestieNavigation.tsx`; 3 tests in `BestieNavigation.test.tsx` look for the
