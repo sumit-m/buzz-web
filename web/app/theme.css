@@ -514,13 +514,6 @@ aside[aria-label="Sidebar"]
   translate: 0 1px;
 }
 
-/* No Solo section in the sidebar; a Solo-only account (no Channels section)
-   keeps it, since it is all that account has. */
-.buzz-sidebar-navigation:has([data-sidebar-section="channels"])
-[data-sidebar-section="solo"] {
-  display: none;
-}
-
 /* Starred's name lines up with Channels; its star follows the name. */
 .buzz-sidebar-navigation
   summary[aria-label="Starred"]

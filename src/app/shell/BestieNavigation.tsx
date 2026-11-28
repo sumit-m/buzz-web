@@ -92,11 +92,13 @@ export function BestieNavigationProvider({
     session.media,
   );
   const avatar = pack?.preview ?? preview;
+  // LOCAL DIVERGENCE (buzz-web): the sidebar row keeps Bestie's icon and the
+  // rows' own label style, with the agent's name, instead of its avatar.
+  void avatar;
   const mark: BestieMark | undefined = agent
     ? {
         label: agent.managedName ?? agent.name,
         detail: "Bestie",
-        avatar: { src: avatar, shape: "squircle" },
       }
     : active &&
         savedState.read &&
@@ -109,7 +111,6 @@ export function BestieNavigationProvider({
       ? {
           label: "Create an agent",
           detail: "Bestie",
-          placeholder: true,
         }
       : undefined;
   return (
