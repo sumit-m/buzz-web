@@ -1,0 +1,6 @@
+{
+  "id": "buzz-web.server-agents",
+  "name": "Server agents",
+  "apiVersion": 1,
+  "description": "Show the agents running on your community's server in Agents, as yours, so you can message them."
+}
