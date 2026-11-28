@@ -835,3 +835,44 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
 .buzz-tabs-list[aria-label="Agent tabs"] .buzz-tabs-tab[data-selected] {
   background: color-mix(in srgb, var(--zx-foreground) 14%, transparent);
 }
+
+/* Editable fields are outlined, as 0.X's are: no inset fill, a standing
+   border in the border colour, which focus still takes over (the design
+   system's focus rule sets --border; this leaves a focused field alone).
+   Inputs, field-style selects, text areas, input groups (the search field)
+   and the bordered search field; inline title and heading edits, chips and
+   the search palette keep their own look, and an input inside a group
+   leaves the stroke to the group. */
+:is(.buzz-input, .buzz-textarea, .buzz-input-group):where(
+  :not(
+    [data-appearance="title"],
+    [data-appearance="heading"],
+    [data-appearance="masked"],
+    [data-appearance="chip"],
+    .buzz-input-group > *
+  )
+) {
+  background: transparent;
+  border-radius: var(--radius-container);
+}
+:is(.buzz-input, .buzz-textarea):where(
+  :not(
+    [data-appearance="title"],
+    [data-appearance="heading"],
+    [data-appearance="masked"],
+    .buzz-input-group > *,
+    :focus,
+    [data-popup-open]
+  )
+),
+.buzz-input-group:where(:not([data-appearance="chip"], :focus-within)) {
+  --border: var(--border-standard);
+}
+.search-field:not([data-variant="palette"]) {
+  border-color: var(--border-standard);
+  border-radius: var(--radius-container);
+  background: transparent;
+}
+.search-field:not([data-variant="palette"]):focus-within {
+  border-color: var(--interaction-border);
+}

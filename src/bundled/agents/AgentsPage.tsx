@@ -2963,7 +2963,6 @@ function TeamEditor({
           kept in the team's instructions field; no agent is given it. */}
       <Field label="Description">
         <Textarea
-          appearance="outlined"
           rows={3}
           placeholder="Optional description for this team."
           value={instructions}
