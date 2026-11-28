@@ -10,6 +10,8 @@ import type { PageNavigation } from "../../features/navigation/service";
 import { useRelayConnection } from "../../features/relay/react";
 import type { RelayData } from "../../features/relay/service";
 import { Button } from "../../shared/design-system/ui/Button";
+// LOCAL DIVERGENCE (buzz-web): Message is a tile with an icon (agent-hero-tiles).
+import { ChatCircleIcon } from "../../shared/design-system/icons";
 
 /** Open your DM with the agent, or a draft to them, without sending a message. */
 export function AgentMessageButton({
@@ -130,6 +132,7 @@ export function AgentMessageButton({
         loading={opening}
         onClick={() => void open()}
       >
+        <ChatCircleIcon aria-hidden="true" />
         Message
       </Button>
       {error && (
