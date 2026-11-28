@@ -311,7 +311,27 @@ upstream change that breaks them breaks there:
   Agents, the Bestie's card is marked by Bestie's icon alone, with no pill,
   star or label (LOCAL DIVERGENCE in `AgentCard.tsx` and
   `AgentCard.module.css`; a test in `AgentsPage.test.tsx` looks for the
-  label and fails);
+  label and fails), and a remote agent's card shows its type's icon (the
+  cloud, for a server agent) at 32px in the lower-left corner in place of
+  its summary line (a `badge` slot on `AgentCard`, LOCAL DIVERGENCE in
+  `AgentsPage.tsx`). The team editor is laid out as 0.X's Create team
+  dialog: "Create team" and its description over a rule, outlined fields,
+  the agents as a bordered list of checkbox, avatar and name, Cancel and
+  Create team at the end (LOCAL DIVERGENCE in `AgentsPage.tsx` and
+  `AgentsPage.module.css`; `AgentsPage.test.tsx` tests that look for "New
+  team" or "Members" fail). A team has a description, not instructions,
+  as 0.X's: the text stays in the team's `instructions` field so the
+  synced format is unchanged, but `teamPrompt` no longer gives it to its
+  agents (LOCAL DIVERGENCE in `src/features/agents/service.ts`; a 1.x
+  desktop client still would; one `service.test.ts` test looks for the
+  instructions in the prompt and fails). The team editor shows no Previous
+  versions: a team is only a convenience for adding several agents to a
+  channel. New team always sits beside the tabs, with no artwork tile while
+  there are no teams. Marketplace is hidden (its tab and the empty page's
+  Explore the marketplace tile). The tabs read Agents and Teams, as pills
+  in the page header's type with the selected one filled (`theme.css`;
+  `AgentsPage.test.tsx` tests that find "Your agents" or "Your teams"
+  fail);
   a page without a sidebar of its own keeps the Messages sidebar beside it;
   the sidebar ends in 0.X's account row (avatar, name, community), whose
   menu's community submenu switches, copies the URL, opens Community
@@ -364,6 +384,21 @@ upstream change that breaks them breaks there:
   (main header, Solo heading, the pane's tab strip) are gone, so one
   `PinnedBestie.test.tsx` test and the `tests/browser` journeys that click
   them fail.
+
+- **Plain address bar** (LOCAL DIVERGENCE in
+  `src/features/navigation/browser-history.ts`): visits no longer write
+  `#buzz=<target>` into the URL; each one's target stays in its history
+  state, so back, forward and reload work as before. An opened or pasted
+  `#buzz=` link is followed, then dropped from the address bar. A bookmark
+  or a copied address opens Home. One `browser-history.test.ts` test and the
+  `tests/browser` journeys that read the address fail.
+
+- **Relay info in the browser** (`web/app/relay-native.ts`, through
+  `APP_HOOKS` in `web/vite.config.ts`): the agents service and workflow
+  agent mentions read a community's NIP-11 document with `fetch`, as
+  upstream's `nativeRelayInfo` asks the desktop app for it. Without it
+  Agents never learned that the relay syncs teams, and New team failed
+  with "Can't tell yet whether … syncs teams".
 
 ## Limits
 

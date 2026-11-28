@@ -332,3 +332,72 @@
   align-items: center;
   text-align: center;
 }
+
+/* LOCAL DIVERGENCE (buzz-web): a team's editor laid out as 0.X's Create
+   team dialog: title and description over a rule, outlined fields, the
+   agents as a bordered list of checkbox, avatar and name, and the actions
+   at the end over a rule. */
+.teamForm {
+  gap: var(--space-5);
+}
+.teamHead {
+  display: grid;
+  gap: var(--space-1);
+  margin-inline: calc(-1 * var(--space-5));
+  padding: 0 var(--space-5) var(--space-4);
+  border-bottom: 1px solid var(--border-standard);
+}
+.teamForm input[data-buzz-ui] {
+  --border: var(--border-standard);
+  background: transparent;
+  border-radius: var(--radius-container);
+}
+.teamAgents {
+  display: grid;
+  gap: var(--space-2);
+}
+.teamAgentList {
+  display: grid;
+  gap: var(--space-1);
+  max-height: 15rem;
+  overflow-y: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+}
+.teamAgentList > label {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+}
+.teamAgentList > label:hover {
+  background: var(--affordance-subtle);
+}
+.teamAgent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.teamAgentAvatar {
+  display: inline-grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  font-size: 0.625rem;
+}
+.teamFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-5));
+  padding: var(--space-4) var(--space-5) 0;
+  border-top: 1px solid var(--border-standard);
+}
+.teamHead h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+}
+.teamForm label:not(:has(input, button)),
+.teamAgents h4 {
+  font-weight: 500;
+}

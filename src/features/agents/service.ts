@@ -2521,13 +2521,8 @@ export function teamPrompt(
         `You are on the team ${JSON.stringify(team.name)}. Its members, you included:`,
         ...roster,
         "Mention a teammate by name, with their npub, to reach them.",
-        ...(team.instructions.trim()
-          ? [
-              "<team-instructions>",
-              team.instructions.trim(),
-              "</team-instructions>",
-            ]
-          : []),
+        // LOCAL DIVERGENCE (buzz-web): a team's text is its description, as
+        // 0.X's teams have, and no agent is given it.
         "</team>",
       ].join("\n");
     })
