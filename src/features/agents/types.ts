@@ -1550,6 +1550,30 @@ export type RemoteAgentType = Readonly<{
       }>,
     ): Promise<BuzzEvent>;
   }>;
+  // LOCAL DIVERGENCE (buzz-web): a provider may run a hosted agent's timers
+  // (Bestie's check-ins), which upstream runs only for local agents; upstream's
+  // `attention` only shows them.
+  /** Attention objects its provider keeps and runs for the agent, by slug,
+   * as a local agent's are: an Interest and the timer that wakes it. `save`
+   * sets each slug to its value, or removes it for null, and rejects what
+   * the provider can't run. Without it, a hosted agent has no timers. */
+  attentionStore?: Readonly<{
+    read(
+      input: Readonly<{
+        pubkey: string;
+        community: string;
+        signal: AbortSignal;
+      }>,
+    ): Promise<Readonly<Record<string, AttentionValue>>>;
+    save(
+      input: Readonly<{
+        pubkey: string;
+        community: string;
+        change: Readonly<Record<string, AttentionValue | null>>;
+        signal: AbortSignal;
+      }>,
+    ): Promise<void>;
+  }>;
   /** Stops it and deletes its key. An agent already gone counts as removed. */
   remove(
     input: Readonly<{ pubkey: string; community: string; signal: AbortSignal }>,
@@ -1588,6 +1612,15 @@ export type HostedAttention =
 export type HostedAttentionRead = Readonly<{
   key: string;
   read(signal?: AbortSignal): Promise<HostedAttention>;
+}>;
+// LOCAL DIVERGENCE (buzz-web): see RemoteAgentType's `attentionStore`.
+/** A hosted agent's attention, read and changed through its provider. */
+export type HostedAttentionStore = Readonly<{
+  read(signal?: AbortSignal): Promise<Readonly<Record<string, AttentionValue>>>;
+  save(
+    change: Readonly<Record<string, AttentionValue | null>>,
+    signal?: AbortSignal,
+  ): Promise<void>;
 }>;
 /** A hosted agent's instructions, read and replaced through its provider. */
 export type HostedInstructions = Readonly<{
@@ -2331,6 +2364,10 @@ export type Agents = {
    * when any of that changes. A call repeated by `id` joins the first one
    * while it runs, and rejects when it differs from it. */
   callHostedTool(call: HostedToolCall, signal?: AbortSignal): Promise<Reply>;
+  // LOCAL DIVERGENCE (buzz-web): see RemoteAgentType's `attentionStore`.
+  /** A hosted agent's attention, through its provider; undefined unless the
+   * agent is hosted here and its provider runs timers. */
+  hostedAttentionStore(agent: AgentKey): HostedAttentionStore | undefined;
   /** Session controls are available only in the copy holding this agent. */
   sessionState(agent: AgentKey, place: SessionPlace): SessionState;
   session(
