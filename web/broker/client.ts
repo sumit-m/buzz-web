@@ -1,6 +1,7 @@
 // Page bootstrap for the web client. Runs before the app: registers the
 // service worker, connects the broker worker, hands the service worker a port
 // to it, and asks for the passphrase. The app loads once the broker signs.
+import "@fontsource-variable/inter/wght.css";
 import "./unlock.css";
 import type { BrokerResponse } from "./bridge.ts";
 import type { BrokerState, Call, Command, Reply } from "./protocol.ts";
@@ -191,29 +192,48 @@ function linkServiceWorker(
   send();
 }
 
-const short = (pubkey: string) => `${pubkey.slice(0, 8)}…${pubkey.slice(-4)}`;
-
 type FieldOptions = {
   autocomplete: AutoFill;
-  minLength?: number;
+  placeholder: string;
   spellcheck?: boolean;
 };
 
 function field(
   label: string,
-  { autocomplete, minLength, spellcheck }: FieldOptions,
+  { autocomplete, placeholder, spellcheck }: FieldOptions,
 ) {
   const wrapper = document.createElement("label");
   wrapper.append(label);
   const element = document.createElement("input");
   element.type = "password";
-  element.required = true;
   element.autocomplete = autocomplete;
-  if (minLength !== undefined) element.minLength = minLength;
+  element.placeholder = placeholder;
   if (spellcheck !== undefined) element.spellcheck = spellcheck;
   wrapper.append(element);
   return { wrapper, element };
 }
+
+/** The card the sign-in and start-up screens share: the bee and a title, a
+ * body, and an optional footer. */
+function card(heading: string) {
+  const form = document.createElement("form");
+  const header = document.createElement("header");
+  const mark = Object.assign(document.createElement("img"), {
+    src: "/buzz-mark.svg",
+    alt: "",
+  });
+  const title = Object.assign(document.createElement("h1"), {
+    textContent: heading,
+  });
+  header.append(mark, title);
+  const body = document.createElement("div");
+  body.className = "buzz-unlock-body";
+  form.append(header, body);
+  return { form, body };
+}
+
+const paragraph = (text: string, className: string) =>
+  Object.assign(document.createElement("p"), { textContent: text, className });
 
 /** Resolves once the broker holds an unlocked key. */
 function unlockScreen(
@@ -227,29 +247,38 @@ function unlockScreen(
     let mode: "unlock" | "create" | "import" = initial.stored
       ? "unlock"
       : "create";
+    let failure = "";
 
     const render = () => {
       root.replaceChildren();
-      const form = document.createElement("form");
-      const title = document.createElement("h1");
-      const text = document.createElement("p");
-      const error = document.createElement("div");
+      const heading =
+        mode === "unlock"
+          ? "Unlock Buzz"
+          : mode === "create"
+            ? "Welcome to Buzz"
+            : "Sign in with your key";
+      const { form, body } = card(heading);
+      form.noValidate = true;
+      const error = paragraph(failure, "buzz-unlock-alert");
       error.setAttribute("role", "alert");
       const submit = Object.assign(document.createElement("button"), {
         type: "submit",
+        className: "buzz-unlock-primary",
       });
-      const secret = field("Private key (nsec or hex)", {
+      const secret = field("Private key", {
         autocomplete: "off",
+        placeholder: "nsec1…",
         spellcheck: false,
       });
-      const passphrase = field("Passphrase", {
-        minLength: mode === "unlock" ? 1 : 8,
+      const password = field(mode === "import" ? "Set password" : "Password", {
         autocomplete: mode === "unlock" ? "current-password" : "new-password",
+        placeholder: mode === "unlock" ? "Password" : "At least 8 characters",
       });
-      const confirm = field("Repeat passphrase", {
+      const confirm = field("Confirm password", {
         autocomplete: "new-password",
+        placeholder: "Repeat password",
       });
-      const switches: HTMLButtonElement[] = [];
+      const footer = document.createElement("footer");
       const offer = (label: string, next: typeof mode) => {
         const button = Object.assign(document.createElement("button"), {
           type: "button",
@@ -258,82 +287,119 @@ function unlockScreen(
         });
         button.onclick = () => {
           mode = next;
+          failure = "";
           render();
         };
-        switches.push(button);
+        footer.append(button);
       };
 
       if (mode === "unlock") {
-        title.textContent = "Unlock Buzz";
-        text.textContent = `Your key ${short(initial.stored ?? "")} is stored in this browser. Enter its passphrase.`;
         submit.textContent = "Unlock";
-        form.append(title, text, passphrase.wrapper, error, submit);
+        body.append(
+          paragraph(
+            "Enter the password you set for Buzz in this browser.",
+            "buzz-unlock-lead",
+          ),
+          password.wrapper,
+        );
+        if (failure) password.element.setAttribute("aria-invalid", "true");
         offer("Use a different key", "import");
       } else if (mode === "create") {
-        title.textContent = "Welcome to Buzz";
-        text.textContent =
-          "Create a key for this browser. The passphrase encrypts it here; Buzz never sends it anywhere.";
-        submit.textContent = "Create key";
-        form.append(
-          title,
-          text,
-          passphrase.wrapper,
+        submit.textContent = "Create account";
+        body.append(
+          paragraph(
+            "Buzz creates your account key and keeps it in this browser, locked with a password you choose. The password never leaves this device.",
+            "buzz-unlock-lead",
+          ),
+          password.wrapper,
           confirm.wrapper,
-          error,
-          submit,
+          paragraph(
+            "Buzz can’t reset it. If you forget it, sign in again with your private key.",
+            "buzz-unlock-hint",
+          ),
         );
         offer("I already have a key", "import");
       } else {
-        title.textContent = "Use your key";
-        text.textContent =
-          "Paste your private key. It is encrypted with the passphrase and stays in this browser.";
-        submit.textContent = "Save and unlock";
-        form.append(
-          title,
-          text,
+        submit.textContent = "Sign in";
+        body.append(
+          paragraph(
+            "Paste your private key. Buzz locks it with a password and keeps it in this browser.",
+            "buzz-unlock-lead",
+          ),
           secret.wrapper,
-          passphrase.wrapper,
+          password.wrapper,
           confirm.wrapper,
-          error,
-          submit,
         );
-        if (initial.stored) offer("Back to unlock", "unlock");
-        else offer("Create a new key instead", "create");
+        if (initial.stored) offer("Back", "unlock");
+        else offer("Create a new key", "create");
       }
-      form.append(...switches);
+      body.append(error);
+      footer.append(submit);
+      form.append(footer);
 
       form.onsubmit = async (event) => {
         event.preventDefault();
         error.textContent = "";
-        if (
-          mode !== "unlock" &&
-          passphrase.element.value !== confirm.element.value
-        ) {
-          error.textContent = "The passphrases do not match.";
+        for (const input of form.querySelectorAll("input"))
+          input.removeAttribute("aria-invalid");
+        // Checked here, not by the browser, so no native hints show.
+        const problem = (
+          [
+            [
+              mode === "import" && !secret.element.value.trim(),
+              secret,
+              "Paste your private key.",
+            ],
+            [
+              !password.element.value,
+              password,
+              mode === "unlock" ? "Enter your password." : "Choose a password.",
+            ],
+            [
+              mode !== "unlock" && password.element.value.length < 8,
+              password,
+              "Use at least 8 characters.",
+            ],
+            [
+              mode !== "unlock" &&
+                password.element.value !== confirm.element.value,
+              confirm,
+              "The passwords don’t match.",
+            ],
+          ] as const
+        ).find(([failed]) => failed);
+        if (problem) {
+          const [, input, message] = problem;
+          error.textContent = message;
+          input.element.setAttribute("aria-invalid", "true");
+          input.element.focus();
           return;
         }
         submit.disabled = true;
-        submit.textContent = mode === "unlock" ? "Unlocking…" : "Saving…";
+        submit.textContent =
+          mode === "unlock"
+            ? "Unlocking…"
+            : mode === "create"
+              ? "Creating…"
+              : "Signing in…";
         try {
           const command: Command =
             mode === "unlock"
-              ? { type: "unlock", passphrase: passphrase.element.value }
+              ? { type: "unlock", passphrase: password.element.value }
               : mode === "create"
-                ? { type: "create", passphrase: passphrase.element.value }
+                ? { type: "create", passphrase: password.element.value }
                 : {
                     type: "import",
                     secret: secret.element.value,
-                    passphrase: passphrase.element.value,
+                    passphrase: password.element.value,
                   };
           const state = await broker.call<BrokerState>(command);
           secret.element.value = "";
           root.remove();
           resolve(state);
-        } catch (failure) {
-          error.textContent = (failure as Error).message;
+        } catch (reason) {
+          failure = (reason as Error).message;
           render();
-          const alert = root.querySelector('[role="alert"]');
-          if (alert) alert.textContent = (failure as Error).message;
         }
       };
       root.append(form);
@@ -346,15 +412,9 @@ function unlockScreen(
 function fatal(message: string) {
   const root = document.createElement("div");
   root.className = "buzz-unlock";
-  const box = document.createElement("form");
-  const title = Object.assign(document.createElement("h1"), {
-    textContent: "Buzz can't start",
-  });
-  const text = Object.assign(document.createElement("p"), {
-    textContent: message,
-  });
-  box.append(title, text);
-  root.append(box);
+  const { form, body } = card("Buzz can’t start");
+  body.append(paragraph(message, "buzz-unlock-lead"));
+  root.append(form);
   document.body.append(root);
 }
 
