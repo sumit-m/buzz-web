@@ -1,6 +1,7 @@
 import {
   AlarmIcon,
   BellIcon,
+  BestieIcon,
   BrowserIcon,
   ChatsCircleIcon,
   ClockIcon,
@@ -53,6 +54,8 @@ const bundledIcons = new Map<string, typeof BrowserIcon>([
   ["buzz.scheduled/scheduled", ClockIcon],
   ["buzz.reminders/reminders", AlarmIcon],
   ["buzz.agents/agents", RobotIcon],
+  // LOCAL DIVERGENCE (buzz-web): Bestie's row shows its icon, not an avatar.
+  ["buzz.bestie/bestie", BestieIcon],
   ["buzz.workflows/workflows", LightningIcon],
   ["buzz.relay-notes/notes", NoteIcon],
   ["buzz.docs/docs", NoteIcon],

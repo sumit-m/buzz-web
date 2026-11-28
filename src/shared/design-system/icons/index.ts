@@ -2,7 +2,7 @@ import { defineIcon } from "./createDecorativeIcon";
 import TablerMenuIcon from "@tabler/icons-react/dist/esm/icons/IconMenu2.mjs";
 export const MenuIcon = defineIcon("tabler", TablerMenuIcon);
 export type { DefinedIcon } from "./createDecorativeIcon";
-import { BestieMarkArtwork } from "./BestieMark";
+import TablerHeartHandshakeIcon from "@tabler/icons-react/dist/esm/icons/IconHeartHandshake.mjs";
 import { GitHubIssueArtwork } from "./GitHubIssue";
 import { GitPullRequestApprovedArtwork } from "./GitPullRequestApproved";
 import { OneDriveLogoArtwork } from "./OneDriveLogo";
@@ -404,16 +404,9 @@ export const GitHubIssueIcon = defineIcon("custom", GitHubIssueArtwork, {
     "Buzz-owned mark based on GitHub’s issue symbol and Tabler Circle geometry.",
   intendedSizes: [{ width: 22, height: 22 }],
 });
-export const BestieIcon = defineIcon("custom", BestieMarkArtwork, {
-  meaning: "Bestie page",
-  category: "Product mark",
-  provenance:
-    "Buzz-owned Bestie artwork from public/bestie.png, framed as an SVG image for icon slots.",
-  intendedSizes: [
-    { width: 15, height: 15 },
-    { width: 17, height: 17 },
-  ],
-});
+// LOCAL DIVERGENCE (buzz-web): Bestie's mark is Tabler's heart-handshake,
+// drawn like the sidebar's other page icons, in place of the orange artwork.
+export const BestieIcon = defineIcon("tabler", TablerHeartHandshakeIcon);
 
 import TablerCircleNotchIcon from "@tabler/icons-react/dist/esm/icons/IconLoader2.mjs";
 export const CircleNotchIcon = defineIcon("tabler", TablerCircleNotchIcon);
