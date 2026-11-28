@@ -10,9 +10,11 @@ import type { PluginModule } from "../../src/plugins/api";
 import type {
   Agent,
   AgentCreateProps,
+  AgentTab,
   AgentType,
   Agents,
 } from "../../src/features/agents/service";
+import { createActivityTab } from "../../src/bundled/builderlab/adapter-type/Activity";
 import { CloudIcon } from "../../src/shared/design-system/icons";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { PreferenceRow } from "../../src/shared/design-system/ui/PreferenceRow";
@@ -26,7 +28,7 @@ import {
   type ServerAgent,
 } from "./client";
 
-export const inject = ["agents", "settingsCards"];
+export const inject = ["agents", "settingsCards", "relay"];
 
 type Config = Readonly<{ pubkey?: string }>;
 
@@ -203,6 +205,19 @@ export const apply: PluginModule["apply"] = (ctx) => {
     defaults: () => ({ config: {} }),
     summary: () => "On the server",
     Create: PickServerAgent,
+    // Each agent's session as buzz-acp streams it to the owner over the relay
+    // (observer frames, on by buzz-agents' `run`): upstream's live activity
+    // view, as Builderlab's agents have. Live only; nothing is kept.
+    tabs: [
+      {
+        id: "activity",
+        title: "Activity",
+        role: "activity",
+        component: createActivityTab(
+          ctx.relay,
+        ) as AgentTab<Config>["component"],
+      },
+    ],
     remote: {
       provision: async ({ community, config, signal }) => {
         const pubkey = chosen(config);
