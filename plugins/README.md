@@ -331,7 +331,14 @@ upstream change that breaks them breaks there:
   Explore the marketplace tile). The tabs read Agents and Teams, as pills
   in the page header's type with the selected one filled (`theme.css`;
   `AgentsPage.test.tsx` tests that find "Your agents" or "Your teams"
-  fail);
+  fail). Create agent opens in the page with the team form's look, not as
+  a dialog, and without the avatar picker, so a new agent shows initials
+  (an `inline` mode on `AgentCreateDialog`, LOCAL DIVERGENCE in
+  `AgentCreateDialog.tsx` and `AgentsPage.tsx`; requests, cards and
+  proposed edits still open the dialog; tests that create through the
+  dialog fail). New agent's menu has no Import an agent. A channel's
+  canvas editor is outlined, as the other text areas (LOCAL DIVERGENCE in
+  `CanvasEditor.tsx`);
   a page without a sidebar of its own keeps the Messages sidebar beside it;
   the sidebar ends in 0.X's account row (avatar, name, community), whose
   menu's community submenu switches, copies the URL, opens Community
@@ -399,6 +406,20 @@ upstream change that breaks them breaks there:
   upstream's `nativeRelayInfo` asks the desktop app for it. Without it
   Agents never learned that the relay syncs teams, and New team failed
   with "Can't tell yet whether … syncs teams".
+
+- **Solo agent picker** (LOCAL DIVERGENCE in
+  `src/bundled/mentions/MentionPicker.tsx`): one agent shows as several do,
+  its avatar and the menu's arrow, without its name.
+
+- **0.X confirmations** (`theme.css`, keyed on a `data-zerox-confirm`
+  confirm button; LOCAL DIVERGENCEs in `ChannelLifecycleDialog.tsx` and
+  `src/features/agents/AgentManage.tsx`, and `plugins/channel-admin`):
+  Delete channel, Clear channel, Leave channel and Delete agent look like
+  0.X's AlertDialog (28rem, a larger title, no close button), with the
+  team form's buttons: Cancel and a prominent confirm. Delete agent takes 0.X's title and
+  wording. Archiving or unarchiving a channel happens at once, as a Solo
+  chat's archive does, with Undo on archive's toast. Tests that look for
+  the archive confirmation or the old Delete agent wording fail.
 
 ## Limits
 
