@@ -8,6 +8,7 @@ import { relayBrokerPlugin } from "../../browser-host/relay-broker.mjs";
 import { serve, type BrokerRequest } from "./bridge.ts";
 import { REPO_ROUTES, repoFiles } from "./repo-files.ts";
 import { CHANNEL_ROUTES, channelAdmin } from "./channel-admin.ts";
+import { AGENT_ROUTES, serverAgents } from "./server-agents.ts";
 import { communityOf } from "./community.ts";
 import { configureRelaySocket } from "./relay-socket.ts";
 import { forgetRepositoryTokens } from "./replacements/project-git.ts";
@@ -182,7 +183,9 @@ async function handle(
     case "fetch": {
       const { url } = call.request;
       const ours =
-        url.startsWith(REPO_ROUTES) || url.startsWith(CHANNEL_ROUTES);
+        url.startsWith(REPO_ROUTES) ||
+        url.startsWith(CHANNEL_ROUTES) ||
+        url.startsWith(AGENT_ROUTES);
       let community: ReturnType<typeof communityOf> | undefined;
       try {
         community = ours
@@ -199,7 +202,9 @@ async function handle(
             ? await repoFiles({ community, key: ownKey }, call.request)
             : community && ownKey && url.startsWith(CHANNEL_ROUTES)
               ? await channelAdmin(community, call.request)
-              : await serve(middleware, call.request);
+              : community && ownKey && url.startsWith(AGENT_ROUTES)
+                ? await serverAgents(community, ownKey, call.request)
+                : await serve(middleware, call.request);
       return {
         value: response,
         transfer: response.body ? [response.body] : [],
