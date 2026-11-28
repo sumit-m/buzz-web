@@ -114,7 +114,7 @@ export function AgentCard({
               if (event.target === event.currentTarget) onBestieCelebrated?.();
             }}
           >
-            <BestieIcon size={36} aria-hidden="true" />
+            <BestieIcon size={32} aria-hidden="true" />
           </span>
         </span>
       )}
