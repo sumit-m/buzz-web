@@ -104,22 +104,23 @@ export function BestieNavigationProvider({
     ["ready", "unavailable"].includes(choices.archives.status) &&
     !choices.archives.error &&
     !choices.error;
+  // LOCAL DIVERGENCE (buzz-web): the sidebar row keeps Bestie's icon and the
+  // rows' own label style, with the agent's name, instead of its avatar.
+  void avatar;
   const mark: BestieMark | undefined = useMemo(
     () =>
       label !== undefined
         ? {
             label,
             detail: "Bestie",
-            avatar: { src: avatar, shape: "squircle" },
           }
         : placeholder
           ? {
               label: "Create an agent",
               detail: "Bestie",
-              placeholder: true,
             }
           : undefined,
-    [label, avatar, placeholder],
+    [label, placeholder],
   );
   const conversation = useMemo(
     () => (channelId ? { session, channelId } : undefined),
