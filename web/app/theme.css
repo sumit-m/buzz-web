@@ -474,9 +474,9 @@ aside[aria-label="Sidebar"]
 
 /* The channel header (0.X ChatHeader): 52px tall with 20px sides, no rule
    below, a 16px semibold title with tight tracking and a 16px muted glyph
-   4px before it. */
-#main-content [data-main-workspace] > header.panel-header,
-#main-content [class*="_soloHeader_"] > header.panel-header {
+   4px before it. Every page and pane header takes it (Agents, Activity,
+   Workflows, Solo, a profile tab). */
+#main-content header.panel-header {
   min-height: 3.25rem;
   padding-inline: 0.75rem;
   border-bottom: 0;
@@ -486,7 +486,12 @@ aside[aria-label="Sidebar"]
   gap: 0.25rem;
 }
 #main-content [data-workspace-identity] [class*="_name_"],
-#main-content [class*="_soloHeader_"] [class*="_name_"] {
+#main-content [class*="_soloHeader_"] [class*="_name_"],
+#main-content
+  header.panel-header
+  .buzz-tabs[data-variant="navigation"]
+  .navigation-item-label,
+#main-content header.panel-header .panel-header-label h2 {
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.5rem;
@@ -757,4 +762,24 @@ aside[aria-label="Sidebar"] > [class*="_sidebar_"] {
    0.X's are. */
 [data-testid="composer-panel"] .buzz-button[data-button-shape="icon"] {
   border-radius: var(--radius-pill);
+}
+
+/* A side pane holding only a profile (a channel's, or Agents') reads as a
+   title, as the channel's: no close button or selection pill (the top row's
+   toggle closes the pane). */
+#main-content
+  .buzz-tabs-list:not(:has(> .buzz-tabs-item + .buzz-tabs-item))
+  > .buzz-tabs-item[data-closable]:is(
+    :has(> [data-tab-value^="buzz.profiles/profile:"]),
+    [aria-label="Agent profile"] *,
+    [aria-label="Shared agent profile"] *
+  ) {
+  & > .buzz-button {
+    display: none;
+  }
+  & > .navigation-item {
+    padding-inline-end: var(--space-2);
+    background: transparent;
+    cursor: default;
+  }
 }
