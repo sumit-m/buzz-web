@@ -430,20 +430,10 @@ export const GitHubIssueIcon = defineIcon("custom", GitHubIssueArtwork, {
     "Buzz-owned mark based on GitHub’s issue symbol and Tabler Circle geometry.",
   intendedSizes: [{ width: 22, height: 22 }],
 });
-// LOCAL DIVERGENCE (buzz-web): Bestie's mark is an agent with a heart
-// (RobotHeart.tsx), drawn like the sidebar's other page icons, in place of
-// the orange artwork.
-import { RobotHeartArtwork } from "./RobotHeart";
-export const BestieIcon = defineIcon("custom", RobotHeartArtwork, {
-  meaning: "Bestie, the owner's chosen agent",
-  category: "Product mark",
-  provenance:
-    "buzz-web: a robot head with Tabler user-heart's small heart in its corner",
-  intendedSizes: [
-    { width: 16, height: 16 },
-    { width: 32, height: 32 },
-  ],
-});
+// LOCAL DIVERGENCE (buzz-web): Bestie's mark is Tabler's heart-handshake,
+// drawn like the sidebar's other page icons, in place of the orange artwork.
+import TablerHeartHandshakeIcon from "@tabler/icons-react/dist/esm/icons/IconHeartHandshake.mjs";
+export const BestieIcon = defineIcon("tabler", TablerHeartHandshakeIcon);
 
 import TablerCircleNotchIcon from "@tabler/icons-react/dist/esm/icons/IconLoader2.mjs";
 export const CircleNotchIcon = defineIcon("tabler", TablerCircleNotchIcon);
