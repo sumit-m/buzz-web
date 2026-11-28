@@ -126,14 +126,9 @@ export function AgentDelete({
           setConfirming(open);
           if (!open) setError("");
         }}
-        title={`Delete ${agent.name}?`}
-        description={
-          agent.place === "hosted"
-            ? `Permanently deletes ${agent.name} and removes it from all channels. This can't be undone.`
-            : several
-              ? `Stops ${agent.name}, removes it from every community below and all their channels, and deletes it from this device. This can't be undone.`
-              : `Stops ${agent.name}, removes it from all channels, and deletes it from this device. This can't be undone.`
-        }
+        // LOCAL DIVERGENCE (buzz-web): 0.X's title and wording.
+        title="Delete agent?"
+        description={`Delete ${agent.name}? It also deletes all agent instances and archives its identity on the relay, so it no longer appears in member lists or mention suggestions.`}
         preventClose={busy}
         actions={
           <>
@@ -148,9 +143,11 @@ export function AgentDelete({
               Cancel
             </Button>
             <Button
-              variant="destructive"
+              variant="prominent"
               loading={removing}
               disabled={dropping}
+              // LOCAL DIVERGENCE (buzz-web): 0.X's confirmation look.
+              data-zerox-confirm=""
               onClick={() => void remove()}
             >
               Delete

@@ -176,7 +176,12 @@ export function ChannelLifecycleDialog({
   // confirmation; channels archive for everyone and still confirm. Undo was
   // chosen from that toast, so it runs at once too.
   // Deferring the start lets a development StrictMode remount cancel it.
-  const immediate = confirmed || (action === "archive" && noun === "chat");
+  // LOCAL DIVERGENCE (buzz-web): a channel archives and unarchives at once,
+  // as a chat archives, with no confirmation (0.X).
+  const immediate =
+    confirmed ||
+    (action === "archive" && noun === "chat") ||
+    (noun === "channel" && (action === "archive" || action === "unarchive"));
   // biome-ignore lint/correctness/useExhaustiveDependencies: start once per mounted archive request.
   useEffect(() => {
     if (!immediate) return;
@@ -285,14 +290,21 @@ export function ChannelLifecycleDialog({
               type="button"
               ref={confirm}
               variant={
-                action === "delete"
-                  ? "destructive"
-                  : action === "archive" || confirms
-                    ? "prominent"
-                    : "subtle"
+                // LOCAL DIVERGENCE (buzz-web): 0.X's confirmations take the
+                // prominent style, as the team form's Create team.
+                zeroX
+                  ? "prominent"
+                  : action === "delete"
+                    ? "destructive"
+                    : action === "archive" || confirms
+                      ? "prominent"
+                      : "subtle"
               }
               disabled={cooldown > 0}
               focusableWhenDisabled
+              // LOCAL DIVERGENCE (buzz-web): 0.X's confirmation look
+              // (theme.css).
+              data-zerox-confirm={zeroX ? "" : undefined}
               onClick={() => void submit()}
             >
               {pausedUntil === undefined

@@ -561,10 +561,7 @@ export function AgentsPage({
         >
           <PlusIcon size={16} aria-hidden="true" /> Create a new agent
         </MenuItem>
-        {/* Even when discovery finds nothing, a file can be imported. */}
-        <MenuItem onClick={openImport}>
-          <DownloadIcon size={16} aria-hidden="true" /> Import an agent
-        </MenuItem>
+        {/* LOCAL DIVERGENCE (buzz-web): no Import an agent. */}
       </MenuPopup>
     </MenuRoot>
   );
@@ -829,6 +826,7 @@ export function AgentsPage({
           {tab !== "marketplace" &&
             toolbarAction &&
             !(tab === "teams" && editing) &&
+            !(tab === "yours" && creating) &&
             (tab === "teams" ? newTeamMenu : newAgentMenu)}
         </div>
         <section
@@ -837,7 +835,26 @@ export function AgentsPage({
           aria-labelledby={`agents-${tab}-tab`}
         >
           {tab === "yours" ? (
-            yours
+            creating ? (
+              // LOCAL DIVERGENCE (buzz-web): Create agent in the page, as a
+              // team's form is, not as a dialog.
+              <AgentCreateDialog
+                inline
+                agents={agents}
+                types={types}
+                community={
+                  connection.status === "ready" ? connection.origin : undefined
+                }
+                onClose={() => setCreating(false)}
+                onCreated={(agent) => {
+                  setCreating(false);
+                  build(agent.pubkey);
+                }}
+                openSettings={openSettings}
+              />
+            ) : (
+              yours
+            )
           ) : tab === "marketplace" ? (
             <AgentBrowse
               relay={relay}
@@ -1036,22 +1053,6 @@ export function AgentsPage({
             setLeavingTeam(undefined);
             leavingTeam.then();
           }}
-        />
-      )}
-      {creating && (
-        <AgentCreateDialog
-          agents={agents}
-          types={types}
-          community={
-            connection.status === "ready" ? connection.origin : undefined
-          }
-          onClose={() => setCreating(false)}
-          onCreated={(agent) => {
-            setCreating(false);
-            changeTab("yours");
-            build(agent.pubkey);
-          }}
-          openSettings={openSettings}
         />
       )}
       {card && (
