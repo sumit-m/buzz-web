@@ -14,6 +14,13 @@
 //                                                 its announcement; the relay
 //                                                 erases the rest). Upstream's
 //                                                 broker signs no such kind 5.
+//   POST /api/web/repo/announce {dtag, channelId, name?, tags?}
+//                                                 announces one of the user's
+//                                                 repositories (kind 30617)
+//                                                 for channelId: a new one
+//                                                 with name, or moves one by
+//                                                 its current tags. Its
+//                                                 members then have access.
 import { getPublicKey } from "nostr-tools";
 import { entityDtag, entityHex } from "../../src/features/repos/routes.ts";
 import type { BrokerRequest, BrokerResponse } from "./bridge.ts";
@@ -168,6 +175,76 @@ async function remove(context: Context, request: BrokerRequest) {
   }
 }
 
+const CHANNEL =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const isTags = (value: unknown): value is string[][] =>
+  Array.isArray(value) &&
+  value.length <= 100 &&
+  value.every(
+    (tag) =>
+      Array.isArray(tag) &&
+      tag.length > 0 &&
+      tag.every((part) => typeof part === "string" && part.length <= 4096),
+  );
+
+/** The announcement's tags with `channelId` its only binding, where the first
+ * was (the relay reads only the first). A new one is protected as agents'
+ * are: members may push, no one may rewrite or delete a branch. */
+function announcementTags(
+  dtag: string,
+  channelId: string,
+  name: unknown,
+  tags: unknown,
+) {
+  const binding = ["buzz-channel", channelId];
+  if (tags === undefined) {
+    if (typeof name !== "string" || !name.trim() || name.length > 100)
+      throw Object.assign(new Error("Invalid name"), { status: 400 });
+    return [
+      ["d", dtag],
+      ["name", name.trim()],
+      binding,
+      ["buzz-protect", "refs/heads/**", "no-force-push", "no-delete"],
+    ];
+  }
+  if (
+    !isTags(tags) ||
+    tags.filter((tag) => tag[0] === "d").length !== 1 ||
+    tags.find((tag) => tag[0] === "d")?.[1] !== dtag
+  )
+    throw Object.assign(new Error("Invalid announcement"), { status: 400 });
+  const at = tags.findIndex((tag) => tag[0] === "buzz-channel");
+  const rest = tags.filter((tag) => tag[0] !== "buzz-channel");
+  rest.splice(at < 0 ? rest.length : at, 0, binding);
+  return rest;
+}
+
+async function announce(context: Context, request: BrokerRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await new Response(request.body).json();
+  } catch {
+    return json(400, { error: "Invalid request" });
+  }
+  const { dtag } = coordinate(getPublicKey(context.key), body.dtag);
+  if (typeof body.channelId !== "string" || !CHANNEL.test(body.channelId))
+    return json(400, { error: "Invalid channel" });
+  const tags = announcementTags(dtag, body.channelId, body.name, body.tags);
+  try {
+    const id = await publishSigned(context.community.socket, {
+      kind: 30617,
+      created_at: Math.floor(Date.now() / 1000),
+      content: "",
+      tags,
+    });
+    return json(200, { id });
+  } catch (error) {
+    return json(409, {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 /** Answers a /api/web/repo/ request. */
 export async function repoFiles(
   context: Context,
@@ -183,6 +260,8 @@ export async function repoFiles(
       return watch(context, request);
     if (path === `${REPO_ROUTES}commit` && request.method === "POST")
       return await commit(context, request);
+    if (path === `${REPO_ROUTES}announce` && request.method === "POST")
+      return await announce(context, request);
     if (path === `${REPO_ROUTES}delete` && request.method === "POST")
       return await remove(context, request);
     return json(404, { error: "Unknown repository route" });
