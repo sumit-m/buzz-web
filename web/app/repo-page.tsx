@@ -39,7 +39,7 @@ export function RepoPage(props: Parameters<typeof UpstreamRepoPage>[0]) {
       : null;
   const scope = target?.kind === "page" ? target.scope : undefined;
   useLayoutEffect(() => {
-    if (repository) navigation?.resolve(filesTarget(repository, scope));
+    if (repository) navigation?.resolve(filesTarget(repository, scope ?? undefined));
   });
   return repository ? null : <UpstreamRepoPage {...props} />;
 }

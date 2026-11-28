@@ -345,8 +345,7 @@
 }
 
 /* LOCAL DIVERGENCE (buzz-web): a team's editor laid out as 0.X's Create
-   team dialog: title and description over a rule, outlined fields, the
-   agents as a bordered list of checkbox, avatar and name, and the actions
+   team dialog: title and description over a rule, the agents as a bordered list of checkbox, avatar and name, and the actions
    at the end over a rule. */
 .teamForm {
   gap: var(--space-5);
@@ -357,11 +356,6 @@
   margin-inline: calc(-1 * var(--space-5));
   padding: 0 var(--space-5) var(--space-4);
   border-bottom: 1px solid var(--border-standard);
-}
-.teamForm input[data-buzz-ui] {
-  --border: var(--border-standard);
-  background: transparent;
-  border-radius: var(--radius-container);
 }
 .teamAgents {
   display: grid;
