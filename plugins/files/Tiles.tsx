@@ -17,6 +17,7 @@ import {
   ArrowsDownUpIcon,
   ArrowUpIcon,
   CheckIcon,
+  FileCodeIcon,
   FileTextIcon,
   FolderSimpleIcon,
   ImageIcon,
@@ -35,7 +36,13 @@ import {
   type ViewMode,
 } from "./paths";
 import type { Repository } from "./relocate";
-import { SORT_FIELDS, type Sort, type SortDirection } from "./sort";
+import { timeAgo } from "./RepoParts";
+import {
+  type Change,
+  SORT_FIELDS,
+  type Sort,
+  type SortDirection,
+} from "./sort";
 import { type Thumbnail, thumbnail } from "./thumbnails";
 import styles from "./Files.module.css";
 
@@ -64,7 +71,7 @@ export function ViewModeToggle({
           title={label}
           type="button"
         >
-          <Icon size={16} aria-hidden="true" />
+          <Icon size={14} aria-hidden="true" />
         </button>
       ))}
     </div>
@@ -156,16 +163,40 @@ export function SortMenu({
   );
 }
 
-function EntryIcon({ entry }: { entry: Entry }) {
-  if (entry.type === "directory")
-    return <FolderSimpleIcon size={18} aria-hidden="true" />;
-  if (videoMimeForPath(entry.name))
-    return <VideoCameraIcon size={18} aria-hidden="true" />;
-  if (imageMimeForPath(entry.name))
-    return <ImageIcon size={18} aria-hidden="true" />;
-  return <FileTextIcon size={18} aria-hidden="true" />;
+/** The kind of entry, for its icon and 0.X's tint in the details. */
+function entryKind(entry: Entry) {
+  if (entry.type === "directory") return "folder";
+  if (videoMimeForPath(entry.name)) return "video";
+  if (imageMimeForPath(entry.name)) return "image";
+  if (/\.(json|js|ts|tsx|html|css|md|ya?ml|toml|py|sh)$/i.test(entry.name))
+    return "code";
+  return "file";
 }
 
+function EntryIcon({ entry, size = 18 }: { entry: Entry; size?: number }) {
+  switch (entryKind(entry)) {
+    case "folder":
+      return <FolderSimpleIcon size={size} aria-hidden="true" />;
+    case "video":
+      return <VideoCameraIcon size={size} aria-hidden="true" />;
+    case "image":
+      return <ImageIcon size={size} aria-hidden="true" />;
+    case "code":
+      return <FileCodeIcon size={size} aria-hidden="true" />;
+    default:
+      return <FileTextIcon size={size} aria-hidden="true" />;
+  }
+}
+
+const entryDetail = (entry: Entry) =>
+  entry.type === "directory"
+    ? `${entry.count ?? 0} ${entry.count === 1 ? "file" : "files"}`
+    : entry.file
+      ? formatSize(entry.file.size)
+      : "";
+
+/** A folder or a file with no picture, as the chat's HTML attachment card
+ * (plugins/viewer DocumentCard): icon, name, then size or file count. */
 function IconTile({
   entry,
   onOpen,
@@ -181,8 +212,15 @@ function IconTile({
       onClick={() => onOpen(entry)}
       type="button"
     >
-      <EntryIcon entry={entry} />
-      <span className={`text-body ${styles.truncate}`}>{entry.name}</span>
+      <span className={styles.iconTileIcon}>
+        <EntryIcon entry={entry} />
+      </span>
+      <span className={styles.iconTileText}>
+        <span className={`${styles.iconTileName} ${styles.truncate}`}>
+          {entry.name}
+        </span>
+        <span className={styles.iconTileDetail}>{entryDetail(entry)}</span>
+      </span>
     </button>
   );
 }
@@ -298,30 +336,49 @@ export function FolderTiles({
   );
 }
 
+/** 0.X's details: a tinted icon, the name, the latest commit's subject and
+ * author, the size, and when it changed. */
 export function FolderDetails({
+  changes,
   entries,
   onOpen,
 }: {
+  changes: ReadonlyMap<string, Change> | undefined;
   entries: readonly Entry[];
   onOpen(entry: Entry): void;
 }) {
   return (
     <ul className={styles.details} data-testid="files-details">
-      {entries.map((entry) => (
-        <li key={entry.path}>
-          <button
-            className={styles.detailRow}
-            onClick={() => onOpen(entry)}
-            type="button"
-          >
-            <EntryIcon entry={entry} />
-            <span className={`text-body ${styles.truncate}`}>{entry.name}</span>
-            <span className={`text-caption ${styles.subtle}`}>
-              {entry.file ? formatSize(entry.file.size) : ""}
-            </span>
-          </button>
-        </li>
-      ))}
+      {entries.map((entry) => {
+        const change = changes?.get(entry.path);
+        return (
+          <li key={entry.path}>
+            <button
+              className={styles.detailRow}
+              onClick={() => onOpen(entry)}
+              type="button"
+            >
+              <span className={styles.detailIcon} data-kind={entryKind(entry)}>
+                <EntryIcon entry={entry} size={14} />
+              </span>
+              <span className={`${styles.detailName} ${styles.truncate}`}>
+                {entry.name}
+              </span>
+              <span className={`${styles.detailCommit} ${styles.truncate}`}>
+                {change
+                  ? `${change.subject}${change.author ? ` · ${change.author}` : ""}`
+                  : ""}
+              </span>
+              <span className={styles.detailSize}>
+                {entry.file ? formatSize(entry.file.size) : ""}
+              </span>
+              <span className={styles.detailTime}>
+                {change ? timeAgo(change.at) : ""}
+              </span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }

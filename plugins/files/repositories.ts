@@ -39,6 +39,8 @@ export function useRepositories(
   session: RelaySession | undefined,
   /** Only this channel's, when given. */
   channelId?: string,
+  /** Changing it reads the channels' repositories again. */
+  reload = 0,
 ): readonly Repository[] {
   const list = useChannelList(session?.channels ?? NO_CHANNELS);
   const channels = (list.status === "ready" ? list.channels : []) as readonly {
@@ -63,7 +65,7 @@ export function useRepositories(
       ? merged(ids.map((id) => fromHome(session.repositories.peekHome(id), id)))
       : [],
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `ids`
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `ids`; `reload` reads again
   useEffect(() => {
     if (!session || !ids.length) return;
     const controller = new AbortController();
@@ -81,6 +83,6 @@ export function useRepositories(
     }
     show();
     return () => controller.abort();
-  }, [session, key]);
+  }, [session, key, reload]);
   return repositories;
 }
