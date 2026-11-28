@@ -43,3 +43,50 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* The owner's settings (settings.tsx): the people Selected people admits,
+   0.X's amber warning, and the parallel-turns field. */
+.whoDetail {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+.whoActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.people {
+  display: grid;
+  gap: var(--space-2);
+}
+.peopleList {
+  display: grid;
+  gap: var(--space-1);
+  max-height: 15rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--text-warning) 35%, transparent);
+  border-radius: var(--radius-container);
+  background: color-mix(in srgb, var(--text-warning) 10%, transparent);
+  color: var(--text-warning);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.warning svg {
+  flex: none;
+  margin-top: 0.125rem;
+}
+.parallel {
+  display: inline-flex;
+  width: 4.5rem;
+}

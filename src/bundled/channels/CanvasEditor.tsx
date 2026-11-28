@@ -376,8 +376,6 @@ export function CanvasEditor({
               readOnly={readOnly || busy}
               aria-label="Canvas Markdown"
               variant="code"
-              // LOCAL DIVERGENCE (buzz-web): outlined, as our other text areas.
-              appearance="outlined"
               rows={16}
               value={draft}
               disabled={!loaded}

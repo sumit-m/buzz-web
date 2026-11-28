@@ -18,11 +18,9 @@ import {
   CpuIcon,
   FileTextIcon,
   GaugeIcon,
-  SquaresFourIcon,
   PlayIcon,
   StopIcon,
   TerminalWindowIcon,
-  UsersIcon,
 } from "../../src/shared/design-system/icons";
 import { Badge } from "../../src/shared/design-system/ui/Badge";
 import { Button } from "../../src/shared/design-system/ui/Button";
@@ -37,6 +35,10 @@ import {
   control,
   runtime,
 } from "./client";
+import type { RelayData } from "../../src/features/relay/service";
+import type { RelaySession } from "../../src/features/relay/session";
+import { useRelaySession } from "../media/GeneratedMessage";
+import { AgentSettings, EffortSelect } from "./settings";
 import styles from "./runtime.module.css";
 
 const LOG_LINES = 300;
@@ -193,25 +195,6 @@ function statusLine(runtime: Runtime) {
   return parts.join(" · ");
 }
 
-function whoInstructs(runtime: Runtime) {
-  switch (runtime.respondTo) {
-    case "owner-only":
-      return "Only you (owner)";
-    case "allowlist":
-      return runtime.allowlist === 1
-        ? "You and 1 other"
-        : `You and ${runtime.allowlist} others`;
-    case "anyone":
-      return "Anyone in the community";
-    case "nobody":
-      return "Nobody";
-    default:
-      return runtime.respondTo;
-  }
-}
-
-/** A journal line's level: the tracing level buzz-acp writes, else the
- * journal's priority. */
 function level(line: LogLine) {
   const tagged = / (ERROR|WARN) /.exec(` ${line.text.slice(0, 40)} `)?.[1];
   if (tagged === "ERROR" || line.priority <= 3) return "error";
@@ -370,8 +353,16 @@ function Row(props: {
   return <PreferenceRow {...props} />;
 }
 
-/** The Runtime tab. */
-export function RuntimeTab({ agent }: AgentViewProps) {
+/** The Runtime tab, with the owner's session for choosing people. */
+export const createRuntimeTab = (relay: RelayData) =>
+  function ServerRuntimeTab(props: AgentViewProps) {
+    return <RuntimeTab {...props} session={useRelaySession(relay)} />;
+  };
+
+function RuntimeTab({
+  agent,
+  session,
+}: AgentViewProps & { session: RelaySession | undefined }) {
   const { runtime, error, reload } = useRuntime(agent);
   const [view, setView] = useState<"runtime" | "log">("runtime");
   if (view === "log")
@@ -457,15 +448,11 @@ export function RuntimeTab({ agent }: AgentViewProps) {
             title="ACP command"
             subtitle={<code>{runtime.acp}</code>}
           />
-          <Row
-            icon={<UsersIcon size={20} aria-hidden="true" />}
-            title="Who can send instructions"
-            subtitle={whoInstructs(runtime)}
-          />
-          <Row
-            icon={<SquaresFourIcon size={20} aria-hidden="true" />}
-            title="Parallel turns"
-            subtitle={String(runtime.parallel)}
+          <AgentSettings
+            agent={agent}
+            runtime={runtime}
+            saved={() => announce(agent.pubkey)}
+            session={session}
           />
           {runtime.permissionMode && (
             <Row
@@ -491,17 +478,22 @@ export function RuntimeTab({ agent }: AgentViewProps) {
             title="Model"
             subtitle={runtime.model ?? "The harness's default"}
           />
-          {runtime.effort && (
-            <Row
-              icon={<CpuIcon size={20} aria-hidden="true" />}
-              title="Effort"
-              subtitle={runtime.effort}
+          {runtime.effortLevels.length ? (
+            <EffortSelect
+              agent={agent}
+              runtime={runtime}
+              saved={() => announce(agent.pubkey)}
             />
+          ) : (
+            runtime.effort && (
+              <Row
+                icon={<CpuIcon size={20} aria-hidden="true" />}
+                title="Effort"
+                subtitle={runtime.effort}
+              />
+            )
           )}
         </SettingsGroup>
-        <p className="mt-2 text-body-sm text-secondary">
-          Set in agents.toml on the server.
-        </p>
       </div>
     </div>
   );

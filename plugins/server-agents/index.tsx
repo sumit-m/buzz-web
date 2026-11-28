@@ -33,7 +33,7 @@ import {
 } from "./client";
 import { createCheckIns } from "./checkins";
 import { createInstructionsTab } from "./instructions";
-import { RuntimeTab, ServerAgentActions } from "./runtime";
+import { createRuntimeTab, ServerAgentActions } from "./runtime";
 
 export const inject = ["agents", "settingsCards", "relay"];
 
@@ -228,7 +228,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
       {
         id: "runtime",
         title: "Runtime",
-        component: RuntimeTab as AgentTab<Config>["component"],
+        component: createRuntimeTab(ctx.relay) as AgentTab<Config>["component"],
       },
       {
         id: "instructions",
