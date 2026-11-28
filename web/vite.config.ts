@@ -75,6 +75,10 @@ const APP_HOOKS: Record<string, Record<string, string>> = {
     // read with the browser's fetch rather than the desktop app's.
     "../relay/native": at("./app/relay-native.ts"),
   },
+  // A repository opens in the Files page's repository view (0.X's).
+  [at("../src/bundled/repos/index.tsx")]: {
+    "./RepoPage": at("./app/repo-page.tsx"),
+  },
   [at("../src/bundled/workflows/useWorkflowAgentMentions.ts")]: {
     "../../features/relay/native": at("./app/relay-native.ts"),
   },
