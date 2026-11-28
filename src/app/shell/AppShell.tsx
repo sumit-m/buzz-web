@@ -21,6 +21,7 @@ import {
 import { isApplePlatform } from "../../features/shortcuts/format";
 import { IconButton } from "../../shared/design-system/ui/IconButton";
 import { SidebarIcon } from "../../shared/design-system/icons";
+import { ShellPaneToggle } from "./ShellPaneToggle";
 import { Panel } from "../../shared/design-system/ui/Panel";
 import { isTauri } from "@tauri-apps/api/core";
 import type { SettingsCards } from "../../features/settings/service";
@@ -381,6 +382,8 @@ function AppShellContent({
         >
           <div className="shell-actions-fixed">
             {launchers}
+            {/* LOCAL DIVERGENCE: the page's tab pane toggle, as 0.X's. */}
+            <ShellPaneToggle />
             <WindowControls />
           </div>
         </div>
