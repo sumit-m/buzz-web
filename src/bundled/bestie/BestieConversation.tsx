@@ -71,8 +71,15 @@ import { flushSync } from "react-dom";
 import { PanelWorkspace } from "../../features/panels/PanelWorkspace";
 import type { ChannelSummary } from "../../features/relay/contracts";
 import type { RelaySession } from "../../features/relay/session";
-import { GearIcon, SidebarRightIcon } from "../../shared/design-system/icons";
-import { IconButton } from "../../shared/design-system/ui/IconButton";
+import { GearIcon } from "../../shared/design-system/icons";
+// LOCAL DIVERGENCE: the shell draws the tab pane toggle.
+import { useShellPane } from "../../app/shell/ShellPaneToggle";
+// LOCAL DIVERGENCE: the header is a DM's.
+import { DmHeaderAvatar } from "../../../web/app/dm-header-avatar";
+import {
+  ChannelHeaderIdentity,
+  memberAccess,
+} from "../channels/ChannelHeaderIdentity";
 import {
   type BestieRoute,
   bestieBaseTarget,
@@ -570,6 +577,12 @@ export function BestieConversation({
   ];
   const paneOpen =
     state.paneOpen && (sideItems.length > 0 || !!secondary.drawer.side);
+  // LOCAL DIVERGENCE: the shell's right toggle opens and closes this pane.
+  useShellPane({
+    available: sideItems.length > 0 || !!secondary.drawer.side,
+    open: paneOpen,
+    toggle: () => state.setPaneOpen(!paneOpen),
+  });
   const focusAfterClose = useRef(false);
   const closeAll = () => {
     if (!secondary.closeAllTabs()) return false;
@@ -619,20 +632,6 @@ export function BestieConversation({
       ) ?? main.current
     )?.focus({ preventScroll: true });
   });
-  const toggle = (expanded: boolean) => (
-    <IconButton
-      ref={secondary.splitTrigger}
-      size="sm"
-      variant="ghost"
-      aria-label="Toggle tab pane"
-      title={expanded ? "Close tab pane" : "Open tab pane"}
-      aria-expanded={expanded}
-      icon={<SidebarRightIcon size="1rem" />}
-      onClick={() =>
-        expanded ? secondary.closePane() : state.setPaneOpen(true)
-      }
-    />
-  );
   return (
     <LinkThreadTabContext value={secondary.openLinkedThread}>
       {/* Bestie is a one-to-one chat: a tag here adds no one, and people
@@ -670,6 +669,24 @@ export function BestieConversation({
                   <PanelWorkspace
                     main
                     label="Bestie conversation tabs"
+                    // LOCAL DIVERGENCE: titled as a DM with the agent is,
+                    // 0.X's 32px avatar and name opening its members.
+                    identity={
+                      <ChannelHeaderIdentity
+                        session={session}
+                        channelId={channel.id}
+                        name={bestie}
+                        access={memberAccess(channel)}
+                        icon={
+                          <DmHeaderAvatar
+                            channel={{ ...channel, name: bestie }}
+                            session={session}
+                          />
+                        }
+                        aria-expanded={membersOpen}
+                        onClick={openMembers}
+                      />
+                    }
                     focusOnMount={false}
                     value={secondary.selectedMain}
                     select={(id) =>
@@ -728,10 +745,6 @@ export function BestieConversation({
                             );
                           }}
                         />
-                        {!paneOpen &&
-                        (sideItems.length > 0 || secondary.drawer.side)
-                          ? toggle(false)
-                          : null}
                       </>
                     }
                     items={[
@@ -820,7 +833,6 @@ export function BestieConversation({
                       items={sideItems}
                       value={secondary.selectedTab}
                       select={secondary.selectPanelTab}
-                      actions={toggle(true)}
                       tabMenu={tabMenu}
                       drag={secondary.drag.side}
                     />
