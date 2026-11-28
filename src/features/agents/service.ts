@@ -1290,6 +1290,14 @@ export type AgentType<Config = unknown> = {
     children: ReactNode;
     onUnavailable?: () => void;
   }>;
+  // LOCAL DIVERGENCE (buzz-web): a type's own actions on its agents' profile,
+  // as tiles before Message (server agents: Stop and Restart).
+  /** The type's actions on an agent's profile, before Message. `variant`
+   * matches the host's buttons there (glass over profile artwork). */
+  HeroActions?: ComponentType<{
+    agent: Agent<Config>;
+    variant: "glass" | "subtle";
+  }>;
   /** Compact model field for creation and library cards; the type owns discovery and configuration. */
   CreateModel?: ComponentType<AgentCreateProps<Config>>;
   /** CreateModel reports onReadyChange; opt in to inline connection setup.
