@@ -823,26 +823,6 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
   border-radius: var(--radius-pill);
 }
 
-/* A side pane holding only a profile (a channel's, or Agents') reads as a
-   title, as the channel's: no close button or selection pill (the top row's
-   toggle closes the pane). */
-#main-content
-  .buzz-tabs-list:not(:has(> .buzz-tabs-item + .buzz-tabs-item))
-  > .buzz-tabs-item[data-closable]:is(
-    :has(> [data-tab-value^="buzz.profiles/profile:"]),
-    [aria-label="Agent profile"] *,
-    [aria-label="Shared agent profile"] *
-  ) {
-  & > .buzz-button {
-    display: none;
-  }
-  & > .navigation-item {
-    padding-inline-end: var(--space-2);
-    background: transparent;
-    cursor: default;
-  }
-}
-
 /* Agents' tabs (Agents, Teams, Marketplace) are pills in the page header's
    type, 16px semibold; the selected one is filled. */
 .buzz-tabs-list[aria-label="Agent tabs"] .buzz-tabs-tab {
