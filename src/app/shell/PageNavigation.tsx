@@ -2,6 +2,7 @@ import { ACTIVITY_PAGE } from "./activity-context";
 import { ActivityNavigationIcon } from "./ActivityNavigation";
 import {
   cloneElement,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -24,6 +25,8 @@ import { Tooltip } from "../../shared/design-system/ui/Tooltip";
 import { PageIcon } from "./PageIcon";
 import { Avatar } from "../../shared/design-system/ui/Avatar";
 import { BestieUnreadBadge, usePagePresentation } from "./BestieNavigation";
+// LOCAL DIVERGENCE (buzz-web): the Bestie row shows only once one is set.
+import { BESTIE_PAGE, BestieNavigationContext } from "./bestie-context";
 import {
   PopoverPopup,
   PopoverRoot,
@@ -50,6 +53,12 @@ export function PageNavigation({
   previews?: boolean;
 }) {
   const presentation = usePagePresentation();
+  // LOCAL DIVERGENCE (buzz-web): no Bestie row until an agent is set as
+  // Bestie; Create an agent stays in Agents.
+  const bestie = useContext(BestieNavigationContext);
+  const listed = pages.filter(
+    (page) => page.key !== BESTIE_PAGE || (bestie && !bestie.unset),
+  );
   const hover = useHoverPointer();
   const previewed = (page: RegisteredPage) =>
     previews && hover && page.key !== selected;
@@ -59,13 +68,13 @@ export function PageNavigation({
         label="Apps"
         variant="dock"
         orientation="vertical"
-        value={pages.some((page) => page.key === selected) ? selected : null}
+        value={listed.some((page) => page.key === selected) ? selected : null}
         onValueChange={(key) => onSelect(key, { focus: "preserve" })}
         // The selected app returns from a page opened in its navigation.
         onReselect={(key) => {
           if (key !== currentPage) onSelect(key, { focus: "preserve" });
         }}
-        items={pages.map((page) => {
+        items={listed.map((page) => {
           const Badge = page.badge;
           const Preview = page.preview;
           const { icon, image, avatar, label, placeholder } =
@@ -118,7 +127,7 @@ export function PageNavigation({
       />
     );
   }
-  return pages.map((page) => {
+  return listed.map((page) => {
     const { label, icon, image, avatar, placeholder } = presentation(page);
     const Badge = page.badge;
     const badge = Badge && (

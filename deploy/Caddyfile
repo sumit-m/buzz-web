@@ -18,10 +18,11 @@
 		root /srv/web
 		try_files {path}
 	}
-	# Plain page loads of / get the app; WebSocket upgrades and NIP-11 reads of /
-	# belong to the relay.
+	# Plain page loads of / and of invite links (/invite/<code>) get the app,
+	# which starts the join; WebSocket upgrades and NIP-11 reads of / belong to
+	# the relay.
 	@app {
-		path /
+		path / /invite/*
 		not header Upgrade websocket
 		not header Accept *application/nostr+json*
 	}
