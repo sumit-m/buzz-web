@@ -1,0 +1,6 @@
+{
+  "id": "buzz-web.key-backup",
+  "name": "Private key backup",
+  "apiVersion": 1,
+  "description": "See, copy or download your private key from Settings, after entering your password, to sign in on another browser."
+}

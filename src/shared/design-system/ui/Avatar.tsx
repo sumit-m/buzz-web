@@ -14,7 +14,7 @@ import { StillFrame, useFallbackDue, useStillFrame } from "./StillFrame";
 import { badgeCutoutPath } from "./agent-thinking/badge-cutout-geometry";
 import { Tooltip } from "./Tooltip";
 // LOCAL DIVERGENCE: 0.X's per-name colour for avatars without a picture.
-import { avatarTone } from "../../../../web/app/avatar-tone";
+import { useAvatarTone } from "../../../../web/app/avatar-tone";
 
 /** The host may supply artwork for recognized sources; unknown images keep normal loading. */
 export const AvatarArtworkContext = createContext<
@@ -115,6 +115,8 @@ export function Avatar({
   const content =
     fallbackContent ??
     (decorativeInitial ? <span data-avatar-initial={initial} /> : initial);
+  // LOCAL DIVERGENCE: colour slot for the monogram, see avatar-tone.ts.
+  const tone = useAvatarTone(fallback);
   return (
     <span
       className="buzz-avatar-status"
@@ -142,7 +144,7 @@ export function Avatar({
         data-fallback-surface={fallbackSurface}
         data-artwork-surface={artworkSurface}
         // LOCAL DIVERGENCE: colour slot for the monogram, see avatar-tone.ts.
-        data-avatar-tone={avatarTone(fallback)}
+        data-avatar-tone={tone}
         role={alt ? "img" : undefined}
         aria-label={
           alt ? `${alt}${statusBadge ? `, ${statusBadge}` : ""}` : undefined

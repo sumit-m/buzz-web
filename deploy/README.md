@@ -2,7 +2,8 @@
 
 The web client and the relay on one HTTPS origin, behind Caddy.
 
-- **`Caddyfile`:** serves `web/dist`, passes `/repo-files/*` to the
+- **`Caddyfile`:** serves `web/dist` (page loads of `/` and of invite links,
+  `/invite/<code>`, get the client, which starts the join), passes `/repo-files/*` to the
   repository server's socket and `/server-agents/*` to buzz-agents' API
   (the Server agents plugin), and proxies everything else to the relay:
   WebSocket upgrades, NIP-11, `/media`, `/git` and the relay's HTTP API.
@@ -45,6 +46,21 @@ The web client and the relay on one HTTPS origin, behind Caddy.
   tests, builds, publishes into `web/dist`, reinstalls the repository server
   where it is installed, and smoke-checks the result. `--no-pull` rebuilds
   the current checkout.
+
+- **`community.mjs`:** communities through the relay's operator API (NIP-98,
+  signed by a key in `RELAY_OPERATOR_PUBKEYS`; `BUZZ_OPERATOR_KEY` names a
+  file holding it, `BUZZ_OPERATOR_API` the relay origin, default
+  `https://<host>`):
+  - `create <host> --owner <npub>` (or `--new-owner`, which prints a new key
+    once) creates the community with that owner and prints a single-use
+    invite link (`BUZZ_INVITE_TTL`, default a day).
+  - `invite <host> --owner <npub>` prints another one, minted as that owner.
+  - `transfer <host> --from <npub> --to <npub>` changes the owner; the old one
+    stays a member.
+
+  The first owner opens the link, enters a name and the code, then picks I
+  already have a key. The relay finds them already a member, so the invite
+  stays unused; they revoke it in Settings → Membership → Links.
 
 ```sh
 docker compose --env-file .env -f compose.yml -f compose.caddy.yml \

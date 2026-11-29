@@ -116,6 +116,59 @@ function parseSecret(input: string): Uint8Array {
   return decoded.data;
 }
 
+/** One of the broker's own relay routes, for the sign-in screens: the relay's
+ * JSON, or an Error carrying its `error` and `status`. */
+async function relayCall(route: string, payload: unknown) {
+  if (!middleware) throw new Error("The Buzz key is locked");
+  const response = await serve(middleware, {
+    method: "POST",
+    url: `/api/relay/${route}`,
+    headers: { "content-type": "application/json" },
+    body: new Blob([JSON.stringify(payload)]).stream(),
+  });
+  const text = response.body ? await new Response(response.body).text() : "";
+  let result: Record<string, unknown> = {};
+  try {
+    result = JSON.parse(text);
+  } catch {}
+  if (response.status >= 400)
+    throw Object.assign(
+      new Error(
+        typeof result.error === "string"
+          ? result.error
+          : `The relay answered ${response.status}`,
+      ),
+      { status: response.status },
+    );
+  return result;
+}
+
+/** Claims the invite as the running key; codes the page maps to copy. */
+async function claim(code: string) {
+  const result = await relayCall("claim", { code });
+  if (result.status !== "joined" && result.status !== "already_member")
+    throw new Error("Membership was not confirmed");
+}
+
+/** The relay refuses a non-member's reads; anything else (a slow network) is
+ * not proof, so only a refusal counts as no. */
+async function refusedAsNonMember() {
+  try {
+    await relayCall("query", [{ kinds: [0], authors: [viewer], limit: 1 }]);
+    return false;
+  } catch (error) {
+    return (error as { status?: number }).status === 403;
+  }
+}
+
+async function publishName(name: string) {
+  try {
+    await relayCall("profile", { name, picture: "", existing: {} });
+  } catch (error) {
+    console.warn("The profile could not be published", error);
+  }
+}
+
 async function state(): Promise<BrokerState> {
   return { stored: await storedPubkey(), viewer, error: failure };
 }
@@ -158,17 +211,43 @@ async function handle(
   switch (call.type) {
     case "state":
       return { value: await state() };
-    case "create": {
-      const secret = generateSecretKey();
+    case "import": {
+      // Signing in without an invite: only a key the community knows.
+      const secret = parseSecret(call.secret);
+      await unlockWith(secret.slice());
+      if (await refusedAsNonMember()) {
+        stop();
+        secret.fill(0);
+        throw new Error("not_member");
+      }
       await sealKey(secret, getPublicKey(secret), call.passphrase);
-      await unlockWith(secret);
+      secret.fill(0);
       return { value: await state() };
     }
-    case "import": {
-      const secret = parseSecret(call.secret);
+    case "join": {
+      // The key is stored only once the relay admits it, so a refused code
+      // leaves no key in this browser and no member on the relay.
+      const secret = call.secret
+        ? parseSecret(call.secret)
+        : generateSecretKey();
+      await unlockWith(secret.slice());
+      try {
+        await claim(call.code);
+      } catch (error) {
+        stop();
+        secret.fill(0);
+        throw error;
+      }
       await sealKey(secret, getPublicKey(secret), call.passphrase);
-      await unlockWith(secret);
+      secret.fill(0);
+      await publishName(call.name);
       return { value: await state() };
+    }
+    case "reveal": {
+      const secret = await unsealKey(call.passphrase);
+      const nsec = nip19.nsecEncode(secret);
+      secret.fill(0);
+      return { value: nsec };
     }
     case "unlock":
       await unlockWith(await unsealKey(call.passphrase));

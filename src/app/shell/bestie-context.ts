@@ -15,6 +15,8 @@ export type BestieMark = {
   detail: "Bestie";
   avatar?: { src: string | undefined; shape: "squircle" };
   placeholder?: true;
+  // LOCAL DIVERGENCE (buzz-web): no Bestie is set; the sidebar hides the row.
+  unset?: true;
 };
 export const BestieNavigationContext = createContext<BestieMark | undefined>(
   undefined,
