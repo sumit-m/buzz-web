@@ -1,10 +1,12 @@
 # Buzz web client and relay on one origin.
 #   BUZZ_DOMAIN  host name, e.g. buzz.example.com (default localhost)
-#   BUZZ_TLS     "internal" for Caddy's local authority (default), or the
-#                ACME account email for Let's Encrypt
+#   BUZZ_TLS     "internal" for Caddy's local authority (default), or "acme"
+#                for Let's Encrypt (no account email)
 
 {$BUZZ_DOMAIN:localhost} {
-	tls {$BUZZ_TLS:internal}
+	tls {
+		issuer {$BUZZ_TLS:internal}
+	}
 	encode zstd gzip
 
 	# The service worker must always be revalidated, or clients keep an old broker.
