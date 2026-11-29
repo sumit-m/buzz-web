@@ -11,6 +11,8 @@
 # own /opt/buzz-repo-files and /etc/buzz-repo-files and may restart the
 # service.
 #   NODE   the Node the service runs (default /opt/buzz-agents/node/bin/node)
+#   REPO_FILES_BUILT  an already built repo-files.mjs to install instead of
+#                     building here (a server without this checkout's tools)
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 lib=/opt/buzz-repo-files
@@ -27,7 +29,7 @@ if [[ "${1:-}" == "--system" ]]; then
   home="$(getent passwd "$user" | cut -d: -f6)"
   if [[ ! -f "$config/env" ]]; then
     # The origins the user-unit setup had, if any.
-    old="$(grep -s '^BUZZ_RELAY_URLS=' "$home/.config/buzz-repo-files/env" | tail -1 | cut -d= -f2-)"
+    old="$(grep -s '^BUZZ_RELAY_URLS=' "$home/.config/buzz-repo-files/env" | tail -1 | cut -d= -f2- || true)"
     BUZZ_RELAY_URLS="${BUZZ_RELAY_URLS:-$old}"
     {
       echo "# Each community's public origin on this server, comma-separated; a request's"
@@ -64,17 +66,21 @@ EOF
   rm -f "$home/.config/systemd/user/buzz-repo-files.socket" "$home/.config/systemd/user/buzz-repo-files.service"
   sudo -u "$user" XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user daemon-reload || true
   systemctl daemon-reload
-  sudo -u "$user" "$0"
+  sudo -u "$user" REPO_FILES_BUILT="${REPO_FILES_BUILT:-}" "$0"
   systemctl enable --now buzz-repo-files.socket
   echo "repo-files: socket /run/buzz-repo-files/repo-files.sock, env $config/env"
   exit 0
 fi
 
 [[ -w "$lib" ]] || { echo "install: $lib isn't writable; run \`sudo $0 --system\` first, or log in again for $group" >&2; exit 1; }
-build_node="$repo/bin/node"
-[[ -x "$build_node" ]] || build_node=node
 umask 002
-"$build_node" "$repo/server/repo-files/build.mjs" "$lib" > /dev/null
+if [[ -n "${REPO_FILES_BUILT:-}" ]]; then
+  install -m 664 "$REPO_FILES_BUILT" "$lib/repo-files.mjs"
+else
+  build_node="$repo/bin/node"
+  [[ -x "$build_node" ]] || build_node=node
+  "$build_node" "$repo/server/repo-files/build.mjs" "$lib" > /dev/null
+fi
 # A running instance keeps the old code; the next request starts the new one.
 systemctl stop buzz-repo-files.service 2> /dev/null || true
 echo "repo-files: built into $lib"
