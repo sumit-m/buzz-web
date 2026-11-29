@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertDialog } from "../../shared/design-system/ui/AlertDialog";
 import { Button } from "../../shared/design-system/ui/Button";
+import { IconButton } from "../../shared/design-system/ui/IconButton";
+import { ArrowClockwiseIcon } from "../../shared/design-system/icons";
 import { Input } from "../../shared/design-system/ui/Input";
 import { InputGroup } from "../../shared/design-system/ui/InputGroup";
 import {
@@ -147,23 +148,21 @@ export function InviteLinks({
   const pastedError =
     pastedCode && "error" in pastedCode ? pastedCode.error : "";
 
-  function close() {
-    setPending(null);
-    setRevokeError("");
-  }
-
-  async function revoke() {
-    if (!pending || !active() || locked || revoking) return;
+  // LOCAL DIVERGENCE (buzz-web): Revoke acts at once, with no confirmation
+  // dialog; `pending` is the link being revoked, and a failure shows below.
+  async function revoke(target: NonNullable<typeof pending>) {
+    if (!active() || locked || revoking) return;
+    setPending(target);
     setRevoking(true);
     setRevokeError("");
     setNotice("");
     try {
       const receipt = await revokeInvite(
         community,
-        "id" in pending ? { id: pending.id } : { code: pending.code },
+        "id" in target ? { id: target.id } : { code: target.code },
       );
       setRevoked((shown) => ({ ...shown, [receipt.id]: receipt.revoked_at }));
-      if ("code" in pending) setPasted("");
+      if ("code" in target) setPasted("");
       else setFocusList((n) => n + 1);
       setPending(null);
       setNotice("Invite link revoked. People who already joined stay in.");
@@ -175,14 +174,10 @@ export function InviteLinks({
     }
   }
 
-  const shown = list?.invites.map((invite) =>
-    revoked[invite.id] === undefined
-      ? invite
-      : {
-          ...invite,
-          revoked_at: revoked[invite.id] ?? null,
-          status: "revoked" as const,
-        },
+  // LOCAL DIVERGENCE (buzz-web): only links that still work are listed; a
+  // revoked, expired or used-up one leaves the table.
+  const shown = list?.invites.filter(
+    (invite) => invite.status === "active" && revoked[invite.id] === undefined,
   );
 
   return (
@@ -192,7 +187,7 @@ export function InviteLinks({
         onSubmit={(event) => {
           event.preventDefault();
           if (pastedCode && "code" in pastedCode)
-            setPending({ code: pastedCode.code, label: "this link" });
+            void revoke({ code: pastedCode.code, label: "this link" });
         }}
       >
         <label htmlFor="invite-revoke-link" className="text-body-sm">
@@ -237,23 +232,25 @@ export function InviteLinks({
         </div>
       </form>
       <div>
-        <div className="flex items-center justify-between gap-3 pb-2">
-          <h3 className="m-0 text-caption text-subtle">Invite links</h3>
-          <Button
+        <div className="flex h-5 items-center justify-between gap-3 mb-2">
+          <h3 className="m-0 text-body-sm font-normal">Invite links</h3>
+          {/* LOCAL DIVERGENCE (buzz-web): the heading as the Revoke a link label;
+              reload as an icon, no label. */}
+          <IconButton
+            variant="ghost"
             size="sm"
-            variant="subtle"
+            aria-label={error ? "Retry" : "Refresh"}
+            icon={<ArrowClockwiseIcon aria-hidden="true" />}
             loading={loading}
             disabled={loading}
             onClick={() => void load()}
-          >
-            {error ? "Retry" : "Refresh"}
-          </Button>
+          />
         </div>
         {shown === undefined ? (
           !error && <p role="status">Loading invite links…</p>
         ) : shown.length === 0 ? (
           <p role="status" className="text-body-sm text-muted">
-            No invite links yet.
+            No active invite links.
           </p>
         ) : (
           <ul
@@ -280,7 +277,13 @@ export function InviteLinks({
                       variant="subtle"
                       aria-label={`Revoke ${label}`}
                       disabled={locked || revoking}
-                      onClick={() => setPending({ id: invite.id, label })}
+                      loading={
+                        revoking &&
+                        !!pending &&
+                        "id" in pending &&
+                        pending.id === invite.id
+                      }
+                      onClick={() => void revoke({ id: invite.id, label })}
                     >
                       Revoke
                     </Button>
@@ -309,42 +312,17 @@ export function InviteLinks({
             {error}
           </p>
         )}
+        {revokeError && (
+          <p role="alert" className="m-0 text-body-sm">
+            {revokeError}
+          </p>
+        )}
         {notice && (
           <p role="status" className="m-0 text-body-sm">
             {notice}
           </p>
         )}
       </div>
-      {pending && visible && (
-        <AlertDialog
-          title={`Revoke ${pending.label}?`}
-          description="Nobody new can join with it. People who already joined stay in."
-          pending={revoking}
-          onClose={close}
-          actions={
-            <>
-              <Button disabled={revoking} onClick={close}>
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                loading={revoking}
-                // Loading alone blocks a second submit and keeps focus here for Retry.
-                disabled={locked}
-                onClick={() => void revoke()}
-              >
-                {revokeError ? "Retry" : "Revoke"}
-              </Button>
-            </>
-          }
-        >
-          {revokeError && (
-            <p role="alert" className="m-0 text-body-sm">
-              {revokeError}
-            </p>
-          )}
-        </AlertDialog>
-      )}
     </div>
   );
 }
