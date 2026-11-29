@@ -109,6 +109,8 @@ import { Checkbox } from "../../shared/design-system/ui/Checkbox";
 import { ChoiceRow } from "../../shared/design-system/ui/ChoiceRow";
 import { Dialog } from "../../shared/design-system/ui/Dialog";
 import { EmptyState } from "../../shared/design-system/ui/EmptyState";
+// LOCAL DIVERGENCE (buzz-web): the empty Teams tab's three robots.
+import { TeamRobotsIcon } from "../../../web/app/team-robots-icon";
 import { Field } from "../../shared/design-system/ui/Field";
 import { InlineHeader } from "../../shared/design-system/ui/Header";
 import { Panel } from "../../shared/design-system/ui/Panel";
@@ -540,7 +542,7 @@ export function AgentsPage({
   };
 
   // LOCAL DIVERGENCE (buzz-web): New agent and New team always sit beside the
-  // tabs, with no artwork tile while there are none: an empty tab is blank.
+  // tabs, with no artwork tile while there are none: an empty tab says so.
   const toolbarAction = true;
   // Shown only beside the tabs; with no agents yet, the tiles stand in for it.
   const newAgentMenu = (
@@ -559,19 +561,29 @@ export function AgentsPage({
       </MenuPopup>
     </MenuRoot>
   );
-  // With no agents yet, each way to get one is its own tile; bringing the
-  // owner's own agents leads when there are any.
-  // LOCAL DIVERGENCE (buzz-web): no Import tiles, as New agent's menu has no
-  // Import an agent; only Create your first agent.
-  const starts = (
-    <div className={cardStyles.starts}>
-      <NewAgentTile
-        label="Create your first agent"
-        disabled={snapshot.status !== "ready" || !types.length}
-        onClick={() => setCreating(true)}
-      />
+  // LOCAL DIVERGENCE (buzz-web): an empty Agents or Teams tab shows an empty
+  // state card across the grid instead of tiles.
+  const emptyTab = (icon: ReactNode, title: string, description: string) => (
+    <div style={{ gridColumn: "1 / -1" }}>
+      <EmptyState icon={icon} title={title} description={description} />
     </div>
   );
+  const noAgents =
+    snapshot.status === "ready" &&
+    !snapshot.agents.length &&
+    emptyTab(
+      <RobotIcon />,
+      "No agents yet.",
+      "Create a new agent to work on tasks and respond to requests.",
+    );
+  const noTeams =
+    snapshot.status === "ready" &&
+    !teams.length &&
+    emptyTab(
+      <TeamRobotsIcon />,
+      "No teams yet.",
+      "Create a new team to deploy several agents together.",
+    );
   // Teams have no marketplace, so New team offers only making and importing.
   const newTeamMenu = (
     <MenuRoot onOpenChange={refreshOnOpen}>
@@ -638,7 +650,7 @@ export function AgentsPage({
       onBuild: build,
       onRemoved: removed,
       busy: unsaved.saving,
-      newAgent: !toolbarAction && starts,
+      newAgent: noAgents,
       // A published agent's toast opens it where everyone else finds it.
       onViewListing: (agent: SharedAgent) => {
         if (connection.status !== "ready") return;
@@ -870,7 +882,7 @@ export function AgentsPage({
                   ? presentationFor({ team: editing }, teamRoute)
                   : undefined
               }
-              newTeam={!toolbarAction && newTeamMenu}
+              newTeam={noTeams}
             />
           )}
         </section>

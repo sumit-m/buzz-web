@@ -44,6 +44,8 @@ import type { Appearance } from "../../shared/theme/service";
 import { PageSearch, type SearchServices } from "./PageSearch";
 import { FindInPage } from "./FindInPage";
 import { BestieNavigationProvider } from "./BestieNavigation";
+// LOCAL DIVERGENCE (buzz-web): agent profiles reopen on the last tab.
+import { AgentTabMemoryProvider } from "../../../web/app/agent-tab-memory";
 import type { NavigationOpenOptions } from "../../features/navigation/controller";
 import { PanelFrame } from "../../features/panels/PanelFrame";
 import { useRelayConnection } from "../../features/relay/react";
@@ -63,7 +65,9 @@ export function AppShell(props: ComponentProps<typeof AppShellContent>) {
         pages={props.pages}
         relay={props.communities.relay}
       >
-        <AppShellContent {...props} />
+        <AgentTabMemoryProvider>
+          <AppShellContent {...props} />
+        </AgentTabMemoryProvider>
       </ActivityNavigationProvider>
     </BestieNavigationProvider>
   );

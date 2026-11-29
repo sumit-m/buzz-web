@@ -13,6 +13,8 @@ step with.
 | `files/` (`buzz-web.files`) | The Files page: repository folders as tiles, files beside their sidebar, moving generated files |
 | `viewer/` (`buzz-web.viewer`) | HTML and JSON attachments opened beside the conversation |
 | `channel-admin/` (`buzz-web.channel-admin`) | Clear channel, for a channel's owners and admins |
+| `agent-colours/` (`buzz-web.agent-colours`) | Your agents' avatars in different colours until all seven are used |
+| `key-backup/` (`buzz-web.key-backup`) | Settings → Private key: after the password, the key with Show, Copy and Download |
 | `server-agents/` (`buzz-web.server-agents`) | The server's agents in Agents as yours (a hosted agent type), so New message can DM them; Settings → Server agents adds them; Stop, Restart, Activity and Runtime on their profile |
 
 ## Server agents (`server-agents/`)
@@ -265,6 +267,29 @@ the clearing one included, drops the messages at once (checked across two
 browsers: within 10 ms); nothing older comes back after a restart, since
 channel messages are cached per tab only.
 
+## Agent colours (`agent-colours/`)
+
+An avatar without a picture takes one of 0.X's seven colours from a hash of
+its name (`web/app/avatar-tone.ts`), so agents can share one. This plugin
+hands the selected community's agents, in the agent list's order, to
+`assignAgentTones`: each keeps its name's colour when it's free, otherwise
+takes the next free one, until all seven are used, then the same again for
+the next seven. Adding an agent moves no other; removing one can move those
+after it. `Avatar` reads the colour with `useAvatarTone` (its LOCAL
+DIVERGENCE), so the same name gets it everywhere: cards, DMs, messages.
+
+## Private key (`key-backup/`)
+
+Settings → Private key, the backup for the key the sign-up made (its Save
+your key screen shows the key once). Upstream's Profile key menu reads the
+key from the desktop app's keychain, which the browser has none of; the
+broker keeps it in IndexedDB, encrypted with the user's password
+(`web/broker/vault.ts`). The card asks for the password, then calls
+`__BUZZ_WEB__.revealKey` (the broker's `reveal`, set in
+`web/broker/client.ts`) and shows the key partly hidden with Show, Copy,
+Download and Done. It leaves the screen when the tab is hidden. Without
+`revealKey` (any host but the web client) the card isn't registered.
+
 ## What they need from the host
 
 Places the plugin API has no contract for. Each sits in one file, so an
@@ -347,8 +372,11 @@ upstream change that breaks them breaks there:
   shows Tabler's heart-handshake (`BestieIcon`, LOCAL DIVERGENCE in
   `icons/index.ts`, and in `presentation.ts`) and the agent's name in the
   rows' own style, not its avatar (LOCAL DIVERGENCE in
-  `BestieNavigation.tsx`; 3 tests in `BestieNavigation.test.tsx` look for the
-  avatar and fail). Choosing another Bestie, or a remote agent as one,
+  `BestieNavigation.tsx`). The row shows only once an agent is set as Bestie,
+  not as Create an agent before (LOCAL DIVERGENCEs in `bestie-context.ts`,
+  `BestieNavigation.tsx` and `PageNavigation.tsx`). 5 tests in
+  `BestieNavigation.test.tsx` look for the avatar or the Create an agent row
+  and fail. Choosing another Bestie, or a remote agent as one,
   switches at once with no confirmation (LOCAL DIVERGENCE in
   `src/bundled/agents/BestieChoice.tsx`; 8 tests in `BestieTab.test.tsx`
   and 6 in `AgentsPage.test.tsx` click through the dialog and fail). In
@@ -370,8 +398,9 @@ upstream change that breaks them breaks there:
   desktop client still would; one `service.test.ts` test looks for the
   instructions in the prompt and fails). The team editor shows no Previous
   versions: a team is only a convenience for adding several agents to a
-  channel. New team always sits beside the tabs, with no artwork tile while
-  there are no teams. Marketplace is hidden (its tab and the empty page's
+  channel. New agent and New team always sit beside the tabs; an empty Agents
+  or Teams tab shows an empty-state card instead of tiles (Teams with three
+  robots, `web/app/team-robots-icon.tsx`). Marketplace is hidden (its tab and the empty page's
   Explore the marketplace tile). The tabs read Agents and Teams, as pills
   in the page header's type with the selected one filled (`theme.css`;
   `AgentsPage.test.tsx` tests that find "Your agents" or "Your teams"
@@ -383,9 +412,9 @@ upstream change that breaks them breaks there:
   dialog fail). An agent card's link opens Create agent in the page too
   (`inline` on `AgentCardCreate`, LOCAL DIVERGENCE; 2 agent-card tests in
   `AgentsPage.test.tsx` look for the dialog and fail). New agent's menu has
-  no Import an agent, and an empty Agents page offers only Create your first
-  agent (LOCAL DIVERGENCE in `AgentsPage.tsx`; 13 tests in
-  `AgentsPage.test.tsx` that import from those tiles fail). Every editable
+  no Import an agent, and an empty Agents page has no tiles (LOCAL
+  DIVERGENCE in `AgentsPage.tsx`; 13 tests in `AgentsPage.test.tsx` that
+  import from those tiles fail). Every editable
   field is outlined, as 0.X's are: inputs, field-style selects, text areas,
   input groups and search fields have no inset fill and a border in the
   border colour that focus still takes over (`web/app/theme.css`); inline
@@ -398,6 +427,28 @@ upstream change that breaks them breaks there:
   `src/features/communities/CommunityPicker.tsx`). The floating New button
   is hidden (`theme.css`); each section's + creates. Upstream's
   `AppShell.test.tsx` has 11 tests that look for the dock and fail.
+- **No Change avatar** (LOCAL DIVERGENCE in `src/bundled/agents/AgentDetails.tsx`):
+  an agent profile's ⋯ menu has Change name only. 3 tests in
+  `AgentDetails.test.tsx` and 2 in `AgentsPage.test.tsx` open the avatar
+  editor from it and fail.
+- **Agent profile tab kept** (`web/app/agent-tab-memory.tsx`; LOCAL
+  DIVERGENCEs in `src/bundled/agents/AgentTabs.tsx` and
+  `src/app/shell/AppShell.tsx`): the tab last open in an agent's profile opens
+  the next agent's, so clicking through agents keeps Runtime or Settings in
+  view; an agent without that tab opens its first. The shell keeps it, so
+  `AgentTabs` alone (its tests) opens the first tab as upstream does.
+- **Membership** (Settings → Community admin): without a QR code (the web
+  build has none) the Invite tab's link and settings use the full width, and
+  the expiry and uses choices end in line with Copy link (LOCAL DIVERGENCE
+  in `CommunityAdmin.module.css`). Links lists only the invite links that still
+  work (a revoked, expired or used-up link leaves the list) as a bordered
+  table that scrolls on its own in whole rows, under a heading in the Revoke
+  a link label's type with a reload icon (LOCAL DIVERGENCEs in
+  `CommunityAdmin.module.css` and `InviteLinks.tsx`). Revoke acts at once,
+  with no confirmation (LOCAL DIVERGENCE in `InviteLinks.tsx`; 8 tests in
+  `CommunityAdmin.test.tsx` click through the dialog and fail). Dialogs draw
+  their borders one step lighter in dark mode, as the standard border nearly
+  matched their raised background (`theme.css`).
 - **0.X menu look** (`theme.css`; LOCAL DIVERGENCEs in
   `src/bundled/channels/ChannelInventory.tsx` and `ChannelLifecycleMenu.tsx`):
   a channel or DM's right-click menu falls into 0.X's groups (copy and
