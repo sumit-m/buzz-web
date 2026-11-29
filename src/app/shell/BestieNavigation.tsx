@@ -111,6 +111,8 @@ export function BestieNavigationProvider({
       ? {
           label: "Create an agent",
           detail: "Bestie",
+          // LOCAL DIVERGENCE (buzz-web): marks the row for PageNavigation to hide.
+          unset: true,
         }
       : undefined;
   return (
