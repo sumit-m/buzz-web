@@ -62,6 +62,22 @@
   flex: 1 1 18rem;
 }
 
+/* LOCAL DIVERGENCE (buzz-web): builds without the QR code (the web client)
+   leave its column empty; the link and its settings then use the full width. */
+.invitePanel:has(> .inviteQr:empty) {
+  width: 100%;
+}
+
+.inviteQr:empty {
+  display: none;
+}
+
+/* LOCAL DIVERGENCE (buzz-web): the expiry and uses choices end at the row's
+   edge, in line with Copy link, not inset by their own padding. */
+.invitePanel :global(.buzz-settings-group) button {
+  margin-inline-end: calc(-1 * var(--space-4));
+}
+
 .inviteQr {
   position: relative;
   min-width: 0;
@@ -90,4 +106,29 @@
     opacity: 1;
     pointer-events: auto;
   }
+}
+
+/* LOCAL DIVERGENCE (buzz-web): the invite links as a bordered table that
+   scrolls on its own. It fills the settings page below the controls above it
+   (the dialog is min(768px, 100dvh - 84px) tall; 387px of it sit above and
+   below the table) in whole 53px rows, so no row is cut off; at least 3. */
+.members[aria-label="Invite links"] {
+  margin-inline-start: 0;
+  max-height: max(
+    160px,
+    calc(round(down, min(381px, 100dvh - 471px) - 1px, 53px) + 1px)
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+}
+
+.members[aria-label="Invite links"] > .member {
+  padding: var(--space-2) var(--space-4);
+  border-radius: 0;
+}
+
+.members[aria-label="Invite links"] > .member + .member {
+  border-block-start: 1px solid var(--border-standard);
 }
