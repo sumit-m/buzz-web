@@ -579,10 +579,9 @@ export function AgentCreateDialog({
       if (settings) throw new Error("Name the agent");
       return;
     }
-    if (!update && type.remote && !introduced) {
-      setShowRemoteIntro(true);
-      return;
-    }
+    // LOCAL DIVERGENCE (buzz-web): no "Meet your remote agent" step; a remote
+    // agent is created at once, like any other.
+    void introduced;
     setPending(true);
     setError("");
     try {
