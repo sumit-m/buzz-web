@@ -65,19 +65,19 @@ const unlock = page.locator(".buzz-unlock form");
 await unlock.waitFor({ timeout: 20000 });
 await shot("1-unlock");
 if (
-  await page.getByRole("button", { name: "I already have a key" }).isVisible()
+  await page.getByRole("button", { name: "I’m already a member" }).isVisible()
 ) {
   if (!secretFile)
     throw new Error("No key stored; pass --secret-file to import one");
-  await page.getByRole("button", { name: "I already have a key" }).click();
+  await page.getByRole("button", { name: "I’m already a member" }).click();
   await page
-    .getByLabel("Private key (nsec or hex)")
+    .getByLabel("Private key")
     .fill(readFileSync(secretFile, "utf8").trim());
-  await page.getByLabel("Passphrase", { exact: true }).fill(passphrase);
-  await page.getByLabel("Repeat passphrase").fill(passphrase);
-  await page.getByRole("button", { name: "Save and unlock" }).click();
+  await page.getByLabel("Set password").fill(passphrase);
+  await page.getByLabel("Confirm password").fill(passphrase);
+  await page.getByRole("button", { name: "Sign in" }).click();
 } else {
-  await page.getByLabel("Passphrase", { exact: true }).fill(passphrase);
+  await page.getByLabel("Password", { exact: true }).fill(passphrase);
   await page.getByRole("button", { name: "Unlock" }).click();
 }
 await unlock.waitFor({ state: "detached", timeout: 30000 });
@@ -202,7 +202,7 @@ await step("second tab shares the unlocked broker", async () => {
   await other.close();
   if (locked) throw new Error("second tab asked to unlock");
 });
-await step("reload keeps the key, asks for the passphrase", async () => {
+await step("reload keeps the key, asks for the password", async () => {
   const fresh = await browser.newContext({
     ignoreHTTPSErrors: true,
     storageState: await context.storageState({ indexedDB: true }),
@@ -212,7 +212,7 @@ await step("reload keeps the key, asks for the passphrase", async () => {
   await again
     .getByRole("button", { name: "Unlock" })
     .waitFor({ timeout: 20000 });
-  await again.getByLabel("Passphrase", { exact: true }).fill(passphrase);
+  await again.getByLabel("Password", { exact: true }).fill(passphrase);
   await again.getByRole("button", { name: "Unlock" }).click();
   await again
     .locator("#buzz-launch")

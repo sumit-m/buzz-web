@@ -14,6 +14,7 @@ import {
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
+import { EmptyState } from "../../src/shared/design-system/ui/EmptyState";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { Input } from "../../src/shared/design-system/ui/Input";
@@ -307,9 +308,11 @@ function Cards({
   );
   if (!repositories.length)
     return (
-      <p className={`text-body ${styles.subtle}`} role="status">
-        No repositories yet.
-      </p>
+      <EmptyState
+        icon={<FolderGitIcon />}
+        title="No repositories yet."
+        description="Create a new repository to store and manage your files."
+      />
     );
   return (
     <div className={styles.repoGrid} data-testid="files-repositories">

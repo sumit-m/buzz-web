@@ -884,3 +884,10 @@ form[data-message-composer] [data-agent-picker] {
   min-height: 2rem;
   padding-block: 0;
 }
+
+/* Dialogs sit on the raised neutral (#393d44), which the standard border
+   (#3c4049) barely differs from, so their settings groups, fields and
+   dividers vanished. One step lighter inside a dialog. */
+:root[data-color-mode="dark"] .buzz-dialog {
+  --border-standard: var(--neutral-6);
+}

@@ -12,9 +12,19 @@ export type BrokerState = {
 
 export type Command =
   | { type: "state" }
-  | { type: "create"; passphrase: string }
   | { type: "import"; secret: string; passphrase: string }
   | { type: "unlock"; passphrase: string }
+  /** Join with an invite: claim it with a new key (or `secret`), then store
+   * the key and publish the profile. Nothing is stored if the claim fails. */
+  | {
+      type: "join";
+      secret?: string | undefined;
+      passphrase: string;
+      code: string;
+      name: string;
+    }
+  /** The stored private key as nsec, for the user to back up. */
+  | { type: "reveal"; passphrase: string }
   | { type: "lock" }
   | { type: "forget" }
   | { type: "diagnostics" }
