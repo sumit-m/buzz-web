@@ -482,9 +482,8 @@ export function AgentDetails({
                         nameInput.current ?? identityMenu.current ?? false
                       }
                     >
-                      <MenuItem onClick={() => openIdentity("avatar")}>
-                        Change avatar
-                      </MenuItem>
+                      {/* LOCAL DIVERGENCE (buzz-web): no Change avatar here;
+                          an agent's avatar isn't changed from its profile. */}
                       <MenuItem onClick={() => openIdentity("name")}>
                         Change name
                       </MenuItem>

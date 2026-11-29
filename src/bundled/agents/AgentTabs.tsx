@@ -23,6 +23,9 @@ import type {
 import type { CommunityReader } from "../../features/communities/service";
 import { agentSections } from "../../features/agents/tabs";
 import { Tabs } from "../../shared/design-system/ui/Tabs";
+// LOCAL DIVERGENCE (buzz-web): the tab last open in an agent's profile opens
+// the next agent's too; an agent without that tab opens its first one.
+import { useAgentTabMemory } from "../../../web/app/agent-tab-memory";
 import {
   AgentSaveState,
   DiscardChanges,
@@ -79,13 +82,18 @@ export function AgentTabs(props: {
       render: () => props.settingsContent,
     },
   ];
+  const remembered = useAgentTabMemory();
   const [tab, setTab] = useState<string>(
     props.showSettings
       ? "agent:management"
       : props.initialActivity
         ? "agent:activity"
-        : (sections[0]?.value ?? ""),
+        : (remembered?.current ?? sections[0]?.value ?? ""),
   );
+  // LOCAL DIVERGENCE (buzz-web): remembers the tab for the next profile.
+  useEffect(() => {
+    if (remembered && tab) remembered.current = tab;
+  }, [remembered, tab]);
   // Hosts that replace or close the whole pane ask with the same total.
   useAgentSaveState(
     draft.dirty || Boolean(props.settingsHost.pendingSave),
