@@ -400,7 +400,9 @@ upstream change that breaks them breaks there:
   versions: a team is only a convenience for adding several agents to a
   channel. New agent and New team always sit beside the tabs; an empty Agents
   or Teams tab shows an empty-state card instead of tiles (Teams with three
-  robots, `web/app/team-robots-icon.tsx`). Marketplace is hidden (its tab and the empty page's
+  robots, `web/app/team-robots-icon.tsx`; 5 tests in
+  `src/bundled/builderlab/index.test.tsx` look for the old "Create your
+  first agent" tile and fail). Marketplace is hidden (its tab and the empty page's
   Explore the marketplace tile). The tabs read Agents and Teams, as pills
   in the page header's type with the selected one filled (`theme.css`;
   `AgentsPage.test.tsx` tests that find "Your agents" or "Your teams"
@@ -427,6 +429,10 @@ upstream change that breaks them breaks there:
   `src/features/communities/CommunityPicker.tsx`). The floating New button
   is hidden (`theme.css`); each section's + creates. Upstream's
   `AppShell.test.tsx` has 11 tests that look for the dock and fail.
+- **No remote agent introduction** (LOCAL DIVERGENCE in
+  `src/bundled/agents/AgentCreateDialog.tsx`): creating a remote agent (a
+  server agent included) skips "Meet your remote agent" and creates it at
+  once. 6 tests in `AgentCreateDialog.test.tsx` step through it and fail.
 - **No Change avatar** (LOCAL DIVERGENCE in `src/bundled/agents/AgentDetails.tsx`):
   an agent profile's ⋯ menu has Change name only. 3 tests in
   `AgentDetails.test.tsx` and 2 in `AgentsPage.test.tsx` open the avatar
