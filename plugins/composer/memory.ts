@@ -1,5 +1,6 @@
-/** Each channel remembers the last request sent to an agent's panel, per
- * viewer and browser, under the same keys as 0.X's desktop client. */
+/** Each channel remembers the settings of the last request sent to an
+ * agent's panel (not its prompt), per viewer and browser, under the same
+ * keys as 0.X's desktop client. */
 import type { SavedComposerState } from "./state";
 
 const key = (channelId: string, harnessId: string) =>

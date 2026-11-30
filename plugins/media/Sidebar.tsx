@@ -4,10 +4,18 @@
  * sidecar's fields, and the sources an edit started from. Ported from 0.X's
  * `ImageInfoSidebar.tsx`.
  */
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ArrowClockwiseIcon,
   CopyIcon,
+  DownloadIcon,
+  GlobeIcon,
   PencilSimpleIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
@@ -19,7 +27,7 @@ import {
   IMAGES_CONTROL,
   uniqueHandles,
 } from "../composer/handles";
-import type { ImageSidecar } from "./sidecar";
+import { type ImageSidecar, linkExpiry, publicLink } from "./sidecar";
 import styles from "./Media.module.css";
 
 type Names = readonly string[];
@@ -158,14 +166,30 @@ function sourcesLabel(
   return "Images";
 }
 
+/** Saves the file at `url` as `name`; a page it can't read opens instead. */
+async function saveFile(url: string, name: string) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(String(response.status));
+    const href = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(href), 60_000);
+  } catch {
+    window.open(url, "_blank", "noopener");
+  }
+}
+
 export type SidebarActions = Readonly<{
+  /** The image or video itself. */
+  download?: Readonly<{ url: string; name: string }> | undefined;
   edit?: (() => void) | undefined;
   regenerate?: (() => void) | undefined;
   busy: boolean;
   /** Why the last action didn't go through. */
   notice: string | null;
-  /** More buttons after these, such as the repository location. */
-  more?: ReactNode;
 }>;
 
 export function Sidebar({
@@ -186,6 +210,18 @@ export function Sidebar({
   const { prompt } = sidecar;
   const sources = sidecar.origin?.sources ?? [];
   const [copied, setCopied] = useState(false);
+  const link = publicLink(sidecar.values);
+  // Hidden at the moment it expires, for a page left open.
+  const [, expired] = useState(0);
+  const expiry = linkExpiry(sidecar.values)?.getTime();
+  useEffect(() => {
+    if (!expiry) return;
+    const left = expiry - Date.now();
+    // setTimeout can't wait past ~24.8 days; a later expiry waits for a reload.
+    if (left <= 0 || left > 2 ** 31 - 1) return;
+    const timer = setTimeout(() => expired((n) => n + 1), left + 1000);
+    return () => clearTimeout(timer);
+  }, [expiry]);
   return (
     <aside className={styles.sidebar} data-testid="media-info">
       {prompt ? (
@@ -232,7 +268,39 @@ export function Sidebar({
                 <ArrowClockwiseIcon size={16} aria-hidden="true" />
               </Button>
             ) : null}
-            {actions.more}
+            {actions.download ? (
+              <Button
+                variant="outline-subtle"
+                size="sm"
+                shape="icon"
+                aria-label="Download"
+                title="Download"
+                data-testid="media-info-download"
+                onClick={() => {
+                  const { url, name } = actions.download ?? {};
+                  if (url && name) void saveFile(url, name);
+                }}
+              >
+                <DownloadIcon size={16} aria-hidden="true" />
+              </Button>
+            ) : null}
+            {link ? (
+              <span className={styles.endAction}>
+                <Button
+                  variant="outline-subtle"
+                  size="sm"
+                  shape="icon"
+                  aria-label={link.title}
+                  title={link.title}
+                  data-testid="media-info-open-link"
+                  onClick={() => {
+                    window.open(link.href, "_blank", "noopener");
+                  }}
+                >
+                  <GlobeIcon size={16} aria-hidden="true" />
+                </Button>
+              </span>
+            ) : null}
           </div>
           {actions.notice ? (
             <p className={`text-caption ${styles.notice}`} role="status">

@@ -145,12 +145,9 @@ agents post them) renders through a message renderer:
 
 **Edit** loads the request into the conversation's composer in place of
 what it held: the mention, the prompt, the sources as attachments and the
-panel set from the sidecar. **Regenerate** sends it again, top level in the channel, saving to
-the repository folder the file is in when the lookup finds it within 3 s.
-
-The **repository button** (from `files/`) shows where the file is saved and
-moves it to another repository or folder; a file not saved anywhere is
-copied there from the message's uploads, with its sources in `.sources/`.
+panel set from the sidecar. **Regenerate** sends it again, top level in the channel. Both save to
+the repository folder the file is in when the lookup (`files/Location.tsx`)
+finds it within 3 s. **Download** saves the image or video.
 
 ## Files (`files/`)
 
@@ -222,14 +219,10 @@ In a repository, Edit and Regenerate use a DM with the file's agent, as
 there. Their sources come from the repository's `.sources/` copies, uploaded
 to the DM afresh, so they work after the original uploads are gone (a source
 the repository lacks keeps its upload). Both save back to the file's folder.
-The repository button moves the file (rename in one repository; copy, then
-remove, across two, carrying `.sources/`), and the page follows it.
-
 Reads come from the host's `projectGit` (file lists) and the worker's
-`/api/web/repo/blob` (bytes); commits go to `/api/web/repo/commit`, pushed
-as the signed-in user, so they need the repository owner or a member of its
-channel (the relay's rule). All of them reach the repository server next to
-the relay (`server/repo-files`); the browser keeps no copy of a repository.
+`/api/web/repo/blob` (bytes), as the signed-in user. Both reach the
+repository server next to the relay (`server/repo-files`); the browser
+keeps no copy of a repository.
 See [web/README.md](../web/README.md) and [deploy/README.md](../deploy/README.md).
 
 ## HTML and JSON files (`viewer/`)

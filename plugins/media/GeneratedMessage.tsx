@@ -14,7 +14,7 @@ import type { RelaySession } from "../../src/features/relay/session";
 import { MessageMarkdown } from "../../src/features/messages/MessageMarkdown";
 import { useReferenceDirectory } from "../../src/features/messages/ReferenceText";
 import { assetIndex, imageEntries, withEntries } from "../composer/handles";
-import { LocationButton, useFileLocation } from "../files/Location";
+import { useSavedLocation } from "../files/Location";
 import { repoValueFor } from "../files/relocate";
 import { usePanels } from "../composer/panels";
 import { editTargetFor } from "../composer/state";
@@ -182,14 +182,12 @@ function Info({
   pair,
   session,
   sidecar,
-  viewer,
 }: {
   conversation: Conversation;
   message: ChannelMessage;
   pair: MediaPair;
   session: RelaySession;
   sidecar: ImageSidecar;
-  viewer: string | undefined;
 }) {
   const media = (url: string) =>
     session.media(url, undefined, message.channelId);
@@ -200,18 +198,20 @@ function Info({
     sidecar,
     message.authorId,
   );
-  const location = useFileLocation({
-    context: {
-      kind: "chat",
-      channelId: message.channelId,
-      imageUrl: pair.media.url,
-      sidecarUrl: pair.sidecar.url,
-      imageName: pair.media.name ?? "",
-    },
+  const savedLocation = useSavedLocation({
+    channelId: message.channelId,
+    imageName: pair.media.name ?? "",
     session,
     sidecar,
-    viewer,
   });
+  /** Where it's saved, as the composer's repo value; a first lookup reads
+   * each candidate repository, so it gets a moment, and a slower one leaves
+   * the request unsaved. */
+  const saved = () =>
+    Promise.race([
+      savedLocation().catch(() => null),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+    ]).then((location) => (location ? repoValueFor(location) : null));
   const index = withEntries(
     assetIndex([...panels.values()].map((panel) => panel.composer)),
     imageEntries(
@@ -219,42 +219,43 @@ function Info({
       "source",
     ),
   );
-  const more = <LocationButton actions={location} />;
+  const shown = media(pair.media.url);
+  const download = shown
+    ? {
+        url: shown,
+        name:
+          pair.media.name ||
+          (pair.media.url.split(/[?#]/)[0]?.split("/").pop() ?? "media"),
+      }
+    : undefined;
   const actions = request
     ? {
+        download,
         busy,
-        notice: location.notice ?? notice,
-        more,
+        notice,
         edit: () => {
           const key = editTarget(message.channelId, message.threadRootId);
-          setNotice(
-            key
-              ? edit(
-                  key,
-                  request,
-                  location.location ? repoValueFor(location.location) : null,
-                )
-              : "Open the message box to edit this",
-          );
+          if (!key) {
+            setNotice("Open the message box to edit this");
+            return;
+          }
+          setBusy(true);
+          setNotice(null);
+          saved()
+            .then((repo) => setNotice(edit(key, request, repo)))
+            .finally(() => setBusy(false));
         },
         regenerate: () => {
           setBusy(true);
           setNotice(null);
-          // A first lookup reads each candidate repository, so it gets a
-          // moment; a slower one leaves the request unsaved.
-          Promise.race([
-            location.lookup().catch(() => null),
-            new Promise<null>((resolve) =>
-              setTimeout(() => resolve(null), 3000),
-            ),
-          ])
-            .then((saved) =>
+          saved()
+            .then((repo) =>
               regenerate(
                 (relay, outgoing) => conversation.publish(relay, outgoing),
                 session,
                 message.channelId,
                 request,
-                saved ? repoValueFor(saved) : null,
+                repo,
               ),
             )
             .then(() => setNotice(`Regenerating with ${request.name}`))
@@ -266,7 +267,7 @@ function Info({
             .finally(() => setBusy(false));
         },
       }
-    : { busy, notice: location.notice ?? notice, more };
+    : { download, busy, notice };
   return (
     <Sidebar
       actions={actions}
@@ -283,13 +284,11 @@ function Generated({
   message,
   pair,
   session,
-  viewer,
 }: {
   conversation: Conversation;
   message: ChannelMessage;
   pair: MediaPair;
   session: RelaySession;
-  viewer: string | undefined;
 }) {
   const media = (url: string) =>
     session.media(url, undefined, message.channelId);
@@ -338,7 +337,6 @@ function Generated({
           pair={pair}
           session={session}
           sidecar={sidecar}
-          viewer={viewer}
         />
       ) : null}
       {viewing ? (
@@ -363,7 +361,7 @@ export function GeneratedMessage({
   message: ChannelMessage;
   relay: RelayData;
 }) {
-  const { session, viewer } = useRelay(relay);
+  const { session } = useRelay(relay);
   const pairs = mediaPairs(message.attachments);
   const profiles = session?.profiles.snapshot();
   const text = bodyText(
@@ -396,7 +394,6 @@ export function GeneratedMessage({
               message={message}
               pair={pair}
               session={session}
-              viewer={viewer}
             />
           ))
         : null}

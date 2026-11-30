@@ -231,6 +231,19 @@
   flex-direction: column;
   width: 14rem;
 }
+/* Repositories and Folders, each with its icon. */
+.iconHeading {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+/* Between the repositories and the Folders. */
+.divider {
+  width: 100%;
+  margin: var(--space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--border-standard);
+}
 .folderPicker {
   display: flex;
   flex-direction: column;

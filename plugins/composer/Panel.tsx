@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { setComposerStrip, stripKey } from "../../web/app/composer-strip";
 import type { ComposerAccessoryProps } from "../../src/features/conversation/contracts";
 import type { RelaySession } from "../../src/features/relay/session";
+import { listFolders } from "../files/folders";
 import { HandleTile } from "./Assets";
 import { ModeToggle, PanelControls, type Repository } from "./Controls";
 import {
@@ -16,7 +17,6 @@ import {
   draftKey,
   type DraftMedia,
   getDraft,
-  promptText,
   setActiveState,
   updateDraft,
   useDraft,
@@ -44,9 +44,6 @@ import {
   type ComposerPanelState,
 } from "./state";
 import styles from "./Panel.module.css";
-
-/** Composers (and agents) whose first mention has restored a prompt. */
-const prompted = new Set<string>();
 
 /** The addressed agent's own name never counts as a handle. */
 export const skipNames = (draft: Draft) => [
@@ -139,6 +136,26 @@ function useRepositories(
   return repositories;
 }
 
+/** The names of the Folders bound to `channelId`. */
+function useChannelFolders(channelId: string, wanted: boolean) {
+  const [folders, setFolders] = useState<readonly string[]>([]);
+  useEffect(() => {
+    if (!wanted) return;
+    const controller = new AbortController();
+    listFolders(controller.signal)
+      .then((all) =>
+        setFolders(
+          all
+            .filter((folder) => folder.channel === channelId)
+            .map((folder) => folder.name),
+        ),
+      )
+      .catch(() => {});
+    return () => controller.abort();
+  }, [channelId, wanted]);
+  return folders;
+}
+
 export function PanelAccessory({
   session,
   channelId,
@@ -168,15 +185,11 @@ export function PanelAccessory({
   const state = pubkey ? draft.states.get(pubkey) : undefined;
   const { media } = draft;
 
-  // First mention in this composer: the channel's last request, its prompt
-  // too while the draft has none. After a send (which keeps the mention) the
-  // request just sent, without its prompt.
-  const name = target?.name;
+  // A mention starts from the channel's last request's settings (never its
+  // prompt); after a send, which keeps the mention, from the one just sent.
   const missing = !!pubkey && !draft.states.has(pubkey);
   useEffect(() => {
     if (!missing || !spec || !pubkey || !harnessId) return;
-    const first = !prompted.has(`${key}|${pubkey}`);
-    prompted.add(`${key}|${pubkey}`);
     const saved = loadMemory(channelId, harnessId);
     const initial = followAttachments(
       initialPanelState(spec, saved),
@@ -187,11 +200,7 @@ export function PanelAccessory({
     updateDraft(key, (current) => ({
       states: new Map(current.states).set(pubkey, initial),
     }));
-    const prompt = saved?.prompt?.trim();
-    const { commands, text } = getDraft(key);
-    if (first && prompt && name && commands && !promptText(text, name))
-      commands.insertText(`${/\s$/.test(text) ? "" : " "}${prompt}`);
-  }, [key, channelId, spec, pubkey, harnessId, name, missing]);
+  }, [key, channelId, spec, pubkey, harnessId, missing]);
 
   // Attachments drive Auto, the image limit and (in a file with one) the mode.
   useEffect(() => {
@@ -209,6 +218,7 @@ export function PanelAccessory({
     channelId,
     !!spec && !!repoControl(spec),
   );
+  const folders = useChannelFolders(channelId, !!spec && !!repoControl(spec));
 
   // The prompt's asset handles as tiles beside the files (attached images
   // are there already), and Insert on images while the model takes them.
@@ -262,6 +272,7 @@ export function PanelAccessory({
       <div className={styles.row}>
         <ModeToggle onChange={change} spec={spec} state={state} />
         <PanelControls
+          folders={folders}
           media={media}
           onChange={change}
           onInsert={(text) => insertPrompt(key, text)}

@@ -315,7 +315,6 @@ export function FilesTab({
   scope,
   session,
   state,
-  viewer,
 }: {
   conversation: Conversation;
   go(route: FilesRoute | null): void;
@@ -326,7 +325,6 @@ export function FilesTab({
   scope: NavigationScope | undefined;
   session: RelaySession;
   state: SnapshotState;
-  viewer: string | undefined;
 }) {
   const [mode, setMode] = useState(readViewMode);
   const [sort, setSort] = useState(readSort);
@@ -373,10 +371,10 @@ export function FilesTab({
               onClick={() => at("")}
               type="button"
             >
-              Files
+              {repository.name}
             </button>
           ) : (
-            <h2 className={styles.sectionTitle}>Files</h2>
+            <h2 className={styles.sectionTitle}>{repository.name}</h2>
           )}
           {folderTrail(folder).map((crumb) => (
             <span className={styles.crumb} key={crumb.path}>
@@ -444,19 +442,10 @@ export function FilesTab({
             file={file}
             files={files}
             key={file.path}
-            onMoved={(moved) => {
-              reload();
-              go({
-                owner: moved.repository.owner,
-                dtag: moved.repository.dtag,
-                path: moved.imagePath,
-              });
-            }}
             open={open}
             repository={repository}
             scope={scope}
             session={session}
-            viewer={viewer}
           />
         ) : null}
         {gone ? (
@@ -533,9 +522,12 @@ export function FilesPage({
       {session && folderRoute ? (
         <FolderPage
           back={() => toFolders({ list: "folders" })}
+          conversation={conversation}
           go={toFolders}
           key={folderRoute.folder}
+          open={open}
           route={folderRoute}
+          scope={pageScope}
           session={session}
         />
       ) : session && route ? (
