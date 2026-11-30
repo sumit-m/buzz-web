@@ -15,7 +15,23 @@ step with.
 | `channel-admin/` (`buzz-web.channel-admin`) | Clear channel, for a channel's owners and admins |
 | `agent-colours/` (`buzz-web.agent-colours`) | Your agents' avatars in different colours until all seven are used |
 | `key-backup/` (`buzz-web.key-backup`) | Settings → Private key: after the password, the key with Show, Copy and Download |
+| `dashboard/` (`buzz-web.dashboard`) | The owner's Dashboard, from a server icon in the account row (shown only to the community's owner): server, community, activity, agents, storage and backups (switch, download, restore) |
 | `server-agents/` (`buzz-web.server-agents`) | The server's agents in Agents as yours (a hosted agent type), so New message can DM them; Settings → Server agents adds them; Stop, Restart, Activity and Runtime on their profile |
+
+## Dashboard (`dashboard/`)
+
+For the community's owner. The server icon in the account row (a slot the
+shell divergence adds, `web/app/account-tile.tsx`) asks
+`/api/web/server-admin/attention` every 5 minutes: a refusal hides it, and
+its reasons put a red dot on it. The page reads `/api/web/server-admin/dashboard`
+every minute. The broker signs these as the viewer
+(`web/broker/server-admin.ts`) for buzz-agents' API (`/server-admin/*` in
+Caddy), which answers from metrics its root collector gathers each minute,
+and checks the owner in the relay database. Backups show only
+to the owner of every community on the server. Download and Restore
+community ask the password that locks the key here (the broker's `verify`;
+nothing leaves the browser); a download is a single-use link the browser
+fetches itself.
 
 ## Server agents (`server-agents/`)
 

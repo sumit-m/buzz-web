@@ -6,6 +6,8 @@ import agentColoursManifest from "./agent-colours/manifest.json";
 import * as channelAdmin from "./channel-admin";
 import channelAdminManifest from "./channel-admin/manifest.json";
 import * as composer from "./composer";
+import * as dashboard from "./dashboard";
+import dashboardManifest from "./dashboard/manifest.json";
 import composerManifest from "./composer/manifest.json";
 import * as files from "./files";
 import * as keyBackup from "./key-backup";
@@ -52,6 +54,11 @@ export const webPlugins: readonly BundledPlugin[] = [
   {
     manifest: { ...channelAdminManifest, apiVersion: 1 },
     module: channelAdmin,
+    enabledByDefault: true,
+  },
+  {
+    manifest: { ...dashboardManifest, apiVersion: 1 },
+    module: dashboard,
     enabledByDefault: true,
   },
   {
