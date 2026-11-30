@@ -170,3 +170,39 @@ it("answers requests sent together with one token", async () => {
   ]);
   expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
 });
+
+it("moves, renames and deletes a generated image with its details file", async () => {
+  const alice = () => as(ALICE);
+  const upload = (name: string, body: string) =>
+    alice()("POST", `folder/upload?folder=shared&path=&name=${name}`, body);
+  await upload("fox.png", "png");
+  await upload("fox.json", "{}");
+  const names = async (path: string) =>
+    (
+      (await (
+        await alice()("GET", `folder/list?folder=shared&path=${path}`)
+      ).json()) as { entries: { name: string }[] }
+    ).entries
+      .map((entry) => entry.name)
+      .sort();
+
+  expect(
+    (
+      await alice()(
+        "POST",
+        "folder/move?folder=shared&from=fox.png&to=art/fox.png&create",
+      )
+    ).status,
+  ).toBe(200);
+  expect(await names("art")).toEqual(["fox.json", "fox.png"]);
+  expect(await names("")).toEqual(["art"]);
+
+  await alice()(
+    "POST",
+    "folder/move?folder=shared&from=art/fox.png&to=art/cat.png",
+  );
+  expect(await names("art")).toEqual(["cat.json", "cat.png"]);
+
+  await alice()("POST", "folder/delete?folder=shared&path=art/cat.png");
+  expect(await names("art")).toEqual([]);
+});
