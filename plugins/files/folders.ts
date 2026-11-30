@@ -91,11 +91,8 @@ export const listItems = (folder: string, path: string, signal?: AbortSignal) =>
 export const countItems = (folder: string, path: string) =>
   call<{ files: number; bytes: number }>("GET", "count", { folder, path });
 
-export const listDirs = (folder: string, depth = 2) =>
-  call<{ dirs: string[] }>("GET", "dirs", {
-    folder,
-    depth: String(depth),
-  }).then((r) => r.dirs);
+export const listDirs = (folder: string) =>
+  call<{ dirs: string[] }>("GET", "dirs", { folder }).then((r) => r.dirs);
 
 /** A file's bytes as `type` (image, video, audio, JSON or text), else bytes. */
 export const itemUrl = (folder: string, path: string, type?: string) =>
