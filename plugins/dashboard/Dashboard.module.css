@@ -1,0 +1,396 @@
+/* The server icon in the account row (Tile.tsx). */
+.tile {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  border-radius: var(--radius-icon-button);
+}
+.tile[data-selected="true"] {
+  background: var(--surface-sidebar-selected);
+}
+.dot {
+  /* As the avatar's presence dot: a solid fill inside a same-hue outline. */
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red-10);
+  pointer-events: none;
+}
+.dot::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background: var(--red-9);
+}
+
+/* The Dashboard page (DashboardPage.tsx and sections/). */
+.page {
+  display: grid;
+  gap: var(--space-4);
+  padding-bottom: var(--space-8);
+  color: var(--text-standard);
+}
+.page h4 {
+  margin: 0;
+}
+.placeholder {
+  min-height: 12rem;
+}
+.muted {
+  color: var(--text-secondary);
+}
+.ellipsis {
+  overflow: hidden;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.danger,
+.page [data-tone="danger"] {
+  color: var(--text-danger);
+}
+.warning,
+.page [data-tone="warning"] {
+  color: var(--text-warning);
+}
+.page [data-tone="success"] {
+  color: var(--text-success);
+}
+.danger,
+.warning {
+  margin: 0;
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Header */
+.titleRow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.offBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-half) var(--space-2);
+  border: 1px solid var(--border-danger);
+  border-radius: var(--radius-pill);
+  background: var(--surface-status-danger);
+  color: var(--text-danger);
+}
+.refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* Sections and metric tiles */
+.section {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-card);
+}
+.section > :first-child {
+  margin-bottom: 0;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-2);
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-container);
+  background: var(--surface-inset);
+}
+.value {
+  /* A tile's number, the thing to read first. */
+  font-size: var(--text-body-lg);
+  line-height: var(--text-body-lg--line-height);
+  letter-spacing: var(--text-body-lg--letter-spacing);
+  font-weight: 600;
+}
+.group {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.columnsOf3 {
+  display: grid;
+  gap: var(--space-4);
+}
+@media (min-width: 40rem) {
+  .columnsOf3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Charts (charts.tsx) */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+}
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--border-standard);
+}
+.gauges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.gauge {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  text-align: center;
+}
+.gauge figcaption {
+  display: grid;
+}
+.donut {
+  position: relative;
+  width: min(100%, 7.5rem);
+  aspect-ratio: 1;
+}
+.donut svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.donutCenter {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.trends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-2);
+}
+.sparkline {
+  display: block;
+  margin-top: var(--space-1);
+}
+.columns {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 10rem;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-secondary);
+}
+.heatmap {
+  display: grid;
+  grid-template-columns: max-content repeat(12, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+}
+.heatCell {
+  height: 1.125rem;
+  border-radius: 3px;
+}
+.barList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.barList li {
+  display: grid;
+  gap: var(--space-half);
+}
+.barLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.barList .barLabel > :last-child {
+  flex: none;
+}
+.barTrack {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-inset);
+}
+.barFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--chart-series-1);
+}
+.stack {
+  display: grid;
+  gap: var(--space-2);
+}
+.stackBar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-inset);
+}
+.stackBar > span {
+  flex: 0 1 0;
+  min-width: 3px;
+}
+
+/* Tables (Agents, snapshots) */
+.tableWrap {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  color: var(--text-secondary);
+  font-weight: inherit;
+  text-align: left;
+}
+.table th,
+.table td {
+  padding: var(--space-2);
+  white-space: nowrap;
+}
+.table tbody tr {
+  border-top: 1px solid var(--border-standard);
+}
+.table [data-numeric] {
+  text-align: right;
+}
+.table tr[data-link] {
+  cursor: pointer;
+}
+.table tr[data-link]:hover {
+  background: var(--affordance-row-hover);
+}
+.rowLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+}
+.stateDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.stateDot[data-tone="online"] {
+  background: var(--status-online);
+}
+.stateDot[data-tone="away"] {
+  background: var(--status-away);
+}
+.stateDot[data-tone="danger"] {
+  background: var(--affordance-danger);
+}
+.stateDot[data-tone="offline"] {
+  background: var(--status-offline);
+}
+
+/* Backup */
+.switchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.switchIcon {
+  display: inline-flex;
+}
+.switchIcon[data-tone="success"] {
+  color: var(--icon-success);
+}
+.switchCopy {
+  display: grid;
+  min-width: 0;
+}
+
+/* Dialogs (dialogs.tsx) */
+.dialogBody {
+  display: grid;
+  gap: var(--space-3);
+}
+.dialogBody p {
+  margin: 0;
+}
+.steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.steps li[data-state="pending"] {
+  color: var(--text-secondary);
+}
+.steps li[data-state="done"] svg {
+  color: var(--icon-success);
+}
+.steps li[data-state="failed"] {
+  color: var(--text-danger);
+}
+.steps li[data-state="running"] svg {
+  animation: dashboard-spin 1s linear infinite;
+}
+@keyframes dashboard-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .steps li[data-state="running"] svg {
+    animation: none;
+  }
+}
