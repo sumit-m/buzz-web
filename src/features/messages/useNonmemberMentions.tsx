@@ -12,6 +12,9 @@ type Pending = {
   finish(references: readonly string[] | null): void;
   busy: boolean;
   error?: string;
+  // LOCAL DIVERGENCE (buzz-web): invited without asking, as 0.X does; the
+  // dialog shows only if that fails.
+  auto?: boolean;
 };
 
 /** One consent decision for a captured send. The session owns durable additions. */
@@ -29,10 +32,10 @@ export function useNonmemberMentions(
     .list()
     .channels.find((item) => item.id === channelId);
   const canAdd = !!channel && canAddMembers(session, channel);
-  async function add() {
-    if (!pending || adding.current || !canAdd) return;
+  // LOCAL DIVERGENCE (buzz-web): takes the request, so prepare can invite at once.
+  async function add(request: Pending | undefined = pending) {
+    if (!request || adding.current || !canAdd) return;
     adding.current = true;
-    const request = pending;
     const check = () => {
       request.signal.throwIfAborted();
       if (!request.current())
@@ -58,6 +61,7 @@ export function useNonmemberMentions(
           ...request,
           busy: false,
           error: reason instanceof Error ? reason.message : String(reason),
+          auto: false,
         });
     } finally {
       adding.current = false;
@@ -78,13 +82,21 @@ export function useNonmemberMentions(
         };
         const abort = () => finish(null);
         signal.addEventListener("abort", abort, { once: true });
-        setPending({ people, signal, current, finish, busy: false });
+        // LOCAL DIVERGENCE (buzz-web): mentioning someone outside the channel
+        // invites them, with no confirmation, when the viewer may add people.
+        const request = { people, signal, current, finish, busy: false };
+        if (canAdd) {
+          setPending({ ...request, auto: true });
+          void add({ ...request, auto: true });
+          return;
+        }
+        setPending(request);
       });
     },
     dialog: (
       <Dialog
         size="compact"
-        open={!!pending}
+        open={!!pending && !pending.auto}
         onOpenChange={(open) => {
           if (!open) pending?.finish(null);
         }}

@@ -429,6 +429,13 @@ upstream change that breaks them breaks there:
   `src/features/communities/CommunityPicker.tsx`). The floating New button
   is hidden (`theme.css`); each section's + creates. Upstream's
   `AppShell.test.tsx` has 11 tests that look for the dock and fail.
+- **Outside mentions invite at once** (LOCAL DIVERGENCE in
+  `src/features/messages/useNonmemberMentions.tsx`): mentioning someone who
+  isn't in the channel adds them on Send, as 0.X did, with no "Mention people
+  outside this channel?" step, when you may add people; the dialog shows only
+  if the invite fails (with its error and Invite to retry) or when you can't
+  add people (Send anyway). 20 tests in `MessageComposer.test.tsx` expect the
+  confirmation and fail (one of them only after the test before it fails).
 - **No remote agent introduction** (LOCAL DIVERGENCE in
   `src/bundled/agents/AgentCreateDialog.tsx`): creating a remote agent (a
   server agent included) skips "Meet your remote agent" and creates it at
