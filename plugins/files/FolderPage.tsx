@@ -13,6 +13,9 @@ import {
   useRef,
   useState,
 } from "react";
+import type { Conversation } from "../../src/features/conversation/service";
+import type { Navigation } from "../../src/features/navigation/controller";
+import type { NavigationScope } from "../../src/features/navigation/targets";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
   ArrowLeftIcon,
@@ -29,6 +32,11 @@ import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { Input } from "../../src/shared/design-system/ui/Input";
 import { MenuItem } from "../../src/shared/design-system/ui/Menu";
+import {
+  type ImageSidecar,
+  parseImageSidecar,
+  sidecarPathFor,
+} from "../media/sidecar";
 import { documentKind } from "../viewer/document";
 import { DocumentView } from "../viewer/DocumentView";
 import { folderLabel, useFolders } from "./FolderList";
@@ -47,9 +55,11 @@ import {
   validItemName,
 } from "./folders";
 import { useChannelName } from "./manage";
+import { MediaSidebar } from "./MediaSidebar";
 import {
   type Entry,
   fileName,
+  folderOf,
   folderTrail,
   formatSize,
   imageMimeForPath,
@@ -58,6 +68,7 @@ import {
   writeViewMode,
 } from "./paths";
 import { SectionHeader } from "./RepoParts";
+import { sourcesFromFolder } from "./sources";
 import { readSort, type Sort, writeSort, type Change } from "./sort";
 import { FolderDetails, FolderTiles, SortMenu, ViewModeToggle } from "./Tiles";
 import styles from "./Files.module.css";
@@ -131,7 +142,45 @@ const message = (error: unknown) =>
 
 /** One file in the viewer: an image or video, a page or JSON as the chat's
  * viewer shows them, text as text, anything else to download. */
-function FolderFileView({ folder, path }: { folder: string; path: string }) {
+/** What a Folder file's media sidebar needs from the page. */
+export type FolderMediaContext = Readonly<{
+  conversation: Conversation;
+  open: Navigation["open"];
+  scope: NavigationScope | undefined;
+  session: RelaySession;
+}>;
+
+/** The image's or video's `.json` sidecar beside it, if it has one. */
+function useFolderSidecar(folder: string, path: string, wanted: boolean) {
+  const [sidecar, setSidecar] = useState<ImageSidecar | null>(null);
+  useEffect(() => {
+    setSidecar(null);
+    if (!wanted) return;
+    let live = true;
+    fetch(itemUrl(folder, sidecarPathFor(path), "application/json"))
+      .then((response) => (response.ok ? response.text() : ""))
+      .then(
+        (text) => live && setSidecar(parseImageSidecar(text)),
+        () => {},
+      );
+    return () => {
+      live = false;
+    };
+  }, [folder, path, wanted]);
+  return sidecar;
+}
+
+function FolderFileView({
+  channelId,
+  context,
+  folder,
+  path,
+}: {
+  channelId: string | undefined;
+  context: FolderMediaContext;
+  folder: string;
+  path: string;
+}) {
   const name = fileName(path);
   const image = imageMimeForPath(name);
   const video = videoMimeForPath(name);
@@ -157,6 +206,10 @@ function FolderFileView({ folder, path }: { folder: string; path: string }) {
       live = false;
     };
   }, [folder, path, textual]);
+  const sidecar = useFolderSidecar(folder, path, Boolean(image || video));
+  const dir = path.includes("/")
+    ? path.slice(0, path.lastIndexOf("/") + 1)
+    : "";
   const download = (
     <Button
       size="sm"
@@ -168,20 +221,47 @@ function FolderFileView({ folder, path }: { folder: string; path: string }) {
   );
   return (
     <div className={styles.folderFile}>
-      <div className={styles.folderFileBar}>{download}</div>
-      {image ? (
-        <img
-          alt={name}
-          className={styles.folderMedia}
-          src={itemUrl(folder, path, image)}
-        />
-      ) : video ? (
-        // biome-ignore lint/a11y/useMediaCaption: the folder's own video
-        <video
-          className={styles.folderMedia}
-          controls
-          src={itemUrl(folder, path, video)}
-        />
+      {sidecar ? null : <div className={styles.folderFileBar}>{download}</div>}
+      {image || video ? (
+        <div className={styles.mediaView}>
+          <div className={styles.mediaBox}>
+            {image ? (
+              <img
+                alt={name}
+                className={styles.folderMedia}
+                src={itemUrl(folder, path, image)}
+              />
+            ) : (
+              // biome-ignore lint/a11y/useMediaCaption: the folder's own video
+              <video
+                className={styles.folderMedia}
+                controls
+                src={itemUrl(folder, path, video ?? undefined)}
+              />
+            )}
+          </div>
+          {sidecar ? (
+            <MediaSidebar
+              channelId={channelId}
+              conversation={context.conversation}
+              download={{ url: downloadUrl(folder, path), name }}
+              open={context.open}
+              saved={`folder:${folder}:${dir}`}
+              scope={context.scope}
+              session={context.session}
+              sidecar={sidecar}
+              sourcesIn={(dm, signal) =>
+                sourcesFromFolder(
+                  context.session,
+                  folder,
+                  sidecar.origin?.sources ?? [],
+                  dm,
+                  signal,
+                )
+              }
+            />
+          ) : null}
+        </div>
       ) : !textual ? (
         <p className="text-body">
           This file can't be shown here. Download it to open it.
@@ -560,14 +640,16 @@ type Upload = { file: File; name: string };
 
 export function FolderPage({
   back,
+  conversation,
   go,
+  open: openTarget,
   route,
+  scope,
   session,
-}: {
+}: FolderMediaContext & {
   back(): void;
   go(route: FolderRoute): void;
   route: FolderRoute;
-  session: RelaySession;
 }) {
   const [reload, setReload] = useState(0);
   const folders = useFolders(reload);
@@ -777,18 +859,20 @@ export function FolderPage({
             ) : (
               <h2 className={styles.sectionTitle}>{route.folder}</h2>
             )}
-            {folderTrail(dir).map((crumb) => (
-              <span className={styles.crumb} key={crumb.path}>
-                <span className={styles.subtle}>/</span>
-                <button
-                  className={styles.crumbLink}
-                  onClick={() => at(crumb.path)}
-                  type="button"
-                >
-                  {crumb.name}
-                </button>
-              </span>
-            ))}
+            {folderTrail(route.file ? folderOf(route.file) : dir).map(
+              (crumb) => (
+                <span className={styles.crumb} key={crumb.path}>
+                  <span className={styles.subtle}>/</span>
+                  <button
+                    className={styles.crumbLink}
+                    onClick={() => at(crumb.path)}
+                    type="button"
+                  >
+                    {crumb.name}
+                  </button>
+                </span>
+              ),
+            )}
             {route.file ? (
               <span className={styles.crumb}>
                 <span className={styles.subtle}>/</span>
@@ -809,7 +893,12 @@ export function FolderPage({
           </div>
         ) : route.file ? (
           <div className={styles.filesBody}>
-            <FolderFileView folder={route.folder} path={route.file} />
+            <FolderFileView
+              channelId={meta?.channel}
+              context={{ conversation, open: openTarget, scope, session }}
+              folder={route.folder}
+              path={route.file}
+            />
           </div>
         ) : (
           <>
