@@ -26,6 +26,10 @@ if [[ "${1:-}" == "--system" ]]; then
   getent group "$group" > /dev/null || { echo "install: no group $group (set up buzz-agents first)" >&2; exit 1; }
   [[ -x "$node_bin" ]] || { echo "install: no node at $node_bin (set NODE)" >&2; exit 1; }
   install -d -o root -g "$group" -m 2775 "$lib" "$config"
+  # The service's own user (it was a DynamicUser before Folders).
+  getent passwd buzz-repo-files > /dev/null ||
+    useradd --system --user-group --no-create-home --home-dir /nonexistent \
+      --shell /usr/sbin/nologin buzz-repo-files
   home="$(getent passwd "$user" | cut -d: -f6)"
   if [[ ! -f "$config/env" ]]; then
     # The origins the user-unit setup had, if any.
@@ -46,6 +50,52 @@ if [[ "${1:-}" == "--system" ]]; then
   install -m 644 "$repo/deploy/repo-files/buzz-repo-files.socket" /etc/systemd/system/
   sed "s|@NODE@|$node_bin|" "$repo/deploy/repo-files/buzz-repo-files.service" > /etc/systemd/system/buzz-repo-files.service
   chmod 644 /etc/systemd/system/buzz-repo-files.service
+  # Folders (server/repo-files/folders.ts), when this server has them: the
+  # registry and root buzz-agents keeps, and their group, so files written
+  # here are the agents' to change too.
+  dropin=/etc/systemd/system/buzz-repo-files.service.d
+  if getent group buzz-folders > /dev/null; then
+    # The root and each community directory are the service's: only it adds
+    # Folders. setgid keeps the group on everything below.
+    install -d -o buzz-repo-files -g buzz-folders -m 2755 /srv/buzz-folders
+    find /srv/buzz-folders -mindepth 1 -maxdepth 1 -type d \
+      -exec chown buzz-repo-files:buzz-folders {} + -exec chmod 2755 {} +
+    # The Folders list, readable by agents; moved from where buzz-agents
+    # kept it before Folders were made in the app. FOLDERS_OWNER (a hex
+    # key) becomes the owner of Folders that have none.
+    install -d -o buzz-repo-files -g buzz-repo-files -m 755 /var/lib/buzz-folders
+    if [[ -f /etc/buzz-agents/folders.json && ! -f /var/lib/buzz-folders/folders.json ]]; then
+      FOLDERS_OWNER="${FOLDERS_OWNER:-}" python3 -c '
+import json, os, sys
+data = json.load(open("/etc/buzz-agents/folders.json"))
+owner = os.environ["FOLDERS_OWNER"]
+for folder in data.get("folders", []):
+    if owner and "owner" not in folder:
+        folder["owner"] = owner
+json.dump(data, sys.stdout, indent=2)
+' > /var/lib/buzz-folders/folders.json
+      chown buzz-repo-files:buzz-repo-files /var/lib/buzz-folders/folders.json
+      chmod 644 /var/lib/buzz-folders/folders.json
+      mv /etc/buzz-agents/folders.json /etc/buzz-agents/folders.json.moved
+      echo "repo-files: Folders list moved to /var/lib/buzz-folders/folders.json"
+    fi
+    install -d -m 755 "$dropin"
+    {
+      echo "# Written by deploy/repo-files/install.sh: Folders."
+      echo "[Service]"
+      echo "SupplementaryGroups=buzz-folders"
+      echo "ReadWritePaths=-/srv/buzz-folders /var/lib/buzz-folders"
+      echo "UMask=0007"
+      echo "Environment=BUZZ_FOLDERS=/var/lib/buzz-folders/folders.json"
+      echo "Environment=BUZZ_FOLDERS_ROOT=/srv/buzz-folders"
+      if [[ -f /etc/buzz-agents/ca-bundle.pem ]]; then
+        echo "Environment=NODE_EXTRA_CA_CERTS=/etc/buzz-agents/ca-bundle.pem"
+      fi
+    } > "$dropin/folders.conf"
+    chmod 644 "$dropin/folders.conf"
+  else
+    rm -f "$dropin/folders.conf"
+  fi
   cat > /etc/polkit-1/rules.d/50-buzz-repo-files.rules << EOF
 // Written by deploy/repo-files/install.sh: admins restart the repository server.
 polkit.addRule(function (action, subject) {
