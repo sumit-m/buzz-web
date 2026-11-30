@@ -6,7 +6,13 @@
  * Delete. Everything goes through the folder server (folders.ts); nothing is
  * kept in the browser.
  */
-import { type DragEvent, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type DragEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
   ArrowLeftIcon,
@@ -202,8 +208,8 @@ function FolderFileView({ folder, path }: { folder: string; path: string }) {
   );
 }
 
-/** Move to…: the Folder's subfolders two levels deep, and a box to type any
- * destination; one that doesn't exist is made. */
+/** Move to…: all the Folder's subfolders, and a box to type any destination;
+ * one that doesn't exist is made. */
 function MoveDialog({
   entry,
   folder,
@@ -224,7 +230,7 @@ function MoveDialog({
     setDestination("");
     if (!entry) return;
     let live = true;
-    listDirs(folder, 2).then(
+    listDirs(folder).then(
       (found) => live && setDirs(found),
       () => {},
     );
@@ -258,6 +264,7 @@ function MoveDialog({
       size="compact"
       open
       dismissOnOutsideClick
+      footerGap="compact"
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}
@@ -284,7 +291,9 @@ function MoveDialog({
           <button
             aria-selected={target.join("/") === dir}
             className={styles.moveRow}
-            data-depth={dir ? dir.split("/").length : 0}
+            style={
+              { "--depth": dir ? dir.split("/").length : 0 } as CSSProperties
+            }
             key={dir || "(top)"}
             onClick={() => setDestination(dir)}
             role="option"
