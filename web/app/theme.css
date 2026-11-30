@@ -823,16 +823,19 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
   border-radius: var(--radius-pill);
 }
 
-/* Agents' tabs (Agents, Teams, Marketplace) are pills in the page header's
-   type, 16px semibold; the selected one is filled. */
-.buzz-tabs-list[aria-label="Agent tabs"] .buzz-tabs-tab {
+/* Agents' tabs (Agents, Teams, Marketplace) and Files' (Repositories,
+   Folders) are pills in the page header's type, 16px semibold; the selected
+   one is filled. */
+.buzz-tabs-list:is([aria-label="Agent tabs"], [aria-label="Files tabs"])
+.buzz-tabs-tab {
   border: 0;
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.5rem;
   letter-spacing: -0.025em;
 }
-.buzz-tabs-list[aria-label="Agent tabs"] .buzz-tabs-tab[data-selected] {
+.buzz-tabs-list:is([aria-label="Agent tabs"], [aria-label="Files tabs"])
+  .buzz-tabs-tab[data-selected] {
   background: color-mix(in srgb, var(--zx-foreground) 14%, transparent);
 }
 
