@@ -27,8 +27,8 @@
 //   POST /repo-files/folders/delete?folder           yours, with its files
 //   GET  /repo-files/folder/list?folder&path         one directory
 //   GET  /repo-files/folder/count?folder&path        files and bytes inside
-//   GET  /repo-files/folder/dirs?folder[&depth]      its subfolders' paths,
-//                                                    depth 1-3 (default 2)
+//   GET  /repo-files/folder/dirs?folder              its subfolders' paths,
+//                                                    every level
 //   GET  /repo-files/folder/blob?folder&path[&type][&download]
 //                                                    a file's bytes (ranges)
 //   POST /repo-files/folder/upload?folder&path&name[&replace]
@@ -404,21 +404,20 @@ async function list(dir: string, path: string | null) {
   return { entries };
 }
 
-/** Subfolder paths, hidden ones left out, `depth` levels down. */
-async function dirs(dir: string, depth: string | null) {
-  const levels = Math.min(3, Math.max(1, Number(depth ?? 2) || 2));
+/** Subfolder paths at every level, hidden ones left out, up to 2000. */
+async function dirs(dir: string) {
   const found: string[] = [];
-  const walk = async (where: string, prefix: string, level: number) => {
+  const walk = async (where: string, prefix: string) => {
     const entries = await readdir(where, { withFileTypes: true });
     for (const item of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       if (!item.isDirectory() || item.name.startsWith(".")) continue;
+      if (found.length >= 2000) return;
       const path = prefix ? `${prefix}/${item.name}` : item.name;
       found.push(path);
-      if (level < levels && found.length < 2000)
-        await walk(join(where, item.name), path, level + 1);
+      await walk(join(where, item.name), path);
     }
   };
-  await walk(dir, "", 1);
+  await walk(dir, "");
   return { dirs: found };
 }
 
@@ -636,7 +635,7 @@ export async function folders(
       send(response, 200, await list(dir, query.get("path")));
       return true;
     case "GET /repo-files/folder/dirs":
-      send(response, 200, await dirs(dir, query.get("depth")));
+      send(response, 200, await dirs(dir));
       return true;
     case "GET /repo-files/folder/count":
       send(response, 200, await count(dir, query.get("path")));
