@@ -8,7 +8,6 @@
 //   GET  /api/web/repo/dates?owner&dtag           each file's created and last
 //                                                 changed time
 //   GET  /api/web/repo/watch?owner&dtag           new heads as pushes land
-//   POST /api/web/repo/commit                     one commit, pushed as the user
 //   POST /api/web/repo/delete {dtag}              deletes one of the user's
 //                                                 repositories (kind 5 naming
 //                                                 its announcement; the relay
@@ -96,45 +95,6 @@ async function read(
         Authorization: `Nostr ${token(context, owner, dtag)}`,
         ...(range ? { Range: range } : {}),
       },
-      redirect: "error",
-    }),
-  );
-}
-
-type PlanShape = {
-  owner?: unknown;
-  dtag?: unknown;
-  adds?: { from?: { owner?: unknown; dtag?: unknown } }[];
-} | null;
-
-/** Adds a token for the target repository and each one a file is copied
- * from, then passes the form on. */
-async function commit(context: Context, request: BrokerRequest) {
-  const form = await new Response(request.body, {
-    headers: { "content-type": request.headers["content-type"] ?? "" },
-  }).formData();
-  const plan = JSON.parse(String(form.get("plan") ?? "null")) as PlanShape;
-  const repositories = [
-    coordinate(plan?.owner, plan?.dtag),
-    ...(plan?.adds ?? []).flatMap((add) =>
-      add.from ? [coordinate(add.from.owner, add.from.dtag)] : [],
-    ),
-  ];
-  form.set(
-    "tokens",
-    JSON.stringify(
-      Object.fromEntries(
-        repositories.map(({ owner, dtag }) => [
-          `${owner}/${dtag}`,
-          token(context, owner, dtag),
-        ]),
-      ),
-    ),
-  );
-  return passOn(
-    await fetch(`${context.community.origin}/repo-files/commit`, {
-      method: "POST",
-      body: form,
       redirect: "error",
     }),
   );
@@ -308,8 +268,6 @@ export async function repoFiles(
       return await read(context, request, "dates");
     if (path === `${REPO_ROUTES}watch` && request.method === "GET")
       return watch(context, request);
-    if (path === `${REPO_ROUTES}commit` && request.method === "POST")
-      return await commit(context, request);
     if (path === `${REPO_ROUTES}item` && request.method === "POST")
       return await item(context, request);
     if (path === `${REPO_ROUTES}announce` && request.method === "POST")

@@ -6,6 +6,7 @@ import {
   canRegenerate,
   mediaPairs,
   parseImageSidecar,
+  publicLink,
   regenerateSetup,
 } from "./sidecar";
 
@@ -109,4 +110,19 @@ test("a request made again mentions the agent once", () => {
   expect(withoutMentions("@mages a red fox", ["mage"])).toBe(
     "@mages a red fox",
   );
+});
+
+test("the public link shows until the sidecar's expiry", () => {
+  const now = Date.parse("2026-11-30T12:00:00Z");
+  const link = "https://cdn.example/fox.png";
+  // mage: 30 days.
+  expect(
+    publicLink({ result_url: link, expires_at: "2026-12-30T12:00:00Z" }, now)
+      ?.href,
+  ).toBe(link);
+  // imagine: minutes, so gone soon after.
+  const minutes = { result_url: link, expires_at: "2026-11-30T12:05:00Z" };
+  expect(publicLink(minutes, now)?.href).toBe(link);
+  expect(publicLink(minutes, now + 6 * 60_000)).toBe(null);
+  expect(publicLink({ result_url: "javascript:alert(1)" }, now)).toBe(null);
 });

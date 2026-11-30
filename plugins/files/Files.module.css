@@ -283,7 +283,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The repository button's popover. */
+/* A menu's caption. */
 .where {
   max-width: 22rem;
   margin: 0 0 var(--space-2);
@@ -292,27 +292,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.repoList {
-  display: flex;
-  flex-direction: column;
-  min-width: 12rem;
-}
-.repoRow {
-  display: grid;
-  grid-template-columns: minmax(6rem, auto) 10rem auto;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-}
-.folderInput {
-  min-width: 0;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-standard);
-  border-radius: var(--radius-control);
-  background: var(--surface-inset);
-  color: var(--text-primary);
-}
-
 /* The sort menu. */
 .menu {
   display: flex;

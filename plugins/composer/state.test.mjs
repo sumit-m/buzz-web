@@ -260,7 +260,6 @@ test("restoring drops stale values; a mode that follows images starts at the def
       pickValue(setMode(initialPanelState(spec), "edit"), spec, "res", "4K"),
       "x:y/",
     ),
-    "a fox",
   );
   saved.picks.model = "mango-v2";
   saved.preset = "gone";
@@ -269,7 +268,6 @@ test("restoring drops stale values; a mode that follows images starts at the def
   assert.deepEqual(restored.picks, { model: "mango-v2" });
   assert.equal(restored.preset, null);
   assert.equal(restored.repo, "x:y/");
-  assert.equal(saved.prompt, "a fox");
 });
 
 test("a model switch keeps what the new model offers", () => {
