@@ -2248,10 +2248,11 @@ export type Agents = {
    * the agent is hosted here and its provider offers them. Each call stops
    * with the agent's community connection. */
   hostedInstructions(agent: AgentKey): HostedInstructions | undefined;
-  // LOCAL DIVERGENCE (buzz-web): see RemoteAgentType's `attention`.
+  // LOCAL DIVERGENCE (buzz-web): see RemoteAgentType's `attention`. Optional so
+  // upstream's test fixtures without it still type-check.
   /** A hosted agent's attention, through its provider; undefined unless the
    * agent is hosted here and its provider runs timers. */
-  hostedAttention(agent: AgentKey): HostedAttention | undefined;
+  hostedAttention?(agent: AgentKey): HostedAttention | undefined;
   /** Session controls are available only in the copy holding this agent. */
   sessionState(agent: AgentKey, place: SessionPlace): SessionState;
   session(

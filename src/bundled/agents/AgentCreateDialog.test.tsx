@@ -253,7 +253,9 @@ it("places the provider action beside Harness and disables it while creating", a
   await act(async () => finish(made));
 });
 
-it("keeps configuration readiness active during the remote introduction", async () => {
+// LOCAL DIVERGENCE (buzz-web): creating a remote agent skips Meet your remote
+// agent; see plugins/README.md
+it.skip("keeps configuration readiness active during the remote introduction", async () => {
   let report = (_ready: boolean) => {};
   const type: RegisteredAgentType = {
     ...remoteEcho,
@@ -1035,7 +1037,9 @@ it("shows registered logos in the harness value and choices with independent SVG
   expect(select.querySelector("mask")).toBeNull();
 });
 
-it.each([false, true])(
+// LOCAL DIVERGENCE (buzz-web): creating a remote agent skips Meet your remote
+// agent; see plugins/README.md
+it.skip.each([false, true])(
   "applies a suggested configuration without starting the draft (remote: %s)",
   async (remote) => {
     const suggesting: RegisteredAgentType = {
@@ -1202,7 +1206,9 @@ it("groups remote and local harnesses without an inline execution hint", async (
   expect(within(dialog).queryByRole("note")).not.toBeInTheDocument();
 });
 
-it("introduces remote creation with the chosen avatar and preserves the draft on Back and Escape", async () => {
+// LOCAL DIVERGENCE (buzz-web): creating a remote agent skips Meet your remote
+// agent; see plugins/README.md
+it.skip("introduces remote creation with the chosen avatar and preserves the draft on Back and Escape", async () => {
   motion.reduced = true;
   let finish = (_agent: Agent) => {};
   const { agents, onCreated, onClose, dialog, user } = setup(
@@ -1307,7 +1313,9 @@ it("introduces remote creation with the chosen avatar and preserves the draft on
   expect(onCreated).toHaveBeenCalledExactlyOnceWith(made);
 });
 
-it("previews an emoji without uploading until Continue and retries a failed remote create within the same introduction", async () => {
+// LOCAL DIVERGENCE (buzz-web): creating a remote agent skips Meet your remote
+// agent; see plugins/README.md
+it.skip("previews an emoji without uploading until Continue and retries a failed remote create within the same introduction", async () => {
   Element.prototype.scrollIntoView = vi.fn();
   const file = new File(["emoji"], "avatar.png", { type: "image/png" });
   vi.mocked(emojiAvatar).mockResolvedValue(file);
@@ -1866,7 +1874,9 @@ it("starts from an agent card's name, picture and instructions, in each harness 
   });
 });
 
-it("keeps an agent card's draft through the remote introduction and Back", async () => {
+// LOCAL DIVERGENCE (buzz-web): creating a remote agent skips Meet your remote
+// agent; see plugins/README.md
+it.skip("keeps an agent card's draft through the remote introduction and Back", async () => {
   const type: RegisteredAgentType = {
     ...remoteEcho,
     ...notes,
@@ -2325,7 +2335,9 @@ describe("Recommended setup", () => {
     }
   });
 
-  it("asks for one thing to set up first when nothing recommended is set up", async () => {
+  // LOCAL DIVERGENCE (buzz-web): creating a remote agent skips Meet your remote
+  // agent; see plugins/README.md
+  it.skip("asks for one thing to set up first when nothing recommended is set up", async () => {
     codexReady = false;
     const unready = harness("goose", "Goose", () => false);
     const { agents, dialog, user } = setup([echo, unready, codex, hosted()]);
