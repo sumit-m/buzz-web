@@ -13,9 +13,6 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Conversation } from "../../src/features/conversation/service";
-import type { Navigation } from "../../src/features/navigation/controller";
-import type { NavigationScope } from "../../src/features/navigation/targets";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
   ArrowLeftIcon,
@@ -68,7 +65,6 @@ import {
   writeViewMode,
 } from "./paths";
 import { SectionHeader } from "./RepoParts";
-import { sourcesFromFolder } from "./sources";
 import { readSort, type Sort, writeSort, type Change } from "./sort";
 import { FolderDetails, FolderTiles, SortMenu, ViewModeToggle } from "./Tiles";
 import styles from "./Files.module.css";
@@ -144,9 +140,6 @@ const message = (error: unknown) =>
  * viewer shows them, text as text, anything else to download. */
 /** What a Folder file's media sidebar needs from the page. */
 export type FolderMediaContext = Readonly<{
-  conversation: Conversation;
-  open: Navigation["open"];
-  scope: NavigationScope | undefined;
   session: RelaySession;
 }>;
 
@@ -207,9 +200,6 @@ function FolderFileView({
     };
   }, [folder, path, textual]);
   const sidecar = useFolderSidecar(folder, path, Boolean(image || video));
-  const dir = path.includes("/")
-    ? path.slice(0, path.lastIndexOf("/") + 1)
-    : "";
   const download = (
     <Button
       size="sm"
@@ -243,22 +233,9 @@ function FolderFileView({
           {sidecar ? (
             <MediaSidebar
               channelId={channelId}
-              conversation={context.conversation}
               download={{ url: downloadUrl(folder, path), name }}
-              open={context.open}
-              saved={`folder:${folder}:${dir}`}
-              scope={context.scope}
               session={context.session}
               sidecar={sidecar}
-              sourcesIn={(dm, signal) =>
-                sourcesFromFolder(
-                  context.session,
-                  folder,
-                  sidecar.origin?.sources ?? [],
-                  dm,
-                  signal,
-                )
-              }
             />
           ) : null}
         </div>
@@ -640,11 +617,8 @@ type Upload = { file: File; name: string };
 
 export function FolderPage({
   back,
-  conversation,
   go,
-  open: openTarget,
   route,
-  scope,
   session,
 }: FolderMediaContext & {
   back(): void;
@@ -895,7 +869,7 @@ export function FolderPage({
           <div className={styles.filesBody}>
             <FolderFileView
               channelId={meta?.channel}
-              context={{ conversation, open: openTarget, scope, session }}
+              context={{ session }}
               folder={route.folder}
               path={route.file}
             />
