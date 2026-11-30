@@ -735,6 +735,10 @@ async function boot() {
     /** The stored key as nsec, for Settings → Private key; needs the password. */
     revealKey: (passphrase: string) =>
       broker.call<string>({ type: "reveal", passphrase }),
+    /** Whether this is the password that locks the key here (the
+     * dashboard asks it before a download or a restore). */
+    verifyPassword: (passphrase: string) =>
+      broker.call<boolean>({ type: "verify", passphrase }),
     lock: () =>
       broker.call<BrokerState>({ type: "lock" }).then(() => location.reload()),
   };
