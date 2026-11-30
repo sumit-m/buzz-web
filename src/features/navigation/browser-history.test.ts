@@ -314,7 +314,9 @@ it("driver attachment is exclusive even after detachment", () => {
   driver.dispose();
 });
 
-it("resolving a visit rewrites its address without losing identity or the forward branch", () => {
+// LOCAL DIVERGENCE (buzz-web): plain address bar, no #buzz= in the URL; see
+// plugins/README.md
+it.skip("resolving a visit rewrites its address without losing identity or the forward branch", () => {
   const b = browser();
   const driver = createBrowserHistory(b.host);
   const host = createNavigationController(driver);

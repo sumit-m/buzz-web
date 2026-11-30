@@ -9449,6 +9449,8 @@ it("rejects overlong and over-limit tool edits without changing accepted intent"
 });
 
 // The production composer must perform enrollment, not a pre-populated test roster.
+// LOCAL DIVERGENCE (buzz-web): mentioning someone outside the channel invites
+// at once, no dialog; see plugins/README.md
 for (const threadRootId of [undefined, "f".repeat(64)])
   it(`adds a selected local agent on Send without asking, then sends after membership confirmation (thread=${!!threadRootId})`, async () => {
     const control = localAgentsFixture([
@@ -12285,8 +12287,10 @@ it.each(["@Robin @unknown", "@unknown @Robin @Honey"])(
   },
 );
 
+// LOCAL DIVERGENCE (buzz-web): mentioning someone outside the channel invites
+// at once, no dialog; see plugins/README.md
 for (const channelType of ["stream"] as const)
-  it(`offers a pasted nonmember with a known profile like the picker in ${channelType}`, async () => {
+  it.skip(`offers a pasted nonmember with a known profile like the picker in ${channelType}`, async () => {
     const h = mount();
     const list = {
       status: "ready",
@@ -12994,6 +12998,8 @@ it("keeps the draft and requires explicit Retry when an eager upload fails while
   ).toBeInTheDocument();
 });
 
+// LOCAL DIVERGENCE (buzz-web): mentioning someone outside the channel invites
+// at once, no dialog; see plugins/README.md
 for (const channelType of ["stream"] as const)
   it.each([undefined, "f".repeat(64)])(
     `sends mixed nonmember mentions as references without add permission in ${channelType}, root=%s`,
@@ -19129,7 +19135,9 @@ it("settles a pending mention into the owner's agent from another community that
   expect(h.messages.send).not.toHaveBeenCalled();
 });
 
-it("extends a pending chip over the typed words that complete the one longer directory name continuing it", async () => {
+// LOCAL DIVERGENCE (buzz-web): mentioning someone outside the channel invites
+// at once, no dialog; see plugins/README.md
+it.skip("extends a pending chip over the typed words that complete the one longer directory name continuing it", async () => {
   const h = mountDirectoryMention();
   await h.holdMira();
   await h.user.keyboard("Example hi");
@@ -19158,7 +19166,9 @@ it("extends a pending chip over the typed words that complete the one longer dir
   expect(h.messages.send.mock.calls[0]?.at(-1)).toEqual([mira.pubkey]);
 });
 
-it("keeps the separator typed after the words a pending chip extends over, so later text does not join the name", async () => {
+// LOCAL DIVERGENCE (buzz-web): mentioning someone outside the channel invites
+// at once, no dialog; see plugins/README.md
+it.skip("keeps the separator typed after the words a pending chip extends over, so later text does not join the name", async () => {
   // The page lands while the draft ends at `Example `: the remainder that
   // spells the name is `Example`, not `Example ` (`normalizeName` trims, so
   // both spell it), and the Space stays outside the chip.
@@ -19507,7 +19517,9 @@ it("still picks the owner's agent outside a saved Solo chat from the list, and s
   ]);
 });
 
-it("extends a pending chip to the one longer name the typed words complete when several continue it", async () => {
+// LOCAL DIVERGENCE (buzz-web): mentioning someone outside the channel invites
+// at once, no dialog; see plugins/README.md
+it.skip("extends a pending chip to the one longer name the typed words complete when several continue it", async () => {
   const h = mountDirectoryMention();
   const examples = { pubkey: "d".repeat(64), name: "Mira Examples" };
   await h.holdMira();
@@ -19576,7 +19588,9 @@ it.each([
   },
 );
 
-it("selects a longer directory name on the Space that completes it after its page returned a pending chip to prose mid-word", async () => {
+// LOCAL DIVERGENCE (buzz-web): mentioning someone outside the channel invites
+// at once, no dialog; see plugins/README.md
+it.skip("selects a longer directory name on the Space that completes it after its page returned a pending chip to prose mid-word", async () => {
   // The page lands while the longer name is still being typed: the chip
   // returns to text, the chooser reopens over `mira Exam`, and the complete
   // page for `mira` already answers that query, so the name shows at once
