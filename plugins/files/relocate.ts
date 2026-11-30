@@ -3,7 +3,7 @@
  * save there again. Ported from 0.X's `generatedImage.ts`. Pure: no React,
  * no network.
  */
-import { type SidecarSource, sidecarPathFor } from "../media/sidecar";
+import { sidecarPathFor } from "../media/sidecar";
 import { fileName, folderOf } from "./paths";
 
 export type Repository = Readonly<{
@@ -59,8 +59,8 @@ export function findRepository(
   );
 }
 
-/** Where to look for the file: the repository it was saved to, then the
- * channel's. */
+/** Where to look for the file: the channel's repositories, the one it was
+ * saved to first. */
 export function candidateRepositories(
   all: readonly Repository[],
   {
@@ -71,18 +71,13 @@ export function candidateRepositories(
     originRepo: string | null;
   },
 ): Repository[] {
-  const ordered = [
-    findRepository(all, originRepo),
-    ...all.filter((repository) =>
-      Boolean(channelId && repository.channelId === channelId),
-    ),
-  ];
-  const seen = new Set<string>();
-  return ordered.filter((repository): repository is Repository => {
-    if (!repository || seen.has(repositoryId(repository))) return false;
-    seen.add(repositoryId(repository));
-    return true;
-  });
+  // Only the channel's own: a repository bound elsewhere is another
+  // channel's, even when the image was first saved there.
+  const own = all.filter((repository) =>
+    Boolean(channelId && repository.channelId === channelId),
+  );
+  const origin = findRepository(own, originRepo);
+  return origin ? [origin, ...own.filter((r) => r !== origin)] : own;
 }
 
 /** The first of the paths named like the file, with its sidecar when that
@@ -100,33 +95,6 @@ export function locationFromMatches(
     imagePath,
     sidecarPath: paths.includes(sidecarPath) ? sidecarPath : null,
   };
-}
-
-/** The extension a source is saved under; the image agents use the same. */
-export function sourceExtension(mime: string | undefined): string {
-  switch (mime) {
-    case "image/png":
-      return "png";
-    case "image/webp":
-      return "webp";
-    case "image/gif":
-      return "gif";
-    case "video/webm":
-      return "webm";
-    case "video/quicktime":
-      return "mov";
-    default:
-      return mime?.startsWith("video/") ? "mp4" : "jpg";
-  }
-}
-
-/** Where a repository keeps a source: the sidecar's `path`, else `.sources/<sha256>.<ext>`. */
-export function sourceRepoPath(source: SidecarSource): string | null {
-  if (source.path) return source.path;
-  const sha = source.x?.toLowerCase();
-  return sha && /^[0-9a-f]{64}$/.test(sha)
-    ? `.sources/${sha}.${sourceExtension(source.m)}`
-    : null;
 }
 
 /** `<owner>/<repo>:<folder>` for the panel's repository control. */
