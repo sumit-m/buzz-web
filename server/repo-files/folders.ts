@@ -133,6 +133,8 @@ async function ask(relay: string, token: string, viewer: string) {
   if (response.status === 401) throw failure("Sign-in expired", 401);
   if (response.status === 403)
     throw failure("You aren't a member of this community", 403);
+  if (response.status === 429)
+    throw failure("Too many requests to the relay; try again in a moment", 429);
   if (!response.ok)
     throw failure("The relay couldn't check your channels", 502);
   const answer = (await response.json()) as {
