@@ -46,6 +46,8 @@ import { FindInPage } from "./FindInPage";
 import { BestieNavigationProvider } from "./BestieNavigation";
 // LOCAL DIVERGENCE (buzz-web): agent profiles reopen on the last tab.
 import { AgentTabMemoryProvider } from "../../../web/app/agent-tab-memory";
+// LOCAL DIVERGENCE (buzz-web): plugins' buttons in the account row.
+import { AccountTileButtons } from "../../../web/app/account-tile";
 import type { NavigationOpenOptions } from "../../features/navigation/controller";
 import { PanelFrame } from "../../features/panels/PanelFrame";
 import { useRelayConnection } from "../../features/relay/react";
@@ -460,6 +462,9 @@ function AppShellContent({
                         onSelect("settings", section ? { section } : undefined)
                       }
                     />
+                    {/* LOCAL DIVERGENCE: plugins' buttons beside the
+                        account row (the owner's Dashboard). */}
+                    <AccountTileButtons selected={selected} />
                     <div className="shell-account-communities">
                       <CommunityPicker
                         communities={communities}
