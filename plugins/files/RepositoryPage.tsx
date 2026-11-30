@@ -542,7 +542,6 @@ export function RepositoryPage({
             scope={scope}
             session={session}
             state={state}
-            viewer={viewer}
           />
         ) : tab === "commits" ? (
           <Commits

@@ -106,6 +106,10 @@
   flex-wrap: wrap;
   gap: var(--space-1);
 }
+/* The public link, at the row's end as in 0.X. */
+.endAction {
+  margin-left: auto;
+}
 .assets {
   display: flex;
   flex-direction: column;

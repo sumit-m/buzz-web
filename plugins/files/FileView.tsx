@@ -2,9 +2,9 @@
  * One repository file: an image or video as wide as the free space, or as
  * tall as the visible pane when that is smaller, beside its info sidebar
  * when the folder holds its `.json` sidecar; text as text. Ported from 0.X's
- * `RepositoryImageView.tsx`. Edit and Regenerate go to a DM with the agent,
- * with the sources from the repository's `.sources/` copies, and save back to
- * the file's folder.
+ * `RepositoryImageView.tsx`. Edit and Regenerate (MediaSidebar.tsx) take
+ * the sources from the repository's `.sources/` copies and save back to the
+ * file's folder.
  */
 import {
   type RefObject,
@@ -17,16 +17,12 @@ import type { Conversation } from "../../src/features/conversation/service";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type { NavigationScope } from "../../src/features/navigation/targets";
 import type { RelaySession } from "../../src/features/relay/session";
-import { assetIndex, imageEntries, withEntries } from "../composer/handles";
-import { edit, editTarget, regenerate } from "../media/actions";
-import { useRequest } from "../media/GeneratedMessage";
 import { parseImageSidecar, sidecarPathFor } from "../media/sidecar";
-import { Sidebar } from "../media/Sidebar";
 import { documentKind } from "../viewer/document";
 import { DocumentView } from "../viewer/DocumentView";
 import { blobUrl, readText } from "./client";
-import { LocationButton, useFileLocation } from "./Location";
-import { agentDirectMessage, sourcesFromRepository } from "./sources";
+import { MediaSidebar } from "./MediaSidebar";
+import { sourcesFromRepository } from "./sources";
 import {
   fileName,
   formatSize,
@@ -102,162 +98,46 @@ function useText(repository: Repository, file: RepoFile | null) {
   return text;
 }
 
+/** A repository file's sidebar: Edit and Regenerate save back to the file's
+ * folder, with the sources from the repository's `.sources/` copies. */
 function MediaInfo({
   conversation,
+  download,
   location,
-  onMoved,
   open,
   scope,
   session,
   sidecarText,
-  viewer,
 }: {
   conversation: Conversation;
+  download: Readonly<{ url: string; name: string }>;
   location: FileLocation;
-  onMoved(location: FileLocation): void;
   open: Navigation["open"];
   scope: NavigationScope | undefined;
   session: RelaySession;
   sidecarText: string;
-  viewer: string | undefined;
 }) {
   const sidecar = parseImageSidecar(sidecarText);
   if (!sidecar) return null;
   return (
     <MediaSidebar
+      channelId={location.repository.channelId ?? undefined}
       conversation={conversation}
-      location={location}
-      onMoved={onMoved}
+      download={download}
       open={open}
+      saved={repoValueFor(location)}
       scope={scope}
       session={session}
       sidecar={sidecar}
-      viewer={viewer}
-    />
-  );
-}
-
-function MediaSidebar({
-  conversation,
-  location,
-  onMoved,
-  open,
-  scope,
-  session,
-  sidecar,
-  viewer,
-}: {
-  conversation: Conversation;
-  location: FileLocation;
-  onMoved(location: FileLocation): void;
-  open: Navigation["open"];
-  scope: NavigationScope | undefined;
-  session: RelaySession;
-  sidecar: NonNullable<ReturnType<typeof parseImageSidecar>>;
-  viewer: string | undefined;
-}) {
-  const channelId = location.repository.channelId;
-  const media = (url: string) =>
-    session.media(url, undefined, channelId ?? undefined);
-  const { panels, agents, request } = useRequest(session, sidecar, undefined);
-  const actions = useFileLocation({
-    context: { kind: "repo", location, onMoved },
-    session,
-    sidecar,
-    viewer,
-  });
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const index = withEntries(
-    assetIndex([...panels.values()].map((panel) => panel.composer)),
-    imageEntries(
-      (sidecar.origin?.sources ?? []).map((item) => media(item.url) ?? ""),
-      "source",
-    ),
-  );
-  const saved = repoValueFor(actions.location ?? location);
-  const more = <LocationButton actions={actions} />;
-  const ready = request && scope;
-  const failed = (what: string) => (error: unknown) =>
-    setNotice(
-      `Couldn't ${what}: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  /** The DM with the request's agent and the sources uploaded there. */
-  const inDirectMessage = async (agent: string, signal: AbortSignal) => {
-    const dm = await agentDirectMessage(session, agent, signal);
-    const files = await sourcesFromRepository(
-      session,
-      location.repository,
-      sidecar.origin?.sources ?? [],
-      dm,
-      signal,
-    );
-    return { dm, files };
-  };
-  return (
-    <Sidebar
-      actions={
-        ready
-          ? {
-              busy,
-              notice: actions.notice ?? notice,
-              more,
-              edit: () => {
-                setBusy(true);
-                setNotice(null);
-                const signal = AbortSignal.timeout(60_000);
-                inDirectMessage(request.panel.pubkey, signal)
-                  .then(({ dm, files }) => {
-                    void open({
-                      version: 1,
-                      kind: "conversation",
-                      scope,
-                      channelId: dm,
-                    });
-                    // The DM's composer registers once it mounts.
-                    const started = Date.now();
-                    const attempt = () => {
-                      const key = editTarget(dm);
-                      if (key) {
-                        const why = edit(key, request, saved, files);
-                        if (why) setNotice(why);
-                      } else if (Date.now() - started < 8000)
-                        setTimeout(attempt, 200);
-                    };
-                    setTimeout(attempt, 200);
-                  })
-                  .catch(failed("edit"))
-                  .finally(() => setBusy(false));
-              },
-              regenerate: () => {
-                setBusy(true);
-                setNotice(null);
-                const signal = AbortSignal.timeout(60_000);
-                inDirectMessage(request.panel.pubkey, signal)
-                  .then(({ dm, files }) =>
-                    regenerate(
-                      (relay, outgoing) =>
-                        conversation.publish(relay, outgoing),
-                      session,
-                      dm,
-                      request,
-                      saved,
-                      files,
-                    ),
-                  )
-                  .then(() =>
-                    setNotice(`Regenerating in your DM with ${request.name}`),
-                  )
-                  .catch(failed("regenerate"))
-                  .finally(() => setBusy(false));
-              },
-            }
-          : { busy, notice: actions.notice ?? notice, more }
+      sourcesIn={(dm, signal) =>
+        sourcesFromRepository(
+          session,
+          location.repository,
+          sidecar.origin?.sources ?? [],
+          dm,
+          signal,
+        )
       }
-      agents={agents}
-      index={index}
-      media={media}
-      sidecar={sidecar}
     />
   );
 }
@@ -266,22 +146,18 @@ export function FileView({
   conversation,
   file,
   files,
-  onMoved,
   open,
   repository,
   scope,
   session,
-  viewer,
 }: {
   conversation: Conversation;
   file: RepoFile;
   files: readonly RepoFile[];
-  onMoved(location: FileLocation): void;
   open: Navigation["open"];
   repository: Repository;
   scope: NavigationScope | undefined;
   session: RelaySession;
-  viewer: string | undefined;
 }) {
   const name = fileName(file.path);
   const video = videoMimeForPath(file.path);
@@ -384,13 +260,12 @@ export function FileView({
       {sidecarText ? (
         <MediaInfo
           conversation={conversation}
+          download={{ url, name }}
           location={location}
-          onMoved={onMoved}
           open={open}
           scope={scope}
           session={session}
           sidecarText={sidecarText}
-          viewer={viewer}
         />
       ) : null}
     </div>
