@@ -284,3 +284,31 @@ export function uploadedFromSource(source: SidecarSource, at: number) {
     ...(source.dim ? { dim: source.dim } : {}),
   };
 }
+
+/** When the agent's public copy stops working (`expires_at`), if it says. */
+export function linkExpiry(values: Readonly<Record<string, string>>) {
+  const expires = values.expires_at ? new Date(values.expires_at) : null;
+  return expires && !Number.isNaN(expires.getTime()) ? expires : null;
+}
+
+/** The agent's public copy (`result_url`: mage's lasts 30 days, imagine's
+ * minutes) until `expires_at`, as 0.X's sidebar. */
+export function publicLink(
+  values: Readonly<Record<string, string>>,
+  now = Date.now(),
+) {
+  const known = linkExpiry(values);
+  if (known && known.getTime() <= now) return null;
+  let href: string | null = null;
+  try {
+    const url = new URL(values.result_url ?? "");
+    if (url.protocol === "https:" || url.protocol === "http:") href = url.href;
+  } catch {}
+  if (!href) return null;
+  return {
+    href,
+    title: known
+      ? `Open in browser (link expires ${known.toLocaleDateString(undefined, { dateStyle: "medium" })})`
+      : "Open in browser",
+  };
+}

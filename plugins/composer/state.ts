@@ -122,7 +122,6 @@ export type SavedComposerState = {
   picks?: Record<string, string>;
   preset?: string | null;
   repo?: string | null;
-  prompt?: string;
 };
 
 export function valueControls(spec: ComposerSpec): ComposerControl[] {
@@ -658,16 +657,12 @@ export function composerTag(
   return [COMPOSER_TAG, harnessId, JSON.stringify(payload)];
 }
 
-export function toSavedState(
-  state: ComposerPanelState,
-  prompt: string,
-): SavedComposerState {
+export function toSavedState(state: ComposerPanelState): SavedComposerState {
   return {
     mode: state.mode,
     picks: state.picks,
     preset: state.preset,
     repo: state.repo,
-    prompt,
   };
 }
 

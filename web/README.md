@@ -54,9 +54,6 @@ page ── /api/relay/* ──> service worker (sw.js) ──port──> shared
     ranges for video.
   - `GET dates?owner&dtag`: each file's first and last commit time among
     the clone's 100 commits, for sorting.
-  - `POST commit` (multipart: a `plan` JSON plus file parts): renames, adds
-    (bytes, or a file from another repository) and deletes as one commit,
-    pushed to the relay as the signed-in user.
   - `GET watch?owner&dtag` stays in the worker: a text stream, `head <oid>`
     per push and `reconnect` after the socket comes back.
 
