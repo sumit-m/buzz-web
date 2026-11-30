@@ -6,6 +6,11 @@ import { generateSecretKey, getPublicKey, nip19 } from "nostr-tools";
 import { hexToBytes } from "nostr-tools/utils";
 import { relayBrokerPlugin } from "../../browser-host/relay-broker.mjs";
 import { serve, type BrokerRequest } from "./bridge.ts";
+import {
+  FOLDER_ROUTES,
+  folderFiles,
+  forgetFolderTokens,
+} from "./folder-files.ts";
 import { REPO_ROUTES, repoFiles } from "./repo-files.ts";
 import { CHANNEL_ROUTES, channelAdmin } from "./channel-admin.ts";
 import { AGENT_ROUTES, serverAgents } from "./server-agents.ts";
@@ -102,6 +107,7 @@ function stop() {
   ownKey?.fill(0);
   ownKey = undefined;
   forgetRepositoryTokens();
+  forgetFolderTokens();
   configureRelaySocket(undefined);
 }
 
@@ -265,6 +271,7 @@ async function handle(
       const { url } = call.request;
       const ours =
         url.startsWith(REPO_ROUTES) ||
+        url.startsWith(FOLDER_ROUTES) ||
         url.startsWith(CHANNEL_ROUTES) ||
         url.startsWith(AGENT_ROUTES);
       let community: ReturnType<typeof communityOf> | undefined;
@@ -281,11 +288,13 @@ async function handle(
           ? badCommunity()
           : community && ownKey && url.startsWith(REPO_ROUTES)
             ? await repoFiles({ community, key: ownKey }, call.request)
-            : community && ownKey && url.startsWith(CHANNEL_ROUTES)
-              ? await channelAdmin(community, call.request)
-              : community && ownKey && url.startsWith(AGENT_ROUTES)
-                ? await serverAgents(community, ownKey, call.request)
-                : await serve(middleware, call.request);
+            : community && ownKey && url.startsWith(FOLDER_ROUTES)
+              ? await folderFiles({ community, key: ownKey }, call.request)
+              : community && ownKey && url.startsWith(CHANNEL_ROUTES)
+                ? await channelAdmin(community, call.request)
+                : community && ownKey && url.startsWith(AGENT_ROUTES)
+                  ? await serverAgents(community, ownKey, call.request)
+                  : await serve(middleware, call.request);
       return {
         value: response,
         transfer: response.body ? [response.body] : [],

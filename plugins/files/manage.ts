@@ -126,6 +126,20 @@ type Listed = Readonly<{
 
 /** The channels a repository can give access through, as 0.X offered them:
  * the ones the viewer has joined, not DMs, Solo or archived ones. */
+/** A channel's name as the viewer's channel list has it, or "Private
+ * channel" for one they can't see. */
+export function useChannelName(session: RelaySession) {
+  const list = useChannelList(session.channels);
+  const channels = (
+    list.status === "ready" ? list.channels : []
+  ) as readonly Listed[];
+  const names = new Map(channels.map((channel) => [channel.id, channel.name]));
+  return (id: string | null | undefined) => {
+    const name = id ? names.get(id) : undefined;
+    return name ? `#${name}` : "Private channel";
+  };
+}
+
 export function useAccessChannels(session: RelaySession) {
   const list = useChannelList(session.channels);
   const channels = (

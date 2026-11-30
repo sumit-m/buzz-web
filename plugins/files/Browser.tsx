@@ -25,6 +25,8 @@ import { Tabs } from "../../src/shared/design-system/ui/Tabs";
 import { useRelay } from "../media/GeneratedMessage";
 import { blobUrl, readDates, readRepository, watchHeads } from "./client";
 import { FileView } from "./FileView";
+import { FolderList } from "./FolderList";
+import { FolderPage, type FolderRoute } from "./FolderPage";
 import {
   changedMedia,
   type Entry,
@@ -114,7 +116,50 @@ export function parseFilesRoute(
   };
 }
 
-export function filesTarget(route: FilesRoute | null, scope?: NavigationScope) {
+/** The Folders tab. */
+export type FoldersListRoute = { list: "folders" };
+
+const FOLDER_NAME = /^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/;
+const FOLDER_PATH = (value: unknown) =>
+  typeof value === "string" &&
+  value.length <= 4096 &&
+  !value.split("/").some((part) => part === ".." || part.startsWith("."));
+
+export function parseFolderRoute(
+  params: JsonValue | undefined,
+): FolderRoute | null {
+  if (!params || typeof params !== "object" || Array.isArray(params))
+    return null;
+  const { folder, path, file } = params as Record<string, unknown>;
+  if (
+    typeof folder !== "string" ||
+    !FOLDER_NAME.test(folder) ||
+    (path !== undefined &&
+      (!FOLDER_PATH(path) || !String(path).endsWith("/"))) ||
+    (file !== undefined && !FOLDER_PATH(file))
+  )
+    return null;
+  return {
+    folder,
+    ...(path ? { path: path as string } : {}),
+    ...(file ? { file: file as string } : {}),
+  };
+}
+
+export const parseFoldersList = (
+  params: JsonValue | undefined,
+): FoldersListRoute | null =>
+  params &&
+  typeof params === "object" &&
+  !Array.isArray(params) &&
+  (params as Record<string, unknown>).list === "folders"
+    ? { list: "folders" }
+    : null;
+
+export function filesTarget(
+  route: FilesRoute | FolderRoute | FoldersListRoute | null,
+  scope?: NavigationScope,
+) {
   return {
     version: 1 as const,
     kind: "page" as const,
@@ -431,7 +476,7 @@ export function FilesTab({
           <FolderTiles
             entries={entries}
             onOpen={openEntry}
-            repository={repository}
+            thumbnailUrl={(file, type) => blobUrl(repository, file, type)}
           />
         ) : (
           <FolderDetails
@@ -463,9 +508,37 @@ export function FilesPage({
     (target?.kind === "page" && target.scope) || scope || undefined;
   const go = (next: FilesRoute | null) =>
     void open(filesTarget(next, pageScope));
+  const params = target?.kind === "page" ? target.route?.params : undefined;
+  const folderRoute = route ? null : parseFolderRoute(params);
+  const tab =
+    folderRoute || parseFoldersList(params) ? "folders" : "repositories";
+  const toFolders = (next: FolderRoute | FoldersListRoute) =>
+    void open(filesTarget(next, pageScope));
+  const heading = (
+    <Tabs
+      variant="capsule"
+      label="Files tabs"
+      value={tab}
+      onValueChange={(value) =>
+        value === "folders" ? toFolders({ list: "folders" }) : go(null)
+      }
+      items={[
+        { value: "repositories", label: "Repositories" },
+        { value: "folders", label: "Folders" },
+      ]}
+    />
+  );
   return (
     <FullPageSurface aria-label="Files">
-      {session && route ? (
+      {session && folderRoute ? (
+        <FolderPage
+          back={() => toFolders({ list: "folders" })}
+          go={toFolders}
+          key={folderRoute.folder}
+          route={folderRoute}
+          session={session}
+        />
+      ) : session && route ? (
         // A repository's own tabs head the page, as in 0.X.
         <RepositoryPage
           back={() => go(null)}
@@ -500,8 +573,20 @@ export function FilesPage({
             }
           />
           <div className={styles.page}>
-            {session ? (
-              <RepositoryList go={go} session={session} viewer={viewer} />
+            {session && tab === "folders" ? (
+              <FolderList
+                heading={heading}
+                open={(folder) => toFolders({ folder })}
+                session={session}
+                viewer={viewer}
+              />
+            ) : session ? (
+              <RepositoryList
+                go={go}
+                heading={heading}
+                session={session}
+                viewer={viewer}
+              />
             ) : (
               <p className="text-body" role="status">
                 Connecting to your community…
