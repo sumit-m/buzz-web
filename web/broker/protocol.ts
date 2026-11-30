@@ -25,6 +25,7 @@ export type Command =
     }
   /** The stored private key as nsec, for the user to back up. */
   | { type: "reveal"; passphrase: string }
+  | { type: "verify"; passphrase: string }
   | { type: "lock" }
   | { type: "forget" }
   | { type: "diagnostics" }

@@ -14,6 +14,7 @@ import {
 import { REPO_ROUTES, repoFiles } from "./repo-files.ts";
 import { CHANNEL_ROUTES, channelAdmin } from "./channel-admin.ts";
 import { AGENT_ROUTES, serverAgents } from "./server-agents.ts";
+import { ADMIN_ROUTES, serverAdmin } from "./server-admin.ts";
 import { communityOf } from "./community.ts";
 import { configureRelaySocket } from "./relay-socket.ts";
 import { forgetRepositoryTokens } from "./replacements/project-git.ts";
@@ -255,6 +256,13 @@ async function handle(
       secret.fill(0);
       return { value: nsec };
     }
+    case "verify": {
+      // The dashboard's password check: nothing changes, the key stays here.
+      const secret = await unsealKey(call.passphrase).catch(() => null);
+      const matches = !!secret && getPublicKey(secret) === viewer;
+      secret?.fill(0);
+      return { value: matches };
+    }
     case "unlock":
       await unlockWith(await unsealKey(call.passphrase));
       return { value: await state() };
@@ -273,7 +281,8 @@ async function handle(
         url.startsWith(REPO_ROUTES) ||
         url.startsWith(FOLDER_ROUTES) ||
         url.startsWith(CHANNEL_ROUTES) ||
-        url.startsWith(AGENT_ROUTES);
+        url.startsWith(AGENT_ROUTES) ||
+        url.startsWith(ADMIN_ROUTES);
       let community: ReturnType<typeof communityOf> | undefined;
       try {
         community = ours
@@ -294,7 +303,9 @@ async function handle(
                 ? await channelAdmin(community, call.request)
                 : community && ownKey && url.startsWith(AGENT_ROUTES)
                   ? await serverAgents(community, ownKey, call.request)
-                  : await serve(middleware, call.request);
+                  : community && ownKey && url.startsWith(ADMIN_ROUTES)
+                    ? await serverAdmin(community, ownKey, call.request)
+                    : await serve(middleware, call.request);
       return {
         value: response,
         transfer: response.body ? [response.body] : [],
