@@ -3,7 +3,12 @@
  * owner, the default branch and, for the viewer's own, a
  * delete button.
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { formatPublicKey } from "../../src/shared/identity/public-key";
 import { useProfileGeneration } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
@@ -34,6 +39,7 @@ import {
   deleteRepository,
   ownsRepository,
   useAccessChannels,
+  useChannelName,
 } from "./manage";
 import { AccessMenu } from "./AccessMenu";
 import { FolderGitIcon } from "./icons";
@@ -86,7 +92,10 @@ export function useBranches(
   return branches;
 }
 
-function useOwnerNames(session: RelaySession, owners: readonly string[]) {
+export function useOwnerNames(
+  session: RelaySession,
+  owners: readonly string[],
+) {
   const profiles = useSyncExternalStore(
     session.profiles.subscribe,
     session.profiles.snapshot,
@@ -306,6 +315,7 @@ function Cards({
     session,
     repositories.map((r) => r.owner),
   );
+  const channelName = useChannelName(session);
   if (!repositories.length)
     return (
       <EmptyState
@@ -338,6 +348,10 @@ function Cards({
                 <span className={`${styles.repoMeta} ${styles.truncate}`}>
                   {ownerName(repository.owner)}/{repository.dtag}
                   {branch ? ` · ${branch}` : ""}
+                </span>
+                {/* The channel it's bound to: its members have access. */}
+                <span className={`${styles.repoMeta} ${styles.truncate}`}>
+                  {channelName(repository.channelId)}
                 </span>
               </span>
             </button>
@@ -373,10 +387,13 @@ function Cards({
  * a Repositories title, with New repository on its right. */
 export function RepositoryList({
   go,
+  heading,
   session,
   viewer,
 }: {
   go(route: FilesRoute): void;
+  /** The page's tabs, in the title's place. */
+  heading?: ReactNode;
   session: RelaySession;
   viewer: string | undefined;
 }) {
@@ -395,10 +412,12 @@ export function RepositoryList({
   return (
     <div className={styles.listContent}>
       <div className={styles.listHead}>
-        <h2 className={styles.listTitle}>
-          <FolderGitIcon size={18} />
-          Repositories
-        </h2>
+        {heading ?? (
+          <h2 className={styles.listTitle}>
+            <FolderGitIcon size={18} />
+            Repositories
+          </h2>
+        )}
         {!creating && viewer ? (
           <MenuRoot>
             <MenuTrigger
