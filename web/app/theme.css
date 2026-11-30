@@ -397,7 +397,12 @@ aside[aria-label="Sidebar"]
    sidebar's colour; the community switcher's own button stays in the DOM as
    the anchor its popover opens beside, unseen at the row's end. */
 .shell-navigation[data-sidebar-collapsible] {
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
+}
+/* The row's padding would otherwise hold the collapsed track open. */
+.shell-navigation[data-sidebar-collapsible]:not([data-sidebar-open]) {
+  grid-template-columns: minmax(0, 0fr);
 }
 .shell-account {
   position: relative;
