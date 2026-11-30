@@ -68,6 +68,10 @@ const APP_HOOKS: Record<string, Record<string, string>> = {
   [at("../src/features/relay/service.ts")]: {
     "./persistence": at("./app/persistence.ts"),
   },
+  // Sent messages stay on disk only until the relay has them.
+  [at("../src/features/relay/outbox.ts")]: {
+    "./outbox-storage": at("./app/outbox-storage.ts"),
+  },
   // Agents lists hosted agents (plugins/server-agents) with no native store.
   [at("../src/features/agents/service.ts")]: {
     "./native": at("./app/agents-native.ts"),
