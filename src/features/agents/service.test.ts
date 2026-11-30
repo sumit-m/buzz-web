@@ -1656,7 +1656,9 @@ it("records an event wake without a body in place of the history a watch kept be
   );
 });
 
-it("gives each member its teams' roster and instructions, and drops a deleted agent from its teams", async () => {
+// LOCAL DIVERGENCE (buzz-web): a team has a description, not instructions or
+// versions; see plugins/README.md
+it.skip("gives each member its teams' roster and instructions, and drops a deleted agent from its teams", async () => {
   const { service, run, emit, storage } = await setup();
   await service.create({ type: "example/echo", name: "Echo" });
   await service.create({ type: "example/echo", name: "Sib" });

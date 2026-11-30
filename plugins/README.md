@@ -376,14 +376,14 @@ upstream change that breaks them breaks there:
   not as Create an agent before (LOCAL DIVERGENCEs in `bestie-context.ts`,
   `BestieNavigation.tsx` and `PageNavigation.tsx`). 5 tests in
   `BestieNavigation.test.tsx` look for the avatar or the Create an agent row
-  and fail. Choosing another Bestie, or a remote agent as one,
+  and are skipped. Choosing another Bestie, or a remote agent as one,
   switches at once with no confirmation (LOCAL DIVERGENCE in
   `src/bundled/agents/BestieChoice.tsx`; 8 tests in `BestieTab.test.tsx`
-  and 6 in `AgentsPage.test.tsx` click through the dialog and fail). In
+  and 6 in `AgentsPage.test.tsx` click through the dialog and are skipped). In
   Agents, the Bestie's card is marked by Bestie's icon alone, with no pill,
   star or label (LOCAL DIVERGENCE in `AgentCard.tsx` and
   `AgentCard.module.css`; a test in `AgentsPage.test.tsx` looks for the
-  label and fails), and a remote agent's card shows its type's icon (the
+  label and is skipped), and a remote agent's card shows its type's icon (the
   cloud, for a server agent) at 32px in the lower-left corner in place of
   its summary line (a `badge` slot on `AgentCard`, LOCAL DIVERGENCE in
   `AgentsPage.tsx`). The team editor is laid out as 0.X's Create team
@@ -391,32 +391,32 @@ upstream change that breaks them breaks there:
   bordered list of checkbox, avatar and name, Cancel and Create team at the
   end (LOCAL DIVERGENCE in `AgentsPage.tsx` and
   `AgentsPage.module.css`; `AgentsPage.test.tsx` tests that look for "New
-  team" or "Members" fail). A team has a description, not instructions,
+  team" or "Members" are skipped). A team has a description, not instructions,
   as 0.X's: the text stays in the team's `instructions` field so the
   synced format is unchanged, but `teamPrompt` no longer gives it to its
   agents (LOCAL DIVERGENCE in `src/features/agents/service.ts`; a 1.x
   desktop client still would; one `service.test.ts` test looks for the
-  instructions in the prompt and fails). The team editor shows no Previous
+  instructions in the prompt and is skipped). The team editor shows no Previous
   versions: a team is only a convenience for adding several agents to a
   channel. New agent and New team always sit beside the tabs; an empty Agents
   or Teams tab shows an empty-state card instead of tiles (Teams with three
   robots, `web/app/team-robots-icon.tsx`; 5 tests in
   `src/bundled/builderlab/index.test.tsx` look for the old "Create your
-  first agent" tile and fail). Marketplace is hidden (its tab and the empty page's
+  first agent" tile and are skipped). Marketplace is hidden (its tab and the empty page's
   Explore the marketplace tile). The tabs read Agents and Teams, as pills
   in the page header's type with the selected one filled (`theme.css`;
   `AgentsPage.test.tsx` tests that find "Your agents" or "Your teams"
-  fail). Create agent opens in the page with the team form's look, not as
+  are skipped). Create agent opens in the page with the team form's look, not as
   a dialog, and without the avatar picker, so a new agent shows initials
   (an `inline` mode on `AgentCreateDialog`, LOCAL DIVERGENCE in
   `AgentCreateDialog.tsx` and `AgentsPage.tsx`; requests, cards and
   proposed edits still open the dialog; tests that create through the
-  dialog fail). An agent card's link opens Create agent in the page too
+  dialog are skipped). An agent card's link opens Create agent in the page too
   (`inline` on `AgentCardCreate`, LOCAL DIVERGENCE; 2 agent-card tests in
-  `AgentsPage.test.tsx` look for the dialog and fail). New agent's menu has
+  `AgentsPage.test.tsx` look for the dialog and are skipped). New agent's menu has
   no Import an agent, and an empty Agents page has no tiles (LOCAL
   DIVERGENCE in `AgentsPage.tsx`; 13 tests in `AgentsPage.test.tsx` that
-  import from those tiles fail). Every editable
+  import from those tiles are skipped). Every editable
   field is outlined, as 0.X's are: inputs, field-style selects, text areas,
   input groups and search fields have no inset fill and a border in the
   border colour that focus still takes over (`web/app/theme.css`); inline
@@ -428,7 +428,7 @@ upstream change that breaks them breaks there:
   picker's own dialogs through its `request` prop (LOCAL DIVERGENCE in
   `src/features/communities/CommunityPicker.tsx`). The floating New button
   is hidden (`theme.css`); each section's + creates. Upstream's
-  `AppShell.test.tsx` has 11 tests that look for the dock and fail.
+  `AppShell.test.tsx` has 11 tests that look for the dock and are skipped.
 - **Outside mentions invite at once** (LOCAL DIVERGENCE in
   `src/features/messages/useNonmemberMentions.tsx`): mentioning someone who
   isn't in the channel adds them on Send, as 0.X did, with no "Mention people
@@ -436,15 +436,15 @@ upstream change that breaks them breaks there:
   people, the reason shows under the composer ("Unable to invite fable, only the
   agent owner can add this agent to channel." / "fable is not in this
   channel.") and the draft stays unsent. 32 tests in `MessageComposer.test.tsx`
-  expect the dialog and fail.
+  expect the dialog and are skipped.
 - **No remote agent introduction** (LOCAL DIVERGENCE in
   `src/bundled/agents/AgentCreateDialog.tsx`): creating a remote agent (a
   server agent included) skips "Meet your remote agent" and creates it at
-  once. 6 tests in `AgentCreateDialog.test.tsx` step through it and fail.
+  once. 6 tests in `AgentCreateDialog.test.tsx` step through it and are skipped.
 - **No Change avatar** (LOCAL DIVERGENCE in `src/bundled/agents/AgentDetails.tsx`):
   an agent profile's ⋯ menu has Change name only. 3 tests in
   `AgentDetails.test.tsx` and 2 in `AgentsPage.test.tsx` open the avatar
-  editor from it and fail.
+  editor from it and are skipped.
 - **Agent profile tab kept** (`web/app/agent-tab-memory.tsx`; LOCAL
   DIVERGENCEs in `src/bundled/agents/AgentTabs.tsx` and
   `src/app/shell/AppShell.tsx`): the tab last open in an agent's profile opens
@@ -460,7 +460,7 @@ upstream change that breaks them breaks there:
   a link label's type with a reload icon (LOCAL DIVERGENCEs in
   `CommunityAdmin.module.css` and `InviteLinks.tsx`). Revoke acts at once,
   with no confirmation (LOCAL DIVERGENCE in `InviteLinks.tsx`; 8 tests in
-  `CommunityAdmin.test.tsx` click through the dialog and fail). Dialogs draw
+  `CommunityAdmin.test.tsx` click through the dialog and are skipped). Dialogs draw
   their borders one step lighter in dark mode, as the standard border nearly
   matched their raised background (`theme.css`).
 - **0.X menu look** (`theme.css`; LOCAL DIVERGENCEs in
@@ -473,12 +473,12 @@ upstream change that breaks them breaks there:
   Delete and Leave confirmations take 0.X's wording (LOCAL DIVERGENCE in
   `ChannelLifecycleDialog.tsx`; Solo chats keep upstream's); 22 tests in
   `ChannelLifecycleDialog.test.tsx`, `ChannelLifecycleMenu.test.tsx` and
-  `ChannelsPage.solo.test.tsx` look for upstream's titles and fail.
+  `ChannelsPage.solo.test.tsx` look for upstream's titles and are skipped.
   The Channels section's arrow follows its name like the other sections,
   and Team is named Channels
   as in 0.X (LOCAL DIVERGENCE in `sidebar-sections.ts`; a test each in
   `sidebar-sections.test.ts` and `PrimarySidebar.test.tsx` looks for
-  "Team" and fails).
+  "Team" and is skipped).
 - **0.X channel header** (`theme.css`; LOCAL DIVERGENCEs in
   `src/bundled/channels/ChannelHeaderIdentity.tsx` (`icon`),
   `ChannelsPage.tsx`, and for Solo chats `ChannelMembersDialog.tsx` (`icon`
@@ -493,7 +493,7 @@ upstream change that breaks them breaks there:
   paint a pictureless avatar as 0.X's ProfileAvatar does (accent initials
   on accent tints), not the chat's seven colours; a nameless account shows
   its key-tail initials (`keyInitials` in `avatar-tone.ts`) where upstream
-  shows a person icon, so one `ProfileButton.test.tsx` test fails.
+  shows a person icon, so one `ProfileButton.test.tsx` test is skipped.
 - **0.X right panel toggle** (`src/app/shell/ShellPaneToggle.tsx`; LOCAL
   DIVERGENCEs in `AppShell.tsx`, `ChannelsPage.tsx`, `PageTabs.tsx`,
   `BestieConversation.tsx` and `AgentsPage.tsx`): one tab pane toggle sits
@@ -504,16 +504,17 @@ upstream change that breaks them breaks there:
   Bestie's header is a DM's: the 32px avatar and name, opening its members
   (LOCAL DIVERGENCE in `BestieConversation.tsx`). The pages' own toggles
   (main header, Solo heading, the pane's tab strip) are gone, so one
-  `PinnedBestie.test.tsx` test and the `tests/browser` journeys that click
-  them fail.
+  `PinnedBestie.test.tsx` test that clicks them is skipped, and the
+  `tests/browser` journeys that do fail.
 
 - **Plain address bar** (LOCAL DIVERGENCE in
   `src/features/navigation/browser-history.ts`): visits no longer write
   `#buzz=<target>` into the URL; each one's target stays in its history
   state, so back, forward and reload work as before. An opened or pasted
   `#buzz=` link is followed, then dropped from the address bar. A bookmark
-  or a copied address opens Home. One `browser-history.test.ts` test and the
-  `tests/browser` journeys that read the address fail.
+  or a copied address opens Home. One `browser-history.test.ts` test that
+  reads the address is skipped, and the `tests/browser` journeys that do
+  fail.
 
 - **Relay info in the browser** (`web/app/relay-native.ts`, through
   `APP_HOOKS` in `web/vite.config.ts`): the agents service and workflow
@@ -535,7 +536,7 @@ upstream change that breaks them breaks there:
   team form's buttons: Cancel and a prominent confirm. Delete agent takes 0.X's title and
   wording. Archiving or unarchiving a channel happens at once, as a Solo
   chat's archive does, with Undo on archive's toast. Tests that look for
-  the archive confirmation or the old Delete agent wording fail.
+  the archive confirmation or the old Delete agent wording are skipped.
 
 ## Limits
 
@@ -566,6 +567,17 @@ upstream change that breaks them breaks there:
 - Sorting by date counts only the last 100 commits this browser holds.
 
 ## Tests
+
+An upstream test that checks behaviour a divergence changed is skipped in
+place: `it.skip` under a `LOCAL DIVERGENCE (buzz-web)` comment naming the
+change, as 0.X kept its fork's tests. The suite stays green, so a new
+failure is a real one. Our own `*.local.test.tsx` files beside the changed
+code test the behaviour we chose (outside mentions, the agent profile's
+tab, the Bestie row); `avatar-tone.test.ts` tests agent colours. A
+divergence that only removes something has no test of its own. One
+upstream test outside these, `src/plugins/author.test.mjs`, is skipped
+because upstream files now import `web/app` helpers, outside the plugin
+author package it builds. The `tests/browser` journeys are not skipped.
 
 `cd web && pnpm run test` runs these with the web host's: the panel rules
 (`composer/state.test.mjs`, ported from 0.X), the panel event, removing a

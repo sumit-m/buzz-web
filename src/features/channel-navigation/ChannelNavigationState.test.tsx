@@ -203,7 +203,9 @@ it("does not depart through a retired session's submission callback", () => {
   expect(depart).not.toHaveBeenCalled();
 });
 
-it.each([true, false])(
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip.each([true, false])(
   "says whether archiving starter channel (%s) resumes adding new members on Unarchive",
   async (autoJoin) => {
     const view = mount(fixture().relay, true);
@@ -396,7 +398,9 @@ it("runs a chat archive's Undo through the lifecycle gate, after any action hold
   expect(run).toHaveBeenCalledTimes(3);
 });
 
-it("keeps a paused delete's confirmation open in place of the failure toast, then retries it", async () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip("keeps a paused delete's confirmation open in place of the failure toast, then retries it", async () => {
   const run = vi
     .fn<(action: string, id: string, signal?: AbortSignal) => Promise<void>>()
     .mockRejectedValueOnce(new ApiPaused(0))

@@ -986,7 +986,9 @@ it("rechecks eligibility before retrying a failed DM open", async () => {
 
 // Mounted without a page visit, which an inline thread needs: the thread
 // opens as a tab under the default inline placement too.
-it("keeps the welcome, DM and draft mounted beside a thread and retains the reply draft while collapsing its pane", async () => {
+// LOCAL DIVERGENCE (buzz-web): one shell pane toggle replaces the pages' own;
+// see plugins/README.md
+it.skip("keeps the welcome, DM and draft mounted beside a thread and retains the reply draft while collapsing its pane", async () => {
   const f = await fixture({ existing: true, withReply: true });
   rememberFirstAgent(f.scope, pollen);
   f.choose(pollen);

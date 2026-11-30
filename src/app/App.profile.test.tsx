@@ -311,7 +311,9 @@ it("retains an owned page sidebar and its draft through Settings sections and Cl
   expect(sidebarDraft).toHaveValue("keep this draft");
 });
 
-it("isolates a sidebar failure and recovers it on target change before restoring the default sidebar", async () => {
+// LOCAL DIVERGENCE (buzz-web): no app dock; its pages join the sidebar; see
+// plugins/README.md
+it.skip("isolates a sidebar failure and recovers it on target change before restoring the default sidebar", async () => {
   await setup();
   await openSidebarPage("main", "first");
   await screen.findByRole("textbox", { name: "Sidebar draft" });
@@ -340,7 +342,9 @@ it("isolates a sidebar failure and recovers it on target change before restoring
   }
 });
 
-it("recovers a failed sidebar registration after disabling and re-enabling its plugin", async () => {
+// LOCAL DIVERGENCE (buzz-web): no app dock; its pages join the sidebar; see
+// plugins/README.md
+it.skip("recovers a failed sidebar registration after disabling and re-enabling its plugin", async () => {
   await setup();
   await openSidebarPage("plain");
   await screen.findByText("Plain page content");
@@ -645,7 +649,9 @@ it("delivers a page sidebar target only after selecting its personal scope", asy
   }
 });
 
-it("opens profile settings from the account menu header", async () => {
+// LOCAL DIVERGENCE (buzz-web): no app dock; its pages join the sidebar; see
+// plugins/README.md
+it.skip("opens profile settings from the account menu header", async () => {
   const user = await setup();
   await user.click(screen.getByRole("button", { name: "Your profile" }));
   const menu = await screen.findByRole("menu", { name: "Community name" });
@@ -724,7 +730,9 @@ it("opens profile settings from the session cache while refreshing", async () =>
   }
 });
 
-it("opens Plugins from the account menu and switches back to profile settings", async () => {
+// LOCAL DIVERGENCE (buzz-web): no app dock; its pages join the sidebar; see
+// plugins/README.md
+it.skip("opens Plugins from the account menu and switches back to profile settings", async () => {
   const user = await setup();
   await user.click(screen.getByRole("button", { name: "Your profile" }));
   await user.click(await screen.findByRole("menuitem", { name: "Plugins" }));
@@ -743,7 +751,9 @@ it("opens Plugins from the account menu and switches back to profile settings", 
 });
 
 // Whole-app journeys through several Settings sections run slower in CI.
-it("keeps the same unsent conversation and companion panel through Settings sections and Close", async () => {
+// LOCAL DIVERGENCE (buzz-web): no app dock; its pages join the sidebar; see
+// plugins/README.md
+it.skip("keeps the same unsent conversation and companion panel through Settings sections and Close", async () => {
   const user = await setup();
   if (!services) throw new Error("Missing app services");
   const current = services;
