@@ -1,0 +1,219 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { agentTarget } from "../../src/bundled/agents/routes";
+import type { OpenTarget } from "../../src/features/navigation/targets";
+import {
+  ArrowClockwiseIcon,
+  WarningCircleIcon,
+} from "../../src/shared/design-system/icons";
+import { Button } from "../../src/shared/design-system/ui/Button";
+import { EmptyState } from "../../src/shared/design-system/ui/EmptyState";
+import { Header } from "../../src/shared/design-system/ui/Header";
+import { IconButton } from "../../src/shared/design-system/ui/IconButton";
+import { LoadingRegion } from "../../src/shared/design-system/ui/LoadingRegion";
+import { useAgentTabMemory } from "../../web/app/agent-tab-memory";
+import type { CommunityReader } from "../../src/features/communities/service";
+import { communityOrigin } from "../../web/app/community";
+import {
+  type Dashboard,
+  DashboardError,
+  type JobStatus,
+  readDashboard,
+} from "./client";
+import { messageOf, RunningJobDialog } from "./dialogs";
+import { formatRelative } from "./format";
+import { ServerIcon } from "../../src/shared/design-system/icons";
+import { ActivitySection } from "./sections/Activity";
+import { AgentsSection } from "./sections/Agents";
+import { BackupSection } from "./sections/Backup";
+import { CommunitySection } from "./sections/Community";
+import { ServerSection } from "./sections/Server";
+import { StorageSection } from "./sections/Storage";
+import styles from "./Dashboard.module.css";
+
+const REFRESH_MS = 60_000;
+const RUNTIME_TAB = "agent:type:runtime";
+
+const nowSecs = () => Math.floor(Date.now() / 1000);
+
+/** A restore that was running when the page loaded. */
+function runningRestore(job: JobStatus | null | undefined) {
+  return job?.state === "running" &&
+    (job.job?.kind === "restore" || job.job?.kind === "restore-folder")
+    ? job
+    : undefined;
+}
+
+export function createDashboardPage(deps: {
+  reader: Pick<CommunityReader, "subscribe" | "snapshot">;
+  open: (target: OpenTarget) => void;
+}) {
+  return function DashboardPage() {
+    const origin = useSyncExternalStore(deps.reader.subscribe, communityOrigin);
+    const memory = useAgentTabMemory();
+    const [dashboard, setDashboard] = useState<Dashboard>();
+    const [error, setError] = useState<Error>();
+    const [loading, setLoading] = useState(false);
+    const [now, setNow] = useState(nowSecs);
+    const [restore, setRestore] = useState<JobStatus>();
+    const request = useRef(0);
+    const seenJob = useRef(false);
+
+    const load = useCallback(async () => {
+      const id = ++request.current;
+      setLoading(true);
+      try {
+        const next = await readDashboard(origin);
+        if (id !== request.current) return;
+        setDashboard(next);
+        setError(undefined);
+        if (!seenJob.current) {
+          seenJob.current = true;
+          setRestore(runningRestore(next.job));
+        }
+      } catch (failure) {
+        if (id !== request.current) return;
+        setError(
+          failure instanceof Error ? failure : new Error(messageOf(failure)),
+        );
+      } finally {
+        if (id === request.current) {
+          setLoading(false);
+          setNow(nowSecs());
+        }
+      }
+    }, [origin]);
+
+    useEffect(() => {
+      setDashboard(undefined);
+      setError(undefined);
+      seenJob.current = false;
+      void load();
+      const timer = setInterval(() => void load(), REFRESH_MS);
+      return () => {
+        clearInterval(timer);
+        request.current++;
+      };
+    }, [load]);
+
+    const openAgent = (pubkey: string) => {
+      if (memory) memory.current = RUNTIME_TAB;
+      deps.open(agentTarget(pubkey));
+    };
+
+    if (!dashboard)
+      return (
+        <div className={styles.page}>
+          {error ? (
+            <EmptyState
+              icon={<WarningCircleIcon size={20} />}
+              title={
+                error instanceof DashboardError && error.status === 403
+                  ? "Only the community's owner can see the Dashboard"
+                  : "The Dashboard didn't load"
+              }
+              description={error.message}
+              action={
+                <Button
+                  variant="subtle"
+                  loading={loading}
+                  onClick={() => void load()}
+                >
+                  Retry
+                </Button>
+              }
+            />
+          ) : (
+            <LoadingRegion pending label="Loading the Dashboard…">
+              <div className={styles.placeholder} />
+            </LoadingRegion>
+          )}
+        </div>
+      );
+
+    const { backups } = dashboard;
+    const backupsOff = backups !== undefined && !backups.enabled;
+    return (
+      <div className={styles.page}>
+        <Header
+          level={1}
+          icon={<ServerIcon size={20} />}
+          title={
+            <span className={styles.titleRow}>
+              Dashboard
+              {backupsOff && (
+                <span className={`${styles.offBadge} text-caption`}>
+                  Backups turned off
+                </span>
+              )}
+            </span>
+          }
+          subtitle={dashboard.host}
+          actions={
+            <span className={styles.refresh}>
+              <span className={`${styles.muted} text-caption`}>
+                Updated{" "}
+                {formatRelative(dashboard.at, Math.max(now, dashboard.at))}
+              </span>
+              <IconButton
+                aria-label="Refresh"
+                title="Refresh"
+                loading={loading}
+                onClick={() => void load()}
+                icon={<ArrowClockwiseIcon size={16} />}
+              />
+            </span>
+          }
+        />
+        {error && (
+          <p
+            className={`${styles.danger} ${styles.notice} text-body-sm`}
+            role="alert"
+          >
+            {error.message}
+            <Button variant="ghost" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </p>
+        )}
+        {dashboard.errors.length > 0 && (
+          <p className={`${styles.warning} ${styles.notice} text-body-sm`}>
+            Some metrics couldn't be gathered: {dashboard.errors.join("; ")}
+          </p>
+        )}
+        <ServerSection dashboard={dashboard} />
+        <CommunitySection community={dashboard.community} />
+        <ActivitySection figures={dashboard.community.figures} />
+        <AgentsSection
+          agents={dashboard.community.agents}
+          at={dashboard.at}
+          openAgent={openAgent}
+        />
+        <StorageSection dashboard={dashboard} />
+        {dashboard.serverOwner && backups && (
+          <BackupSection
+            backups={backups}
+            community={dashboard.community}
+            origin={origin}
+            at={dashboard.at}
+            onChanged={() => void load()}
+          />
+        )}
+        {restore && (
+          <RunningJobDialog
+            community={origin}
+            status={restore}
+            snapshot={backups?.snapshots.find(
+              (entry) => entry.id === restore.job?.snapshot,
+            )}
+          />
+        )}
+      </div>
+    );
+  };
+}
