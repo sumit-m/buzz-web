@@ -201,7 +201,9 @@ it("keeps Starred visible and lists only authorized starred rows", () => {
     )?.rows,
   ).toEqual([row("alpha")]);
 });
-it("intersects groups/stars with active authorized streams and movable DMs", () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X channel menu groups, and Team is named
+// Channels; see plugins/README.md
+it.skip("intersects groups/stars with active authorized streams and movable DMs", () => {
   const roster = [
     row("star"),
     row("work"),

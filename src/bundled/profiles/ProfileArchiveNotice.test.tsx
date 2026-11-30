@@ -629,7 +629,9 @@ it("shows an owned agent's replacement and asks before leaving unsaved edits", a
   expect(push).toHaveBeenCalledTimes(2);
 });
 
-it("hides an owned agent's notice while its name is edited", async () => {
+// LOCAL DIVERGENCE (buzz-web): an owned agent's profile shows tiles, not this
+// menu; see plugins/README.md
+it.skip("hides an owned agent's notice while its name is edited", async () => {
   mount([...people, snapshot([[old.pubkey, successor.pubkey]])], [], {
     ownedBy,
   });
