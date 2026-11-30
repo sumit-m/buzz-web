@@ -4,7 +4,6 @@
  * counterpart of 0.X's repository Files tab with its tiles view.
  */
 import { useEffect, useRef, useState } from "react";
-import type { Conversation } from "../../src/features/conversation/service";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type {
   JsonValue,
@@ -304,23 +303,17 @@ function useDates(
 /** The repository's Files tab: its folders as tiles or details, and its
  * files, under 0.X's section header and latest-commit row. */
 export function FilesTab({
-  conversation,
   go,
-  open,
   reload,
   repository,
   route,
-  scope,
   session,
   state,
 }: {
-  conversation: Conversation;
   go(route: FilesRoute | null): void;
-  open: Navigation["open"];
   reload(): void;
   repository: Repository;
   route: FilesRoute;
-  scope: NavigationScope | undefined;
   session: RelaySession;
   state: SnapshotState;
 }) {
@@ -436,13 +429,10 @@ export function FilesTab({
           </div>
         ) : file ? (
           <FileView
-            conversation={conversation}
             file={file}
             files={files}
             key={file.path}
-            open={open}
             repository={repository}
-            scope={scope}
             session={session}
           />
         ) : null}
@@ -478,12 +468,10 @@ export function FilesTab({
 }
 
 export function FilesPage({
-  conversation,
   navigation,
   open,
   relay,
 }: PageProps & {
-  conversation: Conversation;
   open: Navigation["open"];
   relay: RelayData;
 }) {
@@ -520,19 +508,15 @@ export function FilesPage({
       {session && folderRoute ? (
         <FolderPage
           back={() => toFolders({ list: "folders" })}
-          conversation={conversation}
           go={toFolders}
           key={folderRoute.folder}
-          open={open}
           route={folderRoute}
-          scope={pageScope}
           session={session}
         />
       ) : session && route ? (
         // A repository's own tabs head the page, as in 0.X.
         <RepositoryPage
           back={() => go(null)}
-          conversation={conversation}
           go={go}
           key={`${route.owner}/${route.dtag}`}
           open={open}
