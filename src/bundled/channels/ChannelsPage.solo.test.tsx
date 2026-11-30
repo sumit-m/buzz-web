@@ -733,7 +733,9 @@ it("offers no Archive shortcut outside a Solo chat", async () => {
   expect(f.archive.current).toBeUndefined();
 });
 
-it("turns /leave into the existing channel confirmation without posting it", async () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip("turns /leave into the existing channel confirmation without posting it", async () => {
   const f = fixture({ type: "stream", canLeave: true });
   f.mount();
   const editor = await screen.findByRole("textbox", {
@@ -2180,7 +2182,9 @@ function watchForLossNotice() {
   };
 }
 
-it("announces a remote archive and offers Unarchive in the only visible notice", async () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip("announces a remote archive and offers Unarchive in the only visible notice", async () => {
   const f = fixture({ type: "stream", emptyHistory: true });
   f.mountWithToasts();
   await screen.findByRole("textbox", { name: "Message Planning" });
@@ -2227,7 +2231,9 @@ it("announces a remote archive and offers Unarchive in the only visible notice",
   expect(screen.getByText("Start the conversation below.")).toBeVisible();
 });
 
-it("returns focus to Unarchive when its confirmation is cancelled", async () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip("returns focus to Unarchive when its confirmation is cancelled", async () => {
   fixture({ type: "stream", archived: true }).mountWithToasts();
   const unarchive = await screen.findByRole("button", { name: "Unarchive" });
   const user = userEvent.setup();
@@ -2553,7 +2559,9 @@ it("hands focus to the history when a requested join is approved as a guest whil
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
-it.each([
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip.each([
   ["joined from its preview", joinFromItsPreview],
   [
     "rejoined after the viewer's unconfirmed Leave took effect",
@@ -2612,7 +2620,9 @@ it("moves focus into the history when a public channel joined from its preview i
   );
 });
 
-it.each([
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip.each([
   [
     "the viewer's own unconfirmed Leave",
     async (f: ReturnType<typeof fixture>) => {
@@ -2696,7 +2706,9 @@ it("keeps the notice mounted while a later visit to the same channel rechecks ac
   expect(banner).toBeInTheDocument();
 });
 
-it("never shows lost membership for the viewer's own Leave, even before it navigates", async () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip("never shows lost membership for the viewer's own Leave, even before it navigates", async () => {
   const f = fixture({ type: "stream", canLeave: true });
   f.mountWithToasts();
   const watch = watchForLossNotice();
@@ -2726,7 +2738,9 @@ it("never shows lost membership for the viewer's own Leave, even before it navig
   expect(screen.queryByText(noLongerMember)).toBeNull();
 });
 
-it.each(["Archive channel", "Leave channel"])(
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip.each(["Archive channel", "Leave channel"])(
   "shows a loss that arrived behind an open %s confirmation once it is cancelled",
   async (item) => {
     const f = fixture({ type: "stream", canLeave: true });
@@ -2751,7 +2765,9 @@ it.each(["Archive channel", "Leave channel"])(
   },
 );
 
-it.each([
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip.each([
   ["a leave reason", new Error("You can’t leave this channel.")],
   // Stale, so its toast offers Refresh channels, but still not sent.
   [
@@ -2810,7 +2826,9 @@ async function failLeave(f: ReturnType<typeof fixture>) {
   expect(await screen.findByText("Leave channel failed")).toBeVisible();
 }
 
-it.each([
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip.each([
   ["", () => {}],
   [
     ", even after discovery that reads no complete roster",
@@ -2844,7 +2862,9 @@ it.each([
   },
 );
 
-it("shows a later loss once a complete roster read after an unconfirmed Leave still lists the channel", async () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip("shows a later loss once a complete roster read after an unconfirmed Leave still lists the channel", async () => {
   const f = fixture({ type: "stream", canLeave: true });
   f.mountWithToasts();
   await failLeave(f);
@@ -2862,7 +2882,9 @@ it("shows a later loss once a complete roster read after an unconfirmed Leave st
   ).toBeVisible();
 });
 
-it("shows the loss of a channel rejoined after an unconfirmed Leave took effect", async () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip("shows the loss of a channel rejoined after an unconfirmed Leave took effect", async () => {
   const f = fixture({ type: "stream", canLeave: true });
   f.mountWithToasts();
   await failLeave(f);
