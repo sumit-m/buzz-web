@@ -5,7 +5,6 @@
  * tiles and details browser (Browser.tsx).
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Conversation } from "../../src/features/conversation/service";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type { NavigationScope } from "../../src/features/navigation/targets";
 import { useChannelList } from "../../src/features/relay/react";
@@ -451,7 +450,6 @@ const SECTION_ICONS = {
 
 export function RepositoryPage({
   back,
-  conversation,
   go,
   open,
   route,
@@ -460,7 +458,6 @@ export function RepositoryPage({
   viewer,
 }: {
   back(): void;
-  conversation: Conversation;
   go(route: FilesRoute | null): void;
   open: Navigation["open"];
   route: FilesRoute;
@@ -533,13 +530,10 @@ export function RepositoryPage({
           <Overview state={state} open={open} scope={scope} />
         ) : tab === "files" ? (
           <FilesTab
-            conversation={conversation}
             go={go}
-            open={open}
             reload={reload}
             repository={repository}
             route={route}
-            scope={scope}
             session={session}
             state={state}
           />

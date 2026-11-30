@@ -2,9 +2,7 @@
  * One repository file: an image or video as wide as the free space, or as
  * tall as the visible pane when that is smaller, beside its info sidebar
  * when the folder holds its `.json` sidecar; text as text. Ported from 0.X's
- * `RepositoryImageView.tsx`. Edit and Regenerate (MediaSidebar.tsx) take
- * the sources from the repository's `.sources/` copies and save back to the
- * file's folder.
+ * `RepositoryImageView.tsx`.
  */
 import {
   type RefObject,
@@ -13,16 +11,12 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Conversation } from "../../src/features/conversation/service";
-import type { Navigation } from "../../src/features/navigation/controller";
-import type { NavigationScope } from "../../src/features/navigation/targets";
 import type { RelaySession } from "../../src/features/relay/session";
 import { parseImageSidecar, sidecarPathFor } from "../media/sidecar";
 import { documentKind } from "../viewer/document";
 import { DocumentView } from "../viewer/DocumentView";
 import { blobUrl, readText } from "./client";
 import { MediaSidebar } from "./MediaSidebar";
-import { sourcesFromRepository } from "./sources";
 import {
   fileName,
   formatSize,
@@ -30,7 +24,7 @@ import {
   type RepoFile,
   videoMimeForPath,
 } from "./paths";
-import { type FileLocation, type Repository, repoValueFor } from "./relocate";
+import type { FileLocation, Repository } from "./relocate";
 import styles from "./Files.module.css";
 
 /** Below the media, matching the page's padding. */
@@ -98,22 +92,15 @@ function useText(repository: Repository, file: RepoFile | null) {
   return text;
 }
 
-/** A repository file's sidebar: Edit and Regenerate save back to the file's
- * folder, with the sources from the repository's `.sources/` copies. */
+/** A repository file's sidebar, from its `.json` sidecar. */
 function MediaInfo({
-  conversation,
   download,
   location,
-  open,
-  scope,
   session,
   sidecarText,
 }: {
-  conversation: Conversation;
   download: Readonly<{ url: string; name: string }>;
   location: FileLocation;
-  open: Navigation["open"];
-  scope: NavigationScope | undefined;
   session: RelaySession;
   sidecarText: string;
 }) {
@@ -122,41 +109,22 @@ function MediaInfo({
   return (
     <MediaSidebar
       channelId={location.repository.channelId ?? undefined}
-      conversation={conversation}
       download={download}
-      open={open}
-      saved={repoValueFor(location)}
-      scope={scope}
       session={session}
       sidecar={sidecar}
-      sourcesIn={(dm, signal) =>
-        sourcesFromRepository(
-          session,
-          location.repository,
-          sidecar.origin?.sources ?? [],
-          dm,
-          signal,
-        )
-      }
     />
   );
 }
 
 export function FileView({
-  conversation,
   file,
   files,
-  open,
   repository,
-  scope,
   session,
 }: {
-  conversation: Conversation;
   file: RepoFile;
   files: readonly RepoFile[];
-  open: Navigation["open"];
   repository: Repository;
-  scope: NavigationScope | undefined;
   session: RelaySession;
 }) {
   const name = fileName(file.path);
@@ -259,11 +227,8 @@ export function FileView({
       </div>
       {sidecarText ? (
         <MediaInfo
-          conversation={conversation}
           download={{ url, name }}
           location={location}
-          open={open}
-          scope={scope}
           session={session}
           sidecarText={sidecarText}
         />
