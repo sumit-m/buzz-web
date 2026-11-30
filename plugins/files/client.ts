@@ -1,11 +1,10 @@
 /**
- * Repository reads and writes from the page. Listings come through the
- * host's project-git read; file bytes, dates and commits through the web
+ * Repository reads from the page. Listings come through the host's
+ * project-git read; file bytes and dates through the web
  * worker's own routes (`web/broker/repo-files.ts`). Both reach the repository
  * server next to the relay (server/repo-files), as the signed-in user; the
  * browser keeps no copy of a repository.
  */
-import { nip19 } from "nostr-tools";
 import type { GitSnapshot } from "../../src/features/repos/git";
 import type { RelaySession } from "../../src/features/relay/session";
 import { inCommunity } from "../../web/app/community";
@@ -13,7 +12,6 @@ import { sidecarPathFor } from "../media/sidecar";
 import { fileName, type RepoFile } from "./paths";
 import type { FileCommits, FileDates } from "./sort";
 import {
-  type CommitPlan,
   type FileLocation,
   locationFromMatches,
   type Repository,
@@ -58,7 +56,7 @@ export function readRepository(
 
 /**
  * The file named `imageName` in a repository that has it, with its sidecar.
- * `preferPath` picks the copy being viewed in `prefer`. The repositories are
+ * The repositories are
  * read at once and the first to have the file answers (a generated file is
  * normally in one), so a large one being cloned for the first time doesn't
  * hold up the others. Throws when it found nothing and some repository
@@ -69,7 +67,6 @@ export async function findLocation(
   repositories: readonly Repository[],
   imageName: string,
   signal: AbortSignal,
-  prefer?: { repository: Repository; path: string },
 ): Promise<FileLocation | null> {
   const sidecarName = fileName(sidecarPathFor(imageName));
   const look = (repository: Repository) =>
@@ -78,13 +75,7 @@ export async function findLocation(
         const paths = snapshot.files
           .map((file) => file.path)
           .filter((path) => [imageName, sidecarName].includes(fileName(path)));
-        const viewed =
-          prefer &&
-          prefer.repository.owner === repository.owner &&
-          prefer.repository.dtag === repository.dtag
-            ? prefer.path
-            : null;
-        return locationFromMatches(repository, paths, imageName, viewed);
+        return locationFromMatches(repository, paths, imageName);
       },
       () => undefined,
     );
@@ -121,82 +112,6 @@ export async function findLocation(
   if (found === undefined)
     throw new Error("Some repositories couldn't be read");
   return found;
-}
-
-/** The commit author for a viewer: their profile name and `<npub>@buzz`. */
-export function commitAuthor(
-  session: RelaySession,
-  viewer: string | undefined,
-) {
-  if (!viewer) return {};
-  const npub = nip19.npubEncode(viewer);
-  return {
-    author:
-      session.profiles.snapshot().get(viewer)?.name ?? `${npub.slice(0, 12)}…`,
-    email: `${npub}@buzz`,
-  };
-}
-
-/** Commits one plan, reading `url` adds through the relay's media first
- * (`channelId` for a private channel's uploads). */
-export async function commit(
-  session: RelaySession,
-  plan: CommitPlan,
-  {
-    author,
-    email,
-    channelId,
-  }: {
-    author?: string | undefined;
-    email?: string | undefined;
-    channelId?: string | null;
-  } = {},
-): Promise<string | null> {
-  const form = new FormData();
-  const adds = await Promise.all(
-    plan.adds.map(async (add, at) => {
-      if ("from" in add)
-        return {
-          path: add.path,
-          from: {
-            owner: add.from.repository.owner,
-            dtag: add.from.repository.dtag,
-            path: add.from.path,
-          },
-          ...(add.optional ? { optional: true } : {}),
-        };
-      const response = await fetch(
-        session.media(add.url, undefined, channelId ?? undefined) ?? add.url,
-      );
-      if (!response.ok) throw new Error(`Could not read ${fileName(add.path)}`);
-      form.set(`file${at}`, await response.blob());
-      return { path: add.path, file: `file${at}` };
-    }),
-  );
-  form.set(
-    "plan",
-    JSON.stringify({
-      owner: plan.repository.owner,
-      dtag: plan.repository.dtag,
-      renames: plan.renames,
-      adds,
-      deletes: plan.deletes,
-      message: plan.message,
-      ...(author ? { author } : {}),
-      ...(email ? { email } : {}),
-    }),
-  );
-  const response = await fetch(inCommunity(`${ROUTES}/commit`), {
-    method: "POST",
-    body: form,
-  });
-  const body = (await response.json().catch(() => ({}))) as {
-    commit?: string | null;
-    error?: string;
-  };
-  if (!response.ok)
-    throw new Error(body.error ?? `Commit failed (${response.status})`);
-  return body.commit ?? null;
 }
 
 /** Each file's created and last changed times, and its latest commit's
