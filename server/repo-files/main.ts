@@ -19,6 +19,8 @@
 //                                                         and last commit
 //   POST /repo-files/commit  multipart: plan, tokens, files  one commit, pushed
 //   GET  /repo-files/health
+//   /repo-files/folders, /repo-files/folder/…  Folders (folders.ts): shared,
+//                            unversioned directories bound to a channel
 //
 // One process serves every community on this server. The request's Host
 // picks the relay, from BUZZ_RELAY_URLS (comma-separated origins; or
@@ -36,6 +38,7 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { readGitSnapshot } from "../../browser-host/project-git.mjs";
+import { folders } from "./folders";
 import { byteRange } from "./range";
 import { parseGitRead } from "../../src/features/repos/git.ts";
 import {
@@ -786,7 +789,16 @@ const server = createServer(async (request, response) => {
       );
     else if (route === "POST /repo-files/commit")
       send(response, 200, await commit(relayFor(request), request));
-    else send(response, 404, { error: "Unknown route" });
+    else if (
+      !(await folders(
+        route,
+        relayFor(request),
+        url.searchParams,
+        request,
+        response,
+      ))
+    )
+      send(response, 404, { error: "Unknown route" });
   } catch (error) {
     const status = (error as { status?: number }).status ?? 500;
     const detail = (error as { detail?: string }).detail;

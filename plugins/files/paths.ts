@@ -14,6 +14,8 @@ export type Entry = Readonly<{
   file?: RepoFile;
   /** Folders only: the files inside, at any depth. */
   count?: number;
+  /** What `count` counts: a Folder's subfolder counts its direct items. */
+  countUnit?: "files" | "items";
 }>;
 
 const IMAGE_MIME_BY_EXTENSION: Record<string, string> = {
