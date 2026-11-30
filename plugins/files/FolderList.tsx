@@ -214,7 +214,6 @@ function CreateFolderForm({
       >
         <Input
           autoFocus
-          placeholder="data"
           value={name}
           disabled={pending}
           onChange={(event) => setName(event.target.value)}
@@ -224,7 +223,7 @@ function CreateFolderForm({
         label="Access channel"
         variant="field"
         placeholder="Select a channel"
-        description="Members of this channel can use the folder."
+        description="Members of this channel can read, write and delete files in the folder."
         value={channelId}
         disabled={pending || !channels.length}
         groups={[
