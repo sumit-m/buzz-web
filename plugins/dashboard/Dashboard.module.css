@@ -5,8 +5,11 @@
   flex: none;
   border-radius: var(--radius-icon-button);
 }
-.tile[data-selected="true"] {
+/* Selected as a sidebar row is: hover doesn't change it. */
+.tile[data-selected="true"] > button,
+.tile[data-selected="true"] > button:hover {
   background: var(--surface-sidebar-selected);
+  color: var(--text-sidebar-selected);
 }
 .dot {
   /* As the avatar's presence dot: a solid fill inside a same-hue outline. */
