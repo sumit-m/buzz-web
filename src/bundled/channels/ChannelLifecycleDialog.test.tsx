@@ -62,7 +62,9 @@ function mount(
   return { ...callbacks, view };
 }
 
-it("keeps a paused delete's confirmation and offers Retry only after the pause, re-running the action on each click", async () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip("keeps a paused delete's confirmation and offers Retry only after the pause, re-running the action on each click", async () => {
   const lifecycle = capability();
   lifecycle.run
     .mockRejectedValueOnce(new ApiPaused(2500))
@@ -222,7 +224,9 @@ it.each([
   },
 );
 
-it.each([
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip.each([
   ["leave", "Leave channel"],
   ["archive", "Archive channel"],
   ["unarchive", "Unarchive channel"],

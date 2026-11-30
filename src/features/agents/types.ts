@@ -2365,9 +2365,10 @@ export type Agents = {
    * while it runs, and rejects when it differs from it. */
   callHostedTool(call: HostedToolCall, signal?: AbortSignal): Promise<Reply>;
   // LOCAL DIVERGENCE (buzz-web): see RemoteAgentType's `attentionStore`.
+  // Optional so upstream's test fixtures without it still type-check.
   /** A hosted agent's attention, through its provider; undefined unless the
    * agent is hosted here and its provider runs timers. */
-  hostedAttentionStore(agent: AgentKey): HostedAttentionStore | undefined;
+  hostedAttentionStore?(agent: AgentKey): HostedAttentionStore | undefined;
   /** Session controls are available only in the copy holding this agent. */
   sessionState(agent: AgentKey, place: SessionPlace): SessionState;
   session(
