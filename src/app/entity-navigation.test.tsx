@@ -1019,7 +1019,9 @@ it("keeps a link read while a code-less link switches communities", async () => 
   );
 });
 
-it("lists active primary pages in the app dock", async () => {
+// LOCAL DIVERGENCE (buzz-web): no app dock; its pages join the sidebar; see
+// plugins/README.md
+it.skip("lists active primary pages in the app dock", async () => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
