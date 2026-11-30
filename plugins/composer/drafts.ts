@@ -60,16 +60,6 @@ const EMPTY: Draft = {
 const drafts = new Map<string, Draft>();
 const listeners = new Map<string, Set<() => void>>();
 
-const escapePattern = (text: string) =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** The draft text without the agent's mention. */
-export const promptText = (text: string, name: string) =>
-  text
-    .replace(new RegExp(`@${escapePattern(name)}\\b`, "gi"), "")
-    .replace(/\s+/g, " ")
-    .trim();
-
 export const draftKey = (channelId: string, threadRootId?: string) =>
   `${channelId}|${threadRootId ?? ""}`;
 

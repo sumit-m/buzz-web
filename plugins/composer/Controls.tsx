@@ -8,6 +8,7 @@ import { type ReactNode, useState } from "react";
 import {
   CheckIcon,
   ClockIcon,
+  FolderSimpleIcon,
   GitBranchIcon,
   ImageIcon,
   MinusIcon,
@@ -51,6 +52,7 @@ import {
   ShapesIcon,
   SpeechIcon,
 } from "./LucideIcons";
+import { FolderGitIcon } from "../files/icons";
 import { type Repository, RepoPicker } from "./RepoPicker";
 import type { RelaySession } from "../../src/features/relay/session";
 import styles from "./Panel.module.css";
@@ -289,6 +291,7 @@ export function ModeToggle({
 }
 
 export function PanelControls({
+  folders,
   media,
   onChange,
   onInsert,
@@ -298,6 +301,8 @@ export function PanelControls({
   spec,
   state,
 }: {
+  /** The names of the Folders bound to the channel. */
+  folders: readonly string[];
   media: DraftMedia;
   onChange(state: ComposerPanelState): void;
   /** Puts text (an `@handle` or `@imageN`) into the prompt. */
@@ -584,10 +589,17 @@ export function PanelControls({
     });
 
   const repo = repoControl(spec);
-  const RepoIcon = iconFor(repo?.icon, GitBranchIcon);
+  // Where it saves: a repository's icon once one is picked, else a folder.
+  const RepoIcon =
+    state.repo && !state.repo.startsWith("folder:")
+      ? FolderGitIcon
+      : FolderSimpleIcon;
   // 0.X: the icon alone until a repository is picked, then `name: folder`.
   const repoLabel = (() => {
     if (!state.repo) return null;
+    const folder = state.repo.match(/^folder:([^:]*):(.*)$/);
+    // A Folder is a path: `data/art/`; only a repository takes `name: path`.
+    if (folder) return `${folder[1]}/${(folder[2] ?? "").replace(/^\/+/, "")}`;
     const at = state.repo.indexOf(":");
     const qualified = state.repo.slice(0, at);
     const dtag = qualified.slice(qualified.indexOf("/") + 1);
@@ -595,7 +607,7 @@ export function PanelControls({
     return `${name}: ${state.repo.slice(at + 1) || "/"}`;
   })();
   const repoMenu =
-    repo && (repositories.length > 0 || state.repo) ? (
+    repo && (repositories.length > 0 || folders.length > 0 || state.repo) ? (
       <span className={styles.repo}>
         <Menu
           label={repo.label}
@@ -612,8 +624,8 @@ export function PanelControls({
           }
         >
           <RepoPicker
-            label={repo.label}
             defaultFolder={repo.defaultFolder}
+            folders={folders}
             onPick={(value) => close(setRepo(state, value))}
             repositories={repositories}
             session={session}
@@ -624,7 +636,7 @@ export function PanelControls({
             shape="icon"
             variant="ghost"
             size="sm"
-            aria-label="Don't save to a repository"
+            aria-label="Don't save to a repository or folder"
             onClick={() => onChange(setRepo(state, null))}
           >
             <XIcon size={14} aria-hidden="true" />
