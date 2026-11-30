@@ -2324,7 +2324,9 @@ it("retains a pushed profile tab when navigation applies its visit and returns o
   ]);
 });
 
-it.each(["App", "Alpha", "Thread · Alpha"])(
+// LOCAL DIVERGENCE (buzz-web): one shell pane toggle replaces the pages' own;
+// see plugins/README.md
+it.skip.each(["App", "Alpha", "Thread · Alpha"])(
   "the side pane's X beside a launcher's side panel keeps %s, picked last in the main pane",
   async (latest) => {
     setThreadPlacementPreference("side");

@@ -61,7 +61,9 @@ beforeEach(() => {
   }));
 });
 
-it("opens the Drafts & sent plugin page from global search inside Messages", async () => {
+// LOCAL DIVERGENCE (buzz-web): no app dock; its pages join the sidebar; see
+// plugins/README.md
+it.skip("opens the Drafts & sent plugin page from global search inside Messages", async () => {
   services = createServices();
   render(<App services={services} />);
   const user = userEvent.setup();
@@ -130,7 +132,9 @@ afterEach(async () => {
   window.history.replaceState(null, "", "/");
 });
 
-it("opens Drafts & sent inside Messages and retains the sidebar through Back/Forward", async () => {
+// LOCAL DIVERGENCE (buzz-web): no app dock; its pages join the sidebar; see
+// plugins/README.md
+it.skip("opens Drafts & sent inside Messages and retains the sidebar through Back/Forward", async () => {
   services = createServices();
   render(<App services={services} />);
   const drafts = await screen.findByRole("button", { name: "Drafts & sent" });
@@ -207,7 +211,9 @@ const legacyLinks = {
     route: { version: 1, params: "drafts-sent" },
   },
 };
-it.each(Object.keys(legacyLinks) as (keyof typeof legacyLinks)[])(
+// LOCAL DIVERGENCE (buzz-web): no app dock; its pages join the sidebar; see
+// plugins/README.md
+it.skip.each(Object.keys(legacyLinks) as (keyof typeof legacyLinks)[])(
   "opens old %s links inside Messages without an extra history visit",
   async (kind) => {
     window.history.replaceState(
