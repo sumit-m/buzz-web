@@ -1,6 +1,7 @@
-/** 0.X's shield: the owner moves a repository, history and all, to another
- * channel they've joined; that channel's members then have access. It reads
- * the announcement only when a channel is picked, so it moves the latest. */
+/** 0.X's shield: the owner moves a repository (history and all) or a Folder
+ * to another channel they've joined; that channel's members then have
+ * access. A repository's announcement is read only when a channel is
+ * picked, so it moves the latest. */
 import { useState } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
 import { CheckIcon } from "../../src/shared/design-system/icons/index";
@@ -17,36 +18,31 @@ import styles from "./Files.module.css";
 import { ShieldCheckIcon } from "./icons";
 import { moveRepository, useAccessChannels } from "./manage";
 
-export function AccessMenu({
+/** The shield's menu: the channels the viewer has joined, the current one
+ * checked; picking another calls `onPick`. */
+export function ChannelMenu({
   current,
-  dtag,
-  onMoved,
-  owner,
+  label,
+  onPick,
   session,
+  title,
 }: {
-  /** The channel it gives access through now. */
   current: string | null | undefined;
-  dtag: string;
-  onMoved(channelId: string): void;
-  owner: string;
+  label: string;
+  onPick(channelId: string): Promise<void>;
   session: RelaySession;
+  title: string;
 }) {
   const channels = useAccessChannels(session);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   if (!channels.length) return null;
-  const move = async (channelId: string) => {
+  const pick = async (channelId: string) => {
     if (channelId === current) return;
     setPending(true);
     setError(undefined);
     try {
-      const detail = await session.repositories.load(
-        { type: "repo", owner, dtag },
-        AbortSignal.timeout(30_000),
-      );
-      await moveRepository(dtag, detail.entity.event.tags, channelId);
-      session.repositories.clearHomes();
-      onMoved(channelId);
+      await onPick(channelId);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -66,8 +62,8 @@ export function AccessMenu({
             <IconButton
               variant="ghost"
               size="sm"
-              aria-label="Manage repository access"
-              title="Repository access channel"
+              aria-label={label}
+              title={title}
               disabled={pending}
               icon={<ShieldCheckIcon size={16} />}
             />
@@ -75,9 +71,9 @@ export function AccessMenu({
         />
         <MenuPopup align="end">
           <MenuGroup>
-            <MenuGroupLabel>Repository access channel</MenuGroupLabel>
+            <MenuGroupLabel>{title}</MenuGroupLabel>
             {channels.map((channel) => (
-              <MenuItem key={channel.id} onClick={() => void move(channel.id)}>
+              <MenuItem key={channel.id} onClick={() => void pick(channel.id)}>
                 <span className={styles.accessItem}>#{channel.name}</span>
                 {channel.id === current ? (
                   <CheckIcon size={16} aria-hidden="true" />
@@ -88,5 +84,38 @@ export function AccessMenu({
         </MenuPopup>
       </MenuRoot>
     </span>
+  );
+}
+
+export function AccessMenu({
+  current,
+  dtag,
+  onMoved,
+  owner,
+  session,
+}: {
+  /** The channel it gives access through now. */
+  current: string | null | undefined;
+  dtag: string;
+  onMoved(channelId: string): void;
+  owner: string;
+  session: RelaySession;
+}) {
+  return (
+    <ChannelMenu
+      current={current}
+      label="Manage repository access"
+      title="Repository access channel"
+      session={session}
+      onPick={async (channelId) => {
+        const detail = await session.repositories.load(
+          { type: "repo", owner, dtag },
+          AbortSignal.timeout(30_000),
+        );
+        await moveRepository(dtag, detail.entity.event.tags, channelId);
+        session.repositories.clearHomes();
+        onMoved(channelId);
+      }}
+    />
   );
 }

@@ -5,8 +5,20 @@
  * `RepositoryFileTiles.tsx`; thumbnails are drawn in the browser as tiles
  * scroll near the view.
  */
-import { useEffect, useRef, useState } from "react";
+import {
+  type DragEvent,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "../../src/shared/design-system/ui/Button";
+import {
+  ContextMenuRoot,
+  ContextMenuTrigger,
+  MenuPopup,
+} from "../../src/shared/design-system/ui/Menu";
 import {
   PopoverPopup,
   PopoverRoot,
@@ -26,16 +38,15 @@ import {
   SquaresFourIcon,
   VideoCameraIcon,
 } from "../../src/shared/design-system/icons/index";
-import { blobUrl } from "./client";
 import {
   type Entry,
   formatSize,
   imageMimeForPath,
+  type RepoFile,
   splitTileEntries,
   videoMimeForPath,
   type ViewMode,
 } from "./paths";
-import type { Repository } from "./relocate";
 import { timeAgo } from "./RepoParts";
 import {
   type Change,
@@ -173,7 +184,13 @@ function entryKind(entry: Entry) {
   return "file";
 }
 
-function EntryIcon({ entry, size = 18 }: { entry: Entry; size?: number }) {
+export function EntryIcon({
+  entry,
+  size = 18,
+}: {
+  entry: Entry;
+  size?: number;
+}) {
   switch (entryKind(entry)) {
     case "folder":
       return <FolderSimpleIcon size={size} aria-hidden="true" />;
@@ -190,10 +207,125 @@ function EntryIcon({ entry, size = 18 }: { entry: Entry; size?: number }) {
 
 const entryDetail = (entry: Entry) =>
   entry.type === "directory"
-    ? `${entry.count ?? 0} ${entry.count === 1 ? "file" : "files"}`
+    ? entry.countUnit === "items"
+      ? `${entry.count ?? 0} ${entry.count === 1 ? "item" : "items"}`
+      : `${entry.count ?? 0} ${entry.count === 1 ? "file" : "files"}`
     : entry.file
       ? formatSize(entry.file.size)
       : "";
+
+/** Where a file's bytes are read from, for its thumbnail. */
+export type ThumbnailUrl = (file: RepoFile, type: string) => string;
+
+/** What a Folder adds to each item: its right-click menu, and moving by
+ * dragging one onto a folder (the dragged item's path in DRAG_TYPE). */
+export type ItemExtras = {
+  /** The item's menu entries, opened by a right click or the menu key. */
+  menu?: ((entry: Entry) => ReactNode) | undefined;
+  /** In place of the item while it's being renamed. */
+  editor?: ((entry: Entry) => ReactNode) | undefined;
+  onDropOn?: ((folder: Entry, dragged: string) => void) | undefined;
+};
+
+const DRAG_TYPE = "application/x-buzz-folder-item";
+
+function dragProps(entry: Entry, extras: ItemExtras) {
+  if (!extras.onDropOn) return {};
+  const drop = extras.onDropOn;
+  const target = entry.type === "directory";
+  return {
+    draggable: true,
+    onDragStart: (event: DragEvent) =>
+      event.dataTransfer.setData(DRAG_TYPE, entry.path),
+    ...(target
+      ? {
+          onDragOver: (event: DragEvent) => {
+            if (event.dataTransfer.types.includes(DRAG_TYPE))
+              event.preventDefault();
+          },
+          onDrop: (event: DragEvent) => {
+            const dragged = event.dataTransfer.getData(DRAG_TYPE);
+            if (!dragged || dragged === entry.path) return;
+            event.preventDefault();
+            event.stopPropagation();
+            drop(entry, dragged);
+          },
+        }
+      : {}),
+  };
+}
+
+/** An item with its right-click menu: a right click opens it at the
+ * pointer, the menu key or Shift+F10 at the item. */
+function WithMenu({
+  children,
+  entry,
+  items,
+  render,
+}: {
+  children: ReactNode;
+  entry: Entry;
+  items: ReactNode;
+  render: ReactElement;
+}) {
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<HTMLElement>();
+  return (
+    <ContextMenuRoot open={open} onOpenChange={setOpen}>
+      <ContextMenuTrigger
+        render={render}
+        onContextMenu={() => setAnchor(undefined)}
+        onKeyDown={(event) => {
+          if (
+            event.key === "ContextMenu" ||
+            (event.shiftKey && event.key === "F10")
+          ) {
+            event.preventDefault();
+            setAnchor(event.target as HTMLElement);
+            setOpen(true);
+          }
+        }}
+      >
+        {children}
+      </ContextMenuTrigger>
+      <MenuPopup
+        aria-label={`Actions for ${entry.name}`}
+        size="compact"
+        anchor={anchor}
+      >
+        {items}
+      </MenuPopup>
+    </ContextMenuRoot>
+  );
+}
+
+/** A tile with its menu and drag-to-move, when the browser gives them. */
+function Item({
+  children,
+  entry,
+  extras,
+}: {
+  children: ReactNode;
+  entry: Entry;
+  extras: ItemExtras;
+}) {
+  const editor = extras.editor?.(entry);
+  if (editor) return <div className={styles.folderItem}>{editor}</div>;
+  const items = extras.menu?.(entry);
+  if (!items && !extras.onDropOn) return <>{children}</>;
+  const wrapper = (
+    <div className={styles.folderItem} {...dragProps(entry, extras)} />
+  );
+  return items ? (
+    <WithMenu entry={entry} items={items} render={wrapper}>
+      {children}
+    </WithMenu>
+  ) : (
+    <div className={styles.folderItem} {...dragProps(entry, extras)}>
+      {children}
+    </div>
+  );
+}
 
 /** A folder or a file with no picture, as the chat's HTML attachment card
  * (plugins/viewer DocumentCard): icon, name, then size or file count. */
@@ -226,7 +358,7 @@ function IconTile({
 }
 
 /** The thumbnail once the tile scrolls near the view. */
-function useThumbnail(repository: Repository, entry: Entry) {
+function useThumbnail(thumbnailUrl: ThumbnailUrl, entry: Entry) {
   const ref = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<Thumbnail | null | undefined>();
   const file = entry.file;
@@ -242,7 +374,7 @@ function useThumbnail(repository: Repository, entry: Entry) {
         const type = video ?? imageMimeForPath(entry.name) ?? "image/png";
         void thumbnail(
           file.hash,
-          blobUrl(repository, file, type),
+          thumbnailUrl(file, type),
           video ? "video" : "image",
         ).then((made) => live && setState(made));
       },
@@ -253,20 +385,20 @@ function useThumbnail(repository: Repository, entry: Entry) {
       live = false;
       observer.disconnect();
     };
-  }, [repository, entry.name, file]);
+  }, [thumbnailUrl, entry.name, file]);
   return { ref, state };
 }
 
 function ImageTile({
   entry,
   onOpen,
-  repository,
+  thumbnailUrl,
 }: {
   entry: Entry;
   onOpen(entry: Entry): void;
-  repository: Repository;
+  thumbnailUrl: ThumbnailUrl;
 }) {
-  const { ref, state } = useThumbnail(repository, entry);
+  const { ref, state } = useThumbnail(thumbnailUrl, entry);
   const aspectRatio =
     state && state.width > 0 ? `${state.width} / ${state.height}` : "1 / 1";
   return (
@@ -304,31 +436,35 @@ function ImageTile({
 export function FolderTiles({
   entries,
   onOpen,
-  repository,
+  thumbnailUrl,
+  ...extras
 }: {
   entries: readonly Entry[];
   onOpen(entry: Entry): void;
-  repository: Repository;
-}) {
+  thumbnailUrl: ThumbnailUrl;
+} & ItemExtras) {
   const { images, others } = splitTileEntries(entries);
   return (
     <div className={styles.tiles} data-testid="files-tiles">
       {others.length ? (
         <div className={styles.iconGrid}>
           {others.map((entry) => (
-            <IconTile entry={entry} key={entry.path} onOpen={onOpen} />
+            <Item entry={entry} extras={extras} key={entry.path}>
+              <IconTile entry={entry} onOpen={onOpen} />
+            </Item>
           ))}
         </div>
       ) : null}
       {images.length ? (
         <div className={styles.masonry}>
           {images.map((entry) => (
-            <ImageTile
-              entry={entry}
-              key={entry.path}
-              onOpen={onOpen}
-              repository={repository}
-            />
+            <Item entry={entry} extras={extras} key={entry.path}>
+              <ImageTile
+                entry={entry}
+                onOpen={onOpen}
+                thumbnailUrl={thumbnailUrl}
+              />
+            </Item>
           ))}
         </div>
       ) : null}
@@ -342,17 +478,26 @@ export function FolderDetails({
   changes,
   entries,
   onOpen,
+  ...extras
 }: {
   changes: ReadonlyMap<string, Change> | undefined;
   entries: readonly Entry[];
   onOpen(entry: Entry): void;
-}) {
+} & ItemExtras) {
   return (
     <ul className={styles.details} data-testid="files-details">
       {entries.map((entry) => {
         const change = changes?.get(entry.path);
-        return (
-          <li key={entry.path}>
+        const editor = extras.editor?.(entry);
+        if (editor)
+          return (
+            <li className={styles.detailItem} key={entry.path}>
+              {editor}
+            </li>
+          );
+        const items = extras.menu?.(entry);
+        const row = (
+          <>
             <button
               className={styles.detailRow}
               onClick={() => onOpen(entry)}
@@ -376,6 +521,16 @@ export function FolderDetails({
                 {change ? timeAgo(change.at) : ""}
               </span>
             </button>
+          </>
+        );
+        const item = <li key={entry.path} {...dragProps(entry, extras)} />;
+        return items ? (
+          <WithMenu entry={entry} items={items} key={entry.path} render={item}>
+            {row}
+          </WithMenu>
+        ) : (
+          <li key={entry.path} {...dragProps(entry, extras)}>
+            {row}
           </li>
         );
       })}

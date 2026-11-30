@@ -2,7 +2,13 @@
  * their info sidebar. The browser counterpart of 0.X's repository Files tab. */
 import type { PluginModule } from "../../src/plugins/api";
 import { followCommunities } from "../../web/app/community";
-import { FilesPage, PAGE_ID, parseFilesRoute } from "./Browser";
+import {
+  FilesPage,
+  PAGE_ID,
+  parseFilesRoute,
+  parseFolderRoute,
+  parseFoldersList,
+} from "./Browser";
 
 /** Tabler's folder, as the design system's FolderSimpleIcon draws it; it paints
  * with currentColor, so the host tints it like its own page icons. */
@@ -27,7 +33,10 @@ export const apply: PluginModule["apply"] = (ctx) => {
     primary: true,
     route: {
       version: 1,
-      validate: (params) => parseFilesRoute(params) !== null,
+      validate: (params) =>
+        parseFilesRoute(params) !== null ||
+        parseFolderRoute(params) !== null ||
+        parseFoldersList(params) !== null,
     },
     component: (props) => (
       <FilesPage
