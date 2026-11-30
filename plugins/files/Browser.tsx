@@ -14,10 +14,7 @@ import type { PageProps } from "../../src/features/pages/service";
 import type { GitSnapshot } from "../../src/features/repos/git";
 import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
-import {
-  FilesIcon,
-  FolderSimpleIcon,
-} from "../../src/shared/design-system/icons/index";
+import { FolderSimpleIcon } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { FullPageSurface } from "../../src/shared/design-system/ui/FullPageSurface";
 import { PanelHeader } from "../../src/shared/design-system/ui/PanelHeader";
@@ -27,6 +24,7 @@ import { blobUrl, readDates, readRepository, watchHeads } from "./client";
 import { FileView } from "./FileView";
 import { FolderList } from "./FolderList";
 import { FolderPage, type FolderRoute } from "./FolderPage";
+import { FolderGitIcon } from "./icons";
 import {
   changedMedia,
   type Entry,
@@ -363,7 +361,7 @@ export function FilesTab({
 
   return (
     <>
-      <SectionHeader icon={<FilesIcon size={16} aria-hidden="true" />}>
+      <SectionHeader icon={<FolderGitIcon size={16} aria-hidden="true" />}>
         <nav aria-label="Folder" className={styles.crumbs}>
           {folder || file ? (
             <button
