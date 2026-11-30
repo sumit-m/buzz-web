@@ -39,6 +39,13 @@
 	handle /server-agents/* {
 		reverse_proxy unix//run/buzz-agents-api/api.sock
 	}
+	# The owner's dashboard (plugins/dashboard), the same API: requests signed
+	# by the community's owner, and the backup download links they make.
+	handle /server-admin/* {
+		reverse_proxy unix//run/buzz-agents-api/api.sock {
+			flush_interval -1
+		}
+	}
 	handle @static {
 		root * /srv/web
 		file_server
