@@ -1,0 +1,155 @@
+/**
+ * Folders from the page: shared, unversioned directories on the server, each
+ * bound to a channel. Every call goes through the web worker's own routes
+ * (`web/broker/folder-files.ts`), which sign them for the folder server
+ * (`server/repo-files/folders.ts`); nothing of a Folder is kept here.
+ */
+import { inCommunity } from "../../web/app/community";
+
+const ROUTES = "/api/web/folder";
+
+export type Folder = Readonly<{
+  name: string;
+  channel: string;
+  /** Who made it; none for one made on the server. */
+  owner: string | null;
+  /** The viewer may change what's inside. */
+  writable: boolean;
+}>;
+
+export type FolderItem = Readonly<{
+  name: string;
+  type: "dir" | "file";
+  size: number;
+  modified: string;
+  /** A directory's items, hidden ones left out. */
+  count?: number;
+}>;
+
+const url = (route: string, params: Record<string, string | undefined>) => {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params))
+    if (value !== undefined) query.set(key, value);
+  return inCommunity(`${ROUTES}/${route}?${query}`);
+};
+
+async function call<T>(
+  method: "GET" | "POST",
+  route: string,
+  params: Record<string, string | undefined>,
+  init?: { body?: Blob; signal?: AbortSignal },
+): Promise<T> {
+  const response = await fetch(url(route, params), {
+    method,
+    ...(init?.body ? { body: init.body } : {}),
+    ...(init?.signal ? { signal: init.signal } : {}),
+  });
+  const text = await response.text();
+  let value: unknown;
+  try {
+    value = text ? JSON.parse(text) : {};
+  } catch {
+    value = {};
+  }
+  if (!response.ok) {
+    const message = (value as { error?: unknown }).error;
+    throw Object.assign(
+      new Error(
+        typeof message === "string" ? message : "The folder server failed",
+      ),
+      { status: response.status },
+    );
+  }
+  return value as T;
+}
+
+export const listFolders = (signal?: AbortSignal) =>
+  call<{ folders: Folder[] }>(
+    "GET",
+    "folders",
+    {},
+    signal ? { signal } : {},
+  ).then((r) => r.folders);
+
+export const createFolder = (name: string, channel: string) =>
+  call<Folder>("POST", "folders/create", { name, channel });
+
+export const bindFolder = (folder: string, channel: string) =>
+  call("POST", "folders/bind", { folder, channel });
+
+export const deleteFolder = (folder: string) =>
+  call("POST", "folders/delete", { folder });
+
+export const listItems = (folder: string, path: string, signal?: AbortSignal) =>
+  call<{ entries: FolderItem[] }>(
+    "GET",
+    "list",
+    { folder, path },
+    signal ? { signal } : {},
+  ).then((r) => r.entries);
+
+export const countItems = (folder: string, path: string) =>
+  call<{ files: number; bytes: number }>("GET", "count", { folder, path });
+
+export const listDirs = (folder: string, depth = 2) =>
+  call<{ dirs: string[] }>("GET", "dirs", {
+    folder,
+    depth: String(depth),
+  }).then((r) => r.dirs);
+
+/** A file's bytes as `type` (image, video, audio, JSON or text), else bytes. */
+export const itemUrl = (folder: string, path: string, type?: string) =>
+  url("blob", { folder, path, type });
+
+export const downloadUrl = (folder: string, path: string) =>
+  url("blob", { folder, path, download: "" });
+
+export const uploadFile = (
+  folder: string,
+  path: string,
+  file: Blob,
+  name: string,
+  replace = false,
+) =>
+  call<{ name: string; size: number }>(
+    "POST",
+    "upload",
+    { folder, path, name, ...(replace ? { replace: "" } : {}) },
+    { body: file },
+  );
+
+export const makeFolder = (folder: string, path: string) =>
+  call("POST", "mkdir", { folder, path });
+
+export const moveItem = (
+  folder: string,
+  from: string,
+  to: string,
+  create = false,
+) =>
+  call("POST", "move", { folder, from, to, ...(create ? { create: "" } : {}) });
+
+export const deleteItem = (folder: string, path: string) =>
+  call("POST", "delete", { folder, path });
+
+/** "name (2).ext", the next free name beside `taken`. */
+export function freeName(name: string, taken: ReadonlySet<string>) {
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : "";
+  for (let n = 2; ; n++) {
+    const candidate = `${stem} (${n})${ext}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+const FOLDER_NAME = /^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/;
+export const validFolderName = (name: string) => FOLDER_NAME.test(name);
+
+/** A name for an item inside a Folder: no slashes, not hidden. */
+export const validItemName = (name: string) =>
+  name.length > 0 &&
+  name.length <= 255 &&
+  !name.includes("/") &&
+  !name.includes("\\") &&
+  !name.startsWith(".");
