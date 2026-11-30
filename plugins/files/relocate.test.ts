@@ -8,7 +8,6 @@ import {
   parseRepoValue,
   type Repository,
   repoValueFor,
-  sourceRepoPath,
 } from "./relocate";
 
 const repo = (
@@ -52,14 +51,15 @@ test("repository values", () => {
   expect(repoValueFor(at(site, "a/h1.jpg"))).toBe("ab/site:a/");
 });
 
-test("candidates: the saved repository, then the channel's", () => {
+test("candidates: the channel's repositories, the saved one first", () => {
   const all = [site, art, other];
-  expect(
-    candidateRepositories(all, {
-      channelId: "c1",
-      originRepo: "ef/other",
-    }).map((r) => r.dtag),
-  ).toEqual(["other", "site", "art"]);
+  const candidates = (originRepo: string) =>
+    candidateRepositories(all, { channelId: "c1", originRepo }).map(
+      (r) => r.dtag,
+    );
+  expect(candidates("CD/art")).toEqual(["art", "site"]);
+  // Saved in another channel's repository: not a candidate here.
+  expect(candidates("ef/other")).toEqual(["site", "art"]);
 });
 
 test("locationFromMatches finds the file and the sidecar beside it", () => {
@@ -70,18 +70,4 @@ test("locationFromMatches finds the file and the sidecar beside it", () => {
     null,
   );
   expect(locationFromMatches(site, ["h1.json"], "h1.jpg")).toBe(null);
-});
-
-test("a source's repository path", () => {
-  const sha = "B".repeat(64);
-  expect(sourceRepoPath({ url: "u", x: sha, m: "video/mp4" })).toBe(
-    `.sources/${"b".repeat(64)}.mp4`,
-  );
-  expect(sourceRepoPath({ url: "u", x: sha })).toBe(
-    `.sources/${"b".repeat(64)}.jpg`,
-  );
-  expect(sourceRepoPath({ url: "u", path: ".sources/x.png" })).toBe(
-    ".sources/x.png",
-  );
-  expect(sourceRepoPath({ url: "u", x: "short" })).toBe(null);
 });
