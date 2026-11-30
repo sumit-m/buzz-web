@@ -147,7 +147,9 @@ agents post them) renders through a message renderer:
 what it held: the mention, the prompt, the sources as attachments and the
 panel set from the sidecar. **Regenerate** sends it again, top level in the channel. Both save to
 the repository folder the file is in when the lookup (`files/Location.tsx`)
-finds it within 3 s. **Download** saves the image or video.
+finds it within 3 s, among the channel's own repositories; in a DM they
+save nowhere (a solo channel has its own repositories and Folders).
+**Download** saves the image or video.
 
 ## Files (`files/`)
 
@@ -214,11 +216,9 @@ with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default):
 - `.html` files render as in the viewer (with a Source toggle), `.json`
   files highlighted.
 
-In a repository, Edit and Regenerate use a DM with the file's agent, as
-0.X's did: Edit opens the DM with the request loaded, Regenerate sends it
-there. Their sources come from the repository's `.sources/` copies, uploaded
-to the DM afresh, so they work after the original uploads are gone (a source
-the repository lacks keeps its upload). Both save back to the file's folder.
+A generated image or video in a repository or Folder shows its sidebar
+with Copy Prompt and Download; Edit and Regenerate are on the message in
+its conversation, where the channel sees the work.
 Reads come from the host's `projectGit` (file lists) and the worker's
 `/api/web/repo/blob` (bytes), as the signed-in user. Both reach the
 repository server next to the relay (`server/repo-files`); the browser
@@ -544,8 +544,8 @@ upstream change that breaks them breaks there:
   agents declare, except `shapes`, `speech`, `image-play` and `layers` (Reference,
   Voice, First frame, image count), which are
   Lucide's own (`composer/LucideIcons.tsx`).
-- Finding where a chat file is saved reads the candidate repositories (the
-  one the sidecar names, then the channel's), two at a time, and the first
+- Finding where a chat file is saved reads the channel's repositories (the
+  one the sidecar names first), two at a time, and the first
   that has the file answers; a repository the server hasn't cloned yet
   takes a moment (1.4 s for 149 MB). Regenerate waits 3 s for it, then
   sends without a folder.
