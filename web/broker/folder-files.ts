@@ -10,7 +10,7 @@
 //   POST /api/web/folder/folders/delete?folder       yours, with its files
 //   GET  /api/web/folder/list?folder&path            one directory
 //   GET  /api/web/folder/count?folder&path           files and bytes inside
-//   GET  /api/web/folder/dirs?folder[&depth]         subfolder paths
+//   GET  /api/web/folder/dirs?folder                 subfolder paths
 //   GET  /api/web/folder/blob?folder&path[&type][&download]  a file's bytes
 //   POST /api/web/folder/upload?folder&path&name[&replace]   body: the file
 //   POST /api/web/folder/mkdir?folder&path
@@ -28,42 +28,71 @@ type Context = { community: Community; key: Uint8Array };
 
 /** The folder server trusts a token for 50 s; a new one well before. */
 const TOKEN_REUSE_S = 30;
-const tokens = new Map<string, { token: string; at: number }>();
+/** One token at a time per community and user: requests sent together share
+ * it, since the relay takes each signed event once and two signed in the
+ * same second would otherwise be the same event. */
+const tokens = new Map<string, { token: Promise<string>; at: number }>();
 
 export function forgetFolderTokens() {
   tokens.clear();
 }
 
-async function token({ community, key }: Context, fresh: boolean) {
+/** The current token, or a new one when it's old or is `refused`. */
+function token({ community, key }: Context, refused?: string) {
   const viewer = getPublicKey(key);
-  const url = `${community.origin}/query`;
-  const cacheKey = `${url} ${viewer}`;
+  const cacheKey = `${community.origin} ${viewer}`;
   const now = Math.floor(Date.now() / 1000);
   const kept = tokens.get(cacheKey);
-  if (!fresh && kept && now - kept.at < TOKEN_REUSE_S) return kept.token;
-  const payload = bytesToHex(
-    new Uint8Array(
-      await crypto.subtle.digest(
-        "SHA-256",
-        new TextEncoder().encode(MEMBERSHIPS(viewer)),
+  if (kept && now - kept.at < TOKEN_REUSE_S) {
+    const current = kept.token;
+    if (refused === undefined) return current;
+    return current.then((value) => {
+      if (value !== refused) return value;
+      // The first to learn it was refused signs; the rest take theirs.
+      const newer = tokens.get(cacheKey)?.token;
+      return newer && newer !== current
+        ? newer
+        : sign(community, key, viewer, cacheKey);
+    });
+  }
+  return sign(community, key, viewer, cacheKey);
+}
+
+function sign(
+  community: Community,
+  key: Uint8Array,
+  viewer: string,
+  cacheKey: string,
+) {
+  const at = Math.floor(Date.now() / 1000);
+  const signed = (async () => {
+    const url = `${community.origin}/query`;
+    const payload = bytesToHex(
+      new Uint8Array(
+        await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(MEMBERSHIPS(viewer)),
+        ),
       ),
-    ),
-  );
-  const event = finalizeEvent(
-    {
-      kind: 27235,
-      created_at: now,
-      content: "",
-      tags: [
-        ["u", url],
-        ["method", "POST"],
-        ["payload", payload],
-      ],
-    },
-    key,
-  );
-  const signed = btoa(JSON.stringify(event));
-  tokens.set(cacheKey, { token: signed, at: now });
+    );
+    const event = finalizeEvent(
+      {
+        kind: 27235,
+        created_at: at,
+        content: "",
+        tags: [
+          ["u", url],
+          ["method", "POST"],
+          ["payload", payload],
+          // Two tokens signed in one second are still different events.
+          ["nonce", bytesToHex(crypto.getRandomValues(new Uint8Array(8)))],
+        ],
+      },
+      key,
+    );
+    return btoa(JSON.stringify(event));
+  })();
+  tokens.set(cacheKey, { token: signed, at });
   return signed;
 }
 
@@ -132,21 +161,25 @@ export async function folderFiles(
     method === "POST" && request.body
       ? await new Response(request.body).blob()
       : undefined;
-  const send = async (fresh: boolean) =>
-    fetch(target, {
+  let used = "";
+  const send = async (refused?: string) => {
+    used = await token(context, refused);
+    return fetch(target, {
       method,
       headers: {
-        Authorization: `Nostr ${await token(context, fresh)}`,
+        Authorization: `Nostr ${used}`,
         ...(range ? { Range: range } : {}),
         ...(body ? { "content-type": "application/octet-stream" } : {}),
       },
       ...(body ? { body } : {}),
       redirect: "error",
     });
+  };
   try {
-    let response = await send(false);
-    // The folder server forgot an accepted token (it restarted): sign anew.
-    if (response.status === 401) response = await send(true);
+    let response = await send();
+    // The token was refused (too old, or the folder server restarted and the
+    // relay won't take it again): sign anew, once for everyone waiting.
+    if (response.status === 401) response = await send(used);
     return passOn(response);
   } catch (error) {
     console.warn(`${request.method} ${path} failed:`, error);
