@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { setComposerStrip, stripKey } from "../../web/app/composer-strip";
 import type { ComposerAccessoryProps } from "../../src/features/conversation/contracts";
+import { useChannelList } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
 import { listFolders } from "../files/folders";
 import { HandleTile } from "./Assets";
@@ -136,6 +137,17 @@ function useRepositories(
   return repositories;
 }
 
+/** Whether `channelId` is a DM (unknown until the channel list loads). */
+function useIsDirectMessage(session: RelaySession, channelId: string) {
+  const list = useChannelList(session.channels);
+  return (
+    list.status === "ready" &&
+    (list.channels as readonly { id: string; channelType?: string }[]).some(
+      (channel) => channel.id === channelId && channel.channelType === "dm",
+    )
+  );
+}
+
 /** The names of the Folders bound to `channelId`. */
 function useChannelFolders(channelId: string, wanted: boolean) {
   const [folders, setFolders] = useState<readonly string[]>([]);
@@ -188,9 +200,13 @@ export function PanelAccessory({
   // A mention starts from the channel's last request's settings (never its
   // prompt); after a send, which keeps the mention, from the one just sent.
   const missing = !!pubkey && !draft.states.has(pubkey);
+  const direct = useIsDirectMessage(session, channelId);
   useEffect(() => {
     if (!missing || !spec || !pubkey || !harnessId) return;
-    const saved = loadMemory(channelId, harnessId);
+    const remembered = loadMemory(channelId, harnessId);
+    // A DM saves nowhere: it has no repositories or Folders.
+    const saved =
+      remembered && direct ? { ...remembered, repo: null } : remembered;
     const initial = followAttachments(
       initialPanelState(spec, saved),
       spec,
@@ -200,7 +216,12 @@ export function PanelAccessory({
     updateDraft(key, (current) => ({
       states: new Map(current.states).set(pubkey, initial),
     }));
-  }, [key, channelId, spec, pubkey, harnessId, missing]);
+  }, [key, channelId, spec, pubkey, harnessId, missing, direct]);
+
+  // The channel list can load after the settings did.
+  useEffect(() => {
+    if (direct && state?.repo) setActiveState(key, { ...state, repo: null });
+  }, [key, direct, state]);
 
   // Attachments drive Auto, the image limit and (in a file with one) the mode.
   useEffect(() => {
