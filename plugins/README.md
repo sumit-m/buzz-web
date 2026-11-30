@@ -432,10 +432,11 @@ upstream change that breaks them breaks there:
 - **Outside mentions invite at once** (LOCAL DIVERGENCE in
   `src/features/messages/useNonmemberMentions.tsx`): mentioning someone who
   isn't in the channel adds them on Send, as 0.X did, with no "Mention people
-  outside this channel?" step, when you may add people; the dialog shows only
-  if the invite fails (with its error and Invite to retry) or when you can't
-  add people (Send anyway). 20 tests in `MessageComposer.test.tsx` expect the
-  confirmation and fail (one of them only after the test before it fails).
+  outside this channel?" dialog. If the invite is refused, or you can't add
+  people, the reason shows under the composer ("Unable to invite fable, only the
+  agent owner can add this agent to channel." / "fable is not in this
+  channel.") and the draft stays unsent. 32 tests in `MessageComposer.test.tsx`
+  expect the dialog and fail.
 - **No remote agent introduction** (LOCAL DIVERGENCE in
   `src/bundled/agents/AgentCreateDialog.tsx`): creating a remote agent (a
   server agent included) skips "Meet your remote agent" and creates it at
