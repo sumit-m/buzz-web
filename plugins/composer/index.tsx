@@ -23,7 +23,6 @@ import {
   draftKey,
   type DraftMedia,
   getDraft,
-  promptText,
   type Recipient,
   updateDraft,
   useDraft,
@@ -254,11 +253,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
         active.panel.harnessId,
         composerPayload(sent, spec),
       );
-      saveMemory(
-        message.channelId,
-        active.panel.harnessId,
-        toSavedState(sent, promptText(message.text, active.name)),
-      );
+      saveMemory(message.channelId, active.panel.harnessId, toSavedState(sent));
       // The next mention restores the request just sent, not this draft's picks.
       const states = new Map(draft.states);
       states.delete(active.panel.pubkey);
