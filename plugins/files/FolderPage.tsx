@@ -21,7 +21,7 @@ import {
   ArrowLeftIcon,
   CloudUploadIcon,
   DownloadIcon,
-  FilesIcon,
+  FolderSimpleIcon,
   FolderOpenIcon,
   FolderPlusIcon,
   PencilSimpleIcon,
@@ -846,7 +846,7 @@ export function FolderPage({
         <h2 className={styles.folderTitle}>{title}</h2>
       </div>
       <div className={styles.tabBody}>
-        <SectionHeader icon={<FilesIcon size={16} aria-hidden="true" />}>
+        <SectionHeader icon={<FolderSimpleIcon size={16} aria-hidden="true" />}>
           <nav aria-label="Folder" className={styles.crumbs}>
             {dir || route.file ? (
               <button
