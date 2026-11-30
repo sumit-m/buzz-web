@@ -553,6 +553,21 @@ async function makeParents(dir: string, parts: string[]) {
   }
 }
 
+/** Generated images and videos keep their details in `<stem>.json` beside
+ * them (plugins/media/sidecar.ts); they move, rename and go with the file. */
+const MEDIA = /\.(png|jpe?g|webp|gif|avif|bmp|mp4|webm|mov|m4v)$/i;
+const sidecarOf = (path: string) => path.replace(/\.[^./\\]+$/, ".json");
+
+async function sidecarBeside(path: string) {
+  if (!MEDIA.test(path)) return null;
+  const sidecar = sidecarOf(path);
+  try {
+    return (await lstat(sidecar)).isFile() ? sidecar : null;
+  } catch {
+    return null;
+  }
+}
+
 async function move(
   dir: string,
   from: string | null,
@@ -566,14 +581,29 @@ async function move(
   if (await exists(target)) throw failure("That name is already there", 409);
   if (target.startsWith(source + sep))
     throw failure("A folder can't go inside itself", 400);
+  const sidecar = await sidecarBeside(source);
+  // A new name without an extension has no `.json` of its own to take.
+  const sidecarTarget =
+    sidecar && sidecarOf(target) !== target ? sidecarOf(target) : null;
+  if (sidecarTarget && (await exists(sidecarTarget)))
+    throw failure("Its details file's name is already there", 409);
   await rename(source, target);
+  if (sidecar && sidecarTarget)
+    try {
+      await rename(sidecar, sidecarTarget);
+    } catch (error) {
+      await rename(target, source).catch(() => {});
+      throw error;
+    }
   return { ok: true };
 }
 
 async function remove(dir: string, path: string | null) {
   const target = await inside(dir, path);
   if (target === dir) throw failure("The folder itself can't be deleted", 400);
+  const sidecar = await sidecarBeside(target);
   await rm(target, { recursive: true });
+  if (sidecar) await rm(sidecar, { force: true });
   return { ok: true };
 }
 
