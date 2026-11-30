@@ -401,10 +401,19 @@ aside[aria-label="Sidebar"]
 }
 .shell-account {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   min-width: 0;
   overflow: hidden;
   padding: var(--space-2);
   background: var(--zx-chrome);
+}
+/* The account row takes the room; plugins' buttons (account-tile.tsx) sit at
+   its end. */
+.shell-account > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 .shell-account-communities {
   position: absolute;
