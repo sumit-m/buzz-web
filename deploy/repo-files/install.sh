@@ -60,25 +60,8 @@ if [[ "${1:-}" == "--system" ]]; then
     install -d -o buzz-repo-files -g buzz-folders -m 2755 /srv/buzz-folders
     find /srv/buzz-folders -mindepth 1 -maxdepth 1 -type d \
       -exec chown buzz-repo-files:buzz-folders {} + -exec chmod 2755 {} +
-    # The Folders list, readable by agents; moved from where buzz-agents
-    # kept it before Folders were made in the app. FOLDERS_OWNER (a hex
-    # key) becomes the owner of Folders that have none.
+    # The Folders list, readable by agents.
     install -d -o buzz-repo-files -g buzz-repo-files -m 755 /var/lib/buzz-folders
-    if [[ -f /etc/buzz-agents/folders.json && ! -f /var/lib/buzz-folders/folders.json ]]; then
-      FOLDERS_OWNER="${FOLDERS_OWNER:-}" python3 -c '
-import json, os, sys
-data = json.load(open("/etc/buzz-agents/folders.json"))
-owner = os.environ["FOLDERS_OWNER"]
-for folder in data.get("folders", []):
-    if owner and "owner" not in folder:
-        folder["owner"] = owner
-json.dump(data, sys.stdout, indent=2)
-' > /var/lib/buzz-folders/folders.json
-      chown buzz-repo-files:buzz-repo-files /var/lib/buzz-folders/folders.json
-      chmod 644 /var/lib/buzz-folders/folders.json
-      mv /etc/buzz-agents/folders.json /etc/buzz-agents/folders.json.moved
-      echo "repo-files: Folders list moved to /var/lib/buzz-folders/folders.json"
-    fi
     install -d -m 755 "$dropin"
     {
       echo "# Written by deploy/repo-files/install.sh: Folders."
