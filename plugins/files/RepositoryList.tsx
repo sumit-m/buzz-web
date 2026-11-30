@@ -249,7 +249,6 @@ function CreateRepositoryForm({
       >
         <Input
           autoFocus
-          placeholder="mobile-app"
           value={name}
           disabled={pending}
           onChange={(event) => setName(event.target.value)}
