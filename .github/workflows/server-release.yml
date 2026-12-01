@@ -1,0 +1,38 @@
+# LOCAL DIVERGENCE (sumit-m/buzz-web): the release a Buzz server installs
+# (sumit-m/buzz-agents server/vps takes the latest release). Block's own
+# workflows are disabled on this fork. Cut one by pushing a server-<date>
+# tag (buzz-agents server/release.sh tags every repo).
+# buzz-web-linux.tar.gz: deploy/, the built client in web/dist/, and the
+# repository server bundled into server/repo-files/dist/repo-files.mjs.
+name: Server release
+
+on:
+  push:
+    tags: ["server-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --ignore-workspace --frozen-lockfile
+        working-directory: web
+      - run: BUZZ_WEB_OUT=web/dist node web/build.mjs
+      - run: node server/repo-files/build.mjs server/repo-files/dist
+      - name: Package
+        run: |
+          { git ls-files deploy; find web/dist -type f; echo server/repo-files/dist/repo-files.mjs; } > files
+          tar -czf buzz-web-linux.tar.gz -T files
+          sha256sum buzz-web-linux.tar.gz > SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" buzz-web-linux.tar.gz SHA256SUMS --title "$GITHUB_REF_NAME" --notes "Server build of $GITHUB_SHA."
