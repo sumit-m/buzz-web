@@ -1,17 +1,23 @@
 # LOCAL DIVERGENCE (sumit-m/buzz-web): the release a Buzz server installs
 # (sumit-m/buzz-agents server/vps takes the latest release). Block's own
-# workflows are disabled on this fork. Cut one by pushing a server-<date>
-# tag (buzz-agents server/release.sh tags every repo).
+# workflows are disabled on this fork. Every push to main builds one, and
+# so does a server-<date> tag (buzz-agents server/release.sh tags every repo).
 # buzz-web-linux.tar.gz: deploy/, the built client in web/dist/, and the
 # repository server bundled into server/repo-files/dist/repo-files.mjs.
 name: Server release
 
 on:
   push:
+    branches: [main]
     tags: ["server-*"]
 
 permissions:
   contents: write
+
+# A newer push cancels an older build: the latest release is the newest commit.
+concurrency:
+  group: server-release
+  cancel-in-progress: true
 
 jobs:
   release:
@@ -35,4 +41,11 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" buzz-web-linux.tar.gz SHA256SUMS --title "$GITHUB_REF_NAME" --notes "Server build of $GITHUB_SHA."
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A branch push is tagged here; a pushed server-* tag is used as it is.
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then tag="$GITHUB_REF_NAME"; else tag="server-$(date -u +%Y.%m.%d-%H%M)-${GITHUB_SHA::7}"; fi
+          gh release create "$tag" buzz-web-linux.tar.gz SHA256SUMS --target "$GITHUB_SHA" --title "$tag" --notes "Server build of $GITHUB_SHA."
+          # The newest 10 releases stay.
+          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[10:][] | .tagName' |
+            xargs -r -n1 gh release delete --yes --cleanup-tag
