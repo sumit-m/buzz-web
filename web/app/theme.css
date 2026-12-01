@@ -414,11 +414,27 @@ aside[aria-label="Sidebar"]
   padding: var(--space-2);
   background: var(--zx-chrome);
 }
-/* The account row takes the room; plugins' buttons (account-tile.tsx) sit at
-   its end. */
+/* The account row takes the room; plugins' buttons (account-tile.tsx) sit
+   over its end, inside its hover, centred as far from the end as from the
+   top. */
 .shell-account > :first-child {
   flex: 1;
   min-width: 0;
+}
+.shell-account-tiles {
+  --account-tiles-inset: calc(var(--space-2) + 10px);
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--account-tiles-inset);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.shell-account:has(.shell-account-tiles) > :first-child {
+  padding-inline-end: calc(10px + 32px + var(--space-1));
+}
+.shell-account:has(.shell-account-tiles:hover) > :first-child {
+  background: var(--affordance-sidebar-hover, var(--affordance-panel-hover));
 }
 .shell-account-communities {
   position: absolute;
