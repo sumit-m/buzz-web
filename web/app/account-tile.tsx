@@ -1,6 +1,7 @@
 // Buttons a plugin puts in the account row at the bottom of the sidebar, after
-// the avatar and name (AppShell divergence). Each is its own control, so the
-// rest of the row still opens the account menu.
+// the avatar and name (AppShell divergence). They sit over the row's end, so
+// its hover covers them; each is its own control, so the rest of the row
+// still opens the account menu.
 import { type ComponentType, useSyncExternalStore } from "react";
 
 export type AccountTileProps = Readonly<{
@@ -39,11 +40,12 @@ function subscribe(listener: () => void) {
 
 export function AccountTileButtons({ selected }: AccountTileProps) {
   const current = useSyncExternalStore(subscribe, () => snapshot);
+  if (!current.length) return null;
   return (
-    <>
+    <div className="shell-account-tiles">
       {current.map(([id, Button]) => (
         <Button key={id} selected={selected} />
       ))}
-    </>
+    </div>
   );
 }
