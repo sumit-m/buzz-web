@@ -151,6 +151,36 @@ aside[aria-label="Sidebar"][data-shape="panel"] {
   inset-inline: 0.25rem -1.125rem;
 }
 
+/* An empty conversation's card spans exactly the composer's width. The
+   composer sits --empty-inset in from the conversation's sides; the card sits
+   in the feed, which pads --empty-feed-start (its start padding) on one side
+   and its end padding plus the scrollbar gutter on the other. The end margin
+   takes up whatever is left, so the card never scrolls sideways. */
+[class*="_emptyConversation_"] {
+  --empty-feed-start: var(--space-panel-inset);
+  --empty-inset: var(--space-4);
+  --empty-start: calc(var(--empty-inset) - var(--empty-feed-start));
+  margin-inline: var(--empty-start)
+    calc(
+      100% - var(--empty-start) -
+        (100cqw - var(--timeline-aside-width, 0px) - 2 * var(--empty-inset))
+    );
+}
+@container messages (max-width: 30rem) {
+  [class*="_emptyConversation_"] {
+    --empty-feed-start: var(--space-4);
+  }
+}
+:where(html[data-message-density="compact"]) [class*="_emptyConversation_"] {
+  --empty-feed-start: var(--space-3);
+}
+@media (max-width: 40.625rem) {
+  [class*="_emptyConversation_"] {
+    --empty-feed-start: var(--space-3);
+    --empty-inset: var(--space-3);
+  }
+}
+
 /* The composer takes 0.X's corner. */
 form[data-message-composer][data-composer-surface] {
   border-radius: 0.75rem;
