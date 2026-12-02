@@ -90,11 +90,6 @@
   background: var(--surface-status-danger);
   color: var(--text-danger);
 }
-.refresh {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 /* Sections and metric tiles */
 .section {
   display: grid;
@@ -362,6 +357,27 @@
 }
 .dialogBody p {
   margin: 0;
+}
+.warningTitle,
+.dangerTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.warningTitle svg,
+.dangerTitle svg {
+  flex-shrink: 0;
+}
+.warningTitle svg {
+  color: var(--text-warning);
+}
+.dangerTitle svg {
+  color: var(--text-danger);
+}
+.communities {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  list-style: disc;
 }
 .steps {
   display: grid;
