@@ -28,10 +28,11 @@ every minute. The broker signs these as the viewer
 (`web/broker/server-admin.ts`) for buzz-agents' API (`/server-admin/*` in
 Caddy), which answers from metrics its root collector gathers each minute,
 and checks the owner in the relay database. Backups show only
-to the owner of every community on the server. Download and Restore
-community ask the password that locks the key here (the broker's `verify`;
-nothing leaves the browser); a download is a single-use link the browser
-fetches itself.
+to the owner of every community on the server. Download and Restore ask
+the password that locks the key here (the broker's `verify`; nothing leaves
+the browser); a download is a single-use link the browser fetches itself.
+Restore puts back everything in the snapshot, for every community on the
+server, and the dialog lists them.
 
 ## Server agents (`server-agents/`)
 
