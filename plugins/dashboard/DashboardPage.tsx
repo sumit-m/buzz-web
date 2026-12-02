@@ -26,7 +26,6 @@ import {
   readDashboard,
 } from "./client";
 import { messageOf, RunningJobDialog } from "./dialogs";
-import { formatRelative } from "./format";
 import { ServerIcon } from "../../src/shared/design-system/icons";
 import { ActivitySection } from "./sections/Activity";
 import { AgentsSection } from "./sections/Agents";
@@ -39,12 +38,9 @@ import styles from "./Dashboard.module.css";
 const REFRESH_MS = 60_000;
 const RUNTIME_TAB = "agent:type:runtime";
 
-const nowSecs = () => Math.floor(Date.now() / 1000);
-
 /** A restore that was running when the page loaded. */
 function runningRestore(job: JobStatus | null | undefined) {
-  return job?.state === "running" &&
-    (job.job?.kind === "restore" || job.job?.kind === "restore-folder")
+  return job?.state === "running" && job.job?.kind === "restore"
     ? job
     : undefined;
 }
@@ -59,7 +55,6 @@ export function createDashboardPage(deps: {
     const [dashboard, setDashboard] = useState<Dashboard>();
     const [error, setError] = useState<Error>();
     const [loading, setLoading] = useState(false);
-    const [now, setNow] = useState(nowSecs);
     const [restore, setRestore] = useState<JobStatus>();
     const request = useRef(0);
     const seenJob = useRef(false);
@@ -82,10 +77,7 @@ export function createDashboardPage(deps: {
           failure instanceof Error ? failure : new Error(messageOf(failure)),
         );
       } finally {
-        if (id === request.current) {
-          setLoading(false);
-          setNow(nowSecs());
-        }
+        if (id === request.current) setLoading(false);
       }
     }, [origin]);
 
@@ -155,19 +147,13 @@ export function createDashboardPage(deps: {
           }
           subtitle={dashboard.host}
           actions={
-            <span className={styles.refresh}>
-              <span className={`${styles.muted} text-caption`}>
-                Updated{" "}
-                {formatRelative(dashboard.at, Math.max(now, dashboard.at))}
-              </span>
-              <IconButton
-                aria-label="Refresh"
-                title="Refresh"
-                loading={loading}
-                onClick={() => void load()}
-                icon={<ArrowClockwiseIcon size={16} />}
-              />
-            </span>
+            <IconButton
+              aria-label="Refresh"
+              title="Refresh"
+              loading={loading}
+              onClick={() => void load()}
+              icon={<ArrowClockwiseIcon size={16} />}
+            />
           }
         />
         {error && (
@@ -198,7 +184,7 @@ export function createDashboardPage(deps: {
         {dashboard.serverOwner && backups && (
           <BackupSection
             backups={backups}
-            community={dashboard.community}
+            communities={dashboard.communities ?? [dashboard.host]}
             origin={origin}
             at={dashboard.at}
             onChanged={() => void load()}
