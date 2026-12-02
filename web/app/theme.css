@@ -156,14 +156,20 @@ aside[aria-label="Sidebar"][data-shape="panel"] {
    in the feed, which pads --empty-feed-start (its start padding) on one side
    and its end padding plus the scrollbar gutter on the other. The end margin
    takes up whatever is left, so the card never scrolls sideways. */
+/* The card measures the conversation, not the page: a side panel beside it
+   (channel settings, members) narrows only the conversation. */
+[class*="_conversationBody_"] {
+  container: zx-conversation / inline-size;
+}
 [class*="_emptyConversation_"] {
   --empty-feed-start: var(--space-panel-inset);
   --empty-inset: var(--space-4);
   --empty-start: calc(var(--empty-inset) - var(--empty-feed-start));
   margin-inline: var(--empty-start)
     calc(
-      100% - var(--empty-start) -
-        (100cqw - var(--timeline-aside-width, 0px) - 2 * var(--empty-inset))
+      100% -
+      var(--empty-start) -
+      (100cqw - var(--timeline-aside-width, 0px) - 2 * var(--empty-inset))
     );
 }
 @container messages (max-width: 30rem) {
