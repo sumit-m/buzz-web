@@ -388,9 +388,7 @@ function OpenCreateChannelDialog({
                     />{" "}
                   </>
                 ) : null}
-                {starred
-                  ? "Favorites"
-                  : (destination?.name ?? "saved workspace")}
+                {starred ? "Starred" : (destination?.name ?? "saved workspace")}
               </>
             )}
           </span>

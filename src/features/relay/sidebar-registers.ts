@@ -1,8 +1,4 @@
-import {
-  defaultSidebarSort,
-  isSidebarSortMode,
-  type SidebarSortMode,
-} from "./sidebar-sort.ts";
+import { isSidebarSortMode, type SidebarSortMode } from "./sidebar-sort.ts";
 import type { SidebarGroups } from "./sidebar-preferences.ts";
 
 export const MAX_WORKSPACES = 200;
@@ -578,11 +574,9 @@ export function editSidebarSortRecord(
       : current;
   // Older A–Z writers tombstone with null and skip equal values. A distinct
   // alpha anchor lets their explicit choice supersede the plugin binding.
-  // Recent is always written explicitly; A–Z keeps the null tombstone, and
-  // Solo always keeps its choice.
   const anchor = plugin
     ? "alpha"
-    : group === "solo" || mode !== defaultSidebarSort(group)
+    : group === "solo" || mode === "recent"
       ? mode
       : null;
   const next = editSidebarRecord(

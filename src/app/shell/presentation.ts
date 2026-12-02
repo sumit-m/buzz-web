@@ -27,10 +27,19 @@ const bundledOrder = [
   "buzz.reminders/reminders",
   "buzz.bestie/bestie",
 ];
-export function orderPages(pages: readonly RegisteredPage[]) {
+const dockOrder = [
+  "buzz.bestie/bestie",
+  "buzz.channels/channels",
+  "buzz.reminders/reminders",
+];
+export function orderPages(
+  pages: readonly RegisteredPage[],
+  location: "default" | "dock" = "default",
+) {
+  const order = location === "dock" ? dockOrder : bundledOrder;
   const rank = (page: RegisteredPage) => {
-    const slot = bundledOrder.indexOf(page.key);
-    return slot === -1 ? bundledOrder.length : slot;
+    const slot = order.indexOf(page.key);
+    return slot === -1 ? order.length : slot;
   };
   return [...pages].sort(
     (a, b) =>
@@ -52,15 +61,29 @@ const bundledIcons = new Map<string, typeof BrowserIcon>([
   ["buzz.relay-notes/notes", NoteIcon],
   ["buzz.docs/docs", NoteIcon],
 ]);
-/** Every primary app is a row in the Messages sidebar's Plugins card,
- * whatever placement it registered. Messages itself is the sidebar, so it
- * needs no row. */
-export function listsInSidebar(page: RegisteredPage) {
-  return Boolean(page.primary) && page.key !== "buzz.channels/channels";
+/** Resolve host navigation policy once, independently of icons and registrations. */
+export function pagePlacement(page: RegisteredPage) {
+  if (!page.primary) return undefined;
+  switch (page.key) {
+    // Activity is a row at the top of the Messages sidebar.
+    case "buzz.inbox/inbox":
+      return "sidebar";
+    case "buzz.channels/channels":
+    case "buzz.bestie/bestie":
+    case "buzz.reminders/reminders":
+    case "buzz.agents/agents":
+    case "buzz.workflows/workflows":
+      return "dock";
+    default:
+      // `topbar` and `toolbar` predate the dock; both mean it.
+      return page.placement === undefined || page.placement === "sidebar"
+        ? "sidebar"
+        : "dock";
+  }
 }
 
-/** The app whose navigation lists a destination: the shell shows that app's
- * sidebar unless the page supplies its own. Pages listed in
+/** The app whose navigation lists a destination: the dock selects it and the
+ * shell shows its sidebar unless the page supplies its own. Pages listed in
  * the Messages sidebar belong to Messages while it is registered;
  * conversations already select the Messages page. Every other destination,
  * including Settings and unlisted pages, owns itself. */
@@ -71,7 +94,7 @@ export function navigationOwner(
   const messages = "buzz.channels/channels";
   const page = pages.find((page) => page.key === selected);
   return page &&
-    (page.conversationNavigation || listsInSidebar(page)) &&
+    (page.conversationNavigation || pagePlacement(page) === "sidebar") &&
     pages.some((page) => page.key === messages)
     ? messages
     : selected;

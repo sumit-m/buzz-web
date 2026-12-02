@@ -1,11 +1,5 @@
 import { test, expect } from "./fixture.mjs";
-import {
-  chooseViewOption,
-  expectViewOption,
-  openPage,
-  closeMenus,
-  openSortMenu,
-} from "./navigation.mjs";
+import { openPage } from "./navigation.mjs";
 
 test.use({
   pluginFixtures: true,
@@ -39,7 +33,13 @@ test("a replacement sidebar unmounts Messages and returning restores its view", 
     list.getByRole("button", { name: "Alpha", exact: true }),
   ).toBeVisible();
   const original = await list.elementHandle();
-  await chooseViewOption(page, "Work", "A–Z");
+  await page
+    .getByRole("button", { name: "More actions for Work", exact: true })
+    .press("Enter");
+  await page.getByRole("menuitem", { name: "Filter", exact: true }).hover();
+  await page
+    .getByRole("menuitemradio", { name: "Unreads", exact: true })
+    .click();
   const work = page.locator('[data-sidebar-section="group:work"]');
   await work.locator("summary").click();
   await expect(work.locator("details").first()).not.toHaveAttribute("open");
@@ -91,20 +91,33 @@ test("a replacement sidebar unmounts Messages and returning restores its view", 
   await page.screenshot({
     path: info.outputPath("page-sidebar-replacement.png"),
   });
-  // The retired rail was the way back; Messages is no longer a listed page.
-  await openPage(page, "Messages");
+  await page
+    .getByRole("navigation", { name: "Apps dock" })
+    .getByRole("tab", { name: "Messages", exact: true })
+    .click();
   await expect(list).toBeVisible();
   await expect
     .poll(() => list.evaluate((element) => element.scrollTop))
     .toBe(180);
   await expect(work.locator("details").first()).not.toHaveAttribute("open");
   await page.screenshot({ path: info.outputPath("messages-after-return.png") });
-  const workOptions = await openSortMenu(page, "Work");
-  await expectViewOption(workOptions, "A–Z");
-  await closeMenus(page);
-  await expect(workOptions).toHaveCount(0);
-  const team = await openSortMenu(page, "Team");
+  await page
+    .getByRole("button", { name: "More actions for Work", exact: true })
+    .press("Enter");
+  await page.getByRole("menuitem", { name: "Filter", exact: true }).hover();
   await expect(
-    team.getByRole("menuitemradio", { name: "Recent", exact: true }),
+    page.getByRole("menuitemradio", { name: "Unreads", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("menu", { name: "More actions for Work", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "More actions for Team", exact: true })
+    .press("Enter");
+  await page.getByRole("menuitem", { name: "Sort", exact: true }).hover();
+  await expect(
+    page.getByRole("menuitemradio", { name: "Recent", exact: true }),
   ).toHaveAttribute("aria-checked", "true");
 });

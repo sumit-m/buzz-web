@@ -1,57 +1,29 @@
 /** The sidebar's navigation landmark, which scopes every scan below. */
 export const CONVERSATION_LIST_LABEL = "Subscribed channels";
-/** What a row carries while it needs you (see `needsYou` in the relay inbox):
- * a DM, a mention of you or a reply in a thread you follow, unmuted. Ordinary
- * channel backlog is not among them; it only makes the row bold. */
-export const NEEDS_YOU = "[data-channel-needs-you]";
-
-/** Whether a row needs you. Every scan over rendered rows asks this. */
-export function needsYou(row: Element) {
-  return row.querySelector(NEEDS_YOU) !== null;
-}
+/** What a row shows when it has unread messages or thread activity. */
+export const UNREAD_MARKERS = "[data-channel-unread], [data-channel-activity]";
 
 /** Team rows and Solo rows carry different id attributes; both are buttons. */
 const ROWS = "button[data-channel-id], button[data-solo-channel-id]";
 const rowId = (row: HTMLElement) =>
   row.dataset.channelId ?? row.dataset.soloChannelId;
 
-/** What a card makes inert past its edge (SidebarCardResize). */
-const CLIPPED = "[data-card-clipped]";
-/** A row's copy fading out of the list: never a conversation to step to,
- * even past a card's edge. */
-const LEAVING = "[data-card-leaving]";
-
 /**
  * Rendered sidebar conversations in document order. Sorting, sections, filters
  * and collapse are already applied by what the sidebar renders; rows in a
  * collapsed section (`inert`) or the inactive All/Solo/Team pane (`hidden`) are
- * skipped. Rows past a card's edge are inert only to keep focus out; they are
- * still in the order, and opening one pins it under the edge. An inert or
- * hidden ancestor outside the list, such as a collapsed sidebar, does not
- * count: the order still exists and can be stepped through.
+ * skipped. An inert or hidden ancestor outside the list, such as a collapsed
+ * sidebar, does not count: the order still exists and can be stepped through.
  */
 export function conversationRows(root: ParentNode = document) {
   const list = root.querySelector<HTMLElement>(
     `nav[aria-label="${CONVERSATION_LIST_LABEL}"]`,
   );
   if (!list) return [];
-  const blocked = (row: HTMLElement) => {
-    for (
-      let node = row.closest("[hidden], [inert]");
-      node && list.contains(node);
-      node = node.parentElement?.closest("[hidden], [inert]") ?? null
-    )
-      if (
-        node.hasAttribute("hidden") ||
-        node.matches(LEAVING) ||
-        !node.matches(CLIPPED)
-      )
-        return true;
-    return false;
-  };
-  return [...list.querySelectorAll<HTMLButtonElement>(ROWS)].filter(
-    (row) => !row.disabled && !blocked(row),
-  );
+  return [...list.querySelectorAll<HTMLButtonElement>(ROWS)].filter((row) => {
+    const blocked = row.closest("[hidden], [inert]");
+    return !row.disabled && !(blocked && list.contains(blocked));
+  });
 }
 
 /**
@@ -81,7 +53,9 @@ export function adjacentConversation(
       : rows;
   const nearest = (from: HTMLButtonElement[]) => {
     const eligible = from.filter(
-      (row) => rowId(row) !== currentId && (!unreadOnly || needsYou(row)),
+      (row) =>
+        rowId(row) !== currentId &&
+        (!unreadOnly || !!row.querySelector(UNREAD_MARKERS)),
     );
     return direction === "next" ? eligible[0] : eligible[eligible.length - 1];
   };
@@ -92,7 +66,7 @@ export function adjacentConversation(
  * Opens a neighbouring conversation by activating its own row, so it takes the
  * exact path of a click: saved selection, navigation intent, staleness guards
  * and Solo's immediate activation. Scrolls the sidebar list, and nothing above
- * it, just far enough to show the row, or where it pins past a card's edge.
+ * it, just far enough to show the row.
  */
 export function stepConversation(
   direction: "previous" | "next",
@@ -103,17 +77,7 @@ export function stepConversation(
   const list = row.closest("nav");
   if (list) {
     const frame = list.getBoundingClientRect();
-    // A row past a card's edge opens pinned under the card's last row: where
-    // the current pin is, or one row under the card when there is none.
-    const clipped = row.closest<HTMLElement>(CLIPPED);
-    const card = clipped?.closest("[data-card-rows]");
-    const pin = card?.querySelector("[data-card-pinned]");
-    const edge = card?.getBoundingClientRect().bottom ?? 0;
-    const box = pin
-      ? pin.getBoundingClientRect()
-      : clipped && card
-        ? { top: edge, bottom: edge + clipped.getBoundingClientRect().height }
-        : row.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
     if (box.top < frame.top) list.scrollTop -= frame.top - box.top;
     else if (box.bottom > frame.bottom)
       list.scrollTop += box.bottom - frame.bottom;

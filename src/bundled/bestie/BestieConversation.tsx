@@ -667,7 +667,7 @@ export function BestieConversation({
               className={`${panelStyles.frame} ${panelStyles.splitMotion}`}
             >
               <div className={panelStyles.page}>
-                <Panel flat>
+                <Panel>
                   <PanelWorkspace
                     main
                     label="Bestie conversation tabs"
@@ -814,7 +814,7 @@ export function BestieConversation({
                 resizeHandle={split.handle}
               >
                 {sideItems.length > 0 && (
-                  <Panel flat joined>
+                  <Panel>
                     <PanelWorkspace
                       label="Bestie panel tabs"
                       items={sideItems}

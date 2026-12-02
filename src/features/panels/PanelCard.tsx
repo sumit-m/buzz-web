@@ -37,7 +37,7 @@ export function PanelCard({
         }
       }}
     >
-      <Panel as="div" flat>
+      <Panel as="div">
         <PanelSubviewHost close={props.close}>
           <div className={styles.card}>
             {!tabbed && (

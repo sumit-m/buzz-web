@@ -1,12 +1,12 @@
 import { test as appTest } from "./fixture.mjs";
 import { expect } from "./playwright-test.mjs";
 import {
+  clickSidebarHeadingAction,
   openPage,
   openSettings,
   closeSettings,
   selectSettingsSection,
   settleShellToggle,
-  openSortMenu,
 } from "./navigation.mjs";
 import { setPluginEnabled } from "./plugin-settings.mjs";
 import { animationsSettled } from "./animations.mjs";
@@ -46,16 +46,22 @@ appTest(
     await expect(
       section.locator('[data-plugin-row="decorated"] [data-channel-id="beta"]'),
     ).toBeVisible();
-    const options = await openSortMenu(page, "Team");
+    await clickSidebarHeadingAction(
+      section.getByRole("button", { name: "More actions for Team" }),
+    );
+    await page.getByRole("menuitem", { name: "Sort", exact: true }).click();
     await expect(
-      options.getByRole("menuitemradio", { name: "Reverse name" }),
+      page.getByRole("menuitemradio", { name: "Reverse name" }),
     ).toBeVisible();
-    await animationsSettled(options, { subtree: true });
+    await animationsSettled(
+      page.getByRole("menu", { name: "Sort Team", exact: true }),
+      { subtree: true },
+    );
     await page.screenshot({
       path: testInfo.outputPath("sidebar-rows-sort-menu.png"),
     });
     const saved = page.waitForResponse("**/sidebar-sort");
-    await options.getByRole("menuitemradio", { name: "Reverse name" }).click();
+    await page.getByRole("menuitemradio", { name: "Reverse name" }).click();
     const response = await saved;
     expect(response.ok()).toBe(true);
     await response.finished();
