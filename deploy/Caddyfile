@@ -1,9 +1,11 @@
-# Buzz web client and relay on one origin.
-#   BUZZ_DOMAIN  host name, e.g. buzz.example.com (default localhost)
+# Buzz web client and relay on one origin per community.
+#   BUZZ_DOMAINS  each community's host name, space-separated, e.g.
+#                 "buzz.example.com lab.example.com" (default localhost);
+#                 each gets its own certificate
 #   BUZZ_TLS     "internal" for Caddy's local authority (default), or "acme"
 #                for Let's Encrypt (no account email)
 
-{$BUZZ_DOMAIN:localhost} {
+{$BUZZ_DOMAINS:localhost} {
 	tls {
 		issuer {$BUZZ_TLS:internal}
 	}
