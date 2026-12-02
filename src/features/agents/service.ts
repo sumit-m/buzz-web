@@ -487,6 +487,10 @@ export type AgentCreateProps<Config = unknown> = {
    * The creation dialog honors it for CreateConfiguration. */
   onChange(config: Config, options?: { suggested?: boolean }): void;
   disabled: boolean;
+  // LOCAL DIVERGENCE (buzz-web): a type may name the new agent from what was
+  // picked; the dialog takes it while the name is empty or still its last.
+  /** A name for the new agent from the type's choices, such as a picked agent's. */
+  onSuggestName?: (name: string) => void;
 };
 export type AgentTab<Config = unknown> = Readonly<{
   id: string;
