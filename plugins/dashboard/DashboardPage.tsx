@@ -167,9 +167,10 @@ export function createDashboardPage(deps: {
             </Button>
           </p>
         )}
-        {dashboard.errors.length > 0 && (
+        {dashboard.community.errors.length > 0 && (
           <p className={`${styles.warning} ${styles.notice} text-body-sm`}>
-            Some metrics couldn't be gathered: {dashboard.errors.join("; ")}
+            Some metrics couldn't be gathered:{" "}
+            {dashboard.community.errors.join("; ")}
           </p>
         )}
         <ServerSection dashboard={dashboard} />
