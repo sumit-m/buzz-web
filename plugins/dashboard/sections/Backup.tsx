@@ -15,18 +15,8 @@ import {
 } from "../../../src/shared/design-system/ui/Menu";
 import { Switch } from "../../../src/shared/design-system/ui/Switch";
 import { refreshAttention } from "../attention";
-import {
-  type Backups,
-  type Community,
-  type Snapshot,
-  switchBackups,
-} from "../client";
-import {
-  DownloadDialog,
-  messageOf,
-  RestoreDialog,
-  RestoreFolderDialog,
-} from "../dialogs";
+import { type Backups, type Snapshot, switchBackups } from "../client";
+import { DownloadDialog, messageOf, RestoreDialog } from "../dialogs";
 import {
   formatBytes,
   formatBytesOf,
@@ -45,7 +35,7 @@ const capitalized = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
 type Action = Readonly<{
-  kind: "download" | "restore" | "folder";
+  kind: "download" | "restore";
   snapshot: Snapshot;
   key: number;
 }>;
@@ -105,13 +95,14 @@ function restoreTest(
 
 export function BackupSection({
   backups,
-  community,
+  communities,
   origin,
   at,
   onChanged,
 }: {
   backups: Backups;
-  community: Community;
+  /** Every community on this server: a restore puts back all of them. */
+  communities: readonly string[];
   /** The community's relay origin, for the client. */
   origin: string;
   at: number;
@@ -276,13 +267,7 @@ export function BackupSection({
                           tone="danger"
                           onClick={() => act("restore", snapshot)}
                         >
-                          Restore community…
-                        </MenuItem>
-                        <MenuItem
-                          disabled={!community.folders.length}
-                          onClick={() => act("folder", snapshot)}
-                        >
-                          Restore a Folder…
+                          Restore…
                         </MenuItem>
                       </MenuPopup>
                     </MenuRoot>
@@ -319,18 +304,8 @@ export function BackupSection({
         <RestoreDialog
           key={action.key}
           community={origin}
+          communities={communities}
           snapshot={action.snapshot}
-          open={open}
-          onClose={close}
-        />
-      )}
-      {action?.kind === "folder" && (
-        <RestoreFolderDialog
-          key={action.key}
-          community={origin}
-          snapshot={action.snapshot}
-          folders={community.folders}
-          channels={community.figures?.channels}
           open={open}
           onClose={close}
         />

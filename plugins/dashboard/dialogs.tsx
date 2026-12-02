@@ -1,6 +1,6 @@
-// The snapshot menu's dialogs: download and restore the community (both ask
-// for the password that locks the key in this browser), restore a Folder,
-// and the progress of a restore as the server reports it.
+// The snapshot menu's dialogs: download, and restore every community on the
+// server (both ask for the password that locks the key in this browser), and
+// the progress of a restore as the server reports it.
 import {
   type FormEvent,
   useEffect,
@@ -12,31 +12,27 @@ import {
   CheckCircleIcon,
   CircleDashedIcon,
   CircleNotchIcon,
+  WarningCircleIcon,
   XCircleIcon,
 } from "../../src/shared/design-system/icons";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { Input } from "../../src/shared/design-system/ui/Input";
-import { Select } from "../../src/shared/design-system/ui/Select";
 import { refreshAttention } from "./attention";
 import {
-  type Community,
   downloadLink,
   type JobStatus,
   readJob,
-  restoreCommunity,
-  restoreFolder,
+  restoreSnapshot,
   type Snapshot,
   verifyPassword,
 } from "./client";
-import { formatBytes, formatDateTime } from "./format";
+import { formatDateTime } from "./format";
 import styles from "./Dashboard.module.css";
 
 const WRONG_PASSWORD = "That password doesn't match. Try again.";
 const POLL_MS = 2000;
-
-type JobKind = "restore" | "restore-folder";
 
 export const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -120,13 +116,16 @@ export function DownloadDialog({
       setPending(false);
     }
   };
-  const size =
-    snapshot.total === null ? "" : ` (${formatBytes(snapshot.total)})`;
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => !next && onClose()}
-      title={`Download the backup of ${formatDateTime(snapshot.time)}${size}`}
+      title={
+        <span className={styles.warningTitle}>
+          <WarningCircleIcon size={18} aria-hidden="true" />
+          Download unencrypted backup of {formatDateTime(snapshot.time)}
+        </span>
+      }
       actions={
         <>
           <Button variant="subtle" onClick={onClose}>
@@ -146,10 +145,9 @@ export function DownloadDialog({
     >
       <form id={form} className={styles.dialogBody} onSubmit={submit}>
         <p className="text-body">
-          This file isn't encrypted. It holds everything needed to run this
-          community: every message, file and repository, the agents' private
-          keys and sign-ins, and the server's secrets. Anyone who has it can
-          read every conversation and act as your agents.
+          The download file is not encrypted. It holds every message, file and
+          repository for every Buzz community on the server, including the agent
+          private keys and sign-ins, and the secrets.
         </p>
         <p className="text-body">
           Keep it where only you can open it, and delete it when you no longer
@@ -175,19 +173,17 @@ const STEP_ICONS = {
   pending: <CircleDashedIcon size={16} aria-hidden="true" />,
 } as const;
 
-/** The steps of the `kind` job the server runs, read every 2 seconds until it
+/** The steps of the restore the server runs, read every 2 seconds until it
  * ends. Reports from before `skip` (the `started` of the job that ran before
  * this one was asked for) are an earlier job's. A failed read is the server
  * busy restoring, so it keeps asking. */
 function JobProgress({
   community,
-  kind,
   skip,
   initial,
   onEnd,
 }: {
   community: string;
-  kind: JobKind;
   skip: number | undefined;
   initial?: JobStatus | undefined;
   onEnd(status: JobStatus): void;
@@ -203,7 +199,7 @@ function JobProgress({
         () => null,
       );
       if (stopped) return;
-      if (next && next.job?.kind === kind && next.started !== skip) {
+      if (next && next.job?.kind === "restore" && next.started !== skip) {
         setStatus(next);
         if (next.state !== "running") return ended(next);
       }
@@ -215,7 +211,7 @@ function JobProgress({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [community, kind, skip, initial]);
+  }, [community, skip, initial]);
   if (!status)
     return (
       <p className={`${styles.muted} text-body-sm`} role="status">
@@ -242,19 +238,21 @@ function JobProgress({
   );
 }
 
-/** A community restore ends with the page loaded afresh, Buzz back. */
-function communityRestoreEnded(status: JobStatus) {
+/** A restore ends with the page loaded afresh, Buzz back. */
+function restoreEnded(status: JobStatus) {
   refreshAttention();
   if (status.state === "done") location.reload();
 }
 
 export function RestoreDialog({
   community,
+  communities,
   snapshot,
   open,
   onClose,
 }: {
   community: string;
+  communities: readonly string[];
   snapshot: Snapshot;
   open: boolean;
   onClose(): void;
@@ -273,7 +271,7 @@ export function RestoreDialog({
     try {
       if (!(await password.check())) return;
       const before = await currentJob(community);
-      await restoreCommunity(community, snapshot.id);
+      await restoreSnapshot(community, snapshot.id);
       refreshAttention();
       setWatch({ skip: before?.started });
     } catch (error) {
@@ -290,9 +288,10 @@ export function RestoreDialog({
       preventClose={running}
       dismissOnOutsideClick={!watch}
       title={
-        watch
-          ? `Restoring the community to ${when}`
-          : `Restore the community to ${when}?`
+        <span className={styles.dangerTitle}>
+          <WarningCircleIcon size={18} aria-hidden="true" />
+          {watch ? `Restoring Buzz to ${when}` : `Restore Buzz to ${when}?`}
+        </span>
       }
       actions={
         watch ? (
@@ -323,150 +322,34 @@ export function RestoreDialog({
         <div className={styles.dialogBody}>
           <JobProgress
             community={community}
-            kind="restore"
             skip={watch.skip}
             onEnd={(status) => {
               setEnded(true);
-              communityRestoreEnded(status);
+              restoreEnded(status);
             }}
           />
         </div>
       ) : (
         <form id={form} className={styles.dialogBody} onSubmit={submit}>
           <p className="text-body">
-            Everything after that time is lost: messages, files, repositories,
-            folder changes and new members. Buzz goes offline for a few minutes
-            and everyone is disconnected.
+            You are about to restore Buzz to {when}. Any messages, files,
+            repositories, Folders and new members added to the{" "}
+            {communities.length === 1 ? "community" : "communities"} below after{" "}
+            {when} would be lost.
           </p>
+          <ul className={`${styles.communities} text-body`}>
+            {communities.map((host) => (
+              <li key={host}>{host}</li>
+            ))}
+          </ul>
           <p className="text-body">
-            A snapshot of the community as it is now is taken first, so you can
-            undo this.
+            Buzz goes offline for a few minutes and everyone is disconnected. A
+            snapshot of everything as it is now is taken first, so you can undo
+            this.
           </p>
           {password.field}
           <Failure message={failure} />
         </form>
-      )}
-    </Dialog>
-  );
-}
-
-/** `#research · data` for each Folder, by its channel's name. */
-function folderChoices(
-  folders: Community["folders"],
-  channels: Readonly<Record<string, string>> | null | undefined,
-) {
-  return folders.map(([name, channelId], index) => ({
-    value: String(index),
-    name,
-    label: `#${channels?.[channelId] ?? channelId.slice(0, 8)} · ${name}`,
-  }));
-}
-
-export function RestoreFolderDialog({
-  community,
-  snapshot,
-  folders,
-  channels,
-  open,
-  onClose,
-}: {
-  community: string;
-  snapshot: Snapshot;
-  folders: Community["folders"];
-  channels: Readonly<Record<string, string>> | null | undefined;
-  open: boolean;
-  onClose(): void;
-}) {
-  const choices = folderChoices(folders, channels);
-  const [choice, setChoice] = useState(choices[0]?.value ?? "");
-  const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  const [watch, setWatch] = useState<{ skip: number | undefined }>();
-  const [result, setResult] = useState<JobStatus>();
-  const start = async () => {
-    const folder = choices.find((entry) => entry.value === choice)?.name;
-    if (!folder) return;
-    setPending(true);
-    setFailure(undefined);
-    try {
-      const before = await currentJob(community);
-      await restoreFolder(community, snapshot.id, folder);
-      refreshAttention();
-      setWatch({ skip: before?.started });
-    } catch (error) {
-      setFailure(messageOf(error));
-    } finally {
-      setPending(false);
-    }
-  };
-  const done = result?.state === "done";
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => !next && onClose()}
-      title={
-        done
-          ? `The files are restored in ${result.restoredTo ?? "the Folder"}`
-          : `Restore a Folder from ${formatDateTime(snapshot.time)}`
-      }
-      description={
-        done
-          ? "Nothing is overwritten, and Buzz stays online."
-          : watch
-            ? undefined
-            : "Its files come back in a new subfolder inside it. Nothing is overwritten, and Buzz stays online."
-      }
-      actions={
-        watch ? (
-          <Button variant={done ? "prominent" : "subtle"} onClick={onClose}>
-            {done ? "Done" : "Close"}
-          </Button>
-        ) : (
-          <>
-            <Button variant="subtle" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              variant="prominent"
-              loading={pending}
-              disabled={!choice}
-              onClick={() => void start()}
-            >
-              Restore
-            </Button>
-          </>
-        )
-      }
-    >
-      {done ? null : watch ? (
-        <div className={styles.dialogBody}>
-          <JobProgress
-            community={community}
-            kind="restore-folder"
-            skip={watch.skip}
-            onEnd={(status) => {
-              refreshAttention();
-              setResult(status);
-            }}
-          />
-        </div>
-      ) : (
-        <div className={styles.dialogBody}>
-          {choices.length ? (
-            <Select
-              label="Folder"
-              variant="field"
-              value={choice}
-              onValueChange={setChoice}
-              groups={[{ label: "Folders", options: choices }]}
-            />
-          ) : (
-            <p className={`${styles.muted} text-body-sm`}>
-              This community has no Folders.
-            </p>
-          )}
-          <Failure message={failure} />
-        </div>
       )}
     </Dialog>
   );
@@ -484,54 +367,33 @@ export function RunningJobDialog({
 }) {
   const [open, setOpen] = useState(true);
   const [result, setResult] = useState<JobStatus>();
-  const kind =
-    status.job?.kind === "restore-folder" ? "restore-folder" : "restore";
   const when = snapshot ? ` to ${formatDateTime(snapshot.time)}` : "";
-  const restored = kind === "restore-folder" && result?.state === "done";
   return (
     <Dialog
       open={open}
       onOpenChange={setOpen}
-      preventClose={kind === "restore" && !result}
+      preventClose={!result}
       dismissOnOutsideClick={false}
-      title={
-        restored
-          ? `The files are restored in ${result.restoredTo ?? "the Folder"}`
-          : kind === "restore"
-            ? `Restoring the community${when}`
-            : status.job?.kind === "restore-folder"
-              ? `Restoring the Folder ${status.job.folder}`
-              : "Restoring a Folder"
-      }
-      description={
-        restored ? "Nothing is overwritten, and Buzz stays online." : undefined
-      }
+      title={`Restoring Buzz${when}`}
       actions={
-        (kind === "restore-folder" || result) && (
-          <Button
-            variant={restored ? "prominent" : "subtle"}
-            onClick={() => setOpen(false)}
-          >
-            {restored ? "Done" : "Close"}
+        result && (
+          <Button variant="subtle" onClick={() => setOpen(false)}>
+            Close
           </Button>
         )
       }
     >
-      {!restored && (
-        <div className={styles.dialogBody}>
-          <JobProgress
-            community={community}
-            kind={kind}
-            skip={undefined}
-            initial={status}
-            onEnd={(next) => {
-              setResult(next);
-              if (kind === "restore") communityRestoreEnded(next);
-              else refreshAttention();
-            }}
-          />
-        </div>
-      )}
+      <div className={styles.dialogBody}>
+        <JobProgress
+          community={community}
+          skip={undefined}
+          initial={status}
+          onEnd={(next) => {
+            setResult(next);
+            restoreEnded(next);
+          }}
+        />
+      </div>
     </Dialog>
   );
 }
