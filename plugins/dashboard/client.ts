@@ -112,15 +112,7 @@ export type Community = Readonly<{
 }>;
 
 export type JobStatus = Readonly<{
-  job:
-    | Readonly<{ kind: "download" | "restore"; snapshot: string }>
-    | Readonly<{
-        kind: "restore-folder";
-        snapshot: string;
-        community: string;
-        folder: string;
-      }>
-    | null;
+  job: Readonly<{ kind: "download" | "restore"; snapshot: string }> | null;
   /** running, done or failed. */
   state: string;
   steps: readonly string[];
@@ -128,7 +120,6 @@ export type JobStatus = Readonly<{
   error: string | null;
   started: number;
   finished: number | null;
-  restoredTo: string | null;
 }>;
 
 export type Dashboard = Readonly<{
@@ -157,6 +148,9 @@ export type Dashboard = Readonly<{
   /** The viewer owns every community on this server: the backups are
    * theirs to see. */
   serverOwner: boolean;
+  /** Every community on this server, for its owner: a restore puts back
+   * all of them. */
+  communities?: readonly string[];
   backups?: Backups;
   job?: JobStatus | null;
   errors: readonly string[];
@@ -236,19 +230,8 @@ export const downloadLink = (community: string, snapshot: string) =>
     {},
   ).then((value) => value?.url ?? "");
 
-export const restoreCommunity = (community: string, snapshot: string) =>
+export const restoreSnapshot = (community: string, snapshot: string) =>
   call<void>(route(community, `backups/${snapshot}/restore`), undefined, {});
-
-export const restoreFolder = (
-  community: string,
-  snapshot: string,
-  folder: string,
-) =>
-  call<void>(
-    route(community, `backups/${snapshot}/restore-folder`),
-    undefined,
-    { folder },
-  );
 
 /** Whether `password` is the one that locks the key in this browser; the
  * broker checks it and nothing leaves the browser. */

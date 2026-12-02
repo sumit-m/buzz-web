@@ -76,16 +76,6 @@ export function formatWhen(unix: number, now: number) {
   return word ? `${word} at ${formatTime(unix)}` : formatDateTime(unix);
 }
 
-/** "just now", "5 min ago", "3 h ago", "2 days ago". */
-export function formatRelative(unix: number, now: number) {
-  const ago = Math.max(0, now - unix);
-  if (ago < 60) return "just now";
-  if (ago < 3600) return `${Math.floor(ago / 60)} min ago`;
-  if (ago < DAY) return `${Math.floor(ago / 3600)} h ago`;
-  const days = Math.floor(ago / DAY);
-  return `${days} ${days === 1 ? "day" : "days"} ago`;
-}
-
 /** "42 s", "2 min 10 s", "20 h 30 min", "3 days 4 h": the two largest units. */
 export function formatDuration(seconds: number) {
   const secs = Math.max(0, Math.round(seconds));
