@@ -37,6 +37,7 @@ const NODE_SHIMS: Record<string, string> = {
 /** browser-host modules that cannot run in a browser, by their replacement. */
 const REPLACEMENTS: Record<string, string> = {
   "./project-git.mjs": at("./broker/replacements/project-git.ts"),
+  "./verify-signatures.mjs": at("./broker/replacements/verify-signatures.ts"),
 };
 
 function brokerModules(): Plugin {
