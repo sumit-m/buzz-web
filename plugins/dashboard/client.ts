@@ -109,6 +109,8 @@ export type Community = Readonly<{
   /** [name, bytes], largest first. */
   repositories: readonly (readonly [string, number])[];
   attention: readonly string[];
+  /** Why some of its metrics couldn't be read. */
+  errors: readonly string[];
 }>;
 
 export type JobStatus = Readonly<{
@@ -153,7 +155,6 @@ export type Dashboard = Readonly<{
   communities?: readonly string[];
   backups?: Backups;
   job?: JobStatus | null;
-  errors: readonly string[];
 }>;
 
 /** A route for `community` (its wss:// or https:// URL). */
