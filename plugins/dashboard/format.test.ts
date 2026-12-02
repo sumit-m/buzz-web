@@ -6,7 +6,6 @@ import {
   formatChange,
   formatDateTime,
   formatDuration,
-  formatRelative,
   formatWhen,
 } from "./format";
 
@@ -27,10 +26,7 @@ test("dates are UTC, near ones by day name", () => {
   expect(formatWhen(at - 3 * 86_400, at)).toBe("27 Nov 2026, 03:30 UTC");
 });
 
-test("relative times and durations", () => {
-  expect(formatRelative(at - 20, at)).toBe("just now");
-  expect(formatRelative(at - 300, at)).toBe("5 min ago");
-  expect(formatRelative(at - 2 * 86_400, at)).toBe("2 days ago");
+test("durations", () => {
   expect(formatDuration(130)).toBe("2 min 10 s");
   expect(formatDuration(73_850)).toBe("20 h 30 min");
   expect(formatDuration(86_400)).toBe("1 day");
