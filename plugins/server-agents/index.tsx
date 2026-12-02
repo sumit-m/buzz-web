@@ -6,7 +6,12 @@
 // from the server rather than making one: Settings → Server agents adds them
 // in one step, and Agents → New agent → Server agent does it by name. Their
 // profile has Stop and Restart and a Runtime tab (runtime.tsx).
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  type ComponentProps,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { PluginModule } from "../../src/plugins/api";
 import type {
   Agent,
@@ -166,6 +171,7 @@ function AddServerAgents({ agents, type }: { agents: Agents; type: string }) {
 function PickServerAgent({
   config,
   onChange,
+  onSuggestName,
   disabled,
 }: AgentCreateProps<Config>) {
   const server = useServerAgents();
@@ -191,7 +197,10 @@ function PickServerAgent({
               variant={config.pubkey === agent.pubkey ? "prominent" : "subtle"}
               aria-pressed={config.pubkey === agent.pubkey}
               disabled={disabled}
-              onClick={() => onChange({ pubkey: agent.pubkey })}
+              onClick={() => {
+                onChange({ pubkey: agent.pubkey });
+                onSuggestName?.(agent.name);
+              }}
             >
               {config.pubkey === agent.pubkey ? "Picked" : "Pick"}
             </Button>
@@ -199,6 +208,22 @@ function PickServerAgent({
         />
       ))}
     </SettingsGroup>
+  );
+}
+
+/** The dialog's Harness row; Create agent waits until an agent is picked. */
+function ServerHarness({
+  config,
+  harnessControl,
+  rowsOnly,
+  onReadyChange,
+}: ComponentProps<NonNullable<AgentType<Config>["CreateConfiguration"]>>) {
+  const ready = HEX.test(config.pubkey ?? "");
+  useEffect(() => onReadyChange?.(ready), [ready, onReadyChange]);
+  return rowsOnly ? (
+    harnessControl
+  ) : (
+    <SettingsGroup>{harnessControl}</SettingsGroup>
   );
 }
 
@@ -212,6 +237,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
     defaults: () => ({ config: {} }),
     summary: () => "On the server",
     Create: PickServerAgent,
+    CreateConfiguration: ServerHarness,
     HeroActions: ServerAgentActions,
     // Each agent's session as buzz-acp streams it to the owner over the relay
     // (observer frames, on by buzz-agents' `run`): upstream's live activity

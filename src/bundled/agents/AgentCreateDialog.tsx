@@ -508,6 +508,14 @@ export function AgentCreateDialog({
   const harnessId = useId();
   const restoreHarnessFocus = useRef<string | null>(null);
   const Create = type?.Create;
+  // LOCAL DIVERGENCE (buzz-web): a type's suggested name fills Name while it
+  // is empty or still the last suggestion; a typed name stays.
+  const suggestedName = useRef("");
+  const suggestName = (next: string) => {
+    if (name.trim() && name !== suggestedName.current) return;
+    suggestedName.current = next;
+    setName(next);
+  };
   const Model = type?.CreateModel;
   const Configuration = type?.CreateConfiguration;
   const Thinking = type?.CreateThinking;
@@ -1111,6 +1119,7 @@ export function AgentCreateDialog({
                 setConfig(next);
                 setDirty(true);
               }}
+              onSuggestName={suggestName}
             />
           ) : (
             <p className="m-0 text-body-sm text-secondary">
