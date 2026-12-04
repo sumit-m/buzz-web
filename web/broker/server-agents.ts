@@ -4,8 +4,10 @@
 // answers only the agents' owner. `community` names the relay (community.ts).
 //   GET  /api/web/server-agents/agents                     the server's agents
 //   POST /api/web/server-agents/agents/<pubkey>/activate   {auth}
-//   POST /api/web/server-agents/agents/<pubkey>/profile    {name, picture}
-//   POST /api/web/server-agents/agents/<pubkey>/remove
+//   POST /api/web/server-agents/agents                     a new agent
+//   GET  /api/web/server-agents/harnesses                  each harness's state
+//   GET  /api/web/server-agents/harnesses/<id>/offer?model what it offers now
+//   POST /api/web/server-agents/agents/<pubkey>/edit|delete|disable|enable
 //   GET  /api/web/server-agents/agents/<pubkey>/runtime    its unit and setup
 //   POST /api/web/server-agents/agents/<pubkey>/restart
 //   GET  /api/web/server-agents/agents/<pubkey>/log?lines=N
@@ -28,7 +30,8 @@ import { publishSigned } from "./relay-socket.ts";
 export const AGENT_ROUTES = "/api/web/server-agents/";
 
 const ROUTE =
-  /^agents(?:\/([0-9a-f]{64})\/(activate|profile|remove|runtime|start|stop|restart|log|cancel|instructions|settings))?$/;
+  /^agents(?:\/([0-9a-f]{64})\/(activate|edit|delete|disable|enable|runtime|start|stop|restart|log|cancel|instructions|settings))?$/;
+const HARNESS_ROUTE = /^harnesses(?:\/([a-z]{1,32})\/offer)?$/;
 const READS = new Set(["runtime", "log"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const OBSERVER_KIND = 24200;
@@ -51,14 +54,16 @@ export async function serverAgents(
 ): Promise<BrokerResponse> {
   const asked = new URL(request.url, "https://web.invalid");
   const path = asked.pathname.slice(AGENT_ROUTES.length);
-  const route = ROUTE.exec(path);
-  if (!route) return json(404, { error: "Unknown agents route" });
-  const [, agent, action] = route;
-  // Instructions and settings are read with GET and replaced with POST.
+  const harnesses = HARNESS_ROUTE.exec(path);
+  const route = harnesses ? null : ROUTE.exec(path);
+  if (!route && !harnesses) return json(404, { error: "Unknown agents route" });
+  const [, agent, action] = route ?? [];
+  // Instructions and settings are read with GET and replaced with POST; the
+  // agents list is read with GET, and a new agent made with POST.
   const method =
-    !action ||
-    READS.has(action) ||
-    ((action === "instructions" || action === "settings") &&
+    harnesses ||
+    READS.has(action ?? "") ||
+    ((!action || action === "instructions" || action === "settings") &&
       request.method === "GET")
       ? "GET"
       : "POST";
@@ -73,7 +78,13 @@ export async function serverAgents(
   if (action === "cancel" && agent && body)
     return cancelTurn(community, key, agent, body);
   const lines = asked.searchParams.get("lines");
-  const query = action === "log" && lines ? `?lines=${Number(lines) | 0}` : "";
+  const model = asked.searchParams.get("model");
+  const query =
+    action === "log" && lines
+      ? `?lines=${Number(lines) | 0}`
+      : harnesses?.[1] && model
+        ? `?model=${encodeURIComponent(model)}`
+        : "";
   const url = `${community.origin}/server-agents/${path}${query}`;
   const event = finalizeEvent(
     {
