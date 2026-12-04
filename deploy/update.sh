@@ -79,9 +79,9 @@ pnpm install --frozen-lockfile
 staging="$repo/web/dist.next"
 rm -rf "$staging"
 BUZZ_WEB_OUT="$staging" node web/build.mjs
-# The repository server (deploy/repo-files), when this host runs it.
-if [[ -f /etc/systemd/system/buzz-repo-files.socket ]]; then
-  deploy/repo-files/install.sh
+# The repository server (deploy/files), when this host runs it.
+if [[ -f /etc/systemd/system/buzz-files.socket ]]; then
+  deploy/files/install.sh
 fi
 
 mkdir -p web/dist

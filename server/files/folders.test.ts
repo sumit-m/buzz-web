@@ -87,7 +87,7 @@ function as(viewer: string) {
     }),
   ).toString("base64");
   return (method: "GET" | "POST", route: string, body?: string) =>
-    realFetch(`${base}/repo-files/${route}`, {
+    realFetch(`${base}/buzz-files/${route}`, {
       method,
       headers: { authorization: `Nostr ${token}` },
       ...(body === undefined ? {} : { body }),

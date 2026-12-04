@@ -1,20 +1,20 @@
-# System unit: /etc/systemd/system/buzz-repo-files.service (deploy/repo-files/install.sh --system)
-# Started by buzz-repo-files.socket; never enabled on its own. It holds no
+# System unit: /etc/systemd/system/buzz-files.service (deploy/files/install.sh --system)
+# Started by buzz-files.socket; never enabled on its own. It holds no
 # key; it runs as its own system user (install.sh makes it), which also owns
 # the Folders list and directories when the server has Folders, sandboxed
 # like the agents: only its clone cache (and Folders) are writable.
 [Unit]
 Description=Buzz web client repository reads
-Requires=buzz-repo-files.socket
+Requires=buzz-files.socket
 
 [Service]
 Type=simple
-User=buzz-repo-files
-Group=buzz-repo-files
-ExecStart=@NODE@ /opt/buzz-repo-files/repo-files.mjs
-EnvironmentFile=/etc/buzz-repo-files/env
-CacheDirectory=buzz-repo-files
-Environment=BUZZ_REPO_FILES_DIR=%C/buzz-repo-files
+User=buzz-files
+Group=buzz-files
+ExecStart=@NODE@ /opt/buzz-files/files.mjs
+EnvironmentFile=/etc/buzz-files/env
+CacheDirectory=buzz-files
+Environment=BUZZ_FILES_DIR=%C/buzz-files
 # Exits by itself when idle; the socket starts it again.
 Restart=no
 TimeoutStopSec=15
