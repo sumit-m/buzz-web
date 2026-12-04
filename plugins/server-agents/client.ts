@@ -6,6 +6,7 @@ import { relayOrigin } from "../../src/features/communities/destination";
 import type { NipOaAuthorization } from "../../src/features/host/service";
 
 const ROUTES = "/api/web/server-agents/agents";
+const HARNESS_ROUTES = "/api/web/server-agents/harnesses";
 
 export type ServerAgent = Readonly<{
   pubkey: string;
@@ -37,21 +38,72 @@ export type UnitStatus = Readonly<{
 export type Runtime = Readonly<
   {
     status: UnitStatus;
-    /** Deleted in the web app and kept off until added again. */
-    removed: boolean;
+    /** Disabled in the web app: kept off until enabled. */
+    disabled: boolean;
+    /** buzz-agents' harness id (`claude`, `grok`, …). */
     harness: string;
+    /** It runs on a preset harness, which can be asked what it offers. */
+    preset: boolean;
     command: string;
     acp: string;
     model?: string | null;
     permissionMode?: string | null;
     memoryMax?: string | null;
+    displayName?: string | null;
+    about?: string | null;
+    /** Another community's agent has its key: Delete leaves it the key,
+     * user and home. */
+    sharedKey: boolean;
   } & Settings & {
       /** The owner's effort, or agents.toml's; null for the harness's default. */
       effort: string | null;
-      /** The levels the harness offers for its model, as it last reported. */
-      effortLevels: readonly EffortLevel[];
     }
 >;
+
+/** A harness the server can run agents on, and whether it can now. */
+export type Harness = Readonly<{
+  id: string;
+  title: string;
+  state: "ready" | "needs-sign-in" | "not-installed";
+  /** It offers models to pick (mage and imagine don't). */
+  models: boolean;
+}>;
+
+export type Choice = Readonly<{
+  value: string;
+  name: string;
+  description?: string;
+}>;
+
+/** What a harness offers now, asked live (never kept). */
+export type Offer = Readonly<{
+  models: readonly Choice[];
+  /** The model it starts on. */
+  current?: string | null;
+  modes: readonly Choice[];
+  /** For the model asked about. */
+  efforts: readonly Choice[];
+  preferredMode?: string | null;
+  preferredEffort?: string | null;
+}>;
+
+/** What a new agent is made with. */
+export type Creation = Readonly<{
+  name: string;
+  harness: string;
+  model?: string;
+  mode?: string;
+  effort?: string;
+}>;
+
+/** What the owner changes on the Runtime tab; an empty value clears it. */
+export type Edit = Readonly<{
+  model?: string;
+  mode?: string;
+  displayName?: string;
+  about?: string;
+  memoryMax?: string;
+}>;
 
 /** What the owner sets in the profile, laid over agents.toml on the server
  * (buzz-agents `settings.rs`). */
@@ -60,12 +112,6 @@ export type Settings = Readonly<{
   allowlist: readonly string[];
   sessionPolicy: "channel" | "thread" | string;
   parallel: number;
-}>;
-
-export type EffortLevel = Readonly<{
-  value: string;
-  name?: string;
-  description?: string;
 }>;
 
 export type LogLine = Readonly<{ at: number; priority: number; text: string }>;
@@ -123,18 +169,86 @@ export const activate = (
   signal: AbortSignal,
 ) => call<void>(route(community, `/${pubkey}/activate`), signal, { auth });
 
-export const checkProfile = (
+/** Deletes it from the server; `copyLeft` when its key stays for its agent
+ * in another community. */
+export const deleteAgent = async (
   community: string,
   pubkey: string,
-  profile: Readonly<{ name: string; picture?: string }>,
   signal: AbortSignal,
-) => call<void>(route(community, `/${pubkey}/profile`), signal, profile);
+) =>
+  (await call<{ copyLeft: boolean }>(
+    route(community, `/${pubkey}/delete`),
+    signal,
+    {},
+  )) ?? { copyLeft: false };
 
-export const remove = (
+/** Disable keeps it off on the server until Enable. */
+export const setEnabled = (
   community: string,
   pubkey: string,
+  enabled: boolean,
   signal: AbortSignal,
-) => call<void>(route(community, `/${pubkey}/remove`), signal, {});
+) =>
+  call<void>(
+    route(community, `/${pubkey}/${enabled ? "enable" : "disable"}`),
+    signal,
+    {},
+  );
+
+export const editAgent = (
+  community: string,
+  pubkey: string,
+  edit: Edit,
+  signal: AbortSignal,
+) => call<void>(route(community, `/${pubkey}/edit`), signal, edit);
+
+/** A new agent in `community`; the app then activates it with the owner's
+ * attestation, which starts it. */
+export async function createAgent(
+  community: string,
+  creation: Creation,
+  signal: AbortSignal,
+) {
+  const made = await call<{ name: string; pubkey: string }>(
+    route(community),
+    signal,
+    creation,
+  );
+  if (!made) throw new Error("The server made no agent");
+  return made;
+}
+
+function harnessRoute(
+  community: string,
+  path = "",
+  params: Record<string, string> = {},
+) {
+  const origin = relayOrigin(community);
+  const query = new URLSearchParams(params);
+  if (origin !== location.origin) query.set("community", origin);
+  const search = query.toString();
+  return `${HARNESS_ROUTES}${path}${search ? `?${search}` : ""}`;
+}
+
+export async function listHarnesses(community: string, signal: AbortSignal) {
+  return (await call<Harness[]>(harnessRoute(community), signal)) ?? [];
+}
+
+/** Asks the harness, on the server, what it offers now: its models and
+ * modes, and with `model` that model's effort levels. Takes seconds. */
+export async function offer(
+  community: string,
+  harness: string,
+  model: string | undefined,
+  signal: AbortSignal,
+) {
+  const found = await call<Offer>(
+    harnessRoute(community, `/${harness}/offer`, model ? { model } : {}),
+    signal,
+  );
+  if (!found) throw new Error("The harness answered nothing");
+  return found;
+}
 
 export async function runtime(
   community: string,

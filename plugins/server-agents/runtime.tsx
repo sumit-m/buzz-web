@@ -1,6 +1,8 @@
-// A server agent's profile, after 0.X's Runtime panel: Stop/Start and
-// Restart as tiles before Message, and a Runtime tab with its unit's state, how it is set
-// up and its harness log (buzz-acp and the harness, from the server's journal).
+// A server agent's profile, after 0.X's Runtime panel: Stop/Start, Restart
+// and Disable/Enable as tiles before Message, and a Runtime tab with its
+// unit's state, how it is set up (model, effort and mode asked of its harness
+// live; about and memory editable) and its harness log (buzz-acp and the
+// harness, from the server's journal).
 import {
   useEffect,
   useLayoutEffect,
@@ -18,6 +20,8 @@ import {
   CpuIcon,
   FileTextIcon,
   GaugeIcon,
+  PauseIcon,
+  PencilSimpleIcon,
   PlayIcon,
   StopIcon,
   TerminalWindowIcon,
@@ -26,19 +30,25 @@ import { Badge } from "../../src/shared/design-system/ui/Badge";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { InlineHeader } from "../../src/shared/design-system/ui/Header";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
+import { Input } from "../../src/shared/design-system/ui/Input";
 import { PreferenceRow } from "../../src/shared/design-system/ui/PreferenceRow";
 import { SettingsGroup } from "../../src/shared/design-system/ui/SettingsGroup";
 import {
+  type Edit,
   type LogLine,
   type Runtime,
+  editAgent,
   readLog,
   control,
   runtime,
+  setEnabled,
 } from "./client";
+import { archiveAgent } from "../../src/features/agents/relay-removal";
 import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
 import { useRelaySession } from "../media/GeneratedMessage";
-import { AgentSettings, EffortSelect } from "./settings";
+import { ModelRows } from "./models";
+import { AgentSettings, useSave } from "./settings";
 import styles from "./runtime.module.css";
 
 const LOG_LINES = 300;
@@ -77,19 +87,73 @@ function useRuntime(agent: Agent) {
   return { ...state, reload: () => setReads((count) => count + 1) };
 }
 
-/** Stop or Start, and Restart, before Message on the agent's profile,
- * as 0.X's: they act on its process on the server at once. Stop keeps it off
- * until Start (or the server restarts). A running turn is cancelled from the
- * channel's working row instead (the type's `interrupt`). */
-export function ServerAgentActions({
+/** Disabled: off on the server until enabled, and its identity archived,
+ * so nothing offers it (pickers, mentions, new DMs); it stays a member of its
+ * channels. Enable unarchives it and starts it. */
+async function switchAgent(
+  agent: Agent,
+  session: RelaySession | undefined,
+  enable: boolean,
+) {
+  const signal = AbortSignal.timeout(60_000);
+  if (!session) throw new Error("Connect to its community first");
+  const { archives } = session;
+  if (enable) {
+    if (archives.supported) {
+      await archives.ensure();
+      await archives.refresh();
+      if (archives.state(agent.pubkey) === "archived")
+        await archives.request("unarchive", agent.pubkey, signal);
+    }
+    await setEnabled(agent.relay, agent.pubkey, true, signal);
+  } else {
+    await setEnabled(agent.relay, agent.pubkey, false, signal);
+    await archiveAgent(session, agent.pubkey, signal);
+  }
+}
+
+/** Delete's wording: deleted from the server, or only from this
+ * community while another one keeps its key. */
+export function ServerAgentDelete({ agent }: { agent: Agent }) {
+  const { runtime } = useRuntime(agent);
+  const archived =
+    "Its identity is archived and it no longer appears in member lists or mention suggestions. Its messages stay.";
+  return (
+    <>
+      <span className="block">
+        {runtime?.sharedKey
+          ? `Delete ${agent.name} from this community? ${archived}`
+          : `Delete ${agent.name}? Its workspace, key and data are deleted permanently. ${archived}`}
+      </span>
+      <span className="mt-3 block">This action cannot be undone.</span>
+    </>
+  );
+}
+
+/** Stop or Start, Restart, and Disable or Enable, before Message on the
+ * agent's profile, as 0.X's: they act on its process on the server at once.
+ * Stop keeps it off until Start (or the server restarts); Disable keeps it
+ * off for good and hides it until Enable. A running turn is cancelled from
+ * the channel's working row instead (the type's `interrupt`). */
+export const createServerAgentActions = (relay: RelayData) =>
+  function ServerAgentHeroActions(props: {
+    agent: Agent;
+    variant: "glass" | "subtle";
+  }) {
+    return <ServerAgentActions {...props} session={useRelaySession(relay)} />;
+  };
+
+function ServerAgentActions({
   agent,
   variant,
+  session,
 }: {
   agent: Agent;
   variant: "glass" | "subtle";
+  session: RelaySession | undefined;
 }) {
   const { runtime } = useRuntime(agent);
-  const [pending, setPending] = useState<"toggle" | "restart">();
+  const [pending, setPending] = useState<"toggle" | "restart" | "switch">();
   const [error, setError] = useState("");
   const state = runtime?.status.state;
   const live = state !== undefined && state !== "stopped" && state !== "failed";
@@ -103,7 +167,18 @@ export function ServerAgentActions({
         announce(agent.pubkey);
       });
   };
-  const blocked = !runtime || runtime.removed || pending !== undefined;
+  const flip = () => {
+    if (!runtime) return;
+    setPending("switch");
+    setError("");
+    switchAgent(agent, session, runtime.disabled)
+      .catch((reason: unknown) => setError(message(reason)))
+      .finally(() => {
+        setPending(undefined);
+        announce(agent.pubkey);
+      });
+  };
+  const blocked = !runtime || runtime.disabled || pending !== undefined;
   return (
     <>
       <Button
@@ -112,7 +187,7 @@ export function ServerAgentActions({
         variant="prominent"
         disabled={blocked}
         loading={pending === "toggle"}
-        title={runtime?.removed ? "Add it again first" : undefined}
+        title={runtime?.disabled ? "Enable it first" : undefined}
         onClick={() => act(live ? "stop" : "start")}
       >
         {live ? (
@@ -132,6 +207,21 @@ export function ServerAgentActions({
       >
         <ArrowClockwiseIcon aria-hidden="true" />
         Restart
+      </Button>
+      <Button
+        size="sm"
+        shape="control"
+        variant={variant}
+        disabled={!runtime || (pending !== undefined && pending !== "switch")}
+        loading={pending === "switch"}
+        onClick={flip}
+      >
+        {runtime?.disabled ? (
+          <PlayIcon aria-hidden="true" />
+        ) : (
+          <PauseIcon aria-hidden="true" />
+        )}
+        {runtime?.disabled ? "Enable" : "Disable"}
       </Button>
       {error && (
         <p
@@ -173,7 +263,8 @@ function duration(seconds: number) {
 
 function statusLine(runtime: Runtime) {
   const { status } = runtime;
-  if (runtime.removed) return "Deleted here, so it stays off on the server.";
+  if (runtime.disabled)
+    return "Disabled: off on the server and offered nowhere until enabled.";
   const parts: string[] = [];
   if (status.state === "running" && status.since)
     parts.push(
@@ -353,6 +444,138 @@ function Row(props: {
   return <PreferenceRow {...props} />;
 }
 
+/** A setting kept in agents.toml on the server, edited in place; saving
+ * restarts the agent. */
+function TextRow({
+  title,
+  value,
+  placeholder,
+  check,
+  save,
+}: {
+  title: string;
+  value: string;
+  placeholder: string;
+  /** Why `text` can't be saved, if so. */
+  check?(text: string): string | undefined;
+  save(text: string): Promise<void>;
+}) {
+  const [draft, setDraft] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const commit = () => {
+    if (draft === undefined) return;
+    const problem = check?.(draft.trim());
+    if (problem) return setError(problem);
+    setPending(true);
+    setError("");
+    save(draft.trim())
+      .then(() => setDraft(undefined))
+      .catch((reason: unknown) => setError(message(reason)))
+      .finally(() => setPending(false));
+  };
+  return (
+    <>
+      <PreferenceRow
+        icon={<PencilSimpleIcon size={20} aria-hidden="true" />}
+        title={title}
+        subtitle={
+          draft === undefined ? (
+            value || placeholder
+          ) : (
+            <Input
+              aria-label={title}
+              value={draft}
+              disabled={pending}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") commit();
+                if (event.key === "Escape") setDraft(undefined);
+              }}
+            />
+          )
+        }
+        trailing={
+          draft === undefined ? (
+            <Button size="sm" onClick={() => setDraft(value)}>
+              Edit
+            </Button>
+          ) : (
+            <span className="flex items-center gap-2">
+              <Button
+                size="sm"
+                disabled={pending}
+                onClick={() => setDraft(undefined)}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant="prominent"
+                loading={pending}
+                onClick={commit}
+              >
+                Save
+              </Button>
+            </span>
+          )
+        }
+      />
+      {error && (
+        <p role="alert" className="text-body-sm text-danger">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+const SIZE = /^\d+[KMG]?$/i;
+
+/** Model, effort and mode as the harness offers them now; saving restarts
+ * the agent. */
+function ServerModelSettings({
+  agent,
+  runtime,
+  saved,
+}: {
+  agent: Agent;
+  runtime: Runtime;
+  saved(): void;
+}) {
+  const effort = useSave(agent, runtime, saved);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const edit = (change: Edit) => {
+    setPending(true);
+    setError("");
+    editAgent(agent.relay, agent.pubkey, change, AbortSignal.timeout(120_000))
+      .then(saved)
+      .catch((reason: unknown) => setError(message(reason)))
+      .finally(() => setPending(false));
+  };
+  return (
+    <>
+      <ModelRows
+        agent={agent}
+        harness={runtime.harness}
+        model={runtime.model ?? undefined}
+        mode={runtime.permissionMode ?? undefined}
+        effort={runtime.effort ?? undefined}
+        pending={pending || effort.pending}
+        saveModel={(model) => edit({ model })}
+        saveMode={(mode) => edit({ mode })}
+        saveEffort={(next) => void effort.save({ effort: next })}
+      />
+      {(error || effort.error) && (
+        <p role="alert" className="text-body-sm text-danger">
+          {error || effort.error}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** The Runtime tab, with the owner's session for choosing people. */
 export const createRuntimeTab = (relay: RelayData) =>
   function ServerRuntimeTab(props: AgentViewProps) {
@@ -401,12 +624,12 @@ function RuntimeTab({
               <span className="flex items-center gap-2">
                 <Badge
                   tone={
-                    status.state === "running" && !runtime.removed
+                    status.state === "running" && !runtime.disabled
                       ? "success"
                       : "neutral"
                   }
                 >
-                  {runtime.removed ? "Removed" : STATES[status.state]}
+                  {runtime.disabled ? "Disabled" : STATES[status.state]}
                 </Badge>
                 <IconButton
                   aria-label="Read the status again"
@@ -454,44 +677,61 @@ function RuntimeTab({
             saved={() => announce(agent.pubkey)}
             session={session}
           />
-          {runtime.permissionMode && (
-            <Row
-              icon={<GaugeIcon size={20} aria-hidden="true" />}
-              title="Permission mode"
-              subtitle={runtime.permissionMode}
-            />
-          )}
-          {runtime.memoryMax && (
-            <Row
-              icon={<GaugeIcon size={20} aria-hidden="true" />}
-              title="Memory limit"
-              subtitle={runtime.memoryMax}
-            />
-          )}
+          <TextRow
+            title="About"
+            value={runtime.about ?? ""}
+            placeholder="What it shows in its profile"
+            save={(about) =>
+              editAgent(
+                agent.relay,
+                agent.pubkey,
+                { about },
+                AbortSignal.timeout(120_000),
+              ).then(() => void announce(agent.pubkey))
+            }
+          />
+          <TextRow
+            title="Memory limit"
+            value={runtime.memoryMax ?? ""}
+            placeholder="None"
+            check={(text) =>
+              text && !SIZE.test(text) ? "A size such as 512M or 4G" : undefined
+            }
+            save={(memoryMax) =>
+              editAgent(
+                agent.relay,
+                agent.pubkey,
+                { memoryMax },
+                AbortSignal.timeout(120_000),
+              ).then(() => void announce(agent.pubkey))
+            }
+          />
         </SettingsGroup>
       </div>
       <div className="mt-section-gap">
         <InlineHeader title="Model settings" level={4} />
         <SettingsGroup>
-          <Row
-            icon={<CpuIcon size={20} aria-hidden="true" />}
-            title="Model"
-            subtitle={runtime.model ?? "The harness's default"}
-          />
-          {runtime.effortLevels.length ? (
-            <EffortSelect
+          {runtime.preset ? (
+            <ServerModelSettings
               agent={agent}
               runtime={runtime}
               saved={() => announce(agent.pubkey)}
             />
           ) : (
-            runtime.effort && (
+            <>
               <Row
                 icon={<CpuIcon size={20} aria-hidden="true" />}
-                title="Effort"
-                subtitle={runtime.effort}
+                title="Model"
+                subtitle={runtime.model ?? "The harness's default"}
               />
-            )
+              {runtime.permissionMode && (
+                <Row
+                  icon={<GaugeIcon size={20} aria-hidden="true" />}
+                  title="Permission mode"
+                  subtitle={runtime.permissionMode}
+                />
+              )}
+            </>
           )}
         </SettingsGroup>
       </div>

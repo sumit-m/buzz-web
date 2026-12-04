@@ -2,7 +2,7 @@
  * Repository reads from the page. Listings come through the host's
  * project-git read; file bytes and dates through the web
  * worker's own routes (`web/broker/repo-files.ts`). Both reach the repository
- * server next to the relay (server/repo-files), as the signed-in user; the
+ * server next to the relay (server/files), as the signed-in user; the
  * browser keeps no copy of a repository.
  */
 import type { GitSnapshot } from "../../src/features/repos/git";

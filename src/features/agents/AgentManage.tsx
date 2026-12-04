@@ -63,6 +63,10 @@ export function AgentDelete({
   const unreachable = memberships.filter(
     (membership) => membership.deleting && !membership.connected,
   );
+  // LOCAL DIVERGENCE (buzz-web): the type's Delete wording, if it has one.
+  const Wording = agents
+    .types?.()
+    .find((entry) => entry.key === agent.type)?.DeleteDescription;
   const remove = async () => {
     setRemoving(true);
     setError("");
@@ -126,9 +130,16 @@ export function AgentDelete({
           setConfirming(open);
           if (!open) setError("");
         }}
-        // LOCAL DIVERGENCE (buzz-web): 0.X's title and wording.
+        // LOCAL DIVERGENCE (buzz-web): 0.X's title and wording, or the
+        // agent type's own.
         title="Delete agent?"
-        description={`Delete ${agent.name}? It also deletes all agent instances and archives its identity on the relay, so it no longer appears in member lists or mention suggestions.`}
+        description={
+          Wording ? (
+            <Wording agent={agent} />
+          ) : (
+            `Delete ${agent.name}? It also deletes all agent instances and archives its identity on the relay, so it no longer appears in member lists or mention suggestions.`
+          )
+        }
         preventClose={busy}
         actions={
           <>

@@ -21,23 +21,23 @@
 // channel and writable by those who aren't guests, unless the channel is
 // archived.
 //
-//   GET  /repo-files/folders[?channel]               the user's Folders
-//   POST /repo-files/folders/create?name&channel     a new Folder, yours
-//   POST /repo-files/folders/bind?folder&channel     yours, to another channel
-//   POST /repo-files/folders/delete?folder           yours, with its files
-//   GET  /repo-files/folder/list?folder&path         one directory
-//   GET  /repo-files/folder/count?folder&path        files and bytes inside
-//   GET  /repo-files/folder/dirs?folder              its subfolders' paths,
+//   GET  /buzz-files/folders[?channel]               the user's Folders
+//   POST /buzz-files/folders/create?name&channel     a new Folder, yours
+//   POST /buzz-files/folders/bind?folder&channel     yours, to another channel
+//   POST /buzz-files/folders/delete?folder           yours, with its files
+//   GET  /buzz-files/folder/list?folder&path         one directory
+//   GET  /buzz-files/folder/count?folder&path        files and bytes inside
+//   GET  /buzz-files/folder/dirs?folder              its subfolders' paths,
 //                                                    every level
-//   GET  /repo-files/folder/blob?folder&path[&type][&download]
+//   GET  /buzz-files/folder/blob?folder&path[&type][&download]
 //                                                    a file's bytes (ranges)
-//   POST /repo-files/folder/upload?folder&path&name[&replace]
+//   POST /buzz-files/folder/upload?folder&path&name[&replace]
 //        body: the file's bytes, written beside and renamed into place
-//   POST /repo-files/folder/mkdir?folder&path
-//   POST /repo-files/folder/move?folder&from&to[&create]  rename or move
+//   POST /buzz-files/folder/mkdir?folder&path
+//   POST /buzz-files/folder/move?folder&from&to[&create]  rename or move
 //                                                    inside; `create` makes a
 //                                                    missing destination
-//   POST /repo-files/folder/delete?folder&path       a file, or a directory
+//   POST /buzz-files/folder/delete?folder&path       a file, or a directory
 //                                                    with everything in it
 import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
@@ -623,10 +623,10 @@ export async function folders(
   request: IncomingMessage,
   response: ServerResponse,
 ) {
-  if (!route.includes(" /repo-files/folder")) return false;
+  if (!route.includes(" /buzz-files/folder")) return false;
   const community = new URL(relay).host;
   const you = await access(relay, request.headers.authorization);
-  if (route === "GET /repo-files/folders") {
+  if (route === "GET /buzz-files/folders") {
     const channel = query.get("channel");
     const list = (await registry())
       .filter((f) => f.community === community)
@@ -648,40 +648,40 @@ export async function folders(
     send(response, 200, { folders: list });
     return true;
   }
-  if (route === "POST /repo-files/folders/create") {
+  if (route === "POST /buzz-files/folders/create") {
     send(response, 200, await createFolder(community, you, query));
     return true;
   }
-  if (route === "POST /repo-files/folders/bind") {
+  if (route === "POST /buzz-files/folders/bind") {
     send(response, 200, await bindFolder(community, you, query));
     return true;
   }
-  if (route === "POST /repo-files/folders/delete") {
+  if (route === "POST /buzz-files/folders/delete") {
     send(response, 200, await deleteFolder(community, you, query));
     return true;
   }
   const write = route.startsWith("POST ");
   const { dir } = await folder(community, query.get("folder"), you, write);
   switch (route) {
-    case "GET /repo-files/folder/list":
+    case "GET /buzz-files/folder/list":
       send(response, 200, await list(dir, query.get("path")));
       return true;
-    case "GET /repo-files/folder/dirs":
+    case "GET /buzz-files/folder/dirs":
       send(response, 200, await dirs(dir));
       return true;
-    case "GET /repo-files/folder/count":
+    case "GET /buzz-files/folder/count":
       send(response, 200, await count(dir, query.get("path")));
       return true;
-    case "GET /repo-files/folder/blob":
+    case "GET /buzz-files/folder/blob":
       await blob(dir, query, request, response);
       return true;
-    case "POST /repo-files/folder/upload":
+    case "POST /buzz-files/folder/upload":
       send(response, 200, await upload(dir, query, request));
       return true;
-    case "POST /repo-files/folder/mkdir":
+    case "POST /buzz-files/folder/mkdir":
       send(response, 200, await makeDir(dir, query.get("path")));
       return true;
-    case "POST /repo-files/folder/move":
+    case "POST /buzz-files/folder/move":
       send(
         response,
         200,
@@ -693,7 +693,7 @@ export async function folders(
         ),
       );
       return true;
-    case "POST /repo-files/folder/delete":
+    case "POST /buzz-files/folder/delete":
       send(response, 200, await remove(dir, query.get("path")));
       return true;
     default:

@@ -31,10 +31,10 @@
 		not header Accept *application/nostr+json*
 	}
 
-	# The web client's repository reads and writes (deploy/repo-files): a
+	# The web client's repository reads and writes (deploy/files): a
 	# service systemd starts on the first request, over a mounted socket.
-	handle /repo-files/* {
-		reverse_proxy unix//run/buzz-repo-files/repo-files.sock
+	handle /buzz-files/* {
+		reverse_proxy unix//run/buzz-files/files.sock
 	}
 	# The Server agents plugin's requests, signed by the agents' owner:
 	# buzz-agents' API (buzz-agents-api.socket), over a mounted socket.

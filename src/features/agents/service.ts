@@ -1304,6 +1304,11 @@ export type AgentType<Config = unknown> = {
     children: ReactNode;
     onUnavailable?: () => void;
   }>;
+  // LOCAL DIVERGENCE (buzz-web): what Delete says for this type's agents,
+  // in place of the host's description (server agents are deleted from their
+  // server, or only from this community when another one keeps their key).
+  /** The Delete confirmation's description for one of its agents. */
+  DeleteDescription?: ComponentType<{ agent: Agent<Config> }>;
   // LOCAL DIVERGENCE (buzz-web): a type's own actions on its agents' profile,
   // as tiles before Message (server agents: Stop and Restart).
   /** The type's actions on an agent's profile, before Message. `variant`

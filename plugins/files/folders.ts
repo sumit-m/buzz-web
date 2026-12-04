@@ -2,7 +2,7 @@
  * Folders from the page: shared, unversioned directories on the server, each
  * bound to a channel. Every call goes through the web worker's own routes
  * (`web/broker/folder-files.ts`), which sign them for the folder server
- * (`server/repo-files/folders.ts`); nothing of a Folder is kept here.
+ * (`server/files/folders.ts`); nothing of a Folder is kept here.
  */
 import { inCommunity } from "../../web/app/community";
 
