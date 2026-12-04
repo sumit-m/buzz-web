@@ -12,7 +12,6 @@ import { avatarMedia } from "../../src/shared/avatar-source";
 import { SEARCH_MIN_CHARS } from "../../src/shared/search-debounce";
 import {
   ChatCircleIcon,
-  CpuIcon,
   SquaresFourIcon,
   UsersIcon,
   WarningCircleIcon,
@@ -66,7 +65,7 @@ const message = (reason: unknown) =>
   reason instanceof Error ? reason.message : String(reason);
 
 /** Saves `change` over what the agent runs with now. */
-function useSave(agent: Agent, runtime: Runtime, saved: () => void) {
+export function useSave(agent: Agent, runtime: Runtime, saved: () => void) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const save = async (
@@ -364,56 +363,3 @@ export function AgentSettings({
 }
 
 /** The effort the harness offers for its model; Default is its own. */
-export function EffortSelect({
-  agent,
-  runtime,
-  saved,
-}: {
-  agent: Agent;
-  runtime: Runtime;
-  saved(): void;
-}) {
-  const { pending, error, save } = useSave(agent, runtime, saved);
-  // A harness's own "default" level is what Default already names.
-  const levels = runtime.effortLevels
-    .filter((level) => level.value !== "default")
-    .map((level) => ({
-      value: level.value,
-      label: level.name ?? level.value,
-      ...(level.description ? { description: level.description } : {}),
-    }));
-  const current = runtime.effort ?? "";
-  // A level saved before the harness stopped offering it stays visible.
-  if (current && !levels.some((level) => level.value === current))
-    levels.push({ value: current, label: current });
-  return (
-    <>
-      <PreferenceRow
-        icon={<CpuIcon size={20} aria-hidden="true" />}
-        title="Effort"
-        subtitle="How hard the model thinks before it answers."
-        trailing={
-          <Select
-            label="Effort"
-            variant="compact"
-            align="end"
-            value={current}
-            disabled={pending}
-            groups={[
-              {
-                label: "",
-                options: [{ value: "", label: "Default" }, ...levels],
-              },
-            ]}
-            onValueChange={(effort) => void save({ effort })}
-          />
-        }
-      />
-      {error ? (
-        <p role="alert" className="text-body-sm text-danger">
-          {error}
-        </p>
-      ) : null}
-    </>
-  );
-}

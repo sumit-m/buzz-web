@@ -1,6 +1,6 @@
 // Browser replacement for browser-host/project-git.mjs, which runs the `git`
 // program. A browser can't, and keeps no copy of a repository: the read goes
-// to the web client's repository server (server/repo-files, next to the
+// to the web client's repository server (server/files, next to the
 // relay), with a NIP-98 token for the repository signed here, the only place
 // that holds the key. The server runs upstream's own snapshot reader, so the
 // shape is upstream's.
@@ -76,7 +76,7 @@ export async function readProjectGit({
   });
   let response: Response;
   try {
-    response = await fetch(`${relay}/repo-files/snapshot?${query}`, {
+    response = await fetch(`${relay}/buzz-files/snapshot?${query}`, {
       headers: { Authorization: `Nostr ${repositoryToken(url, key)}` },
       redirect: "error",
       signal,

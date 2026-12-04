@@ -2,20 +2,15 @@
 // hosted agent type, so Agents lists them as the owner's and New message can
 // start a DM with them. The server holds their keys and runs them; this plugin
 // hands it the owner's attestation (NIP-OA) and asks it through buzz-agents'
-// API (client.ts). Server agents already exist, so adding one takes its key
-// from the server rather than making one: Settings → Server agents adds them
-// in one step, and Agents → New agent → Server agent does it by name. Their
-// profile has Stop and Restart and a Runtime tab (runtime.tsx).
-import {
-  type ComponentProps,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
+// API (client.ts). Agents → New agent → Server agent makes one on the server
+// from a signed-in harness (Provider) and any model it offers, asked live
+// (models.tsx); Settings → Server agents adds one the server has that isn't
+// in Agents. Their profile has Stop, Restart and Disable and a Runtime tab
+// (runtime.tsx); Delete deletes them from the server.
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { PluginModule } from "../../src/plugins/api";
 import type {
   Agent,
-  AgentCreateProps,
   AgentTab,
   AgentType,
   Agents,
@@ -28,30 +23,33 @@ import { SettingsGroup } from "../../src/shared/design-system/ui/SettingsGroup";
 import { communityOrigin } from "../../web/app/community";
 import {
   activate,
-  checkProfile,
+  createAgent,
+  deleteAgent,
+  editAgent,
   listServerAgents,
-  remove,
   type ServerAgent,
   cancelTurn,
   readInstructions,
   writeInstructions,
 } from "./client";
+import {
+  ProviderConfiguration,
+  ProviderCreate,
+  type ServerConfig,
+} from "./models";
 import { createCheckIns } from "./checkins";
 import { createInstructionsTab } from "./instructions";
-import { createRuntimeTab, ServerAgentActions } from "./runtime";
+import {
+  createRuntimeTab,
+  createServerAgentActions,
+  ServerAgentDelete,
+} from "./runtime";
 
 export const inject = ["agents", "settingsCards", "relay"];
 
-type Config = Readonly<{ pubkey?: string }>;
+type Config = ServerConfig;
 
 const HEX = /^[0-9a-f]{64}$/;
-
-function chosen(config: unknown) {
-  const pubkey = (config as Config | undefined)?.pubkey;
-  if (typeof pubkey !== "string" || !HEX.test(pubkey))
-    throw new Error("Pick one of the server's agents");
-  return pubkey;
-}
 
 /** The server's agents in the selected community, read once per mount. */
 function useServerAgents() {
@@ -167,66 +165,6 @@ function AddServerAgents({ agents, type }: { agents: Agents; type: string }) {
   );
 }
 
-/** New agent → Server agent: picks which of the server's agents to add. */
-function PickServerAgent({
-  config,
-  onChange,
-  onSuggestName,
-  disabled,
-}: AgentCreateProps<Config>) {
-  const server = useServerAgents();
-  if (server.error)
-    return (
-      <p role="alert" className="text-body-sm text-secondary">
-        {server.error}
-      </p>
-    );
-  if (!server.agents)
-    return <p className="text-body-sm text-secondary">Reading the server…</p>;
-  return (
-    <SettingsGroup>
-      {server.agents.map((agent) => (
-        <PreferenceRow
-          key={agent.pubkey}
-          icon={<CloudIcon size={20} aria-hidden="true" />}
-          title={agent.name}
-          subtitle={describe(agent)}
-          trailing={
-            <Button
-              size="sm"
-              variant={config.pubkey === agent.pubkey ? "prominent" : "subtle"}
-              aria-pressed={config.pubkey === agent.pubkey}
-              disabled={disabled}
-              onClick={() => {
-                onChange({ pubkey: agent.pubkey });
-                onSuggestName?.(agent.name);
-              }}
-            >
-              {config.pubkey === agent.pubkey ? "Picked" : "Pick"}
-            </Button>
-          }
-        />
-      ))}
-    </SettingsGroup>
-  );
-}
-
-/** The dialog's Harness row; Create agent waits until an agent is picked. */
-function ServerHarness({
-  config,
-  harnessControl,
-  rowsOnly,
-  onReadyChange,
-}: ComponentProps<NonNullable<AgentType<Config>["CreateConfiguration"]>>) {
-  const ready = HEX.test(config.pubkey ?? "");
-  useEffect(() => onReadyChange?.(ready), [ready, onReadyChange]);
-  return rowsOnly ? (
-    harnessControl
-  ) : (
-    <SettingsGroup>{harnessControl}</SettingsGroup>
-  );
-}
-
 export const apply: PluginModule["apply"] = (ctx) => {
   const key = `${ctx.pluginOwner?.id ?? "buzz-web.server-agents"}/server`;
   const type: AgentType<Config> = {
@@ -236,9 +174,10 @@ export const apply: PluginModule["apply"] = (ctx) => {
     description: "An agent running on this community's server.",
     defaults: () => ({ config: {} }),
     summary: () => "On the server",
-    Create: PickServerAgent,
-    CreateConfiguration: ServerHarness,
-    HeroActions: ServerAgentActions,
+    Create: ProviderCreate,
+    CreateConfiguration: ProviderConfiguration,
+    HeroActions: createServerAgentActions(ctx.relay),
+    DeleteDescription: ServerAgentDelete,
     // Each agent's session as buzz-acp streams it to the owner over the relay
     // (observer frames, on by buzz-agents' `run`): upstream's live activity
     // view, as Builderlab's agents have. Live only; nothing is kept.
@@ -265,26 +204,45 @@ export const apply: PluginModule["apply"] = (ctx) => {
       },
     ],
     remote: {
-      provision: async ({ community, config, signal }) => {
-        const pubkey = chosen(config);
-        const found = (await listServerAgents(community, signal)).find(
-          (agent) => agent.pubkey === pubkey,
+      provision: async ({ name, community, config, signal }) => {
+        const wanted = (config ?? {}) as Config;
+        // One the server has already (Settings → Server agents).
+        if (wanted.pubkey && HEX.test(wanted.pubkey)) {
+          const found = (await listServerAgents(community, signal)).find(
+            (agent) => agent.pubkey === wanted.pubkey,
+          );
+          if (!found)
+            throw new Error(
+              "That agent doesn't run on this community's server",
+            );
+          return { pubkey: wanted.pubkey };
+        }
+        if (!wanted.harness) throw new Error("Pick a provider");
+        const made = await createAgent(
+          community,
+          {
+            name,
+            harness: wanted.harness,
+            ...(wanted.model ? { model: wanted.model } : {}),
+            ...(wanted.mode ? { mode: wanted.mode } : {}),
+            ...(wanted.effort ? { effort: wanted.effort } : {}),
+          },
+          signal,
         );
-        if (!found)
-          throw new Error("That agent doesn't run on this community's server");
-        return { pubkey };
+        return { pubkey: made.pubkey };
       },
       activate: ({ pubkey, community, auth, signal }) =>
         activate(community, pubkey, auth, signal),
-      profile: ({ pubkey, community, name, picture, signal }) =>
-        checkProfile(
-          community,
-          pubkey,
-          { name, ...(picture ? { picture } : {}) },
-          signal,
-        ),
-      remove: ({ pubkey, community, signal }) =>
-        remove(community, pubkey, signal),
+      // The name is kept on the server (agents.toml), which publishes the
+      // profile; pictures aren't kept there.
+      profile: async ({ pubkey, community, name, picture, signal }) => {
+        if (picture)
+          throw new Error("A server agent's picture can't be changed yet");
+        await editAgent(community, pubkey, { displayName: name }, signal);
+      },
+      remove: async ({ pubkey, community, signal }) => {
+        await deleteAgent(community, pubkey, signal);
+      },
       // buzz-acp cancels by channel; a channel with turns in several threads
       // refuses as ambiguous.
       interrupt: ({ pubkey, community, channelId, signal }) =>
