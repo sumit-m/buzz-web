@@ -2,8 +2,8 @@
 # Caddy serves the web client from web/dist next to the relay.
 #   docker compose -f compose.yml -f compose.caddy.yml -f <this file> up -d
 # BUZZ_WEB_DIST is the absolute path of the built client (web/dist).
-# BUZZ_REPO_FILES_RUN is the folder holding the repository server's socket
-# (deploy/repo-files; default /run/buzz-repo-files).
+# BUZZ_FILES_RUN is the folder holding the repository server's socket
+# (deploy/files; default /run/buzz-files).
 # BUZZ_AGENTS_API_RUN is the folder holding buzz-agents' API socket
 # (`buzz-agents install`; default /run/buzz-agents-api).
 services:
@@ -18,5 +18,5 @@ services:
     volumes:
       - ${BUZZ_WEB_CADDYFILE:?set BUZZ_WEB_CADDYFILE to deploy/Caddyfile}:/etc/caddy/Caddyfile:ro
       - ${BUZZ_WEB_DIST:?set BUZZ_WEB_DIST to the built web/dist}:/srv/web:ro
-      - ${BUZZ_REPO_FILES_RUN:-/run/buzz-repo-files}:/run/buzz-repo-files
+      - ${BUZZ_FILES_RUN:-/run/buzz-files}:/run/buzz-files
       - ${BUZZ_AGENTS_API_RUN:-/run/buzz-agents-api}:/run/buzz-agents-api
