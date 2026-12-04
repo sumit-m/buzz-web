@@ -13,12 +13,12 @@
 // in the last TOKEN_MS (checked with a cheap `ls-remote`, which also shows a
 // push). The process holds no key and signs nothing.
 //
-//   GET  /repo-files/snapshot?owner&dtag[&commit][&path]  upstream's snapshot
-//   GET  /repo-files/blob?owner&dtag&oid&type             a file's bytes
-//   GET  /repo-files/dates?owner&dtag                     each file's dates
+//   GET  /buzz-files/snapshot?owner&dtag[&commit][&path]  upstream's snapshot
+//   GET  /buzz-files/blob?owner&dtag&oid&type             a file's bytes
+//   GET  /buzz-files/dates?owner&dtag                     each file's dates
 //                                                         and last commit
-//   GET  /repo-files/health
-//   /repo-files/folders, /repo-files/folder/…  Folders (folders.ts): shared,
+//   GET  /buzz-files/health
+//   /buzz-files/folders, /buzz-files/folder/…  Folders (folders.ts): shared,
 //                            unversioned directories bound to a channel
 //
 // One process serves every community on this server. The request's Host
@@ -51,9 +51,9 @@ const RELAY_LIST = (env.BUZZ_RELAY_URLS ?? env.BUZZ_RELAY_URL ?? "")
   .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 const ROOT =
-  env.BUZZ_REPO_FILES_DIR ?? join(homedir(), ".cache", "buzz-repo-files");
-const IDLE_MS = Number(env.BUZZ_REPO_FILES_IDLE_MINUTES ?? 120) * 60_000;
-const MAX_CLONES = Number(env.BUZZ_REPO_FILES_MAX_CLONES ?? 8);
+  env.BUZZ_FILES_DIR ?? join(homedir(), ".cache", "buzz-files");
+const IDLE_MS = Number(env.BUZZ_FILES_IDLE_MINUTES ?? 120) * 60_000;
+const MAX_CLONES = Number(env.BUZZ_FILES_MAX_CLONES ?? 8);
 const TOKEN_MS = 50_000;
 const MAX_BYTES = 1024 * 1024 * 1024;
 const TYPES =
@@ -64,7 +64,7 @@ if (
   RELAY_LIST.some((origin) => !/^https?:\/\/[^/]+$/.test(origin))
 ) {
   console.error(
-    "repo-files: set BUZZ_RELAY_URLS (or BUZZ_RELAY_URL) to the relays' origins",
+    "files: set BUZZ_RELAY_URLS (or BUZZ_RELAY_URL) to the relays' origins",
   );
   process.exit(2);
 }
@@ -110,7 +110,7 @@ function gitEnv(token: string | undefined) {
     Object.entries(env).filter(([name]) => !name.startsWith("GIT_")),
   );
   // Our own CA for a local relay (`tls internal`), when the host names one.
-  if (env.BUZZ_REPO_FILES_CA) result.GIT_SSL_CAINFO = env.BUZZ_REPO_FILES_CA;
+  if (env.BUZZ_FILES_CA) result.GIT_SSL_CAINFO = env.BUZZ_FILES_CA;
   Object.assign(result, {
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_GLOBAL: "/dev/null",
@@ -487,7 +487,7 @@ function send(response: ServerResponse, status: number, value: unknown) {
 const server = createServer(async (request, response) => {
   inFlight++;
   lastRequest = Date.now();
-  const url = new URL(request.url ?? "/", "http://repo-files.invalid");
+  const url = new URL(request.url ?? "/", "http://files.invalid");
   const origin = request.headers.origin;
   if (origin && ORIGINS.has(origin)) {
     response.setHeader("access-control-allow-origin", origin);
@@ -506,9 +506,9 @@ const server = createServer(async (request, response) => {
         "access-control-max-age": "600",
       });
       response.end();
-    } else if (route === "GET /repo-files/health")
+    } else if (route === "GET /buzz-files/health")
       send(response, 200, { ok: true, clones: clones.size });
-    else if (route === "GET /repo-files/snapshot")
+    else if (route === "GET /buzz-files/snapshot")
       send(
         response,
         200,
@@ -518,9 +518,9 @@ const server = createServer(async (request, response) => {
           request.headers.authorization,
         ),
       );
-    else if (route === "GET /repo-files/blob")
+    else if (route === "GET /buzz-files/blob")
       await blob(relayFor(request), url.searchParams, request, response);
-    else if (route === "GET /repo-files/dates")
+    else if (route === "GET /buzz-files/dates")
       send(
         response,
         200,
@@ -567,10 +567,10 @@ for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.on(signal, () => void stop(0));
 setInterval(() => void sweep(), 60_000).unref();
 if (env.LISTEN_FDS === "1") server.listen({ fd: 3 });
-else if (env.BUZZ_REPO_FILES_SOCKET) {
-  await rm(env.BUZZ_REPO_FILES_SOCKET, { force: true });
-  server.listen(env.BUZZ_REPO_FILES_SOCKET);
-} else server.listen(Number(env.BUZZ_REPO_FILES_PORT ?? 8091), "127.0.0.1");
+else if (env.BUZZ_FILES_SOCKET) {
+  await rm(env.BUZZ_FILES_SOCKET, { force: true });
+  server.listen(env.BUZZ_FILES_SOCKET);
+} else server.listen(Number(env.BUZZ_FILES_PORT ?? 8091), "127.0.0.1");
 console.log(
-  `repo-files: serving ${RELAY_LIST.join(", ")} repositories from ${ROOT}`,
+  `files: serving ${RELAY_LIST.join(", ")} repositories from ${ROOT}`,
 );
