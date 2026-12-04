@@ -238,7 +238,7 @@ with Copy Prompt and Download; Edit and Regenerate are on the message in
 its conversation, where the channel sees the work.
 Reads come from the host's `projectGit` (file lists) and the worker's
 `/api/web/repo/blob` (bytes), as the signed-in user. Both reach the
-repository server next to the relay (`server/repo-files`); the browser
+repository server next to the relay (`server/files`); the browser
 keeps no copy of a repository.
 See [web/README.md](../web/README.md) and [deploy/README.md](../deploy/README.md).
 

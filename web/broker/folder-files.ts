@@ -1,4 +1,4 @@
-// The web client's Folder routes (server/repo-files/folders.ts). Folders are
+// The web client's Folder routes (server/files/folders.ts). Folders are
 // shared, unversioned directories on the server, each bound to a channel.
 // This worker signs one NIP-98 token per community for the relay's
 // `POST /query` over the user's memberships request, which the folder server
@@ -18,7 +18,7 @@
 //   POST /api/web/folder/delete?folder&path
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { finalizeEvent, getPublicKey } from "nostr-tools";
-import { MEMBERSHIPS } from "../../server/repo-files/memberships.ts";
+import { MEMBERSHIPS } from "../../server/files/memberships.ts";
 import type { BrokerRequest, BrokerResponse } from "./bridge.ts";
 import type { Community } from "./community.ts";
 
@@ -152,7 +152,7 @@ export async function folderFiles(
     return json(404, { error: "Unknown folder route" });
   const query = new URLSearchParams(search);
   query.delete("community");
-  const target = `${context.community.origin}/repo-files/${route.startsWith("folders") ? route : `folder/${route}`}?${query}`;
+  const target = `${context.community.origin}/buzz-files/${route.startsWith("folders") ? route : `folder/${route}`}?${query}`;
   const range = Object.entries(request.headers).find(
     ([name]) => name.toLowerCase() === "range",
   )?.[1];

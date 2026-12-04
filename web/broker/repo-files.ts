@@ -1,7 +1,7 @@
 // The web client's own repository routes. The Files page asks here; this
 // worker signs a NIP-98 token for each repository involved (it alone holds
 // the key) and passes the request to the repository server
-// (server/repo-files, next to the relay), which keeps the clones. Nothing of a
+// (server/files, next to the relay), which keeps the clones. Nothing of a
 // repository is stored in the browser. Each route takes `community` (see
 // community.ts); the repository server answers for that community's relay.
 //   GET  /api/web/repo/blob?owner&dtag&oid&type   a file's bytes (byte ranges)
@@ -90,7 +90,7 @@ async function read(
     ([name]) => name.toLowerCase() === "range",
   )?.[1];
   return passOn(
-    await fetch(`${context.community.origin}/repo-files/${route}?${query}`, {
+    await fetch(`${context.community.origin}/buzz-files/${route}?${query}`, {
       headers: {
         Authorization: `Nostr ${token(context, owner, dtag)}`,
         ...(range ? { Range: range } : {}),
