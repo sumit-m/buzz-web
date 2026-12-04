@@ -39,7 +39,7 @@ page ── /api/relay/* ──> service worker (sw.js) ──port──> shared
 - **Replaced files:** files that can't run in a browser are swapped
   file-for-file in `broker/replacements/`. So far only `project-git.mjs`: a
   browser can't run `git`, and keeps no copy of a repository, so the read
-  goes to the repository server (`server/repo-files`, next to the relay)
+  goes to the repository server (`server/files`, next to the relay)
   with a NIP-98 token for that repository, signed here. The server runs
   upstream's own snapshot reader.
 - **Channel cache per tab** (`app/persistence.ts`, an app hook): upstream
@@ -60,7 +60,7 @@ page ── /api/relay/* ──> service worker (sw.js) ──port──> shared
   Every `/api/web/` route takes `community=<relay origin>`
   (`broker/community.ts`) for the community the app has switched to in
   place; without it, the page's own. The repository server is that
-  community's origin (`<origin>/repo-files/`), across origins with CORS.
+  community's origin (`<origin>/buzz-files/`), across origins with CORS.
 - **Our own relay sockets** (`broker/relay-socket.ts`): one signed-in socket
   per community's relay, open only while needed, for what the broker has no
   route for: the
@@ -98,7 +98,7 @@ pnpm install --ignore-workspace   # in web/
 pnpm run typecheck && pnpm run test
 node build.mjs                     # → web/dist, served by deploy/Caddyfile
 BUZZ_WEB_MINIFY=0 node build.mjs   # readable names in worker stack traces
-pnpm run typecheck                 # also type-checks server/repo-files
+pnpm run typecheck                 # also type-checks server/files
 node check.mjs https://localhost:8443 --secret-file <key file> \
   [--channel <name>] [--image <file>] [--repo <owner hex>/<dtag>]
 ```
@@ -117,7 +117,7 @@ recent warnings.
   `https://` relays, and the relay is the page's own origin.
 - A new build starts a new broker worker (its URL is hashed). Tabs from the
   old build keep the old one until they close.
-- **Repository reads need the repository server** (`deploy/repo-files`).
+- **Repository reads need the repository server** (`deploy/files`).
   Without it, Files and the upstream Repositories page can't read
   repositories.
 - **Overlapping requests can mark the wrong response.** A browser has no async

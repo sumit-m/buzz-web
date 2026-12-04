@@ -1,6 +1,6 @@
 // Bundles the repository server into one file, upstream's snapshot reader
 // and nostr-tools included, so a host needs only Node and git to run it.
-//   node server/repo-files/build.mjs [out dir]   (default server/repo-files/dist)
+//   node server/files/build.mjs [out dir]   (default server/files/dist)
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
@@ -19,8 +19,8 @@ await build({
     target: "node22",
     minify: false,
     rollupOptions: {
-      output: { entryFileNames: "repo-files.mjs", format: "es" },
+      output: { entryFileNames: "files.mjs", format: "es" },
     },
   },
 });
-console.log(`repo-files built into ${out}`);
+console.log(`files built into ${out}`);
