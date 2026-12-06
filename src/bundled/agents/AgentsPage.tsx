@@ -955,7 +955,7 @@ export function AgentsPage({
         }
       >
         <div className={styles.main}>
-          <Panel flat aria-label="Agents">
+          <Panel aria-label="Agents">
             <div className="flex h-full min-h-0 flex-col">
               <PanelHeader
                 title={
@@ -982,7 +982,7 @@ export function AgentsPage({
         {shared && tab === "marketplace" && (
           <aside className={styles.side}>
             {split.handle}
-            <Panel flat aria-label="Shared agent profile">
+            <Panel aria-label="Shared agent profile">
               <PanelWorkspace
                 value={shared.agent.id}
                 select={() => {}}
@@ -1016,7 +1016,7 @@ export function AgentsPage({
             hidden={tab !== "yours"}
           >
             {split.handle}
-            <Panel flat aria-label="Agent profile">
+            <Panel aria-label="Agent profile">
               <PaneShownScope shown={tab === "yours"}>
                 <PanelWorkspace
                   focusOnMount={false}

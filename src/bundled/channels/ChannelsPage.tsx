@@ -3915,7 +3915,6 @@ function ChannelWorkspace({
       )}
       <Panel
         as="article"
-        flat
         ref={conversation}
         aria-label="Conversation"
         data-overlay-boundary=""
@@ -3949,7 +3948,6 @@ function ChannelWorkspace({
             <LiveNewMessage
               intent={messageDraft?.intent}
               workspace={messageDraft?.workspace}
-              starred={messageDraft?.starred}
               host={{ relay, panels, navigation: navigator }}
               session={queries}
               scope={scope}
@@ -3974,7 +3972,6 @@ function ChannelWorkspace({
             <SoloDraft
               key={JSON.stringify([
                 draft.project,
-                draft.starred,
                 draft.agent,
                 draft.linked,
                 draft.region,
@@ -3995,7 +3992,6 @@ function ChannelWorkspace({
               }
               agent={draft.agent}
               projectId={draft.project}
-              starred={draft.starred}
               session={queries}
               scope={scope}
               extensions={extensions}
@@ -4212,57 +4208,55 @@ function ChannelWorkspace({
                 className={styles.retainedPanel}
                 hidden={!!companion && !showingChannelPanel}
               >
-                <Panel as="div" flat joined>
-                  <PaneShownScope shown={!companion || !!showingChannelPanel}>
-                    <PanelWorkspace
-                      key={currentId}
-                      actions={
-                        <IconButton
-                          hint="familiar"
-                          data-tab-pane-toggle=""
-                          data-highlight-expanded="false"
-                          variant="subtle"
-                          size="toolbar"
-                          aria-label="Toggle tab pane"
-                          title="Close tab pane"
-                          aria-expanded={true}
-                          onClick={secondary.closePane}
-                          icon={
-                            <SidebarRightIcon size="1rem" aria-hidden="true" />
-                          }
-                        />
-                      }
-                      tabMenu={tabMenu}
-                      drag={secondary.drag.side}
-                      value={selectedTab}
-                      focusOnMount={
-                        !membersOpen &&
-                        // A thread opened behind the person's choice leaves
-                        // focus where they put it.
-                        !(
-                          routedThread &&
-                          supersededThread.current === routedThread.navigation
-                        ) &&
-                        (continuingVisit || !!routedThread)
-                      }
-                      select={selectPanelTab}
-                      items={[
-                        ...(settings
-                          ? [
-                              {
-                                id: "settings",
-                                label: "Channel settings",
-                                icon: <GearIcon size="1rem" />,
-                                close: closeSettings,
-                                content: settingsContent,
-                              },
-                            ]
-                          : []),
-                        ...secondary.items,
-                      ]}
-                    />
-                  </PaneShownScope>
-                </Panel>
+                <PaneShownScope shown={!companion || !!showingChannelPanel}>
+                  <PanelWorkspace
+                    key={currentId}
+                    actions={
+                      <IconButton
+                        hint="familiar"
+                        data-tab-pane-toggle=""
+                        data-highlight-expanded="false"
+                        variant="subtle"
+                        size="toolbar"
+                        aria-label="Toggle tab pane"
+                        title="Close tab pane"
+                        aria-expanded={true}
+                        onClick={secondary.closePane}
+                        icon={
+                          <SidebarRightIcon size="1rem" aria-hidden="true" />
+                        }
+                      />
+                    }
+                    tabMenu={tabMenu}
+                    drag={secondary.drag.side}
+                    value={selectedTab}
+                    focusOnMount={
+                      !membersOpen &&
+                      // A thread opened behind the person's choice leaves
+                      // focus where they put it.
+                      !(
+                        routedThread &&
+                        supersededThread.current === routedThread.navigation
+                      ) &&
+                      (continuingVisit || !!routedThread)
+                    }
+                    select={selectPanelTab}
+                    items={[
+                      ...(settings
+                        ? [
+                            {
+                              id: "settings",
+                              label: "Channel settings",
+                              icon: <GearIcon size="1rem" />,
+                              close: closeSettings,
+                              content: settingsContent,
+                            },
+                          ]
+                        : []),
+                      ...secondary.items,
+                    ]}
+                  />
+                </PaneShownScope>
               </div>
             )}
             {hasChannelPanel && drawer.side && (
