@@ -90,3 +90,25 @@
   display: inline-flex;
   width: 4.5rem;
 }
+
+/* Disable and Enable: a ring around a red dot turns the agent off, a green
+   one turns it back on. The ring fills the row's 20px icon box. */
+.switchIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1.5px solid currentColor;
+  border-radius: 9999px;
+  opacity: 0.8;
+}
+.switchIcon::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--affordance-call-decline);
+}
+.switchIcon[data-switch="enable"]::after {
+  background: var(--status-availability-online);
+}
