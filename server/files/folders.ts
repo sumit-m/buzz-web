@@ -236,7 +236,7 @@ async function createFolder(
       throw failure("A folder with that name already exists", 409);
     const communityDir = join(ROOT, community);
     // setgid, so each Folder below takes the root's group.
-    await mkdir(communityDir, { recursive: true, mode: 0o2755 });
+    await mkdir(communityDir, { recursive: true, mode: 0o2750 });
     const dir = join(communityDir, name);
     try {
       await mkdir(dir, { mode: 0o2770 });
