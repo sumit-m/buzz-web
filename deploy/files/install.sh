@@ -47,15 +47,17 @@ if [[ "${1:-}" == "--system" ]]; then
   sed "s|@NODE@|$node_bin|" "$repo/deploy/files/buzz-files.service" > /etc/systemd/system/buzz-files.service
   chmod 644 /etc/systemd/system/buzz-files.service
   # Folders (server/files/folders.ts), when this server has them: the
-  # registry and root buzz-agents keeps, and their group, so files written
-  # here are the agents' to change too.
+  # registry and root buzz-agents keeps, and their group; agents reach a
+  # Folder through its ACL (buzz-agents folder-access), not the group.
   dropin=/etc/systemd/system/buzz-files.service.d
   if getent group buzz-folders > /dev/null; then
     # The root and each community directory are the service's: only it adds
-    # Folders. setgid keeps the group on everything below.
+    # Folders. setgid keeps the group on everything below. A community's
+    # directory is closed to others (2750): folder-access lets its Folders'
+    # agents pass through, so none lists another community's Folders.
     install -d -o buzz-files -g buzz-folders -m 2755 /srv/buzz-folders
     find /srv/buzz-folders -mindepth 1 -maxdepth 1 -type d \
-      -exec chown buzz-files:buzz-folders {} + -exec chmod 2755 {} +
+      -exec chown buzz-files:buzz-folders {} + -exec chmod 2750 {} +
     # The Folders list, readable by agents.
     install -d -o buzz-files -g buzz-files -m 755 /var/lib/buzz-folders
     install -d -m 755 "$dropin"
