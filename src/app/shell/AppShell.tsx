@@ -318,8 +318,7 @@ function AppShellContent({
     pluginPins,
     allPlugins,
   ]);
-  // Placement is retired upstream: every page is in the Plugins card.
-  const dockPages: RegisteredPage[] = [];
+  // LOCAL DIVERGENCE: no app dock; every page is in the Plugins card.
   const selectedDockPage = false;
   return (
     <div
