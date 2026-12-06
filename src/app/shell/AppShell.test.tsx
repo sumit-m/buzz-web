@@ -95,8 +95,8 @@ it("hides and shows the channel sidebar without re-rendering its content", async
       revision: "1",
       title: "Inbox",
       component: () => null,
-      primary: true,
-      placement: "topbar",
+      // Not listed in the Messages sidebar, so it has no sidebar to toggle.
+      primary: false,
     },
   ];
   const onSelect = () => {};
