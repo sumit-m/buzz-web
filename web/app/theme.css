@@ -231,6 +231,14 @@ form[data-message-composer][data-composer-surface] {
 [data-sidebar-cards] .buzz-sidebar-navigation {
   --sidebar-card-gap: 0.375rem;
 }
+/* Upstream's cards keep their features (sections, drag and drop, moving
+   between workspaces) but draw no card: the sidebar is 0.X's flat chrome, a
+   group's rows on it, and covers behind heading actions paint that chrome.
+   A card a drag would drop into still lights up (upstream's drop target). */
+[data-sidebar-cards] [data-sidebar-card]:not([data-drop-target]) {
+  --surface-sidebar: var(--zx-chrome);
+  background: transparent;
+}
 [data-sidebar-cards] .buzz-sidebar-navigation [class*="_channelListContent_"],
 [data-sidebar-cards] .buzz-sidebar-navigation [data-sidebar-section] {
   margin-top: 0;
