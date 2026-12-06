@@ -21,6 +21,7 @@ import {
 import { isApplePlatform } from "../../features/shortcuts/format";
 import { IconButton } from "../../shared/design-system/ui/IconButton";
 import { SidebarIcon } from "../../shared/design-system/icons";
+import { Panel } from "../../shared/design-system/ui/Panel";
 import { isTauri } from "@tauri-apps/api/core";
 import type { SettingsCards } from "../../features/settings/service";
 import type { RegisteredPage } from "../../features/pages/service";
@@ -408,6 +409,66 @@ function AppShellContent({
         >
           <div className="shell-actions-fixed">
             {launchers}
+            <WindowControls />
+          </div>
+        </div>
+      </header>
+    ),
+    [
+      hasNavigation,
+      collapsibleSidebar,
+      narrow,
+      toggleLabel,
+      visibleSidebar,
+      navigationService,
+      navigationToolbar,
+      toolbarRoom,
+      pages,
+      onSelect,
+      searchServices,
+      launchers,
+    ],
+  );
+  const creation = useMemo(
+    () => creationAction?.(creationOpen, setCreationOpen, creationContainer),
+    [creationAction, creationOpen, creationContainer],
+  );
+  // Placement is retired upstream: every page is in the Plugins card.
+  const dockPages: RegisteredPage[] = [];
+  const selectedDockPage = false;
+  return (
+    <div
+      data-shell-tone={tone}
+      className="shell-background flex h-dvh min-h-0 flex-col overflow-hidden text-ink"
+    >
+      {backdrop}
+      {/* biome-ignore lint/a11y/useValidAnchor: A skip link navigates to a real fragment; enhance focus without replacing the app route hash. */}
+      <a
+        href="#main-content"
+        onClick={(event) => {
+          // Focus intent is not a navigation visit and must not replace the route hash.
+          event.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3"
+      >
+        Skip to content
+      </a>
+      {chrome}
+
+      <div className="shell-workspace">
+        <nav className="shell-side-dock" aria-label="Apps dock">
+          <div className="shell-dock-pages">
+            <PageNavigation
+              pages={dockPages}
+              selected={owner}
+              currentPage={selected}
+              onSelect={onSelect}
+              placement="dock"
+              previews
+            />
+          </div>
+          <div className="shell-community-switcher">
             <CommunityPicker
               communities={communities}
               unreads={communityUnreads}
@@ -434,68 +495,8 @@ function AppShellContent({
                 onSelect("settings", section ? { section } : undefined)
               }
             />
-            <WindowControls />
           </div>
-        </div>
-      </header>
-    ),
-    [
-      hasNavigation,
-      collapsibleSidebar,
-      narrow,
-      toggleLabel,
-      visibleSidebar,
-      navigationService,
-      navigationToolbar,
-      toolbarRoom,
-      pages,
-      onSelect,
-      searchServices,
-      launchers,
-      communities,
-      communityUnreads,
-      invite,
-      joinVisit,
-      onJoin,
-      joinReports,
-      onInviteClose,
-      settingsCards,
-      federatedIdentity,
-      onCommunitySelect,
-      onOpenTarget,
-      switcherOpen,
-      accountActions,
-      selected,
-      settingsOpen,
-      appearance,
-      pluginRecommendations,
-    ],
-  );
-  const creation = useMemo(
-    () => creationAction?.(creationOpen, setCreationOpen, creationContainer),
-    [creationAction, creationOpen, creationContainer],
-  );
-  return (
-    <div
-      data-shell-tone={tone}
-      className="shell-background flex h-dvh min-h-0 flex-col overflow-hidden text-ink"
-    >
-      {backdrop}
-      {/* biome-ignore lint/a11y/useValidAnchor: A skip link navigates to a real fragment; enhance focus without replacing the app route hash. */}
-      <a
-        href="#main-content"
-        onClick={(event) => {
-          // Focus intent is not a navigation visit and must not replace the route hash.
-          event.preventDefault();
-          document.getElementById("main-content")?.focus();
-        }}
-        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3"
-      >
-        Skip to content
-      </a>
-      {chrome}
-
-      <div className="shell-workspace">
+        </nav>
         <div
           ref={workspaceRef}
           className="shell-dialog-frame"
@@ -505,63 +506,77 @@ function AppShellContent({
           className={`shell-body ${selected === "settings" ? "shell-body-settings" : ""}`}
         >
           <div className="relative flex min-h-0 min-w-0 flex-1">
-            <div className="shell-content">
-              <div
-                id="shell-navigation"
-                hidden={!hasNavigation}
-                className="shell-navigation"
-                data-sidebar-collapsible={
-                  (collapsibleSidebar && !narrow) || undefined
-                }
-                data-sidebar-open={visibleSidebar || undefined}
-                aria-hidden={(collapsibleSidebar || narrow) && !visibleSidebar}
-                inert={(collapsibleSidebar || narrow) && !visibleSidebar}
-                data-expanded={navigationOpen}
-                onKeyDown={(event) => {
-                  if (
-                    event.key === "Escape" &&
-                    !event.shiftKey &&
-                    navigationOpen &&
-                    !event.defaultPrevented
-                  ) {
-                    // Closing the drawer consumes Escape, so it marks nothing read.
-                    event.preventDefault();
-                    setNavigationOpen(false);
-                    navigationToggle.current?.focus();
+            <Panel as="div" joined>
+              <div className="shell-content">
+                <div
+                  id="shell-navigation"
+                  hidden={!hasNavigation}
+                  className="shell-navigation"
+                  data-sidebar-collapsible={
+                    (collapsibleSidebar && !narrow) || undefined
                   }
-                }}
-              >
-                <div className="shell-navigation-content">{navigation}</div>
-              </div>
-              <main
-                id="main-content"
-                tabIndex={-1}
-                className="min-h-0 min-w-0 flex-1"
-              >
-                <PanelFrame scope={connection.scope} companion={companion}>
-                  <div
-                    id={`shell-page-${owner}`}
-                    className={
-                      fillsWorkspace
-                        ? "buzz-tabs-panel h-full min-h-0"
-                        : "buzz-tabs-panel h-full min-h-0 overflow-y-auto px-2 pt-10 pb-8 sm:px-4 sm:pt-14 sm:pb-10"
+                  data-sidebar-open={visibleSidebar || undefined}
+                  aria-hidden={
+                    (collapsibleSidebar || narrow) && !visibleSidebar
+                  }
+                  inert={(collapsibleSidebar || narrow) && !visibleSidebar}
+                  data-expanded={navigationOpen}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Escape" &&
+                      !event.shiftKey &&
+                      navigationOpen &&
+                      !event.defaultPrevented
+                    ) {
+                      // Closing the drawer consumes Escape, so it marks nothing read.
+                      event.preventDefault();
+                      setNavigationOpen(false);
+                      navigationToggle.current?.focus();
                     }
-                  >
-                    <div
-                      className={
-                        fillsWorkspace
-                          ? "h-full min-h-0"
-                          : "mx-auto w-full max-w-4xl"
-                      }
-                    >
-                      <OpenCommunitySwitcher value={openSwitcher}>
-                        {children}
-                      </OpenCommunitySwitcher>
-                    </div>
-                  </div>
-                </PanelFrame>
-              </main>
-            </div>
+                  }}
+                >
+                  <div className="shell-navigation-content">{navigation}</div>
+                </div>
+                <main
+                  id="main-content"
+                  tabIndex={-1}
+                  className="min-h-0 min-w-0 flex-1"
+                >
+                  <Panel as="div" joined>
+                    <PanelFrame scope={connection.scope} companion={companion}>
+                      <div
+                        id={`shell-page-${owner}`}
+                        {...(selectedDockPage
+                          ? {
+                              role: "tabpanel",
+                              "data-focus-inset": "",
+                              "aria-labelledby": `shell-page-${owner}-tab`,
+                              tabIndex: 0,
+                            }
+                          : {})}
+                        className={
+                          fillsWorkspace
+                            ? "buzz-tabs-panel h-full min-h-0"
+                            : "buzz-tabs-panel h-full min-h-0 overflow-y-auto px-2 pt-10 pb-8 sm:px-4 sm:pt-14 sm:pb-10"
+                        }
+                      >
+                        <div
+                          className={
+                            fillsWorkspace
+                              ? "h-full min-h-0"
+                              : "mx-auto w-full max-w-4xl"
+                          }
+                        >
+                          <OpenCommunitySwitcher value={openSwitcher}>
+                            {children}
+                          </OpenCommunitySwitcher>
+                        </div>
+                      </div>
+                    </PanelFrame>
+                  </Panel>
+                </main>
+              </div>
+            </Panel>
           </div>
         </div>
       </div>
