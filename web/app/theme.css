@@ -350,6 +350,17 @@ form[data-message-composer][data-composer-surface] {
 .buzz-avatar[data-avatar-tone="6"]:has(> [data-avatar-fallback]) {
   background: #f97316;
 }
+/* An archived agent's initials on one neutral grey, not its colour greyed
+   (a dark colour would turn a darker grey than a light one). */
+/* An archived agent's portrait on its profile and its panel tab (the card's
+   own is in AgentCard.module.css). */
+[data-agent-portrait][data-archived] {
+  filter: grayscale(1);
+}
+[data-archived] .buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]) {
+  background: var(--neutral-9);
+  color: #ffffff;
+}
 /* The sidebar and your account take 0.X's ProfileAvatar instead: accent
    initials on accent tints. The account card stacks two 20% tints; a DM row
    lays one over the editor background at 80% (SidebarSection.tsx). */

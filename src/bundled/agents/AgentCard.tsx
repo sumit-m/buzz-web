@@ -81,10 +81,13 @@ export function AgentCard({
   children,
   menu,
   badge,
+  archived,
   ...props
 }: Omit<ComponentProps<"div">, "className" | "children"> & {
   /** LOCAL DIVERGENCE (buzz-web): a badge in the lower-left corner. */
   badge?: ReactNode;
+  /** LOCAL DIVERGENCE (buzz-web): archived in its community; drawn grey. */
+  archived?: boolean;
   /** Marks the explicitly saved Bestie without adding another card action. */
   isBestie?: boolean;
   celebrateBestie?: boolean;
@@ -99,7 +102,11 @@ export function AgentCard({
   menu?: ReactNode;
 }) {
   return (
-    <div {...props} className={`${styles.card} ${styles.agentCard}`}>
+    <div
+      {...props}
+      className={`${styles.card} ${styles.agentCard}`}
+      data-archived={archived || undefined}
+    >
       <AgentCardBackdrop agent={agent} community={community} />
       {/* LOCAL DIVERGENCE (buzz-web): Bestie's icon alone, no pill, star
           or label. */}

@@ -97,6 +97,9 @@ import { ProfileBackdrop } from "../../features/profiles/ProfileBackdrop";
 import hero from "../../features/profiles/ProfileHero.module.css";
 // LOCAL DIVERGENCE (buzz-web): profile actions as tiles.
 import tiles from "../../../web/app/agent-hero-tiles.module.css";
+// LOCAL DIVERGENCE (buzz-web): an archived agent's portraits show grey.
+import { useArchived } from "../../../web/app/archived";
+import type { IdentityArchives } from "../../features/relay/identity-archives";
 import { writeClipboardText } from "../../shared/clipboard";
 import { useCopyFeedback } from "../../shared/CopyFeedback";
 import { SettingsSectionLink } from "../../features/navigation/SettingsSectionLink";
@@ -121,8 +124,12 @@ export function AgentDetails({
   communities,
   openSettings,
   historyPresentation,
+  archives,
 }: {
   historyPresentation?: HistoryPresentation | undefined;
+  /** LOCAL DIVERGENCE (buzz-web): its community's archive list; an archived
+   * agent (a disabled server agent among them) has grey portraits. */
+  archives?: IdentityArchives | undefined;
   agents: Agents;
   agent: Agent;
   type: RegisteredAgentType | undefined;
@@ -156,13 +163,19 @@ export function AgentDetails({
         : 0.22,
     ease: [0.23, 1, 0.32, 1] as const,
   };
+  const archived = useArchived(archives, agent.pubkey);
   const tabAvatar = useMemo(
     () => (
-      <span aria-hidden="true" className="block h-full w-full">
+      <span
+        aria-hidden="true"
+        className="block h-full w-full"
+        data-agent-portrait=""
+        data-archived={archived || undefined}
+      >
         <AgentPortrait agent={agent} community={agent.relay} />
       </span>
     ),
-    [agent],
+    [agent, archived],
   );
   usePanelTabTitle(agent.name, tabAvatar);
   const [saveFooter, setSaveFooter] = useState<HTMLDivElement | null>(null);
@@ -352,6 +365,8 @@ export function AgentDetails({
             </ProfileBackdrop>
             <motion.div
               className={styles.identityPortrait}
+              data-agent-portrait=""
+              data-archived={archived || undefined}
               initial={false}
               animate={{
                 scale: editingName ? 0.55 : 1,
