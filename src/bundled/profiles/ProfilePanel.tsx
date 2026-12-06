@@ -407,6 +407,7 @@ function OwnedAgentProfile({
         types={types}
         channels={channels}
         memories={session.agentMemories}
+        archives={session.archives}
         memoryLinks={{ session, registry: linkRenderers, open: openLink }}
         onRemoved={close}
         initialActivity={initialActivity}
