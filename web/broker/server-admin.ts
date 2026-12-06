@@ -10,6 +10,9 @@
 //   POST /api/web/server-admin/backups/<id>/download        {url}: a link
 //        the browser fetches itself, once, within 10 minutes
 //   POST /api/web/server-admin/backups/<id>/restore
+//   POST /api/web/server-admin/upload           {size} → {url}: a link the
+//        browser sends the backup file to itself, once, within an hour
+//   POST /api/web/server-admin/restore-file     restores the uploaded backup
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { finalizeEvent } from "nostr-tools";
@@ -19,7 +22,8 @@ import type { Community } from "./community.ts";
 export const ADMIN_ROUTES = "/api/web/server-admin/";
 
 const READS = /^(dashboard|attention|backups|job)$/;
-const WRITES = /^(backup|backups\/[0-9a-f]{8,64}\/(download|restore))$/;
+const WRITES =
+  /^(backup|upload|restore-file|backups\/[0-9a-f]{8,64}\/(download|restore))$/;
 const MAX_BODY = 16 * 1024;
 
 const json = (status: number, value: unknown): BrokerResponse => ({
@@ -77,7 +81,7 @@ export async function serverAdmin(
   } catch {
     return json(502, { error: "The server can't be reached" });
   }
-  if (response.ok && path.endsWith("/download")) {
+  if (response.ok && (path.endsWith("/download") || path === "upload")) {
     // The link is the API's; the page opens it on the relay's origin.
     const { url: link } = (await response.json()) as { url: string };
     return json(200, { url: `${community.origin}${link}` });
