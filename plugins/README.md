@@ -376,9 +376,14 @@ upstream change that breaks them breaks there:
   (`data-viewer-author`) for the accent avatar. The action bar's placement
   rides on `scroll-margin-block-start`, which `useFloatingActionBar.ts` reads
   as its overlap with the row.
+- **Upstream's card sidebar, our chat layout** (one LOCAL DIVERGENCE commit,
+  "revert the floating chat layout of #3972"): the sidebar is upstream's
+  cards (Plugins, Solo, Favorites, Channels, DMs), but the conversation keeps
+  our panel and shell rather than #3972's floating sheet on the tint. Cards sit
+  6px apart and the first meets the conversation's top (`theme.css`).
 - **No app dock** (LOCAL DIVERGENCEs in `src/app/shell/AppShell.tsx`,
-  `ProfileButton.tsx` and `src/app/App.tsx`): the dock's pages (Agents,
-  Bestie) join the sidebar's links, less the one you're on. Bestie's row
+  `ProfileButton.tsx` and `src/app/App.tsx`): upstream's Plugins card lists
+  the pages (Agents, Files, and Bestie under All plugins). Bestie's row
   shows Tabler's heart-handshake (`BestieIcon`, LOCAL DIVERGENCE in
   `icons/index.ts`, and in `presentation.ts`) and the agent's name in the
   rows' own style, not its avatar (LOCAL DIVERGENCE in

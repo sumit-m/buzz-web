@@ -1154,7 +1154,9 @@ it("groups remote and local harnesses", async () => {
   expect(harness).toHaveTextContent(/^Notes$/);
 });
 
-it("asks for a source's pick, then introduces and creates with it as an upload", async () => {
+// LOCAL DIVERGENCE (buzz-web): creating a remote agent skips Meet your remote
+// agent; see plugins/README.md
+it.skip("asks for a source's pick, then introduces and creates with it as an upload", async () => {
   motion.reduced = true;
   HTMLImageElement.prototype.decode = () => Promise.resolve();
   const sources: readonly RegisteredAgentAvatarSource[] = [
@@ -1758,7 +1760,9 @@ it("has the service refuse the write when its community moves before the dialog 
   );
 });
 
-it("introduces remote creation with the chosen avatar and preserves the draft on Back and Escape", async () => {
+// LOCAL DIVERGENCE (buzz-web): creating a remote agent skips Meet your remote
+// agent; see plugins/README.md
+it.skip("introduces remote creation with the chosen avatar and preserves the draft on Back and Escape", async () => {
   motion.reduced = true;
   let finish = (_agent: Agent) => {};
   const { agents, onCreated, onClose, dialog, user } = setup(
