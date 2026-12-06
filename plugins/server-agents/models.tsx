@@ -257,10 +257,11 @@ export function ProviderConfiguration({
     const keep = found.efforts.some((choice) => choice.value === config.effort);
     if (keep) return;
     const { effort: _, ...rest } = config;
-    onChange(
-      found.preferredEffort ? { ...rest, effort: found.preferredEffort } : rest,
-      { suggested: true },
-    );
+    const offered = (value: string) =>
+      found.efforts.find((choice) => choice.value.toLowerCase() === value)
+        ?.value ?? null;
+    const pick = found.preferredEffort ?? offered("high") ?? offered("default");
+    onChange(pick ? { ...rest, effort: pick } : rest, { suggested: true });
   }, [second.offer]);
   const creatable =
     ready &&
