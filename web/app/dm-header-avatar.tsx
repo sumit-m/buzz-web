@@ -8,6 +8,7 @@ import type { ChannelSummary } from "../../src/features/relay/contracts";
 import type { RelaySession } from "../../src/features/relay/session";
 import { avatarMedia } from "../../src/shared/avatar-source";
 import { Avatar } from "../../src/shared/design-system/ui/Avatar";
+import { useArchived } from "./archived";
 
 export function DmHeaderAvatar({
   channel,
@@ -24,9 +25,15 @@ export function DmHeaderAvatar({
   const peer = channel.participants?.[0];
   const profile = peer ? profiles.get(peer) : undefined;
   const presence = usePresenceStatus(peer ? session.presence : undefined, peer);
+  // Grey while it's archived here (a disabled server agent).
+  const archived = useArchived(session.archives, peer ?? "");
   // 0.X's DM header: a 32px avatar with its presence, 10px before the name.
   return (
-    <span data-dm-identity="" data-dm-header="">
+    <span
+      data-dm-identity=""
+      data-dm-header=""
+      data-archived={archived || undefined}
+    >
       <Avatar
         src={avatarMedia(profile?.picture, session.media)}
         alt=""
