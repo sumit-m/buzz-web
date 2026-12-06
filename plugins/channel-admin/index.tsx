@@ -1,5 +1,6 @@
 /** "Clear channel…" in a channel's menu, in the sidebar and the channel header
- * alike, for its owners and admins: a confirmation dialog with 0.X's wording
+ * alike, for its owners and admins, and "Clear conversation…" in a DM's, for
+ * any of its people: a confirmation dialog with 0.X's wording
  * (`ClearChannelDialog.tsx`), then the relay removes every message in the
  * channel and keeps the channel and its members.
  * The relay tells open apps with a kind 9005 it signs itself, which this
@@ -7,7 +8,7 @@
  * fold.ts), so the messages disappear at once wherever the channel is open;
  * channel messages are cached per tab only (web/app/persistence.ts), so
  * nothing older comes back after a restart. */
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { SidebarRow } from "../../src/features/channel-navigation/sidebar-rows-service";
 import type { ChannelSummary } from "../../src/features/relay/contracts";
@@ -19,15 +20,15 @@ import { followCommunities, inCommunity } from "../../web/app/community";
 import styles from "./ChannelAdmin.module.css";
 
 export function canClear(channel: ChannelSummary) {
+  if (channel.channelType === "dm") return true;
   return (
     (channel.viewerRole === "owner" || channel.viewerRole === "admin") &&
-    channel.channelType !== "dm" &&
     channel.channelType !== "solo" &&
     channel.channelType !== "system"
   );
 }
 
-type Target = Readonly<{ id: string; name: string }>;
+type Target = Readonly<{ id: string; name: string; dm: boolean }>;
 
 /** The menu closes as the item is chosen, so the dialog lives in a host of
  * its own, mounted once, as 0.X's sidebar does it. */
@@ -57,6 +58,9 @@ async function clearChannel(channelId: string) {
 
 function ClearChannelDialog() {
   const channel = useSyncExternalStore(subscribe, () => target);
+  // The dialog keeps its wording while it animates closed.
+  const shown = useRef(channel);
+  if (channel) shown.current = channel;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const close = () => {
@@ -64,7 +68,11 @@ function ClearChannelDialog() {
     setError(undefined);
     setTarget(null);
   };
-  const name = channel ? `#${channel.name}` : "";
+  const name = !shown.current
+    ? ""
+    : shown.current.dm
+      ? "this conversation"
+      : `#${shown.current.name}`;
   const clear = async () => {
     if (!channel) return;
     setPending(true);
@@ -126,7 +134,11 @@ function requestClear(channel: ChannelSummary) {
     document.body.append(host);
     createRoot(host).render(<ClearChannelDialog />);
   }
-  setTarget({ id: channel.id, name: channel.name });
+  setTarget({
+    id: channel.id,
+    name: channel.name,
+    dm: channel.channelType === "dm",
+  });
 }
 
 export const inject = ["communityReader"];
@@ -141,7 +153,10 @@ export const apply: PluginModule["apply"] = (ctx) => {
         ? [
             {
               id: "clear",
-              label: "Clear channel…",
+              label:
+                row.channel.channelType === "dm"
+                  ? "Clear conversation…"
+                  : "Clear channel…",
               // Marks the item red, as 0.X's is (web/app/theme.css).
               icon: <EraserIcon size={14} data-menu-tone="danger" />,
               onSelect: () => requestClear(row.channel),
