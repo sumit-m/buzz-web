@@ -114,7 +114,10 @@ export type Community = Readonly<{
 }>;
 
 export type JobStatus = Readonly<{
-  job: Readonly<{ kind: "download" | "restore"; snapshot: string }> | null;
+  job: Readonly<
+    | { kind: "download" | "restore"; snapshot: string }
+    | { kind: "restore-file"; snapshot?: undefined }
+  > | null;
   /** running, done or failed. */
   state: string;
   steps: readonly string[];
@@ -233,6 +236,50 @@ export const downloadLink = (community: string, snapshot: string) =>
 
 export const restoreSnapshot = (community: string, snapshot: string) =>
   call<void>(route(community, `backups/${snapshot}/restore`), undefined, {});
+
+/** A link to send a backup file of `size` bytes to, once, within an hour. */
+export const uploadLink = (community: string, size: number) =>
+  call<{ url: string }>(route(community, "upload"), undefined, { size }).then(
+    (value) => value?.url ?? "",
+  );
+
+/** Sends `file` to an upload link, reporting the bytes sent so far. */
+export function uploadBackup(
+  url: string,
+  file: Blob,
+  onProgress: (sent: number) => void,
+  signal?: AbortSignal,
+) {
+  return new Promise<void>((resolve, reject) => {
+    // fetch reports no upload progress; XMLHttpRequest does.
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    request.setRequestHeader("content-type", "application/x-tar");
+    request.upload.onprogress = (event) => onProgress(event.loaded);
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) return resolve();
+      let reason = "";
+      try {
+        reason =
+          (JSON.parse(request.responseText) as { error?: string }).error ?? "";
+      } catch {}
+      reject(
+        new DashboardError(
+          reason || `The server answered ${request.status}`,
+          request.status,
+        ),
+      );
+    };
+    request.onerror = () =>
+      reject(new DashboardError("The upload stopped; check the connection", 0));
+    request.onabort = () => reject(new DashboardError("Upload cancelled", 0));
+    signal?.addEventListener("abort", () => request.abort(), { once: true });
+    request.send(file);
+  });
+}
+
+export const restoreFile = (community: string) =>
+  call<void>(route(community, "restore-file"), undefined, {});
 
 /** Whether `password` is the one that locks the key in this browser; the
  * broker checks it and nothing leaves the browser. */

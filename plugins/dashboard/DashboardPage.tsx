@@ -40,7 +40,9 @@ const RUNTIME_TAB = "agent:type:runtime";
 
 /** A restore that was running when the page loaded. */
 function runningRestore(job: JobStatus | null | undefined) {
-  return job?.state === "running" && job.job?.kind === "restore"
+  const kind = job?.job?.kind;
+  return job?.state === "running" &&
+    (kind === "restore" || kind === "restore-file")
     ? job
     : undefined;
 }
