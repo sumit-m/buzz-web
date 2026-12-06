@@ -83,6 +83,8 @@ import { ChannelMembersDialog } from "./ChannelMembersDialog";
 import { ChannelHeaderIdentity, memberAccess } from "./ChannelHeaderIdentity";
 // LOCAL DIVERGENCE (buzz-web): a DM header shows who the DM is with.
 import { DmHeaderAvatar } from "../../../web/app/dm-header-avatar";
+// LOCAL DIVERGENCE (buzz-web): no composer in a DM with an archived identity.
+import { useArchived } from "../../../web/app/archived";
 import {
   matchesConversation,
   newMessage,
@@ -716,6 +718,14 @@ function ChannelWorkspace({
     requestedDestination?.huddle || requestedDestination?.metadataPending
       ? undefined
       : requestedDestination;
+  // LOCAL DIVERGENCE (buzz-web): a 1:1 DM whose other side is archived here
+  // (a disabled server agent) is read-only: no composer, nothing to send.
+  const dmPeerArchived = useArchived(
+    queries.archives,
+    current?.channelType === "dm" && current.participants?.length === 1
+      ? (current.participants[0] ?? "")
+      : "",
+  );
   useLayoutEffect(() => {
     // An open draft resolves nothing; keep the choice for when it closes.
     if (requestedDestination) chosen.current = requestedDestination.id;
@@ -3486,6 +3496,7 @@ function ChannelWorkspace({
       )}
       {current &&
         !current.archived &&
+        !dmPeerArchived &&
         current.viewerRole !== "guest" &&
         (!current.readOnly || current.cached) && (
           <ConversationComposer

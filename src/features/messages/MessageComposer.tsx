@@ -72,6 +72,8 @@ import { useMessageEdit, lastEditableMessage } from "./useMessageEdit";
 import { editMentionText, messageEditText } from "./message-edit";
 import { MEDIA_TARGET_TAG, type ChannelMessage } from "../relay/contracts";
 import { useListedChannel } from "../relay/listed-channel";
+// LOCAL DIVERGENCE (buzz-web): read-only in a DM with an archived identity.
+import { useMentionArchives } from "./use-mention-archives";
 import { FileDropOverlay } from "./FileDropOverlay";
 import { useFileDrop } from "./use-file-drop";
 import { Button } from "../../shared/design-system/ui/Button";
@@ -769,7 +771,19 @@ function Composer({
     channelId,
     (channel) => !!channel && !channel.readOnly && !channel.archived,
   );
-  const readOnly = !submission && !!session.channels?.get && !writable;
+  // LOCAL DIVERGENCE (buzz-web): a 1:1 DM whose other side is archived here
+  // (a disabled server agent) takes nothing new, thread replies included.
+  const dmPeer = useListedChannel(listed, channelId, (channel) =>
+    channel?.channelType === "dm" && channel.participants?.length === 1
+      ? channel.participants[0]
+      : undefined,
+  );
+  const peerArchived = useMentionArchives(
+    session,
+    dmPeer ? "background" : false,
+  ).archived.includes(dmPeer ?? "");
+  const readOnly =
+    !submission && !!session.channels?.get && (!writable || peerArchived);
   const { cached, readingOnly } = useComposerWrites(
     session,
     channelId,

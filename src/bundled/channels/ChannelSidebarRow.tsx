@@ -68,8 +68,12 @@ export function ChannelSidebarRow({
   pendingClick,
   onPrepare,
   onHideDm,
+  archived,
 }: {
   channel: ChannelSummary;
+  /** LOCAL DIVERGENCE (buzz-web): a DM with an archived identity; its avatar
+   * shows grey. */
+  archived?: boolean | undefined;
   icon: ReactNode;
   /** Draw the row as this identity tile, named by tooltip, in a card of icons. */
   tile?: ReactNode;
@@ -278,6 +282,7 @@ export function ChannelSidebarRow({
       <div
         className={styles.tileRow}
         data-channel-sidebar-row=""
+        data-archived={archived || undefined}
         data-ordinary={ordinary || undefined}
         data-selected={selected === channel.id || undefined}
       >
@@ -314,6 +319,7 @@ export function ChannelSidebarRow({
     <div
       className={styles.row}
       data-channel-sidebar-row=""
+      data-archived={archived || undefined}
       data-ordinary={ordinary || undefined}
       data-selected={selected === channel.id || undefined}
       data-working={working || undefined}
