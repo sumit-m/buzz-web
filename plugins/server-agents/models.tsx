@@ -5,6 +5,7 @@ import {
   type ComponentProps,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
 } from "react";
 import type {
@@ -197,6 +198,7 @@ export function ProviderConfiguration({
 >) {
   const { harnesses, error } = useHarnesses();
   const [expired, setExpired] = useState<ReadonlySet<string>>(new Set());
+  const effortPicked = useRef(false);
   const harness =
     harnesses?.find((item) => item.id === config.harness) ??
     harnesses?.find((item) => item.state === "ready") ??
@@ -228,7 +230,8 @@ export function ProviderConfiguration({
     setExpired(next);
   }, [first.expired, harness?.id]);
   // The harness the dialog shows is the config's; a new one's model and
-  // mode are suggested once its offer arrives, its effort once the model's.
+  // mode are suggested once its offer arrives, its effort once the model's
+  // (again for each model, until the owner picks one).
   // biome-ignore lint/correctness/useExhaustiveDependencies: per harness.
   useEffect(() => {
     if (harness && config.harness !== harness.id)
@@ -254,7 +257,9 @@ export function ProviderConfiguration({
   useEffect(() => {
     const found = second.offer;
     if (!found) return;
-    const keep = found.efforts.some((choice) => choice.value === config.effort);
+    const keep =
+      effortPicked.current &&
+      found.efforts.some((choice) => choice.value === config.effort);
     if (keep) return;
     const { effort: _, ...rest } = config;
     const offered = (value: string) =>
@@ -343,7 +348,10 @@ export function ProviderConfiguration({
                   value={config.effort}
                   choices={second.offer.efforts}
                   disabled={disabled}
-                  onChange={(effort) => onChange({ ...config, effort })}
+                  onChange={(effort) => {
+                    effortPicked.current = true;
+                    onChange({ ...config, effort });
+                  }}
                 />
               ) : config.model && !second.offer && !second.error ? (
                 <Spinner title="Fetching effort levels…" />
