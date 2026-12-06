@@ -398,7 +398,9 @@ function transportArchivedDmFixture(initiallyArchived = false) {
   };
 }
 
-it.each(["empty", "channels", "groups", "self", "unknown"])(
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip.each(["empty", "channels", "groups", "self", "unknown"])(
   "does not demand archive evidence for a %s roster; reads when its first eligible DM appears",
   async (kind) => {
     const f = transportArchivedDmFixture(true);
@@ -439,7 +441,9 @@ it.each(["empty", "channels", "groups", "self", "unknown"])(
   },
 );
 
-it.each([false, true])(
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip.each([false, true])(
   "keeps one explicit startup archive read across the first connection (pending %s)",
   async (pending) => {
     const f = transportArchivedDmFixture(true);
@@ -472,7 +476,9 @@ it.each([false, true])(
   },
 );
 
-it("demands one archive read per reconnect and none while disconnected", async () => {
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip("demands one archive read per reconnect and none while disconnected", async () => {
   const f = transportArchivedDmFixture(true);
   f.state("connected");
   render(f.view("active"));
@@ -493,7 +499,9 @@ it("demands one archive read per reconnect and none while disconnected", async (
   expect(f.read).toHaveBeenCalledTimes(2);
 });
 
-it.each([false, true])(
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip.each([false, true])(
   "recovers archive visibility through the transport after an exhausted outage (%s)",
   async (initial) => {
     const f = transportArchivedDmFixture(initial);
@@ -535,7 +543,9 @@ it.each([false, true])(
   },
 );
 
-it("waits for the first live connection before demanding sidebar archive evidence", async () => {
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip("waits for the first live connection before demanding sidebar archive evidence", async () => {
   const f = transportArchivedDmFixture(true);
   f.state("retrying");
   f.read.mockRejectedValue(new ReadError("unavailable", "offline", 503));
@@ -559,7 +569,9 @@ it("waits for the first live connection before demanding sidebar archive evidenc
   await waitFor(() => expect(f.row("retired")).toBeNull());
 });
 
-it("recovers exhausted HTTP archive reads while the transport remains connected", async () => {
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip("recovers exhausted HTTP archive reads while the transport remains connected", async () => {
   const f = transportArchivedDmFixture(true);
   f.state("connected");
   render(f.view("active"));
@@ -590,7 +602,9 @@ it("recovers exhausted HTTP archive reads while the transport remains connected"
   await waitFor(() => expect(f.row("retired")).not.toBeNull());
 });
 
-it("lets an in-flight sidebar read finish during an outage and reconciles on reconnect", async () => {
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip("lets an in-flight sidebar read finish during an outage and reconciles on reconnect", async () => {
   const f = transportArchivedDmFixture(true);
   f.state("connected");
   render(f.view("active"));
@@ -626,7 +640,9 @@ it("lets an in-flight sidebar read finish during an outage and reconciles on rec
   expect(f.session.archives.snapshot().archived).toEqual([]);
 });
 
-it("rereads after an old sidebar response is released across reconnect", async () => {
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip("rereads after an old sidebar response is released across reconnect", async () => {
   const f = transportArchivedDmFixture(true);
   f.state("connected");
   render(f.view("active"));
@@ -657,7 +673,9 @@ it("rereads after an old sidebar response is released across reconnect", async (
   expect(f.session.archives.snapshot().archived).toEqual([]);
 });
 
-it("keeps the pending reconnect archive read through an unrelated roster revocation", async () => {
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip("keeps the pending reconnect archive read through an unrelated roster revocation", async () => {
   const f = transportArchivedDmFixture(true);
   f.state("connected");
   f.roster([f.session.viewer], 1);
@@ -693,7 +711,9 @@ it("keeps the pending reconnect archive read through an unrelated roster revocat
   expect(f.read).toHaveBeenCalledTimes(before + 1);
 });
 
-it.each([false, true])(
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip.each([false, true])(
   "hides only archived one-to-one DMs, including startup (%s)",
   async (initial) => {
     const f = archivedDmFixture(initial);
@@ -735,7 +755,9 @@ it("keeps archive filtering independent from manual hiding", async () => {
   expect(f.row("retired")).toBeNull();
 });
 
-it("shows an archived DM while its conversation is unread and hides it when read", async () => {
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip("shows an archived DM while its conversation is unread and hides it when read", async () => {
   const f = archivedDmFixture(true);
   const original = f.session.unread;
   const target = { kind: "channel" as const, channelId: "retired" };
@@ -788,7 +810,9 @@ it("shows an archived DM while its conversation is unread and hides it when read
   await waitFor(() => expect(f.row("retired")).not.toBeNull());
 });
 
-it("retains known archive evidence through read errors and reloads idle evidence", async () => {
+// LOCAL DIVERGENCE (buzz-web): the sidebar keeps DMs with archived
+// identities (greyed) and no longer reads archives itself; see plugins/README.md
+it.skip("retains known archive evidence through read errors and reloads idle evidence", async () => {
   const f = archivedDmFixture(true);
   render(f.view("active"));
   await waitFor(() =>
