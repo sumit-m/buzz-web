@@ -350,6 +350,15 @@
   min-width: 0;
 }
 
+.listActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.listActionEnd {
+  margin-inline-start: auto;
+}
+
 /* Dialogs (dialogs.tsx) */
 .dialogBody {
   display: grid;
@@ -373,6 +382,24 @@
 }
 .dangerTitle svg {
   color: var(--text-danger);
+}
+.fileBox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--border-prominent);
+  border-radius: var(--radius-control);
+}
+.fileBox > svg {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+.fileName {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .communities {
   margin: 0;

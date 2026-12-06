@@ -1,6 +1,7 @@
 // The snapshot menu's dialogs: download, and restore every community on the
-// server (both ask for the password that locks the key in this browser), and
-// the progress of a restore as the server reports it.
+// server (both ask for the password that locks the key in this browser), the
+// same restore from a backup file the owner uploads, and the progress of a
+// restore as the server reports it.
 import {
   type FormEvent,
   useEffect,
@@ -12,6 +13,7 @@ import {
   CheckCircleIcon,
   CircleDashedIcon,
   CircleNotchIcon,
+  FileZipIcon,
   WarningCircleIcon,
   XCircleIcon,
 } from "../../src/shared/design-system/icons";
@@ -24,11 +26,14 @@ import {
   downloadLink,
   type JobStatus,
   readJob,
+  restoreFile,
   restoreSnapshot,
   type Snapshot,
+  uploadBackup,
+  uploadLink,
   verifyPassword,
 } from "./client";
-import { formatDateTime } from "./format";
+import { formatBytes, formatDateTime } from "./format";
 import styles from "./Dashboard.module.css";
 
 const WRONG_PASSWORD = "That password doesn't match. Try again.";
@@ -199,7 +204,9 @@ function JobProgress({
         () => null,
       );
       if (stopped) return;
-      if (next && next.job?.kind === "restore" && next.started !== skip) {
+      const restoring =
+        next?.job?.kind === "restore" || next?.job?.kind === "restore-file";
+      if (next && restoring && next.started !== skip) {
         setStatus(next);
         if (next.state !== "running") return ended(next);
       }
@@ -331,22 +338,172 @@ export function RestoreDialog({
         </div>
       ) : (
         <form id={form} className={styles.dialogBody} onSubmit={submit}>
-          <p className="text-body">
-            You are about to restore Buzz to {when}. Any messages, files,
-            repositories, Folders and new members added to the{" "}
-            {communities.length === 1 ? "community" : "communities"} below after{" "}
-            {when} would be lost.
-          </p>
-          <ul className={`${styles.communities} text-body`}>
-            {communities.map((host) => (
-              <li key={host}>{host}</li>
-            ))}
-          </ul>
-          <p className="text-body">
-            Buzz goes offline for a few minutes and everyone is disconnected. A
-            snapshot of everything as it is now is taken first, so you can undo
-            this.
-          </p>
+          <RestoreWarning when={when} communities={communities} />
+          {password.field}
+          <Failure message={failure} />
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
+/** What a restore replaces, the same for a snapshot and a file. */
+function RestoreWarning({
+  when,
+  communities,
+}: {
+  when: string;
+  communities: readonly string[];
+}) {
+  return (
+    <>
+      <p className="text-body">
+        You are about to restore Buzz to {when}. Any messages, files,
+        repositories, Folders and new members added to the{" "}
+        {communities.length === 1 ? "community" : "communities"} below after{" "}
+        {when} would be lost.
+      </p>
+      <ul className={`${styles.communities} text-body`}>
+        {communities.map((host) => (
+          <li key={host}>{host}</li>
+        ))}
+      </ul>
+      <p className="text-body">
+        Buzz goes offline for a few minutes and everyone is disconnected. A
+        snapshot of everything as it is now is taken first, so you can undo
+        this.
+      </p>
+    </>
+  );
+}
+
+/** Restore from a backup file the owner picked (a Download, from this
+ * server or another): the same warning and password, then the upload, then
+ * the server's restore steps. */
+export function RestoreFileDialog({
+  community,
+  communities,
+  file,
+  time,
+  open,
+  onChange,
+  onClose,
+}: {
+  community: string;
+  communities: readonly string[];
+  file: File;
+  /** The backup's time, read from the file. */
+  time: number;
+  open: boolean;
+  /** Pick another file. */
+  onChange(): void;
+  onClose(): void;
+}) {
+  const form = useId();
+  const password = usePassword();
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const [sent, setSent] = useState<number>();
+  const [watch, setWatch] = useState<{ skip: number | undefined }>();
+  const [ended, setEnded] = useState(false);
+  const when = formatDateTime(time);
+  const uploading = sent !== undefined && !watch;
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setPending(true);
+    setFailure(undefined);
+    try {
+      if (!(await password.check())) return;
+      const before = await currentJob(community);
+      const url = await uploadLink(community, file.size);
+      setSent(0);
+      await uploadBackup(url, file, setSent);
+      await restoreFile(community);
+      refreshAttention();
+      setWatch({ skip: before?.started });
+    } catch (error) {
+      setSent(undefined);
+      setFailure(messageOf(error));
+    } finally {
+      setPending(false);
+    }
+  };
+  const running = (uploading || watch !== undefined) && !ended;
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      preventClose={running}
+      dismissOnOutsideClick={!running && !watch}
+      title={
+        <span className={styles.dangerTitle}>
+          <WarningCircleIcon size={18} aria-hidden="true" />
+          {sent !== undefined
+            ? `Restoring Buzz to ${when}`
+            : `Restore Buzz to ${when}?`}
+        </span>
+      }
+      actions={
+        sent !== undefined ? (
+          ended && (
+            <Button variant="subtle" onClick={onClose}>
+              Close
+            </Button>
+          )
+        ) : (
+          <>
+            <Button variant="subtle" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              type="submit"
+              form={form}
+              loading={pending}
+              disabled={!password.password}
+            >
+              Restore
+            </Button>
+          </>
+        )
+      }
+    >
+      {sent !== undefined ? (
+        <div className={styles.dialogBody}>
+          <ol className={`${styles.steps} text-body-sm`} aria-live="polite">
+            <li data-state={watch ? "done" : "running"}>
+              {STEP_ICONS[watch ? "done" : "running"]}
+              {watch
+                ? `Uploaded ${formatBytes(file.size)}`
+                : `Uploading ${formatBytes(sent)} of ${formatBytes(file.size)}`}
+            </li>
+          </ol>
+          {watch && (
+            <JobProgress
+              community={community}
+              skip={watch.skip}
+              onEnd={(status) => {
+                setEnded(true);
+                restoreEnded(status);
+              }}
+            />
+          )}
+        </div>
+      ) : (
+        <form id={form} className={styles.dialogBody} onSubmit={submit}>
+          <div className={styles.fileBox}>
+            <FileZipIcon size={20} aria-hidden="true" />
+            <span className={styles.fileName}>
+              <span className="text-label">{file.name}</span>
+              <span className={`${styles.muted} text-caption`}>
+                {formatBytes(file.size)} · backup of {when}
+              </span>
+            </span>
+            <Button size="sm" variant="subtle" type="button" onClick={onChange}>
+              Change
+            </Button>
+          </div>
+          <RestoreWarning when={when} communities={communities} />
           {password.field}
           <Failure message={failure} />
         </form>
