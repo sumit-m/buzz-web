@@ -62,6 +62,7 @@ function SoloShare({
       <ChatSharedMark
         session={session}
         channel={list.channels.find((item) => item.id === channel.id)}
+        onOpen={() => setOpen(true)}
       />
       {open && (
         <ChannelMembersDialog
@@ -1403,20 +1404,21 @@ it("shows Shared on cold render from verified members and cached human evidence 
     "ready",
   );
   expect(channel?.cached).not.toBe(true);
-  // The sidebar's mark describes the row; it is a mark, not a control.
+  // The sidebar's mark describes the row and opens its access list.
+  const onOpen = vi.fn();
   render(
     <>
       <button type="button" aria-describedby={soloSharedMarkId(source)}>
         Row
       </button>
-      <ChatSharedMark session={t.session} channel={channel} />
+      <ChatSharedMark session={t.session} channel={channel} onOpen={onOpen} />
     </>,
   );
   expect(
     screen.getByRole("button", { name: "Row" }),
   ).toHaveAccessibleDescription("Shared");
-  expect(document.querySelector("[data-solo-shared]")).not.toBeNull();
-  expect(screen.queryByRole("button", { name: "Shared" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Shared" }));
+  expect(onOpen).toHaveBeenCalledOnce();
   expect(t.session.memberAdministration.snapshot(source)?.status).not.toBe(
     "ready",
   );
