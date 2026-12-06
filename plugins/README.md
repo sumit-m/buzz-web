@@ -12,7 +12,7 @@ step with.
 | `media/` (`buzz-web.media`) | Generated images and videos boxed beside their info sidebar |
 | `files/` (`buzz-web.files`) | The Files page: repository folders as tiles, files beside their sidebar, moving generated files |
 | `viewer/` (`buzz-web.viewer`) | HTML and JSON attachments opened beside the conversation |
-| `channel-admin/` (`buzz-web.channel-admin`) | Clear channel, for a channel's owners and admins |
+| `channel-admin/` (`buzz-web.channel-admin`) | Clear channel, for a channel's owners and admins; Clear conversation, for a DM's people |
 | `agent-colours/` (`buzz-web.agent-colours`) | Your agents' avatars in different colours until all seven are used |
 | `key-backup/` (`buzz-web.key-backup`) | Settings → Private key: after the password, the key with Show, Copy and Download |
 | `dashboard/` (`buzz-web.dashboard`) | The owner's Dashboard, from a server icon in the account row (shown only to the community's owner): server, community, activity, agents, storage and backups (switch, download, restore) |
@@ -280,7 +280,9 @@ Generated media's sidecars stay hidden: `media/` claims them first.
 
 "Clear channel…" in red in a channel's menu, in the sidebar and the
 channel header alike (a `sidebarRows` menu item, with `EraserIcon` added to
-the icon gateway as a LOCAL DIVERGENCE), for its owners and admins. It opens
+the icon gateway as a LOCAL DIVERGENCE), for its owners and admins; in a
+DM's menu it is "Clear conversation…", for any of its people (our relay
+lets any DM member clear the DM). It opens
 0.X's confirmation dialog, with 0.X's wording, from a host the plugin mounts
 once (the menu unmounts as it closes). After a
 confirmation, the worker signs a kind 9010 and publishes it (upstream's
