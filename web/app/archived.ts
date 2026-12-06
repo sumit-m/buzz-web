@@ -21,6 +21,7 @@ export function useArchived(
   const snapshot = useSyncExternalStore(
     archives?.subscribe ?? listen,
     archives?.snapshot ?? read,
+    archives?.snapshot ?? read,
   );
   useEffect(() => {
     void archives?.ensure({ background: true }).catch(() => {});
