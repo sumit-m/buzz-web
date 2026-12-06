@@ -77,7 +77,6 @@ import type { RelayData } from "../../features/relay/service";
 import type { Agents } from "../../features/agents/service";
 import type { RelaySession } from "../../features/relay/session";
 import { useChannelRoster } from "../../features/relay/react";
-import { useArchivedKeys } from "../../features/messages/use-mention-archives";
 import type { Navigation } from "../../features/navigation/controller";
 import type { OpenTarget } from "../../features/navigation/targets";
 import {
@@ -237,6 +236,9 @@ function dividedMenu(actions: readonly ReactNode[]): ReactNode[] {
       : [action];
   });
 }
+
+/** LOCAL DIVERGENCE (buzz-web): see `archived` below. */
+const NO_ARCHIVES: readonly string[] = [];
 
 function conversationUnread(snapshot: UnreadSnapshot) {
   return snapshot.manual !== "none" || (snapshot.observedCount ?? 0) > 0;
@@ -974,21 +976,11 @@ export function ChannelInventory({
     },
     [queries, regions.managed],
   );
-  const archiveConnected = useSyncExternalStore(
-    queries.live.subscribe,
-    () => queries.live.snapshot().status === "connected",
-  );
-  const archiveDemand =
-    list.status === "ready" &&
-    channels.some(
-      (channel) =>
-        channel.channelType === "dm" &&
-        channel.participants?.length === 1 &&
-        channel.participants[0] !== viewer &&
-        !channel.metadataPending &&
-        !channel.huddle,
-    );
-  const archived = useArchivedKeys(queries, archiveDemand && archiveConnected);
+  // LOCAL DIVERGENCE (buzz-web): a DM with an archived identity (a disabled
+  // server agent) stays, so its conversation can be read; its row shows the
+  // avatar grey (ChannelSidebarItem). The sidebar reads no archives for it.
+  const archived = NO_ARCHIVES;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: LOCAL DIVERGENCE (buzz-web): `archived` is a constant here
   const archivedKeys = useMemo(() => new Set(archived), [archived]);
   const archivedDmUnread = useSidebarRowUnread(
     queries.unread,

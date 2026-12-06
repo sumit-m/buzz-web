@@ -57,6 +57,8 @@ import {
 } from "../../features/channel-navigation/sidebar-rows-service";
 import { avatarMedia } from "../../shared/avatar-source";
 import { dmIdentity } from "../../features/identity-names/participant-order";
+// LOCAL DIVERGENCE (buzz-web): a DM with an archived agent shows it grey.
+import { useArchived } from "../../../web/app/archived";
 import {
   sidebarHome,
   sidebarRowKind,
@@ -273,6 +275,13 @@ function ChannelSidebarItemCore({
     ],
   );
   const Icon = channelIcon(channel);
+  // LOCAL DIVERGENCE (buzz-web): the other side of a 1:1 DM archived here (a
+  // disabled server agent) keeps its row, its avatar grey.
+  const dmPeer =
+    channel.channelType === "dm" && channel.participants?.length === 1
+      ? channel.participants[0]
+      : undefined;
+  const peerArchived = useArchived(session.archives, dmPeer ?? "");
   const tiled = useContext(SidebarCardDisplayContext) === "icons";
   const solo = channel.channelType === "solo";
   // The row greys the agents after the name, which plain text can't, so its
@@ -284,6 +293,7 @@ function ChannelSidebarItemCore({
   const plainRow = (
     <ChannelSidebarRow
       channel={channel}
+      archived={peerArchived}
       tile={
         tiled && (
           <ChannelSidebarTile
