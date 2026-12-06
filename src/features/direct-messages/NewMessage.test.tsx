@@ -181,13 +181,11 @@ function setup({
       notifyOutbox();
     }),
   };
-  const sidebarPreferences = { setStar: vi.fn(async () => []) };
   const session = {
     viewer: "f".repeat(64),
     directMessages,
     messages,
     outbox,
-    sidebarPreferences,
     channels: {
       list: () => channels,
       subscribeList: () => () => {},
@@ -262,19 +260,13 @@ function setup({
     }),
   });
   type To = string | readonly string[];
-  const page = (
-    visit?: PageNavigation,
-    to?: To,
-    at = Date.now(),
-    starred?: boolean,
-  ) => (
+  const page = (visit?: PageNavigation, to?: To, at = Date.now()) => (
     <NewMessage
       intent={
         to === undefined
           ? undefined
           : { to: typeof to === "string" ? [to] : to, at }
       }
-      starred={starred}
       extensions={extensions}
       channels={channels.channels}
       host={
@@ -297,13 +289,8 @@ function setup({
       onStarted={onStarted}
     />
   );
-  const mount = (
-    visit?: PageNavigation,
-    to?: To,
-    at?: number,
-    starred?: boolean,
-  ) => {
-    const view = render(page(visit, to, at, starred));
+  const mount = (visit?: PageNavigation, to?: To, at?: number) => {
+    const view = render(page(visit, to, at));
     return {
       ...view,
       readdress: (next: To, nextAt: number) =>
@@ -317,7 +304,6 @@ function setup({
     directMessages,
     messages,
     outbox,
-    sidebarPreferences,
     onOpenThread,
     onStarted,
     mount,
@@ -1179,19 +1165,6 @@ it("addresses the draft to the person it was opened from, creating the DM only o
     true,
   );
   expect(t.messages.send).toHaveBeenCalledOnce();
-});
-
-it("files a message begun from Favorites in Favorites once it is delivered", async () => {
-  const t = setup();
-  t.mount(undefined, undefined, undefined, true);
-  await t.user.click(await screen.findByRole("option", { name: "Person 1" }));
-  await t.user.type(screen.getByRole("textbox"), "Hello");
-  await t.user.click(send());
-  await waitFor(() => expect(t.onStarted).toHaveBeenCalledOnce());
-  expect(t.sidebarPreferences.setStar).toHaveBeenCalledExactlyOnceWith(
-    channel,
-    true,
-  );
 });
 
 it("takes each choice of a person once, so returning keeps later recipients", async () => {
