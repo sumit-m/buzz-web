@@ -225,6 +225,21 @@ form[data-message-composer][data-composer-surface] {
   + [data-sidebar-section] {
   margin-top: calc(1.1875rem - var(--space-2) - 0.125rem);
 }
+/* Upstream's card sidebar spaces its own cards, so the flat groups' margins
+   above don't apply there. Cards sit as far apart as the sidebar sits from
+   the conversation, and the first card's top meets the conversation's. */
+[data-sidebar-cards] .buzz-sidebar-navigation {
+  --sidebar-card-gap: 0.375rem;
+}
+[data-sidebar-cards] .buzz-sidebar-navigation [class*="_channelListContent_"],
+[data-sidebar-cards] .buzz-sidebar-navigation [data-sidebar-section] {
+  margin-top: 0;
+}
+[data-sidebar-cards]
+  .buzz-sidebar-navigation
+  [data-sidebar-section][data-sidebar-section] {
+  --sidebar-section-gap: var(--sidebar-card-gap);
+}
 .buzz-sidebar-navigation .shell-pages {
   gap: 0.25rem;
 }
