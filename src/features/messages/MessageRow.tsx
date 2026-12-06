@@ -28,6 +28,8 @@ import {
 } from "../../shared/datetime";
 import { ProfilePeek } from "../profiles/ProfilePeek";
 import { AgentAvatar } from "../agents/AgentAvatar";
+// LOCAL DIVERGENCE (buzz-web): an archived author's avatar shows grey.
+import { useArchived } from "../../../web/app/archived";
 import {
   TypingPresentation,
   useActivityTypingReplacement,
@@ -592,6 +594,9 @@ function MessageRowContent({
   // Compact is a flat list: everyone's rows start at the left, with no own surface.
   const flat = useMessageDensity() === "compact";
   const pictureSize = useMessageAvatarSize();
+  // LOCAL DIVERGENCE (buzz-web): grey while its author is archived here (a
+  // disabled server agent); the message itself is unchanged.
+  const authorArchived = useArchived(session?.archives, row.authorId);
   const resolveName = useChannelIdentityNames(references, row.channelId);
   const directory = useReferenceDirectory(references, participantProfiles);
   const attachmentRenderers = useAttachmentRenderers(extensions?.attachments);
@@ -1403,6 +1408,7 @@ function MessageRowContent({
       }}
       trigger={
         <PresenceAvatarButton
+          data-archived={authorArchived || undefined}
           presence={presenceSource}
           pubkey={row.authorId}
           size={
@@ -1422,7 +1428,10 @@ function MessageRowContent({
       }
     />
   ) : (
-    <span className={styles.nestedAvatar}>
+    <span
+      className={styles.nestedAvatar}
+      data-archived={authorArchived || undefined}
+    >
       <PresenceAvatar
         presence={presenceSource}
         pubkey={row.authorId}

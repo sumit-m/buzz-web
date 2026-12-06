@@ -64,7 +64,14 @@ on). Disabling archives the agent in its community, and the Agents list
 draws every archived agent's portrait in greyscale on its card, its profile
 and its panel tab, initials on one neutral grey (`web/app/archived.ts`,
 LOCAL DIVERGENCE in `AgentCard`, `AgentsPage`, `AgentDetails` and
-`ProfilePanel`; rules in `theme.css`); no palette colour is grey.
+`ProfilePanel`; rules in `theme.css`); no palette colour is grey. The
+same grey marks its avatar and presence dot on its messages (`MessageRow`),
+its DM row and its DM header (`ChannelSidebarItem`/`ChannelSidebarRow`,
+`web/app/dm-header-avatar.tsx`). Its one-to-one DM stays in the sidebar
+(upstream hides it; LOCAL DIVERGENCE in `ChannelInventory`, whose 12 tests
+of that hiding and its archive reads are skipped) and takes nothing new: no
+composer (`ChannelsPage`), and thread replies are read-only
+(`MessageComposer`). Enable and Disable stay on the agent's page.
 A running turn is cancelled from the
 channel's working row (the type's `interrupt`): the worker sends buzz-acp an
 owner-signed `cancel_turn` control frame over the relay. buzz-acp cancels by

@@ -353,8 +353,10 @@ form[data-message-composer][data-composer-surface] {
 /* An archived agent's initials on one neutral grey, not its colour greyed
    (a dark colour would turn a darker grey than a light one). */
 /* An archived agent's portrait on its profile and its panel tab (the card's
-   own is in AgentCard.module.css). */
-[data-agent-portrait][data-archived] {
+   own is in AgentCard.module.css), and its avatar wherever a view marks it:
+   message authors, the sidebar's DM row, the DM header. */
+[data-agent-portrait][data-archived],
+[data-archived] :is(.buzz-avatar, .buzz-avatar-status) {
   filter: grayscale(1);
 }
 [data-archived] .buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]) {
