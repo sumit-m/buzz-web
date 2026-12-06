@@ -75,6 +75,11 @@
 }
 
 /* Header */
+/* The icon is centred on the title's line (the header box tops it). */
+.page :global(.buzz-content-header-icon) {
+  align-items: center;
+  height: calc(var(--text-label) * var(--text-label--line-height));
+}
 .titleRow {
   display: inline-flex;
   flex-wrap: wrap;
