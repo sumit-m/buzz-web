@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArchiveIcon,
+  BoxArrowUpIcon,
   CheckCircleIcon,
   DotsThreeIcon,
   XCircleIcon,
@@ -16,7 +17,13 @@ import {
 import { Switch } from "../../../src/shared/design-system/ui/Switch";
 import { refreshAttention } from "../attention";
 import { type Backups, type Snapshot, switchBackups } from "../client";
-import { DownloadDialog, messageOf, RestoreDialog } from "../dialogs";
+import { readBackupFile } from "../backup-file";
+import {
+  DownloadDialog,
+  messageOf,
+  RestoreDialog,
+  RestoreFileDialog,
+} from "../dialogs";
 import {
   formatBytes,
   formatBytesOf,
@@ -113,6 +120,13 @@ export function BackupSection({
   const [showAll, setShowAll] = useState(false);
   const [action, setAction] = useState<Action>();
   const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<{
+    file: File;
+    time: number;
+    key: number;
+  }>();
+  const [fileOpen, setFileOpen] = useState(false);
+  const chooser = useRef<HTMLInputElement>(null);
   const snapshots = [...backups.snapshots].sort((a, b) => b.time - a.time);
   const shown = showAll ? snapshots : snapshots.slice(0, NEWEST);
   // The newest nightly run's snapshot; a restore's safety snapshot isn't one.
@@ -143,6 +157,21 @@ export function BackupSection({
     setOpen(true);
   };
   const close = () => setOpen(false);
+  const pickFile = () => chooser.current?.click();
+  /** A backup file to restore from, checked here before anything is sent. */
+  const choose = async (file: File | undefined) => {
+    if (chooser.current) chooser.current.value = "";
+    if (!file) return;
+    setFailure(undefined);
+    try {
+      const { time } = await readBackupFile(file);
+      setPicked({ file, time, key: Date.now() });
+      setFileOpen(true);
+    } catch (error) {
+      setFileOpen(false);
+      setFailure(messageOf(error));
+    }
+  };
 
   return (
     <Section title="Backup" icon={<ArchiveIcon size={16} />}>
@@ -276,20 +305,47 @@ export function BackupSection({
               ))}
             </tbody>
           </table>
-          {snapshots.length > NEWEST && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowAll(!showAll)}
-            >
-              {showAll
-                ? "Show the newest"
-                : `Show all ${snapshots.length} snapshots`}
-            </Button>
-          )}
         </div>
       ) : (
         <p className={`${styles.muted} text-body-sm`}>No snapshots yet.</p>
+      )}
+      <div className={styles.listActions}>
+        {snapshots.length > NEWEST && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowAll(!showAll)}
+          >
+            {showAll
+              ? "Show the newest"
+              : `Show all ${snapshots.length} snapshots`}
+          </Button>
+        )}
+        <span className={styles.listActionEnd}>
+          <Button size="sm" variant="outline" onClick={pickFile}>
+            <BoxArrowUpIcon size={16} aria-hidden="true" />
+            Restore from file…
+          </Button>
+        </span>
+        <input
+          ref={chooser}
+          type="file"
+          accept=".tar,application/x-tar"
+          hidden
+          onChange={(event) => void choose(event.currentTarget.files?.[0])}
+        />
+      </div>
+      {picked && (
+        <RestoreFileDialog
+          key={picked.key}
+          community={origin}
+          communities={communities}
+          file={picked.file}
+          time={picked.time}
+          open={fileOpen}
+          onChange={pickFile}
+          onClose={() => setFileOpen(false)}
+        />
       )}
       {action?.kind === "download" && (
         <DownloadDialog
