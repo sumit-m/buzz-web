@@ -616,3 +616,11 @@ html[data-keyboard-navigation] .card:focus-visible {
     animation: none;
   }
 }
+
+/* LOCAL DIVERGENCE (buzz-web): an archived agent (a disabled server agent
+   among them) has a grey portrait; no agent is given grey from the palette.
+   The card keeps its surface. Initials take one neutral grey (theme.css), so
+   every archived monogram matches whatever its colour was. */
+.agentCard[data-archived] .portrait {
+  filter: grayscale(1);
+}

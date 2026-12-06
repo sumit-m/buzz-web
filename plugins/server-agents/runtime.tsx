@@ -20,7 +20,6 @@ import {
   CpuIcon,
   FileTextIcon,
   GaugeIcon,
-  PauseIcon,
   PencilSimpleIcon,
   PlayIcon,
   StopIcon,
@@ -216,11 +215,11 @@ function ServerAgentActions({
         loading={pending === "switch"}
         onClick={flip}
       >
-        {runtime?.disabled ? (
-          <PlayIcon aria-hidden="true" />
-        ) : (
-          <PauseIcon aria-hidden="true" />
-        )}
+        <span
+          aria-hidden="true"
+          className={styles.switchIcon}
+          data-switch={runtime?.disabled ? "enable" : "disable"}
+        />
         {runtime?.disabled ? "Enable" : "Disable"}
       </Button>
       {error && (
