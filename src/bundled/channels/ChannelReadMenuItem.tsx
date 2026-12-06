@@ -40,7 +40,7 @@ export function ChannelReadMenuItem({
     <MenuItem
       closeOnClick={closeOnClick}
       disabled={pending}
-      title={hasUnread ? undefined : "Mark as unread"}
+      // LOCAL DIVERGENCE: no tooltip; it only repeated the label.
       onClick={() =>
         void run(() =>
           hasUnread
