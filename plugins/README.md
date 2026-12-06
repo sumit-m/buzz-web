@@ -58,7 +58,14 @@ server (the API's `start`, `stop`, `restart`); Stop keeps it off until Start
 or the server restarts. Every agent profile shows its actions as square
 tiles, as 0.X's panel does (a `LOCAL DIVERGENCE` in `AgentDetails` and
 `AgentMessageButton`: the type's `HeroActions` slot, styles in
-`web/app/agent-hero-tiles.module.css`). A running turn is cancelled from the
+`web/app/agent-hero-tiles.module.css`). Disable and Enable share one tile
+whose ring holds a red dot (turns it off) or a green one (turns it back
+on). Disabling archives the agent in its community, and the Agents list
+draws every archived agent's portrait in greyscale on its card, its profile
+and its panel tab, initials on one neutral grey (`web/app/archived.ts`,
+LOCAL DIVERGENCE in `AgentCard`, `AgentsPage`, `AgentDetails` and
+`ProfilePanel`; rules in `theme.css`); no palette colour is grey.
+A running turn is cancelled from the
 channel's working row (the type's `interrupt`): the worker sends buzz-acp an
 owner-signed `cancel_turn` control frame over the relay. buzz-acp cancels by
 channel and refuses a channel with turns in several threads.

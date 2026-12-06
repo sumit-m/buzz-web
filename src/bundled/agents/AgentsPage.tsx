@@ -89,6 +89,8 @@ import type {
 } from "../../features/agents/service";
 import { useRelayConnection } from "../../features/relay/react";
 import type { RelaySession } from "../../features/relay/session";
+// LOCAL DIVERGENCE (buzz-web): archived agents show grey.
+import { useArchived } from "../../../web/app/archived";
 import {
   readSnapshot,
   type SnapshotDefinition,
@@ -803,6 +805,11 @@ export function AgentsPage({
         agent={selected}
         type={typeOf(selected)}
         types={types}
+        archives={
+          connection.status === "ready"
+            ? connection.session.archives
+            : undefined
+        }
         channels={channels}
         memories={
           connection.status === "ready"
@@ -1533,6 +1540,9 @@ function InventoryCard({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [sharing, setSharing] = useState(false);
+  // LOCAL DIVERGENCE (buzz-web): an agent archived in its community (a
+  // disabled server agent among them) shows grey on its card.
+  const archived = useArchived(session?.archives, agent.pubkey);
   const editable = agent.place !== "elsewhere" && !agent.unfinished;
   const Model = editable ? type?.CreateModel : undefined;
   const automatic =
@@ -1612,6 +1622,7 @@ function InventoryCard({
       card={
         <AgentCard
           {...props}
+          archived={archived}
           badge={
             RemoteIcon &&
             type && (
