@@ -114,3 +114,18 @@ export function formatChange(percent: number) {
 export function formatCount(value: number) {
   return Math.round(value).toLocaleString("en-US");
 }
+
+/** "354", "44k", "1.4M". */
+export function formatTokens(value: number) {
+  const scaled = (n: number) => (n < 10 ? n.toFixed(1) : String(Math.round(n)));
+  if (value < 1000) return String(Math.round(value));
+  if (value < 1_000_000) return `${scaled(value / 1000)}k`;
+  return `${scaled(value / 1_000_000)}M`;
+}
+
+/** "$31.60", "<$0.01", "$0". */
+export function formatUsd(value: number) {
+  if (value <= 0) return "$0";
+  if (value < 0.01) return "<$0.01";
+  return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
