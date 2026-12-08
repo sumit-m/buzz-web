@@ -301,6 +301,16 @@
 .table [data-numeric] {
   text-align: right;
 }
+.table td {
+  vertical-align: top;
+}
+.table tfoot tr {
+  border-top: 1px solid var(--border-standard);
+}
+/* A cell's second line: an agent's harness, a token breakdown. */
+.line {
+  display: block;
+}
 .table tr[data-link] {
   cursor: pointer;
 }
