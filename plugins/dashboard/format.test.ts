@@ -46,5 +46,5 @@ test("tokens and dollars read short", () => {
     "44k",
     "1.4M",
   ]);
-  expect([0, 0.004, 31.6].map(formatUsd)).toEqual(["$0", "<$0.01", "$31.60"]);
+  expect([0, 0.004, 31.6].map(formatUsd)).toEqual(["$0.00", "<$0.01", "$31.60"]);
 });
