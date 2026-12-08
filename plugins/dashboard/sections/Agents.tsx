@@ -72,9 +72,9 @@ function Usage30({ agent }: { agent: AgentRow }) {
 
 function CostCell({ agent }: { agent: AgentRow }) {
   const cost = costOf(agent.usage);
-  if (cost.usd === 0 && !cost.partial)
-    return <span className={styles.muted}>—</span>;
-  if (cost.usd === 0) return <span className={styles.muted}>Unknown</span>;
+  if (cost.usd === 0 && cost.partial)
+    return <span className={styles.muted}>Unknown</span>;
+  if (!cost.known) return <span className={styles.muted}>—</span>;
   return (
     <span title={cost.partial ? "Some tokens have no list price" : undefined}>
       {cost.partial ? "≥ " : ""}
