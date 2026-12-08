@@ -18,6 +18,7 @@ import {
   XCircleIcon,
 } from "../../src/shared/design-system/icons";
 import { Button } from "../../src/shared/design-system/ui/Button";
+import { Checkbox } from "../../src/shared/design-system/ui/Checkbox";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { Input } from "../../src/shared/design-system/ui/Input";
@@ -270,6 +271,7 @@ export function RestoreDialog({
   const [failure, setFailure] = useState<string>();
   const [watch, setWatch] = useState<{ skip: number | undefined }>();
   const [ended, setEnded] = useState(false);
+  const [safety, setSafety] = useState(true);
   const when = formatDateTime(snapshot.time);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -278,7 +280,7 @@ export function RestoreDialog({
     try {
       if (!(await password.check())) return;
       const before = await currentJob(community);
-      await restoreSnapshot(community, snapshot.id);
+      await restoreSnapshot(community, snapshot.id, safety);
       refreshAttention();
       setWatch({ skip: before?.started });
     } catch (error) {
@@ -338,7 +340,12 @@ export function RestoreDialog({
         </div>
       ) : (
         <form id={form} className={styles.dialogBody} onSubmit={submit}>
-          <RestoreWarning when={when} communities={communities} />
+          <RestoreWarning
+            when={when}
+            communities={communities}
+            safety={safety}
+            onSafety={setSafety}
+          />
           {password.field}
           <Failure message={failure} />
         </form>
@@ -347,13 +354,18 @@ export function RestoreDialog({
   );
 }
 
-/** What a restore replaces, the same for a snapshot and a file. */
+/** What a restore replaces, the same for a snapshot and a file, and the
+ * choice of a snapshot of the current state first (on unless unticked). */
 function RestoreWarning({
   when,
   communities,
+  safety,
+  onSafety,
 }: {
   when: string;
   communities: readonly string[];
+  safety: boolean;
+  onSafety(safety: boolean): void;
 }) {
   return (
     <>
@@ -369,10 +381,23 @@ function RestoreWarning({
         ))}
       </ul>
       <p className="text-body">
-        Buzz goes offline for a few minutes and everyone is disconnected. A
-        snapshot of everything as it is now is taken first, so you can undo
-        this.
+        Buzz goes offline for a few minutes and everyone is disconnected.
       </p>
+      <div className={styles.safety}>
+        <Checkbox
+          checked={safety}
+          onCheckedChange={onSafety}
+          label="Take a snapshot of the current state before restore"
+        />
+        <p
+          className={`buzz-choice-description ${safety ? "" : styles.danger}`}
+          aria-live="polite"
+        >
+          {safety
+            ? "Allows you to undo the restore by taking a current snapshot first."
+            : `Restore cannot be rolled back, anything after ${when} will be permanently lost.`}
+        </p>
+      </div>
     </>
   );
 }
@@ -406,6 +431,7 @@ export function RestoreFileDialog({
   const [sent, setSent] = useState<number>();
   const [watch, setWatch] = useState<{ skip: number | undefined }>();
   const [ended, setEnded] = useState(false);
+  const [safety, setSafety] = useState(true);
   const when = formatDateTime(time);
   const uploading = sent !== undefined && !watch;
   const submit = async (event: FormEvent) => {
@@ -418,7 +444,7 @@ export function RestoreFileDialog({
       const url = await uploadLink(community, file.size);
       setSent(0);
       await uploadBackup(url, file, setSent);
-      await restoreFile(community);
+      await restoreFile(community, safety);
       refreshAttention();
       setWatch({ skip: before?.started });
     } catch (error) {
@@ -503,7 +529,12 @@ export function RestoreFileDialog({
               Change
             </Button>
           </div>
-          <RestoreWarning when={when} communities={communities} />
+          <RestoreWarning
+            when={when}
+            communities={communities}
+            safety={safety}
+            onSafety={setSafety}
+          />
           {password.field}
           <Failure message={failure} />
         </form>
