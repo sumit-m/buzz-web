@@ -65,16 +65,23 @@ export function Tiles({ children }: { children: ReactNode }) {
 export function Change({
   percent,
   lowerIsBetter = false,
+  neutral = false,
 }: {
   percent: number | null;
   lowerIsBetter?: boolean;
+  /** Neither way is better, such as spending. */
+  neutral?: boolean;
 }) {
   if (percent === null)
     return <span className={styles.muted}>No earlier metrics</span>;
   const rounded = Math.round(percent);
   const better = lowerIsBetter ? rounded < 0 : rounded > 0;
   return (
-    <span data-tone={rounded === 0 ? undefined : better ? "success" : "danger"}>
+    <span
+      data-tone={
+        rounded === 0 || neutral ? undefined : better ? "success" : "danger"
+      }
+    >
       {formatChange(percent)}
     </span>
   );
