@@ -234,8 +234,15 @@ export const downloadLink = (community: string, snapshot: string) =>
     {},
   ).then((value) => value?.url ?? "");
 
-export const restoreSnapshot = (community: string, snapshot: string) =>
-  call<void>(route(community, `backups/${snapshot}/restore`), undefined, {});
+/** `safety: false` skips the snapshot of the current state first. */
+export const restoreSnapshot = (
+  community: string,
+  snapshot: string,
+  safety: boolean,
+) =>
+  call<void>(route(community, `backups/${snapshot}/restore`), undefined, {
+    safety,
+  });
 
 /** A link to send a backup file of `size` bytes to, once, within an hour. */
 export const uploadLink = (community: string, size: number) =>
@@ -278,8 +285,8 @@ export function uploadBackup(
   });
 }
 
-export const restoreFile = (community: string) =>
-  call<void>(route(community, "restore-file"), undefined, {});
+export const restoreFile = (community: string, safety: boolean) =>
+  call<void>(route(community, "restore-file"), undefined, { safety });
 
 /** Whether `password` is the one that locks the key in this browser; the
  * broker checks it and nothing leaves the browser. */
