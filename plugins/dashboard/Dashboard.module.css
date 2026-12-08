@@ -372,6 +372,14 @@
 .dialogBody p {
   margin: 0;
 }
+/* The restore's snapshot choice: its note under the label, past the box. */
+.safety {
+  display: grid;
+  gap: var(--space-1);
+}
+.safety p {
+  padding-inline-start: calc(1.25rem + var(--space-3));
+}
 .warningTitle,
 .dangerTitle {
   display: inline-flex;
