@@ -6,6 +6,8 @@ import {
   formatChange,
   formatDateTime,
   formatDuration,
+  formatTokens,
+  formatUsd,
   formatWhen,
 } from "./format";
 
@@ -36,4 +38,13 @@ test("changes need a base and carry their sign", () => {
   expect(changePercent(5, 0)).toBeNull();
   expect(formatChange(changePercent(150, 100) ?? 0)).toBe("+50%");
   expect(formatChange(changePercent(92, 100) ?? 0)).toBe("−8%");
+});
+
+test("tokens and dollars read short", () => {
+  expect([354, 44_012, 1_436_000].map(formatTokens)).toEqual([
+    "354",
+    "44k",
+    "1.4M",
+  ]);
+  expect([0, 0.004, 31.6].map(formatUsd)).toEqual(["$0", "<$0.01", "$31.60"]);
 });

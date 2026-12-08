@@ -50,7 +50,28 @@ export type AgentRow = Readonly<{
   turns: number;
   turnsBefore: number;
   failed: number;
+  /** The last 30 days, and the 30 before. */
+  usage?: Usage;
+  usageBefore?: Usage;
 }>;
+
+/** Token counts; `input` without the cache reads and writes. */
+export type Tokens = Readonly<{
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}>;
+
+/** An agent's use over 30 days: `cost` is what its harness reported; turns
+ * without a cost keep their tokens by model, to price at list prices. */
+export type Usage = Tokens &
+  Readonly<{
+    cost: number;
+    unpriced: Readonly<Record<string, Tokens>>;
+    images: number;
+    videos: number;
+  }>;
 
 /** [count now, added in the last 30 days]. */
 type Count = readonly [number, number];
