@@ -1292,3 +1292,31 @@ html[data-keyboard-navigation] .settingsTitleAction:focus-visible {
 .rowContext {
   -webkit-touch-callout: none;
 }
+
+/* LOCAL DIVERGENCE (buzz-web): our chat layout keeps the docked side pane
+   #3972 replaced: a hairline beside the conversation, stacked panels divided
+   by a rule, a square overlay on narrow windows, and the Agents page's 448px
+   default width. */
+.board:not([data-companion]) {
+  --split-default: 28rem;
+}
+.panelStack {
+  border-inline-start: 1px solid var(--border-standard);
+  row-gap: 0;
+}
+.panelStack
+  > :not([inert], [hidden], [data-panel-resize])
+  ~ :not([inert], [hidden], [data-panel-resize]) {
+  border-block-start: 1px solid var(--border-standard);
+}
+@container (max-width: 40.6875rem) {
+  .panelStack {
+    border-radius: 0;
+  }
+}
+@media (max-width: 650px) {
+  .panelStack {
+    border-inline-start: 0;
+    border-radius: 0;
+  }
+}
