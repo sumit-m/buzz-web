@@ -68,6 +68,8 @@ export type Tokens = Readonly<{
 export type Usage = Tokens &
   Readonly<{
     cost: number;
+    /** Whether any turn reported a cost, so $0 is free rather than unknown. */
+    costReported: boolean;
     unpriced: Readonly<Record<string, Tokens>>;
     images: number;
     videos: number;

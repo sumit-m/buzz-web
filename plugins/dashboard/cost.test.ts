@@ -17,6 +17,7 @@ test("reported cost and list-price estimates add up; an unknown model is partial
   const usage: Usage = {
     ...none,
     cost: 0.1,
+    costReported: true,
     unpriced: { "kimi-k3": kimi },
     images: 0,
     videos: 0,
@@ -27,5 +28,10 @@ test("reported cost and list-price estimates add up; an unknown model is partial
   expect(costOf({ ...usage, unpriced: { "no-such-model": kimi } })).toEqual({
     usd: 0.1,
     partial: true,
+    known: true,
   });
+  // mage reports $0: free, where no report at all is unknown.
+  const free = { ...usage, cost: 0, unpriced: {} };
+  expect(costOf(free)).toEqual({ usd: 0, partial: false, known: true });
+  expect(costOf({ ...free, costReported: false }).known).toBe(false);
 });
