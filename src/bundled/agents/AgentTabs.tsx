@@ -69,9 +69,13 @@ export function AgentTabs(props: {
     versionHistoryDisabled: draft.saving,
     ...(split ? { settingsSection: "identity" as const } : {}),
   });
-  const identity = supplied.find(
-    (section) => section.value === "agent:settings",
-  );
+  // LOCAL DIVERGENCE (buzz-web): a remote type without its own settings tab
+  // (server agents) would show only the host's Harness row here; no tab.
+  const identity =
+    props.type?.remote &&
+    !props.type.tabs?.some((section) => section.role === "settings")
+      ? undefined
+      : supplied.find((section) => section.value === "agent:settings");
   const sections = [
     ...(identity ? [{ ...identity, label: "Identity" }] : []),
     ...supplied.filter((section) => section.value.startsWith("agent:type:")),
