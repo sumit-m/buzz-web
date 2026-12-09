@@ -71,6 +71,7 @@ const HIDDEN_KEYS = new Set([
   "expires_at",
   "history_id",
   "extend_by",
+  "output_tokens",
 ]);
 
 const KNOWN_FIELDS: Array<{
