@@ -52,23 +52,40 @@ const STATE_TEXT: Record<Exclude<Shown, "ready">, string> = {
   "not-installed": "Not installed",
 };
 
-/** The server's harnesses in the selected community. */
-function useHarnesses() {
+/** The server's harnesses in `community`. */
+function useHarnesses(community = communityOrigin()) {
   const [state, setState] = useState<{
     harnesses?: readonly Harness[];
     error?: string;
   }>({});
   useEffect(() => {
     const controller = new AbortController();
-    listHarnesses(communityOrigin(), controller.signal).then(
+    listHarnesses(community, controller.signal).then(
       (harnesses) => setState({ harnesses }),
       (error: unknown) => {
         if (!controller.signal.aborted) setState({ error: message(error) });
       },
     );
     return () => controller.abort();
-  }, []);
+  }, [community]);
   return state;
+}
+
+/** A harness that offers no models (mage, imagine, gpt-image) shows its one
+ * model as Default. */
+function DefaultModel() {
+  return (
+    <Select
+      label="Model"
+      variant="preference"
+      align="end"
+      value="default"
+      groups={[
+        { label: "", options: [{ value: "default", label: "Default" }] },
+      ]}
+      onValueChange={() => {}}
+    />
+  );
 }
 
 /** What `harness` offers, and with `model` that model's effort levels; none
@@ -319,7 +336,9 @@ export function ProviderConfiguration({
               id={harness.id}
               state={shownState(harness) as Exclude<Shown, "ready">}
             />
-          ) : !harness.models ? null : first.error ? (
+          ) : !harness.models ? (
+            <DefaultModel />
+          ) : first.error ? (
             <PreferenceRow
               title="Couldn't ask the harness"
               subtitle={first.error}
@@ -420,7 +439,15 @@ export function ModelRows({
   saveEffort(effort: string): void;
   pending: boolean;
 }) {
-  const asked = useOffer(agent.relay, harness, model);
+  const listed = useHarnesses(agent.relay);
+  const offers = listed.harnesses?.find((item) => item.id === harness)?.models;
+  const asked = useOffer(
+    agent.relay,
+    harness,
+    model,
+    !listed.error && offers !== true,
+  );
+  if (listed.harnesses && offers !== true) return <DefaultModel />;
   if (asked.error)
     return (
       <PreferenceRow
