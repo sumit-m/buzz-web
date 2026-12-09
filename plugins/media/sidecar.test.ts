@@ -40,6 +40,7 @@ test("reads what mage-agent writes into a sidecar", () => {
       resolution: "1K",
       result_url: "https://cdn.test/x.jpg",
       history_id: "6da4",
+      output_tokens: 515,
       buzz: {
         mode: "edit",
         sources: [

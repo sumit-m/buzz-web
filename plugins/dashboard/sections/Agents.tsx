@@ -22,7 +22,7 @@ const STATES: Record<string, string> = {
 };
 
 /** Harnesses that make images and videos rather than spend tokens. */
-const MEDIA = new Set(["mage", "imagine"]);
+const MEDIA = new Set(["mage", "imagine", "gpt-image"]);
 
 /** The state's dot: online, away (between states), danger or offline. */
 const tone = (state: string) =>
