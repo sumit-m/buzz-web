@@ -25,7 +25,12 @@
 //                                                 with name, or moves one by
 //                                                 its current tags. Its
 //                                                 members then have access.
-import { getPublicKey } from "nostr-tools";
+//                                                 A move is a governed bind
+//                                                 (kind 9060) first: the relay
+//                                                 refuses a re-announcement
+//                                                 naming another channel.
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { finalizeEvent, getPublicKey } from "nostr-tools";
 import { entityDtag, entityHex } from "../../src/features/repos/routes.ts";
 import type { BrokerRequest, BrokerResponse } from "./bridge.ts";
 import type { Community } from "./community.ts";
@@ -184,6 +189,82 @@ function announcementTags(
   return rest;
 }
 
+/** The relay's current head of governance document `document`, and the
+ * community it answers for (a governance command must name it). */
+async function governanceHead(context: Context, document: string) {
+  const url = `${context.community.origin}/query`;
+  const body = JSON.stringify([{ governance_head: 1, document }]);
+  const payload = bytesToHex(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)),
+    ),
+  );
+  const auth = finalizeEvent(
+    {
+      kind: 27235,
+      created_at: Math.floor(Date.now() / 1000),
+      content: "",
+      tags: [
+        ["u", url],
+        ["method", "POST"],
+        ["payload", payload],
+      ],
+    },
+    context.key,
+  );
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Nostr ${btoa(JSON.stringify(auth))}`,
+      "content-type": "application/json",
+    },
+    body,
+  });
+  if (!response.ok)
+    throw Object.assign(
+      new Error(`The relay refused the binding read (${response.status})`),
+      { status: 409 },
+    );
+  const answer = (await response.json()) as {
+    community_id?: unknown;
+    head?: { id?: unknown } | null;
+  };
+  if (typeof answer.community_id !== "string")
+    throw Object.assign(new Error("Unexpected binding read"), { status: 502 });
+  return {
+    community: answer.community_id,
+    prev: typeof answer.head?.id === "string" ? answer.head.id : "absent",
+  };
+}
+
+/** Moves the user's repository `dtag` to `channelId` with a governed bind,
+ * read again once if another change took the head first. */
+async function bind(context: Context, dtag: string, channelId: string) {
+  const document = `bind:30617:${getPublicKey(context.key)}:${dtag}`;
+  for (let attempt = 0; ; attempt++) {
+    const { community, prev } = await governanceHead(context, document);
+    try {
+      await publishSigned(context.community.socket, {
+        kind: 9060,
+        created_at: Math.floor(Date.now() / 1000),
+        content: JSON.stringify({
+          version: 1,
+          body: { type: "bind", channel: channelId },
+        }),
+        tags: [
+          ["community", community],
+          ["d", document],
+          ["prev", prev],
+        ],
+      });
+      return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (attempt > 0 || !message.startsWith("conflict:")) throw error;
+    }
+  }
+}
+
 async function announce(context: Context, request: BrokerRequest) {
   let body: Record<string, unknown>;
   try {
@@ -194,8 +275,11 @@ async function announce(context: Context, request: BrokerRequest) {
   const { dtag } = coordinate(getPublicKey(context.key), body.dtag);
   if (typeof body.channelId !== "string" || !CHANNEL.test(body.channelId))
     return json(400, { error: "Invalid channel" });
+  if (body.tags === undefined && dtag.toLowerCase().endsWith(".git"))
+    return json(400, { error: "A name can't end in .git" });
   const tags = announcementTags(dtag, body.channelId, body.name, body.tags);
   try {
+    if (body.tags !== undefined) await bind(context, dtag, body.channelId);
     const id = await publishSigned(context.community.socket, {
       kind: 30617,
       created_at: Math.floor(Date.now() / 1000),
