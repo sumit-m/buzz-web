@@ -1,0 +1,102 @@
+// Moving a repository is a governed bind (kind 9060) on the relay's current
+// head, then the announcement again: the relay refuses a re-announcement
+// naming another channel.
+import { generateSecretKey, getPublicKey } from "nostr-tools";
+import { afterEach, expect, it, vi } from "vitest";
+
+const published: { kind: number; tags: string[][]; content: string }[] = [];
+let refuseFirstBind = false;
+vi.mock("./relay-socket.ts", () => ({
+  watchRepository: vi.fn(),
+  publishSigned: vi.fn(
+    async (
+      _relay: string,
+      t: { kind: number; tags: string[][]; content: string },
+    ) => {
+      if (t.kind === 9060 && refuseFirstBind) {
+        refuseFirstBind = false;
+        throw new Error("conflict: prev no longer names the head");
+      }
+      published.push(t);
+      return "id";
+    },
+  ),
+}));
+
+const { REPO_ROUTES, repoFiles } = await import("./repo-files");
+
+const key = generateSecretKey();
+const owner = getPublicKey(key);
+const community = "11111111-2222-4333-8444-555555555555";
+const from = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const to = "ffffffff-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const move = () =>
+  repoFiles(
+    {
+      community: {
+        origin: "https://community.example",
+        socket: "wss://community.example",
+      },
+      key,
+    },
+    {
+      method: "POST",
+      url: `${REPO_ROUTES}announce`,
+      headers: {},
+      body: new Response(
+        JSON.stringify({
+          dtag: "art",
+          channelId: to,
+          tags: [
+            ["d", "art"],
+            ["name", "Art"],
+            ["buzz-channel", from],
+          ],
+        }),
+      ).body,
+    },
+  );
+
+afterEach(() => {
+  published.length = 0;
+  vi.unstubAllGlobals();
+});
+
+it("binds the repository on the relay's head, then announces it in the new channel", async () => {
+  const heads = ["absent-read", "a".repeat(64)];
+  const queried: unknown[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    queried.push(JSON.parse(String(init.body)));
+    const head = heads.shift();
+    return Response.json({
+      governance_head: 1,
+      community_id: community,
+      head: head === "absent-read" ? null : { id: head },
+    });
+  });
+  refuseFirstBind = true;
+
+  const response = await move();
+
+  expect(response.status).toBe(200);
+  const document = `bind:30617:${owner}:art`;
+  expect(queried).toEqual([
+    [{ governance_head: 1, document }],
+    [{ governance_head: 1, document }],
+  ]);
+  const [bind, announcement] = published;
+  expect(bind).toMatchObject({
+    kind: 9060,
+    tags: [
+      ["community", community],
+      ["d", document],
+      ["prev", "a".repeat(64)],
+    ],
+  });
+  expect(JSON.parse(bind?.content ?? "")).toEqual({
+    version: 1,
+    body: { type: "bind", channel: to },
+  });
+  expect(announcement?.kind).toBe(30617);
+  expect(announcement?.tags).toContainEqual(["buzz-channel", to]);
+});
