@@ -1146,12 +1146,7 @@ it("keeps name edits inline and lets a failed save retry", async () => {
   await user.click(screen.getByRole("gridcell", { name: /Ada/ }));
   await user.keyboard("{Enter}");
   agents.save.mockRejectedValueOnce(new Error("Could not save"));
-  await user.click(
-    screen.getByRole("button", { name: "Agent profile actions" }),
-  );
-  await user.click(
-    await screen.findByRole("menuitem", { name: "Change name" }),
-  );
+  await user.click(screen.getByRole("button", { name: "Change name" }));
   const field = screen.getByRole("textbox", { name: "Agent name" });
   await waitFor(() => expect(field).toHaveFocus());
   expect((field as HTMLInputElement).selectionStart).toBe(3);
@@ -1372,12 +1367,7 @@ it("cancels inline name edits and flags an empty name on Save", async () => {
   const { agents } = setup([agent("Ada", 1)]);
   await user.click(screen.getByRole("gridcell", { name: /Ada/ }));
   const edit = async () => {
-    await user.click(
-      screen.getByRole("button", { name: "Agent profile actions" }),
-    );
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Change name" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Change name" }));
   };
   await edit();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -4485,12 +4475,7 @@ it("shares the editable owner profile with chat profile targets", async () => {
     expect(screen.getByRole("tab", { name: "Reply" })).toBeVisible();
     expect(screen.queryByRole("tab", { name: "Info" })).not.toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(
-      screen.getByRole("button", { name: "Agent profile actions" }),
-    );
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Change name" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Change name" }));
     expect(screen.getByRole("textbox", { name: "Agent name" })).toBeVisible();
   } finally {
     view.unmount();
@@ -5414,12 +5399,7 @@ it("asks about an unsaved agent name and keeps the selection while it saves", as
   const { agents } = setup([agent("Ada", 1), agent("Bo", 2)]);
   const grid = screen.getByRole("grid", { name: "Agents" });
   await user.click(within(grid).getByText("Ada"));
-  await user.click(
-    screen.getByRole("button", { name: "Agent profile actions" }),
-  );
-  await user.click(
-    await screen.findByRole("menuitem", { name: "Change name" }),
-  );
+  await user.click(screen.getByRole("button", { name: "Change name" }));
   const name = await screen.findByRole("textbox", { name: "Agent name" });
   await user.clear(name);
   await user.type(name, "Ada Two");

@@ -987,12 +987,7 @@ it("asks before a plugin tab's link replaces a profile with an unsaved name", as
     await user.click(screen.getByRole("button", { name: "Open person" }));
     expect(dispose.open).toHaveBeenCalledTimes(1);
     dispose.open.mockClear();
-    await user.click(
-      screen.getByRole("button", { name: "Agent profile actions" }),
-    );
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Change name" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Change name" }));
     await user.type(screen.getByRole("textbox", { name: "Agent name" }), "!");
     await user.click(screen.getByRole("button", { name: "Open person" }));
     const dialog = screen.getByRole("alertdialog", {

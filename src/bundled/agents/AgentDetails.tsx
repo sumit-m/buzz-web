@@ -39,7 +39,7 @@ import {
 import {
   CheckIcon,
   CopyIcon,
-  DotsThreeIcon,
+  PencilSimpleIcon,
 } from "../../shared/design-system/icons";
 import { Button } from "../../shared/design-system/ui/Button";
 import { Avatar } from "../../shared/design-system/ui/Avatar";
@@ -56,12 +56,6 @@ import {
 } from "../../features/communities/destination";
 import { communityPresentation } from "../../features/communities/community-icon";
 import { IconButton } from "../../shared/design-system/ui/IconButton";
-import {
-  MenuRoot,
-  MenuTrigger,
-  MenuPopup,
-  MenuItem,
-} from "../../shared/design-system/ui/Menu";
 import { PreferenceRow } from "../../shared/design-system/ui/PreferenceRow";
 import {
   syncText,
@@ -385,12 +379,28 @@ export function AgentDetails({
               }}
               transition={identityTransition}
             >
-              <h2
-                className="m-0 text-body-lg text-center break-words"
-                style={{ visibility: editingName ? "hidden" : undefined }}
-              >
-                {agent.name}
-              </h2>
+              {/* LOCAL DIVERGENCE (buzz-web): a pen beside the name edits it
+                  in place, instead of a ⋯ menu's Change name. */}
+              <div className={tiles.nameRow}>
+                <h2
+                  className="m-0 text-body-lg text-center break-words"
+                  style={{ visibility: editingName ? "hidden" : undefined }}
+                >
+                  {agent.name}
+                </h2>
+                {!editingName && (
+                  <ProfileActions>
+                    <IconButton
+                      ref={identityMenu}
+                      aria-label="Change name"
+                      variant="ghost"
+                      size="sm"
+                      icon={<PencilSimpleIcon aria-hidden="true" />}
+                      onClick={() => openIdentity("name")}
+                    />
+                  </ProfileActions>
+                )}
+              </div>
               {editingName && (
                 <div ref={nameEditor} className={styles.nameEditor}>
                   <Input
@@ -432,12 +442,12 @@ export function AgentDetails({
                 />
               )}
               {!editingName && messageAction(backdrop ? "glass" : "subtle")}
-              <ProfileActions
-                {...(type?.ProfileActions
-                  ? { onUnavailable: closeIdentityEditors }
-                  : {})}
-              >
-                {editingName ? (
+              {editingName && (
+                <ProfileActions
+                  {...(type?.ProfileActions
+                    ? { onUnavailable: closeIdentityEditors }
+                    : {})}
+                >
                   <motion.div
                     className={styles.nameActions}
                     initial={{ opacity: 0 }}
@@ -470,34 +480,8 @@ export function AgentDetails({
                       Save
                     </Button>
                   </motion.div>
-                ) : (
-                  <MenuRoot>
-                    <MenuTrigger
-                      render={
-                        <IconButton
-                          ref={identityMenu}
-                          aria-label="Agent profile actions"
-                          variant={backdrop ? "glass" : "subtle"}
-                          size="sm"
-                          icon={<DotsThreeIcon aria-hidden="true" />}
-                        />
-                      }
-                    />
-                    <MenuPopup
-                      align="end"
-                      finalFocus={() =>
-                        nameInput.current ?? identityMenu.current ?? false
-                      }
-                    >
-                      {/* LOCAL DIVERGENCE (buzz-web): no Change avatar here;
-                          an agent's avatar isn't changed from its profile. */}
-                      <MenuItem onClick={() => openIdentity("name")}>
-                        Change name
-                      </MenuItem>
-                    </MenuPopup>
-                  </MenuRoot>
-                )}
-              </ProfileActions>
+                </ProfileActions>
+              )}
             </div>
             {editingName && nameMessage && (
               <p

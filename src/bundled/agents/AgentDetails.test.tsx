@@ -137,7 +137,7 @@ it("keeps one provider footer across tabs and measures its changing height for t
   expect(
     within(screen.getByRole("region", { name: "Profile editing" })).getByRole(
       "button",
-      { name: "Agent profile actions" },
+      { name: "Change name" },
     ),
   ).toBeVisible();
   const footer = card.parentElement;
