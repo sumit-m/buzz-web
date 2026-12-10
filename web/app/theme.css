@@ -552,8 +552,14 @@ aside[aria-label="Sidebar"]
   margin: var(--space-1) calc(-1 * var(--floating-inset, var(--space-1)));
   background: var(--zx-muted);
 }
-:root[data-color-mode="dark"] .buzz-menu-separator {
-  background: rgb(255 255 255 / 6%);
+/* In dark, menus float on the raised neutral (#393d44), where a 6% lift or
+   the standard border vanishes; one step lighter, as in dialogs. */
+:root[data-color-mode="dark"] .buzz-menu-separator,
+:root[data-color-mode="dark"] .buzz-select-separator,
+:root[data-color-mode="dark"]
+  .buzz-menu-section:not(:empty)
+  ~ .buzz-menu-section:not(:empty)::before {
+  background: var(--neutral-6);
 }
 .buzz-menu-item[data-tone="danger"] {
   color: var(--zx-destructive);
