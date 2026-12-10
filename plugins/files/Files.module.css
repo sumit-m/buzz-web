@@ -317,17 +317,11 @@
   display: inline-flex;
   width: 14px;
 }
-/* As 0.X's menu dividers (web/app/theme.css .buzz-menu-separator): edge to
-   edge across the popover's 12px padding; in dark a touch stronger, as this
-   popover is lighter than a menu. */
+/* The shared menu separator (theme.css), edge to edge across this popover's
+   12px padding. */
 .menuRule {
-  width: auto;
-  margin: var(--space-1) -0.75rem;
+  --floating-inset: 0.75rem;
   border: 0;
-  border-top: 1px solid var(--zx-muted);
-}
-:root[data-color-mode="dark"] .menuRule {
-  border-top-color: rgb(255 255 255 / 12%);
 }
 .notice {
   margin: 0 0 var(--space-3);
