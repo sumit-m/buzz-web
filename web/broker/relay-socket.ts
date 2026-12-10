@@ -9,7 +9,7 @@
 // - Signed events of kinds the broker's signing routes refuse, such as
 //   clearing a channel (kind 9010).
 // One socket per community's relay, open only while something needs it.
-import { type EventTemplate, finalizeEvent } from "nostr-tools";
+import { type Event, type EventTemplate, finalizeEvent } from "nostr-tools";
 
 const KIND_REPO_STATE = 30618;
 const RETRY_MS = [1_000, 5_000, 15_000, 30_000];
@@ -21,7 +21,7 @@ type Watcher = {
   send(line: string): void;
 };
 type Pending = {
-  event: ReturnType<typeof finalizeEvent>;
+  event: Event;
   settle(error: Error | null): void;
 };
 
@@ -240,8 +240,13 @@ export function publishSigned(
   relay: string,
   template: EventTemplate,
 ): Promise<string> {
+  return publishEvent(relay, sign(template));
+}
+
+/** Publishes an event already signed to `relay`, resolving once the relay
+ * accepts it. */
+export function publishEvent(relay: string, event: Event): Promise<string> {
   const on = link(relay);
-  const event = sign(template);
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       on.pending.delete(event.id);

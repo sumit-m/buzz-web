@@ -11,7 +11,11 @@ import {
   type ArtifactSummaryReader,
 } from "./artifact-summaries";
 import type { VerifiedProfileAuthority } from "./verified-profile";
-import type { ReminderHost } from "./reminders";
+import {
+  REMINDER_KIND,
+  type ReminderHost,
+  type ReminderIntent,
+} from "./reminders";
 import {
   parseScheduledSendLimits,
   type ScheduledSendLimits,
@@ -1184,6 +1188,37 @@ export async function connectBrokerTransport(
           },
         }
       : {}),
+    // LOCAL DIVERGENCE (buzz-web): reminders, which the desktop host encrypts
+    // and signs; buzz-web's broker answers these routes (web/broker/reminders.ts).
+    reminders: {
+      async decode(events: readonly RelayEvent[], signal: AbortSignal) {
+        const response = await fetch(`${endpoint}/reminders-decode`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(events),
+          signal,
+        });
+        if (!response.ok)
+          throw new Error(`Reminder decode failed (${response.status})`);
+        return response.json();
+      },
+      async sign(intent: ReminderIntent, signal: AbortSignal) {
+        const response = await fetch(`${endpoint}/reminders-sign`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(intent),
+          signal,
+        });
+        if (!response.ok)
+          throw new Error((await readApiFailure(response)).error);
+        const event = eventDto(await response.json());
+        if (event.pubkey !== viewer || event.kind !== REMINDER_KIND)
+          throw new Error("Invalid reminder event");
+        return event;
+      },
+    },
     ...(session.readState
       ? {
           readState: {
