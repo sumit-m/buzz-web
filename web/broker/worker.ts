@@ -12,6 +12,7 @@ import {
   forgetFolderTokens,
 } from "./folder-files.ts";
 import { REPO_ROUTES, repoFiles } from "./repo-files.ts";
+import { reminderRoute, reminders } from "./reminders.ts";
 import { CHANNEL_ROUTES, channelAdmin } from "./channel-admin.ts";
 import { AGENT_ROUTES, serverAgents } from "./server-agents.ts";
 import { ADMIN_ROUTES, serverAdmin } from "./server-admin.ts";
@@ -305,13 +306,30 @@ async function handle(
                   ? await serverAgents(community, ownKey, call.request)
                   : community && ownKey && url.startsWith(ADMIN_ROUTES)
                     ? await serverAdmin(community, ownKey, call.request)
-                    : await serve(middleware, call.request);
+                    : await relayRoute(middleware, call.request);
       return {
         value: response,
         transfer: response.body ? [response.body] : [],
       };
     }
   }
+}
+
+/** Upstream's browser host, but reminders (kind 30300) are answered here:
+ * it neither decodes nor signs them, and its publish route refuses them. */
+async function relayRoute(using: Middleware, request: BrokerRequest) {
+  const route = ownKey
+    ? reminderRoute(
+        request.method,
+        request.url,
+        `https://${self.location.host}`,
+      )
+    : undefined;
+  if (!route || !ownKey) return serve(using, request);
+  const { response, body } = await reminders(ownKey, route, request);
+  return (
+    response ?? serve(using, { ...request, body: new Response(body).body })
+  );
 }
 
 function listen(port: MessagePort) {
