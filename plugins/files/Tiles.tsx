@@ -165,7 +165,7 @@ export function SortMenu({
               `files-sort-${option.field}`,
             ),
           )}
-          <hr className={styles.menuRule} />
+          <hr className={`buzz-menu-separator ${styles.menuRule}`} />
           {direction("asc", ascending ?? "")}
           {direction("desc", descending ?? "")}
         </div>
