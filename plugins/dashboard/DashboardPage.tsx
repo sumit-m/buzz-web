@@ -27,6 +27,8 @@ import { ServerIcon } from "../../src/shared/design-system/icons";
 import { ActivitySection } from "./sections/Activity";
 import { AgentsSection } from "./sections/Agents";
 import { BackupSection } from "./sections/Backup";
+import { PACKAGES_ID, PackagesSection, shown } from "./sections/Packages";
+import { updates } from "./packages";
 import { CommunitySection } from "./sections/Community";
 import { ServerSection } from "./sections/Server";
 import { StorageSection } from "./sections/Storage";
@@ -37,12 +39,9 @@ const AGE_TICK_MS = 5_000;
 const RUNTIME_TAB = "agent:type:runtime";
 
 /** A restore that was running when the page loaded. */
-function runningRestore(job: JobStatus | null | undefined) {
-  const kind = job?.job?.kind;
-  return job?.state === "running" &&
-    (kind === "restore" || kind === "restore-file")
-    ? job
-    : undefined;
+/** A restore or an update the server is running, to follow on load. */
+function runningJob(job: JobStatus | null | undefined) {
+  return job?.state === "running" && job.job ? job : undefined;
 }
 
 export function createDashboardPage(deps: {
@@ -69,7 +68,11 @@ export function createDashboardPage(deps: {
         setError(undefined);
         if (!seenJob.current) {
           seenJob.current = true;
-          setRestore(runningRestore(next.job));
+          setRestore(
+            next.job?.job?.kind === "download"
+              ? undefined
+              : runningJob(next.job),
+          );
         }
       } catch (failure) {
         if (id !== request.current) return;
@@ -128,8 +131,10 @@ export function createDashboardPage(deps: {
         </div>
       );
 
-    const { backups } = dashboard;
+    const { backups, packages } = dashboard;
     const backupsOff = backups !== undefined && !backups.enabled;
+    const packagesShown = dashboard.serverOwner && shown(packages);
+    const newer = packagesShown ? updates(packages).length : 0;
     return (
       <div className={styles.page}>
         <Header
@@ -142,6 +147,14 @@ export function createDashboardPage(deps: {
                 <span className={`${styles.offBadge} text-caption`}>
                   Backups turned off
                 </span>
+              )}
+              {newer > 0 && (
+                <a
+                  href={`#${PACKAGES_ID}`}
+                  className={`${styles.updatesBadge} text-caption`}
+                >
+                  {newer === 1 ? "1 update" : `${newer} updates`}
+                </a>
               )}
             </span>
           }
@@ -183,6 +196,14 @@ export function createDashboardPage(deps: {
             onChanged={() => void load()}
           />
         )}
+        {packagesShown && packages && (
+          <PackagesSection
+            packages={packages}
+            origin={origin}
+            at={dashboard.at}
+            onChanged={() => void load()}
+          />
+        )}
         {restore && (
           <RunningJobDialog
             community={origin}
@@ -190,6 +211,7 @@ export function createDashboardPage(deps: {
             snapshot={backups?.snapshots.find(
               (entry) => entry.id === restore.job?.snapshot,
             )}
+            onUpdated={() => void load()}
           />
         )}
       </div>
