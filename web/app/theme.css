@@ -1002,3 +1002,22 @@ form[data-message-composer] [data-agent-picker] {
 :root[data-color-mode="dark"] .buzz-dialog {
   --border-standard: var(--neutral-6);
 }
+
+/* After a server update: a newer web app than this tab runs
+   (web/broker/client.ts offerNewVersion). */
+.buzz-new-version {
+  position: fixed;
+  z-index: 1000;
+  bottom: var(--space-4);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-pill);
+  background: var(--surface-popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--text-standard);
+  transform: translateX(-50%);
+}
