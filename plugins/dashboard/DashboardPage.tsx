@@ -7,14 +7,10 @@ import {
 } from "react";
 import { agentTarget } from "../../src/bundled/agents/routes";
 import type { OpenTarget } from "../../src/features/navigation/targets";
-import {
-  ArrowClockwiseIcon,
-  WarningCircleIcon,
-} from "../../src/shared/design-system/icons";
+import { WarningCircleIcon } from "../../src/shared/design-system/icons";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { EmptyState } from "../../src/shared/design-system/ui/EmptyState";
 import { Header } from "../../src/shared/design-system/ui/Header";
-import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { LoadingRegion } from "../../src/shared/design-system/ui/LoadingRegion";
 import { useAgentTabMemory } from "../../web/app/agent-tab-memory";
 import type { CommunityReader } from "../../src/features/communities/service";
@@ -26,6 +22,7 @@ import {
   readDashboard,
 } from "./client";
 import { messageOf, RunningJobDialog } from "./dialogs";
+import { formatAge, formatDateTime } from "./format";
 import { ServerIcon } from "../../src/shared/design-system/icons";
 import { ActivitySection } from "./sections/Activity";
 import { AgentsSection } from "./sections/Agents";
@@ -36,6 +33,7 @@ import { StorageSection } from "./sections/Storage";
 import styles from "./Dashboard.module.css";
 
 const REFRESH_MS = 60_000;
+const AGE_TICK_MS = 5_000;
 const RUNTIME_TAB = "agent:type:runtime";
 
 /** A restore that was running when the page loaded. */
@@ -148,15 +146,7 @@ export function createDashboardPage(deps: {
             </span>
           }
           subtitle={dashboard.host}
-          actions={
-            <IconButton
-              aria-label="Refresh"
-              title="Refresh"
-              loading={loading}
-              onClick={() => void load()}
-              icon={<ArrowClockwiseIcon size={16} />}
-            />
-          }
+          actions={<Updated at={dashboard.at} />}
         />
         {error && (
           <p
@@ -205,4 +195,22 @@ export function createDashboardPage(deps: {
       </div>
     );
   };
+}
+
+/** How old the collector's figures are; the page reads new ones every
+ * minute, as the collector gathers them. */
+function Updated({ at }: { at: number }) {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now() / 1000), AGE_TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span
+      className={`${styles.updated} text-caption`}
+      title={formatDateTime(at)}
+    >
+      Updated {formatAge(now - at)}
+    </span>
+  );
 }
