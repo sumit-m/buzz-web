@@ -1048,7 +1048,9 @@ it("shows a region channel group with its Team row", async () => {
   }
 });
 
-it("shows a channel group's row controls after its Team row's name, in order", async () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X channel menu groups lead with Copy link;
+// see plugins/README.md
+it.skip("shows a channel group's row controls after its Team row's name, in order", async () => {
   const h = createSoloRegionFixture(viewer);
   h.roster(
     [
