@@ -140,8 +140,8 @@ export function PackagesSection({
                   key={row.name}
                   data-installed={row.installed !== null || undefined}
                 >
-                  <th scope="row">
-                    <span className={styles.packageName}>{row.name}</span>
+                  <th scope="row" className={styles.packageName}>
+                    {row.name}
                   </th>
                   <td className={row.installed ? styles.tag : undefined}>
                     {row.installed ?? "Not installed"}
