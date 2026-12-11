@@ -47,6 +47,10 @@ const hex = (value: unknown, length: number) =>
 const text = (value: unknown, max: number) =>
   typeof value === "string" && value.length <= max;
 
+/** A saved item's label: a stable id such as `reply`, never a display name. */
+const label = (value: unknown) =>
+  typeof value === "string" && /^[a-z0-9-]{1,64}$/.test(value);
+
 /** The Buzz target dialect shared with desktop and mobile. */
 function validContent(content: unknown, status: string): content is Content {
   if (!content || typeof content !== "object" || Array.isArray(content))
@@ -54,10 +58,11 @@ function validContent(content: unknown, status: string): content is Content {
   const data = content as Content;
   if (
     Object.keys(data).some(
-      (key) => !["target", "note", "status"].includes(key),
+      (key) => !["target", "note", "status", "label"].includes(key),
     ) ||
     data.status !== status ||
-    ("note" in data && !text(data.note, 4096))
+    ("note" in data && !text(data.note, 4096)) ||
+    ("label" in data && !label(data.label))
   )
     return false;
   const target = data.target;
