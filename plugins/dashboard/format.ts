@@ -76,6 +76,19 @@ export function formatWhen(unix: number, now: number) {
   return word ? `${word} at ${formatTime(unix)}` : formatDateTime(unix);
 }
 
+/** "just now", "40 seconds ago", "3 minutes ago", "2 hours ago": how old
+ * figures are. */
+export function formatAge(seconds: number) {
+  const secs = Math.max(0, Math.floor(seconds));
+  const ago = (count: number, unit: string) =>
+    `${count} ${unit}${count === 1 ? "" : "s"} ago`;
+  if (secs < 10) return "just now";
+  if (secs < 60) return ago(Math.floor(secs / 10) * 10, "second");
+  if (secs < 3600) return ago(Math.floor(secs / 60), "minute");
+  if (secs < DAY) return ago(Math.floor(secs / 3600), "hour");
+  return ago(Math.floor(secs / DAY), "day");
+}
+
 /** "42 s", "2 min 10 s", "20 h 30 min", "3 days 4 h": the two largest units. */
 export function formatDuration(seconds: number) {
   const secs = Math.max(0, Math.round(seconds));

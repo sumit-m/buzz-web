@@ -5,6 +5,7 @@ import {
   formatBytesOf,
   formatChange,
   formatDateTime,
+  formatAge,
   formatDuration,
   formatTokens,
   formatUsd,
@@ -46,5 +47,17 @@ test("tokens and dollars read short", () => {
     "44k",
     "1.4M",
   ]);
-  expect([0, 0.004, 31.6].map(formatUsd)).toEqual(["$0.00", "<$0.01", "$31.60"]);
+  expect([0, 0.004, 31.6].map(formatUsd)).toEqual([
+    "$0.00",
+    "<$0.01",
+    "$31.60",
+  ]);
+});
+
+test("figures' age reads coarse, as the page updates every minute", () => {
+  expect(formatAge(3)).toBe("just now");
+  expect(formatAge(47)).toBe("40 seconds ago");
+  expect(formatAge(65)).toBe("1 minute ago");
+  expect(formatAge(185)).toBe("3 minutes ago");
+  expect(formatAge(2 * 3600 + 5)).toBe("2 hours ago");
 });

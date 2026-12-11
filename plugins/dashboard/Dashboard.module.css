@@ -95,6 +95,10 @@
   background: var(--surface-status-danger);
   color: var(--text-danger);
 }
+.updated {
+  color: var(--text-subtle);
+  white-space: nowrap;
+}
 /* Sections and metric tiles */
 .section {
   display: grid;
