@@ -520,7 +520,12 @@
 .packages tbody tr:not([data-installed]) {
   color: var(--text-subtle);
 }
-.packages .packageName {
+/* Each name in a pill on the tiles' dark inset. */
+.packageName {
+  display: inline-block;
+  padding: var(--space-half) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-inset);
   font-weight: var(--type-weight-medium);
 }
 .nameColumn {
