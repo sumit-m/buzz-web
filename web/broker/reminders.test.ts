@@ -72,6 +72,14 @@ describe("signReminder", () => {
     expect(admitReminder(key, event)).toBe(true);
   });
 
+  it("keeps a saved item's label id", () => {
+    const content = { target, status: "pending", label: "reply" };
+    const event = signReminder(key, pending({ content }), now);
+    expect(decodeReminders(key, [event])).toEqual([
+      { eventId: event.id, content },
+    ]);
+  });
+
   it("refuses intent the desktop refuses", () => {
     for (const intent of [
       pending({ d: "short" }),
@@ -80,6 +88,7 @@ describe("signReminder", () => {
       pending({ content: { target, status: "done" } }),
       pending({ content: { status: "pending" } }),
       pending({ extra: 1 }),
+      pending({ content: { target, status: "pending", label: "Reply" } }),
     ])
       expect(() => signReminder(key, intent, now)).toThrow("Invalid reminder");
   });
