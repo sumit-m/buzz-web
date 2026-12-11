@@ -467,3 +467,77 @@
     animation: none;
   }
 }
+/* The Packages section: each package's installed and latest release. */
+.updatesBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-half) var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--orange-11) 55%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--orange-11) 14%, transparent);
+  color: var(--orange-11);
+  text-decoration: none;
+}
+/* Newer releases in orange and current ones in green, each scale's own
+   light and dark step (the mockup's colours). */
+.packagesSection [data-tone="warning"] {
+  color: var(--orange-11);
+}
+.packagesSection [data-tone="success"] {
+  color: var(--green-11);
+}
+.packagesActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.packages {
+  width: 100%;
+  table-layout: fixed;
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+  border-spacing: 0;
+  overflow: hidden;
+}
+.packages th,
+.packages td {
+  padding: var(--space-2) var(--space-4);
+  text-align: start;
+  vertical-align: middle;
+  font-weight: inherit;
+}
+.packages thead th {
+  color: var(--text-subtle);
+}
+.packages tbody tr > * {
+  border-top: 1px solid var(--border-standard);
+}
+.packages tbody tr:not([data-installed]) {
+  color: var(--text-subtle);
+}
+.packages .packageName {
+  font-weight: var(--type-weight-medium);
+}
+.nameColumn {
+  width: 7.5rem;
+}
+.statusColumn {
+  width: 10.5rem;
+}
+.tag {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--text-subtle);
+}
+.packageStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+@media (max-width: 40rem) {
+  .latestColumn {
+    display: none;
+  }
+}
