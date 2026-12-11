@@ -327,6 +327,11 @@ export function uploadBackup(
   });
 }
 
+/** Asks GitHub for the latest releases now; the figures show it within a
+ * few seconds, once the collector has run. */
+export const checkPackages = (community: string) =>
+  call<void>(route(community, "check"), undefined, {});
+
 /** Installs every newer release (buzz-server update) as a job. */
 export const updatePackages = (community: string) =>
   call<void>(route(community, "update"), undefined, {});
