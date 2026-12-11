@@ -44,7 +44,8 @@ export const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /** The job the server reports now, or null when it can't be read. */
-const currentJob = (community: string) => readJob(community).catch(() => null);
+export const currentJob = (community: string) =>
+  readJob(community).catch(() => null);
 
 function usePassword() {
   const [password, setPassword] = useState("");
@@ -179,19 +180,27 @@ const STEP_ICONS = {
   pending: <CircleDashedIcon size={16} aria-hidden="true" />,
 } as const;
 
-/** The steps of the restore the server runs, read every 2 seconds until it
- * ends. Reports from before `skip` (the `started` of the job that ran before
- * this one was asked for) are an earlier job's. A failed read is the server
- * busy restoring, so it keeps asking. */
+type JobKind = NonNullable<JobStatus["job"]>["kind"];
+const RESTORES: readonly JobKind[] = ["restore", "restore-file"];
+
+/** The steps of the job the server runs (a restore unless `kinds` says
+ * otherwise), read every 2 seconds until it ends. Reports from before `skip`
+ * (the `started` of the job that ran before this one was asked for) are an
+ * earlier job's. A failed read is the server busy restoring or restarting
+ * its API, so it keeps asking. */
 function JobProgress({
   community,
   skip,
   initial,
+  kinds = RESTORES,
+  stopped = "The restore stopped.",
   onEnd,
 }: {
   community: string;
   skip: number | undefined;
   initial?: JobStatus | undefined;
+  kinds?: readonly JobKind[];
+  stopped?: string;
   onEnd(status: JobStatus): void;
 }) {
   const [status, setStatus] = useState<JobStatus | undefined>(initial);
@@ -205,9 +214,8 @@ function JobProgress({
         () => null,
       );
       if (stopped) return;
-      const restoring =
-        next?.job?.kind === "restore" || next?.job?.kind === "restore-file";
-      if (next && restoring && next.started !== skip) {
+      const ours = next?.job ? kinds.includes(next.job.kind) : false;
+      if (next && ours && next.started !== skip) {
         setStatus(next);
         if (next.state !== "running") return ended(next);
       }
@@ -219,7 +227,7 @@ function JobProgress({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [community, skip, initial]);
+  }, [community, skip, initial, kinds]);
   if (!status)
     return (
       <p className={`${styles.muted} text-body-sm`} role="status">
@@ -240,7 +248,7 @@ function JobProgress({
         })}
       </ol>
       {status.state === "failed" && (
-        <Failure message={status.error ?? "The restore stopped."} />
+        <Failure message={status.error ?? stopped} />
       )}
     </>
   );
@@ -543,18 +551,22 @@ export function RestoreFileDialog({
   );
 }
 
-/** A restore already running when the page opened. */
+/** A restore or an update already running when the page opened. An update
+ * that ends reloads the figures; a new web app offers its own Reload. */
 export function RunningJobDialog({
   community,
   status,
   snapshot,
+  onUpdated,
 }: {
   community: string;
   status: JobStatus;
   snapshot: Snapshot | undefined;
+  onUpdated(): void;
 }) {
   const [open, setOpen] = useState(true);
   const [result, setResult] = useState<JobStatus>();
+  const updating = status.job?.kind === "update";
   const when = snapshot ? ` to ${formatDateTime(snapshot.time)}` : "";
   return (
     <Dialog
@@ -562,7 +574,7 @@ export function RunningJobDialog({
       onOpenChange={setOpen}
       preventClose={!result}
       dismissOnOutsideClick={false}
-      title={`Restoring Buzz${when}`}
+      title={updating ? "Updating Buzz" : `Restoring Buzz${when}`}
       actions={
         result && (
           <Button variant="subtle" onClick={() => setOpen(false)}>
@@ -576,9 +588,63 @@ export function RunningJobDialog({
           community={community}
           skip={undefined}
           initial={status}
+          {...(updating ? UPDATE_PROGRESS : {})}
           onEnd={(next) => {
             setResult(next);
-            restoreEnded(next);
+            if (updating) onUpdated();
+            else restoreEnded(next);
+          }}
+        />
+      </div>
+    </Dialog>
+  );
+}
+
+const UPDATE_PROGRESS = {
+  kinds: ["update"] as readonly JobKind[],
+  stopped: "The update stopped.",
+};
+
+/** An update the owner just started: its steps, then the page loaded afresh
+ * when it brought a new web app (`reload`), else the figures read again. */
+export function UpdateDialog({
+  community,
+  skip,
+  reload,
+  onClose,
+  onUpdated,
+}: {
+  community: string;
+  skip: number | undefined;
+  reload: boolean;
+  onClose(): void;
+  onUpdated(): void;
+}) {
+  const [result, setResult] = useState<JobStatus>();
+  return (
+    <Dialog
+      open
+      onOpenChange={(next) => !next && onClose()}
+      preventClose={!result}
+      dismissOnOutsideClick={false}
+      title="Updating Buzz"
+      actions={
+        result && (
+          <Button variant="subtle" onClick={onClose}>
+            Close
+          </Button>
+        )
+      }
+    >
+      <div className={styles.dialogBody}>
+        <JobProgress
+          community={community}
+          skip={skip}
+          {...UPDATE_PROGRESS}
+          onEnd={(next) => {
+            setResult(next);
+            if (next.state === "done" && reload) location.reload();
+            else onUpdated();
           }}
         />
       </div>

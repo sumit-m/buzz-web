@@ -140,6 +140,7 @@ export type JobStatus = Readonly<{
   job: Readonly<
     | { kind: "download" | "restore"; snapshot: string }
     | { kind: "restore-file"; snapshot?: undefined }
+    | { kind: "update"; snapshot?: undefined }
   > | null;
   /** running, done or failed. */
   state: string;
@@ -181,6 +182,24 @@ export type Dashboard = Readonly<{
   communities?: readonly string[];
   backups?: Backups;
   job?: JobStatus | null;
+  /** Our released packages, for the server's owner; null on a server set
+   * up without buzz-server. */
+  packages?: Packages | null;
+}>;
+
+/** A package as buzz-server installed it and its latest release on GitHub:
+ * tags `<name>-<date>-<time>-<commit>`. `installed` is null for a media
+ * agent whose harness isn't installed; `latest` until GitHub answered. */
+export type Package = Readonly<{
+  name: string;
+  installed: string | null;
+  latest: string | null;
+}>;
+
+export type Packages = Readonly<{
+  rows: readonly Package[];
+  /** When the server last asked GitHub (Unix s). */
+  checked: number | null;
 }>;
 
 /** A route for `community` (its wss:// or https:// URL). */
@@ -307,6 +326,10 @@ export function uploadBackup(
     request.send(file);
   });
 }
+
+/** Installs every newer release (buzz-server update) as a job. */
+export const updatePackages = (community: string) =>
+  call<void>(route(community, "update"), undefined, {});
 
 export const restoreFile = (community: string, safety: boolean) =>
   call<void>(route(community, "restore-file"), undefined, { safety });
