@@ -1,12 +1,18 @@
 import { useState } from "react";
 import {
+  ArrowClockwiseIcon,
   ArrowUpIcon,
   CheckIcon,
   DownloadIcon,
   PackageIcon,
 } from "../../../src/shared/design-system/icons";
 import { Button } from "../../../src/shared/design-system/ui/Button";
-import { type Packages, updatePackages } from "../client";
+import {
+  checkPackages,
+  type Packages,
+  readDashboard,
+  updatePackages,
+} from "../client";
 import { currentJob, messageOf, UpdateDialog } from "../dialogs";
 import { formatAge } from "../format";
 import { outdated, updates } from "../packages";
@@ -14,6 +20,10 @@ import styles from "../Dashboard.module.css";
 import { Section } from "./parts";
 
 export const PACKAGES_ID = "dashboard-packages";
+const CHECK_POLL_MS = 1500;
+const CHECK_WAIT_MS = 30_000;
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Our released packages as installed and on GitHub, and one Update that
  * takes every newer release (buzz-server update), at once. */
@@ -31,6 +41,27 @@ export function PackagesSection({
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [watch, setWatch] = useState<{ skip: number | undefined }>();
+  const [checking, setChecking] = useState(false);
+  /** Refresh: asks the server to check GitHub, then waits for its newer
+   * figures. */
+  const checkNow = async () => {
+    setChecking(true);
+    setFailure(undefined);
+    try {
+      await checkPackages(origin);
+      const before = packages.checked ?? 0;
+      for (let waited = 0; waited < CHECK_WAIT_MS; waited += CHECK_POLL_MS) {
+        await pause(CHECK_POLL_MS);
+        const next = await readDashboard(origin).catch(() => undefined);
+        if ((next?.packages?.checked ?? 0) > before) break;
+      }
+      onChanged();
+    } catch (error) {
+      setFailure(messageOf(error));
+    } finally {
+      setChecking(false);
+    }
+  };
   const newer = updates(packages);
   const reload = newer.some((row) => row.name === "web");
   const update = async () => {
@@ -63,6 +94,15 @@ export function PackagesSection({
                 Checked {formatAge(at - packages.checked)}
               </span>
             )}
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={checking}
+              onClick={() => void checkNow()}
+            >
+              <ArrowClockwiseIcon size={14} aria-hidden="true" />
+              Refresh
+            </Button>
             <Button
               variant="subtle"
               size="sm"

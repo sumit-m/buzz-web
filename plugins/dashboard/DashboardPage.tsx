@@ -179,6 +179,14 @@ export function createDashboardPage(deps: {
           </p>
         )}
         <ServerSection dashboard={dashboard} />
+        {packagesShown && packages && (
+          <PackagesSection
+            packages={packages}
+            origin={origin}
+            at={dashboard.at}
+            onChanged={() => void load()}
+          />
+        )}
         <CommunitySection community={dashboard.community} />
         <ActivitySection figures={dashboard.community.figures} />
         <AgentsSection
@@ -191,14 +199,6 @@ export function createDashboardPage(deps: {
           <BackupSection
             backups={backups}
             communities={dashboard.communities ?? [dashboard.host]}
-            origin={origin}
-            at={dashboard.at}
-            onChanged={() => void load()}
-          />
-        )}
-        {packagesShown && packages && (
-          <PackagesSection
-            packages={packages}
             origin={origin}
             at={dashboard.at}
             onChanged={() => void load()}
