@@ -95,6 +95,11 @@
   background: var(--surface-status-danger);
   color: var(--text-danger);
 }
+/* Light's danger surface is solid red: the status ink (white), as dark's
+   pale text reads. */
+:global(:root:not([data-color-mode="dark"])) .offBadge {
+  color: var(--text-on-status);
+}
 .updated {
   color: var(--text-subtle);
   white-space: nowrap;
