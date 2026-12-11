@@ -34,6 +34,8 @@ it("signs each request for its URL, method and body", async () => {
 
   await send("POST", "backup", { enabled: false });
   const link = await send("POST", "backups/b1b5c151/download", {});
+  await send("POST", "update", {});
+  await send("POST", "check", {});
 
   const [signed] = seen;
   expect(signed?.url).toBe("https://community.example/server-admin/backup");
@@ -47,6 +49,10 @@ it("signs each request for its URL, method and body", async () => {
       "payload",
       bytesToHex(sha256(new TextEncoder().encode('{"enabled":false}'))),
     ],
+  ]);
+  expect(seen.slice(2).map((entry) => entry.url)).toEqual([
+    "https://community.example/server-admin/update",
+    "https://community.example/server-admin/check",
   ]);
   expect(await new Response(link.body).json()).toEqual({
     url: "https://community.example/server-admin/download/abc",

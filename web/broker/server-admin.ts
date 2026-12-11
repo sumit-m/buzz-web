@@ -13,6 +13,9 @@
 //   POST /api/web/server-admin/upload           {size} → {url}: a link the
 //        browser sends the backup file to itself, once, within an hour
 //   POST /api/web/server-admin/restore-file     restores the uploaded backup
+//   POST /api/web/server-admin/update           installs every newer release
+//   POST /api/web/server-admin/check            asks GitHub for the latest
+//        releases now (the Packages section's Refresh)
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { finalizeEvent } from "nostr-tools";
@@ -23,7 +26,7 @@ export const ADMIN_ROUTES = "/api/web/server-admin/";
 
 const READS = /^(dashboard|attention|backups|job)$/;
 const WRITES =
-  /^(backup|upload|restore-file|backups\/[0-9a-f]{8,64}\/(download|restore))$/;
+  /^(backup|upload|restore-file|update|check|backups\/[0-9a-f]{8,64}\/(download|restore))$/;
 const MAX_BODY = 16 * 1024;
 
 const json = (status: number, value: unknown): BrokerResponse => ({
