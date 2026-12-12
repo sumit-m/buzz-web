@@ -194,6 +194,7 @@ function JobProgress({
   initial,
   kinds = RESTORES,
   stopped = "The restore stopped.",
+  stepName = (name) => name,
   onEnd,
 }: {
   community: string;
@@ -201,6 +202,8 @@ function JobProgress({
   initial?: JobStatus | undefined;
   kinds?: readonly JobKind[];
   stopped?: string;
+  /** A step's name as this page shows it; the server's by default. */
+  stepName?: (name: string, index: number) => string;
   onEnd(status: JobStatus): void;
 }) {
   const [status, setStatus] = useState<JobStatus | undefined>(initial);
@@ -242,7 +245,7 @@ function JobProgress({
           return (
             <li key={name} data-state={state}>
               {STEP_ICONS[state]}
-              {name}
+              {stepName(name, index)}
             </li>
           );
         })}
@@ -588,7 +591,7 @@ export function RunningJobDialog({
           community={community}
           skip={undefined}
           initial={status}
-          {...(updating ? UPDATE_PROGRESS : {})}
+          {...(updating ? updateProgress(false) : {})}
           onEnd={(next) => {
             setResult(next);
             if (updating) onUpdated();
@@ -600,10 +603,20 @@ export function RunningJobDialog({
   );
 }
 
-const UPDATE_PROGRESS = {
-  kinds: ["update"] as readonly JobKind[],
+const UPDATE_KINDS: readonly JobKind[] = ["update"];
+/** The update's progress; its second step mentions restarting only when
+ * this page reloads afterwards (a new web app), as the server's restarts
+ * don't touch it. */
+const updateProgress = (reload: boolean) => ({
+  kinds: UPDATE_KINDS,
   stopped: "The update stopped.",
-};
+  stepName: (name: string, index: number) =>
+    index === 1
+      ? reload
+        ? "Installing packages and restarting"
+        : "Installing packages"
+      : name,
+});
 
 /** An update the owner just started: its steps, then the page loaded afresh
  * when it brought a new web app (`reload`), else the figures read again. */
@@ -640,7 +653,7 @@ export function UpdateDialog({
         <JobProgress
           community={community}
           skip={skip}
-          {...UPDATE_PROGRESS}
+          {...updateProgress(reload)}
           onEnd={(next) => {
             setResult(next);
             if (next.state === "done" && reload) location.reload();
