@@ -4,18 +4,20 @@
 // restore as the server reports it.
 import {
   type FormEvent,
+  type ReactNode,
   useEffect,
   useEffectEvent,
   useId,
   useState,
 } from "react";
 import {
-  CheckCircleIcon,
+  CheckIcon,
   CircleDashedIcon,
   CircleNotchIcon,
+  CloudDownloadIcon,
   FileZipIcon,
   WarningCircleIcon,
-  XCircleIcon,
+  XIcon,
 } from "../../src/shared/design-system/icons";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Checkbox } from "../../src/shared/design-system/ui/Checkbox";
@@ -173,12 +175,44 @@ function stepState(status: JobStatus, index: number) {
   return status.state === "failed" ? "failed" : "running";
 }
 
+const stepIcon = (icon: ReactNode) => (
+  <span className={styles.stepIcon}>{icon}</span>
+);
 const STEP_ICONS = {
-  done: <CheckCircleIcon size={16} aria-hidden="true" />,
-  running: <CircleNotchIcon size={16} aria-hidden="true" />,
-  failed: <XCircleIcon size={16} aria-hidden="true" />,
-  pending: <CircleDashedIcon size={16} aria-hidden="true" />,
+  done: stepIcon(<CheckIcon size={16} aria-hidden="true" />),
+  running: stepIcon(<CircleNotchIcon size={16} aria-hidden="true" />),
+  failed: stepIcon(<XIcon size={16} aria-hidden="true" />),
+  pending: stepIcon(<CircleDashedIcon size={16} aria-hidden="true" />),
 } as const;
+
+/** A restore's or an update's title, its icon in a slot the steps below
+ * line up with; an update's icon pulses while it runs (`busy`). */
+function JobTitle({
+  kind,
+  busy = false,
+  children,
+}: {
+  kind: "update" | "restore";
+  busy?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span className={styles.jobTitle} data-kind={kind}>
+      <span className={styles.jobIcon}>
+        {kind === "update" ? (
+          <CloudDownloadIcon
+            size={18}
+            aria-hidden="true"
+            className={busy ? styles.pulse : undefined}
+          />
+        ) : (
+          <WarningCircleIcon size={18} aria-hidden="true" />
+        )}
+      </span>
+      {children}
+    </span>
+  );
+}
 
 type JobKind = NonNullable<JobStatus["job"]>["kind"];
 const RESTORES: readonly JobKind[] = ["restore", "restore-file"];
@@ -308,10 +342,9 @@ export function RestoreDialog({
       preventClose={running}
       dismissOnOutsideClick={!watch}
       title={
-        <span className={styles.dangerTitle}>
-          <WarningCircleIcon size={18} aria-hidden="true" />
+        <JobTitle kind="restore">
           {watch ? `Restoring Buzz to ${when}` : `Restore Buzz to ${when}?`}
-        </span>
+        </JobTitle>
       }
       actions={
         watch ? (
@@ -473,12 +506,11 @@ export function RestoreFileDialog({
       preventClose={running}
       dismissOnOutsideClick={!running && !watch}
       title={
-        <span className={styles.dangerTitle}>
-          <WarningCircleIcon size={18} aria-hidden="true" />
+        <JobTitle kind="restore">
           {sent !== undefined
             ? `Restoring Buzz to ${when}`
             : `Restore Buzz to ${when}?`}
-        </span>
+        </JobTitle>
       }
       actions={
         sent !== undefined ? (
@@ -577,7 +609,11 @@ export function RunningJobDialog({
       onOpenChange={setOpen}
       preventClose={!result}
       dismissOnOutsideClick={false}
-      title={updating ? "Updating Buzz" : `Restoring Buzz${when}`}
+      title={
+        <JobTitle kind={updating ? "update" : "restore"} busy={!result}>
+          {updating ? "Updating Buzz" : `Restoring Buzz${when}`}
+        </JobTitle>
+      }
       actions={
         result && (
           <Button variant="subtle" onClick={() => setOpen(false)}>
@@ -640,7 +676,11 @@ export function UpdateDialog({
       onOpenChange={(next) => !next && onClose()}
       preventClose={!result}
       dismissOnOutsideClick={false}
-      title="Updating Buzz"
+      title={
+        <JobTitle kind="update" busy={!result}>
+          Updating Buzz
+        </JobTitle>
+      }
       actions={
         result && (
           <Button variant="subtle" onClick={onClose}>
