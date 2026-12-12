@@ -170,6 +170,8 @@ import TablerServerIcon from "@tabler/icons-react/dist/esm/icons/IconServer.mjs"
 export const ServerIcon = defineIcon("tabler", TablerServerIcon);
 import TablerCloudUploadIcon from "@tabler/icons-react/dist/esm/icons/IconCloudUpload.mjs";
 export const CloudUploadIcon = defineIcon("tabler", TablerCloudUploadIcon);
+import TablerCloudDownloadIcon from "@tabler/icons-react/dist/esm/icons/IconCloudDownload.mjs";
+export const CloudDownloadIcon = defineIcon("tabler", TablerCloudDownloadIcon);
 import TablerPackageIcon from "@tabler/icons-react/dist/esm/icons/IconPackage.mjs";
 export const PackageIcon = defineIcon("tabler", TablerPackageIcon);
 import TablerCrownIcon from "@tabler/icons-react/dist/esm/icons/IconCrown.mjs";
