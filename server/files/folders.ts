@@ -39,6 +39,17 @@
 //                                                    missing destination
 //   POST /buzz-files/folder/delete?folder&path       a file, or a directory
 //                                                    with everything in it
+//   GET  /buzz-files/folder/archive/list?folder&path  an archive's entries
+//   GET  /buzz-files/folder/archive/entry?folder&path&entry[&type][&download]
+//                                                    one of its files
+//   GET  /buzz-files/folder/archive/clashes?folder&path  its files already
+//                                                    beside it
+//   POST /buzz-files/folder/archive/extract?folder&path&to=new|here
+//        [&clash=replace|keep]&job               unpacks it into a new
+//                                                    folder named after it,
+//                                                    or beside it (archives.ts);
+//                                                    answers progress lines
+//   POST /buzz-files/folder/archive/cancel?folder&job
 import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import {
@@ -54,8 +65,18 @@ import {
   writeFile,
 } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
+import {
+  clashes,
+  extractArchive,
+  freeIn,
+  listArchive,
+  readEntry,
+  sendEntry,
+  stemOf,
+  streamExtract,
+} from "./archives";
 import { MEMBERSHIPS } from "./memberships";
 import { byteRange } from "./range";
 
@@ -132,11 +153,11 @@ async function ask(relay: string, token: string, viewer: string) {
   // 401: the token was used before or is too old; the browser re-signs.
   if (response.status === 401) throw failure("Sign-in expired", 401);
   if (response.status === 403)
-    throw failure("You aren't a member of this community", 403);
+    throw failure("You are not a member of this community", 403);
   if (response.status === 429)
     throw failure("Too many requests to the relay; try again in a moment", 429);
   if (!response.ok)
-    throw failure("The relay couldn't check your channels", 502);
+    throw failure("The relay could not check your channels", 502);
   const answer = (await response.json()) as {
     event?: { kind?: number; content?: string };
   };
@@ -147,10 +168,10 @@ async function ask(relay: string, token: string, viewer: string) {
   try {
     content = JSON.parse(answer.event?.content ?? "");
   } catch {
-    throw failure("The relay couldn't check your channels", 502);
+    throw failure("The relay could not check your channels", 502);
   }
   if (answer.event?.kind !== 39008 || content.viewer !== viewer)
-    throw failure("The relay couldn't check your channels", 502);
+    throw failure("The relay could not check your channels", 502);
   return {
     viewer,
     channels: new Map(
@@ -180,7 +201,7 @@ async function registry(): Promise<Entry[]> {
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw failure("The Folders list can't be read", 500);
+    throw failure("The Folders list cannot be read", 500);
   }
 }
 
@@ -190,7 +211,7 @@ let writing: Promise<unknown> = Promise.resolve();
  * place so a reader never sees half of it. */
 function changeRegistry<T>(change: (folders: Entry[]) => Promise<T> | T) {
   const run = writing.then(async () => {
-    if (!REGISTRY) throw failure("Folders aren't set up on this server", 501);
+    if (!REGISTRY) throw failure("Folders are not set up on this server", 501);
     const folders = await registry();
     const result = await change(folders);
     const temporary = `${REGISTRY}.${randomUUID()}.tmp`;
@@ -211,7 +232,7 @@ function needChannel(you: Access, channel: string | null) {
   if (!channel || !CHANNEL.test(channel)) throw failure("Invalid channel", 400);
   const membership = you.channels.get(channel);
   if (!membership || !writable(membership))
-    throw failure("You can't add folders to that channel", 403);
+    throw failure("You cannot add folders to that channel", 403);
   return channel;
 }
 
@@ -313,7 +334,7 @@ async function folder(
   const membership = entry && you.channels.get(entry.channel);
   if (!entry || !membership) throw failure("No such folder", 404);
   if (write && !writable(membership))
-    throw failure("You can't change this folder", 403);
+    throw failure("You cannot change this folder", 403);
   const dir = join(ROOT, community, entry.name);
   let real: string;
   try {
@@ -586,12 +607,12 @@ async function move(
   create: boolean,
 ) {
   const source = await inside(dir, from);
-  if (source === dir) throw failure("The folder itself can't be moved", 400);
+  if (source === dir) throw failure("The folder itself cannot be moved", 400);
   if (create) await makeParents(dir, segments(to).slice(0, -1));
   const target = await newPath(dir, to);
   if (await exists(target)) throw failure("That name is already there", 409);
   if (target.startsWith(source + sep))
-    throw failure("A folder can't go inside itself", 400);
+    throw failure("A folder cannot go inside itself", 400);
   const sidecar = await sidecarBeside(source);
   // A new name without an extension has no `.json` of its own to take.
   const sidecarTarget =
@@ -611,11 +632,73 @@ async function move(
 
 async function remove(dir: string, path: string | null) {
   const target = await inside(dir, path);
-  if (target === dir) throw failure("The folder itself can't be deleted", 400);
+  if (target === dir) throw failure("The folder itself cannot be deleted", 400);
   const sidecar = await sidecarBeside(target);
   await rm(target, { recursive: true });
   if (sidecar) await rm(sidecar, { force: true });
   return { ok: true };
+}
+
+/** Unpackings under way, by user and job, for Cancel. */
+const jobs = new Map<string, AbortController>();
+const JOB = /^[\w-]{8,64}$/;
+
+/** The archive at `path` in the Folder, and its name. */
+async function archiveAt(dir: string, path: string | null) {
+  const file = await inside(dir, path);
+  if (!(await stat(file)).isFile()) throw failure("Not a file", 400);
+  return { file, name: file.split(sep).pop() ?? "" };
+}
+
+async function archiveEntry(
+  dir: string,
+  query: URLSearchParams,
+  request: IncomingMessage,
+  response: ServerResponse,
+) {
+  const { file, name } = await archiveAt(dir, query.get("path"));
+  const path = query.get("entry") ?? "";
+  const { size, body } = await readEntry(file, name, path);
+  const asked = query.get("type") ?? "application/octet-stream";
+  await sendEntry(request, response, {
+    body,
+    size,
+    name: path.split("/").pop() ?? "file",
+    type: TYPES.test(asked) ? asked : "application/octet-stream",
+    download: query.has("download"),
+    cache: "private, no-cache",
+  });
+}
+
+async function extract(
+  dir: string,
+  query: URLSearchParams,
+  response: ServerResponse,
+  viewer: string,
+) {
+  const { file, name } = await archiveAt(dir, query.get("path"));
+  const to = query.get("to");
+  const job = query.get("job") ?? "";
+  if ((to !== "new" && to !== "here") || !JOB.test(job))
+    throw failure("Invalid request", 400);
+  const beside = dirname(file);
+  let folder: string | undefined;
+  let into = beside;
+  if (to === "new") {
+    folder = await freeIn(beside, await stemOf(name));
+    into = join(beside, folder);
+    await mkdir(into, { mode: 0o770 });
+  }
+  const clash = query.get("clash") === "replace" ? "replace" : "keep";
+  await streamExtract(
+    response,
+    async (signal, progress) => ({
+      ...(await extractArchive(file, name, into, clash, signal, progress)),
+      ...(folder ? { folder } : {}),
+    }),
+    jobs,
+    `${viewer}:${job}`,
+  );
 }
 
 function send(response: ServerResponse, status: number, value: unknown) {
@@ -706,6 +789,26 @@ export async function folders(
       return true;
     case "POST /buzz-files/folder/delete":
       send(response, 200, await remove(dir, query.get("path")));
+      return true;
+    case "GET /buzz-files/folder/archive/list": {
+      const { file, name } = await archiveAt(dir, query.get("path"));
+      send(response, 200, await listArchive(file, name));
+      return true;
+    }
+    case "GET /buzz-files/folder/archive/entry":
+      await archiveEntry(dir, query, request, response);
+      return true;
+    case "GET /buzz-files/folder/archive/clashes": {
+      const { file, name } = await archiveAt(dir, query.get("path"));
+      send(response, 200, await clashes(file, name, dirname(file)));
+      return true;
+    }
+    case "POST /buzz-files/folder/archive/extract":
+      await extract(dir, query, response, you.viewer);
+      return true;
+    case "POST /buzz-files/folder/archive/cancel":
+      jobs.get(`${you.viewer}:${query.get("job")}`)?.abort();
+      send(response, 200, { ok: true });
       return true;
     default:
       throw failure("Unknown route", 404);

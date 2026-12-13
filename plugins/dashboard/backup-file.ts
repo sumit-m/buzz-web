@@ -7,7 +7,7 @@
 export class NotABackup extends Error {
   constructor() {
     super(
-      "This file isn't a Buzz backup. Pick a file the dashboard's Download made.",
+      "This file is not a Buzz backup. Pick a file the dashboard's Download made.",
     );
   }
 }

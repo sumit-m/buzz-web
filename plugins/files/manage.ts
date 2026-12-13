@@ -108,7 +108,7 @@ export async function ownsRepository(
   dtag: string,
 ) {
   const read = session.snapshotRead;
-  if (!read) throw new Error("Repositories can't be read here");
+  if (!read) throw new Error("Repositories cannot be read here");
   const events = await read(
     [{ kinds: [30617], authors: [viewer], "#d": [dtag], limit: 1 }],
     {},
