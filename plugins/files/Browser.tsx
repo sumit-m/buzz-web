@@ -53,6 +53,7 @@ import {
 import { thumbnail } from "./thumbnails";
 import { FolderDetails, FolderTiles, SortMenu, ViewModeToggle } from "./Tiles";
 import styles from "./Files.module.css";
+import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 export const PLUGIN_ID = "buzz-web.files";
 export const PAGE_ID = "files";
@@ -418,9 +419,10 @@ export function FilesTab({
       <div className={styles.filesBody}>
         {state.status === "loading" ? (
           <p className="text-body" role="status">
+            <LoadingSpinner />
             {state.attempt
               ? "Still downloading the repository. A first visit to a large repository takes a while…"
-              : "Loading the repository…"}
+              : "Loading repository…"}
           </p>
         ) : state.status === "error" ? (
           <div role="alert">

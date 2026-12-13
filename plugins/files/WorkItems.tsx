@@ -34,6 +34,7 @@ import type { FilesRoute } from "./Browser";
 import styles from "./Files.module.css";
 import { commentOn, createTask, setItemStatus } from "./manage";
 import { AuthorAvatar, EmptyState, SectionHeader, timeAgo } from "./RepoParts";
+import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 type Profiles = ReturnType<RelaySession["profiles"]["snapshot"]>;
 type Kind = "issues" | "prs";
@@ -308,6 +309,7 @@ function ItemView({
   if (state.status === "loading")
     return (
       <p className={styles.note} role="status">
+        <LoadingSpinner />
         Loading…
       </p>
     );
@@ -567,6 +569,7 @@ export function WorkItems({
         />
       ) : state.status === "loading" ? (
         <p className={styles.note} role="status">
+          <LoadingSpinner />
           Loading…
         </p>
       ) : state.status === "error" ? (

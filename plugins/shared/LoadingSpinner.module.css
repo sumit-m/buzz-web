@@ -1,0 +1,16 @@
+.spinner {
+  display: inline-block;
+  margin-inline-end: var(--space-2);
+  vertical-align: -0.125em;
+  animation: loading-spinner-spin 1s linear infinite;
+}
+@keyframes loading-spinner-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

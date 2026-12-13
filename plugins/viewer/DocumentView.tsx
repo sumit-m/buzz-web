@@ -9,6 +9,7 @@ import {
   sandboxedHtml,
 } from "./document";
 import styles from "./Viewer.module.css";
+import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 function Json({ text }: { text: string }) {
   const tokens = jsonTokens(text);
@@ -148,7 +149,14 @@ export function DocumentFromUrl({
       className="text-body"
       role={state.status === "error" ? "alert" : "status"}
     >
-      {state.status === "error" ? state.message : "Loading…"}
+      {state.status === "error" ? (
+        state.message
+      ) : (
+        <>
+          <LoadingSpinner />
+          Loading…
+        </>
+      )}
     </p>
   );
 }

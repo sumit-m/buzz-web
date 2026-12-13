@@ -40,6 +40,7 @@ import { useAccessChannels, useChannelName } from "./manage";
 import { formatSize } from "./paths";
 import { useOwnerNames } from "./RepositoryList";
 import styles from "./Files.module.css";
+import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 /** The Folders the viewer's channels have, read again on `reload`. */
 export function useFolders(reload: number) {
@@ -310,6 +311,7 @@ export function FolderList({
         />
       ) : state.status === "loading" ? (
         <p className="text-body" role="status">
+          <LoadingSpinner />
           Loading folders…
         </p>
       ) : state.status === "error" ? (
