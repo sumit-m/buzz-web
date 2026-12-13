@@ -795,7 +795,13 @@ export function FolderPage({
       </div>
       <div className={styles.tabBody}>
         <SectionHeader
-          icon={<FolderSimpleIcon size={16} aria-hidden="true" />}
+          icon={
+            <FolderSimpleIcon
+              aria-hidden="true"
+              className={styles.pathFolderIcon}
+              size={16}
+            />
+          }
           plain
           trailing={
             meta && !route.file ? (
