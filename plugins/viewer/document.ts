@@ -43,7 +43,7 @@ export async function readTextFile(
 ): Promise<TextRead> {
   const response = await fetch(url, { signal });
   if (!response.ok || !response.body)
-    throw new Error("The file couldn't be read");
+    throw new Error("The file could not be read");
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;

@@ -15,6 +15,7 @@ import {
 } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
+  ArchiveIcon,
   ArrowLeftIcon,
   CloudUploadIcon,
   DownloadIcon,
@@ -34,11 +35,19 @@ import {
   parseImageSidecar,
   sidecarPathFor,
 } from "../media/sidecar";
+import { archiveExtension, archiveStem, useArchiveFormats } from "./archives";
+import { ArchiveView } from "./ArchiveView";
 import { folderLabel, useFolders } from "./FolderList";
 import {
+  archiveClashes,
+  archiveEntryDownloadUrl,
+  archiveEntryUrl,
+  archiveListUrl,
+  cancelExtract,
   countItems,
   deleteItem,
   downloadUrl,
+  extractArchive,
   type FolderItem,
   freeName,
   itemUrl,
@@ -79,6 +88,9 @@ export type FolderRoute = {
   path?: string;
   /** A file inside it, shown in the viewer. */
   file?: string;
+  /** An archive inside it, opened like a folder; `path` is then the path
+   * inside the archive. */
+  archive?: string;
 };
 
 const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
@@ -337,9 +349,9 @@ function MoveDialog({
         description="Destination folder is created if it does not exist."
         error={
           invalid
-            ? "Folder names can't start with a dot or hold slashes."
+            ? "Folder names cannot start with a dot or hold slashes."
             : inside
-              ? "A folder can't go inside itself."
+              ? "A folder cannot go inside itself."
               : undefined
         }
       >
@@ -458,7 +470,7 @@ function NewFolderDialog({
   const trimmed = name.trim();
   const problem =
     trimmed && !validItemName(trimmed)
-      ? "A name can't start with a dot or hold slashes."
+      ? "A name cannot start with a dot or hold slashes."
       : taken.has(trimmed)
         ? "That name is already here."
         : undefined;
@@ -539,7 +551,7 @@ function RenameField({
     const trimmed = name.trim();
     if (trimmed === entry.name) return onCancel();
     if (!validItemName(trimmed))
-      return setError("A name can't start with a dot or hold slashes.");
+      return setError("A name cannot start with a dot or hold slashes.");
     if (taken.has(trimmed)) return setError("That name is already here.");
     setPending(true);
     try {
@@ -619,11 +631,23 @@ export function FolderPage({
   const queue = useRef<Upload[]>([]);
   const picker = useRef<HTMLInputElement>(null);
   const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
+  const formats = useArchiveFormats();
+  const [unpacking, setUnpacking] = useState<{
+    name: string;
+    job: string;
+    files: number;
+  } | null>(null);
+  const [asking, setAsking] = useState<{
+    entry: Entry;
+    clashes: number;
+    files: string[];
+  } | null>(null);
+  const [notice, setNotice] = useState<string>();
   const refresh = () => setReload((n) => n + 1);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` reads again
   useEffect(() => {
-    if (route.file) return;
+    if (route.file || route.archive) return;
     const controller = new AbortController();
     setFailed(undefined);
     listItems(route.folder, dir, controller.signal).then(
@@ -633,7 +657,7 @@ export function FolderPage({
       },
     );
     return () => controller.abort();
-  }, [route.folder, dir, route.file, reload]);
+  }, [route.folder, dir, route.file, route.archive, reload]);
 
   const writable = meta?.writable === true;
   const shown = items ?? [];
@@ -657,11 +681,13 @@ export function FolderPage({
   const open = (entry: Entry) =>
     entry.type === "directory"
       ? at(entry.path)
-      : go({
-          folder: route.folder,
-          ...(dir ? { path: dir } : {}),
-          file: entry.path,
-        });
+      : archiveExtension(entry.name, formats)
+        ? go({ folder: route.folder, archive: entry.path })
+        : go({
+            folder: route.folder,
+            ...(dir ? { path: dir } : {}),
+            file: entry.path,
+          });
 
   const run = async (what: () => Promise<unknown>) => {
     setError(undefined);
@@ -715,32 +741,94 @@ export function FolderPage({
     upload([...event.dataTransfer.files]);
   };
 
-  const menu = (entry: Entry) => (
-    <>
-      {entry.type === "file" ? (
-        <MenuItem
-          onClick={() =>
-            window.open(downloadUrl(route.folder, entry.path), "_self")
-          }
-        >
-          <DownloadIcon size={16} aria-hidden="true" /> Download
-        </MenuItem>
-      ) : null}
-      {writable ? (
-        <>
-          <MenuItem onClick={() => setRenaming(entry.path)}>
-            <PencilSimpleIcon size={16} aria-hidden="true" /> Rename
+  /** Unpacks an archive into a new folder named after it, or beside it,
+   * showing how far it got until it's done or cancelled. */
+  const unpack = async (
+    entry: Entry,
+    to: "new" | "here",
+    clash: "replace" | "keep" = "keep",
+  ) => {
+    const job = crypto.randomUUID();
+    setError(undefined);
+    setNotice(undefined);
+    setUnpacking({ name: entry.name, job, files: 0 });
+    try {
+      const done = await extractArchive(
+        route.folder,
+        entry.path,
+        to,
+        clash,
+        job,
+        (progress) =>
+          setUnpacking({ name: entry.name, job, files: progress.files }),
+      );
+      if (done.skipped)
+        setNotice(
+          `${entry.name}: ${done.skipped} ${done.skipped === 1 ? "entry was" : "entries were"} skipped (links, unsafe paths or encrypted files).`,
+        );
+    } catch (failure) {
+      if (!(failure as { cancelled?: boolean }).cancelled)
+        setError(`${entry.name}: ${message(failure)}`);
+    } finally {
+      setUnpacking(null);
+      refresh();
+    }
+  };
+  /** Extract Here asks once, Replace or Keep both, when files are there. */
+  const unpackHere = async (entry: Entry) => {
+    setError(undefined);
+    try {
+      const found = await archiveClashes(route.folder, entry.path);
+      if (found.clashes) setAsking({ entry, ...found });
+      else await unpack(entry, "here");
+    } catch (failure) {
+      setError(`${entry.name}: ${message(failure)}`);
+    }
+  };
+
+  const menu = (entry: Entry) => {
+    const ext =
+      writable && entry.type === "file" && !unpacking
+        ? archiveExtension(entry.name, formats)
+        : undefined;
+    return (
+      <>
+        {entry.type === "file" ? (
+          <MenuItem
+            onClick={() =>
+              window.open(downloadUrl(route.folder, entry.path), "_self")
+            }
+          >
+            <DownloadIcon size={16} aria-hidden="true" /> Download
           </MenuItem>
-          <MenuItem onClick={() => setMoving(entry)}>
-            <FolderOpenIcon size={16} aria-hidden="true" /> Move to…
-          </MenuItem>
-          <MenuItem onClick={() => setDeleting(entry)}>
-            <TrashIcon size={16} aria-hidden="true" /> Delete
-          </MenuItem>
-        </>
-      ) : null}
-    </>
-  );
+        ) : null}
+        {ext ? (
+          <>
+            <MenuItem onClick={() => void unpack(entry, "new")}>
+              <FolderPlusIcon size={16} aria-hidden="true" /> Extract to "
+              {archiveStem(entry.name, ext)}/"
+            </MenuItem>
+            <MenuItem onClick={() => void unpackHere(entry)}>
+              <ArchiveIcon size={16} aria-hidden="true" /> Extract Here
+            </MenuItem>
+          </>
+        ) : null}
+        {writable ? (
+          <>
+            <MenuItem onClick={() => setRenaming(entry.path)}>
+              <PencilSimpleIcon size={16} aria-hidden="true" /> Rename
+            </MenuItem>
+            <MenuItem onClick={() => setMoving(entry)}>
+              <FolderOpenIcon size={16} aria-hidden="true" /> Move to…
+            </MenuItem>
+            <MenuItem onClick={() => setDeleting(entry)}>
+              <TrashIcon size={16} aria-hidden="true" /> Delete
+            </MenuItem>
+          </>
+        ) : null}
+      </>
+    );
+  };
   const extras = {
     // A guest's folder of folders has nothing to offer.
     menu: (entry: Entry) =>
@@ -779,6 +867,7 @@ export function FolderPage({
   const title = meta
     ? folderLabel(channelName(meta.channel), meta)
     : route.folder;
+  const archive = route.archive;
   return (
     <div className={styles.repository}>
       <div className={styles.tabs}>
@@ -794,197 +883,261 @@ export function FolderPage({
         <h2 className={styles.folderTitle}>{title}</h2>
       </div>
       <div className={styles.tabBody}>
-        <SectionHeader
-          icon={
-            <FolderSimpleIcon
-              aria-hidden="true"
-              className={styles.pathFolderIcon}
-              size={16}
-            />
-          }
-          plain
-          trailing={
-            meta && !route.file ? (
-              <>
-                {writable ? (
+        {archive ? (
+          <ArchiveView
+            archive={archive}
+            archiveDownload={downloadUrl(route.folder, archive)}
+            atOutside={at}
+            download={(entry) =>
+              archiveEntryDownloadUrl(route.folder, archive, entry)
+            }
+            entryUrl={(entry, type) =>
+              archiveEntryUrl(route.folder, archive, entry, type)
+            }
+            go={(inner) =>
+              go({
+                folder: route.folder,
+                archive,
+                ...(inner ? { path: inner } : {}),
+              })
+            }
+            icon={
+              <FolderSimpleIcon
+                aria-hidden="true"
+                className={styles.pathFolderIcon}
+                size={16}
+              />
+            }
+            key={archive}
+            listUrl={archiveListUrl(route.folder, archive)}
+            path={dir}
+            rootLabel={route.folder}
+          />
+        ) : (
+          <>
+            <SectionHeader
+              icon={
+                <FolderSimpleIcon
+                  aria-hidden="true"
+                  className={styles.pathFolderIcon}
+                  size={16}
+                />
+              }
+              plain
+              trailing={
+                meta && !route.file ? (
                   <>
-                    <Button
-                      variant="outline-subtle"
-                      size="sm"
-                      onClick={() => picker.current?.click()}
-                    >
-                      <CloudUploadIcon size={14} aria-hidden="true" /> Upload
-                    </Button>
-                    <Button
-                      variant="outline-subtle"
-                      size="sm"
-                      onClick={() => setMaking(true)}
-                    >
-                      <FolderPlusIcon size={14} aria-hidden="true" /> New folder
-                    </Button>
-                    <input
-                      hidden
-                      multiple
-                      onChange={(event) => {
-                        upload([...(event.target.files ?? [])]);
-                        event.target.value = "";
+                    {writable ? (
+                      <>
+                        <Button
+                          variant="outline-subtle"
+                          size="sm"
+                          onClick={() => picker.current?.click()}
+                        >
+                          <CloudUploadIcon size={14} aria-hidden="true" />{" "}
+                          Upload
+                        </Button>
+                        <Button
+                          variant="outline-subtle"
+                          size="sm"
+                          onClick={() => setMaking(true)}
+                        >
+                          <FolderPlusIcon size={14} aria-hidden="true" /> New
+                          folder
+                        </Button>
+                        <input
+                          hidden
+                          multiple
+                          onChange={(event) => {
+                            upload([...(event.target.files ?? [])]);
+                            event.target.value = "";
+                          }}
+                          ref={picker}
+                          type="file"
+                        />
+                      </>
+                    ) : null}
+                    <SortMenu
+                      sort={sort}
+                      onChange={(value) => {
+                        setSort(value);
+                        writeSort(value);
                       }}
-                      ref={picker}
-                      type="file"
+                    />
+                    <ViewModeToggle
+                      mode={mode}
+                      onChange={(value) => {
+                        setMode(value);
+                        writeViewMode(value);
+                      }}
                     />
                   </>
-                ) : null}
-                <SortMenu
-                  sort={sort}
-                  onChange={(value) => {
-                    setSort(value);
-                    writeSort(value);
-                  }}
-                />
-                <ViewModeToggle
-                  mode={mode}
-                  onChange={(value) => {
-                    setMode(value);
-                    writeViewMode(value);
-                  }}
-                />
-              </>
-            ) : null
-          }
-          trailingRef={setToolbarSlot}
-        >
-          <nav aria-label="Folder" className={styles.crumbs}>
-            {dir || route.file ? (
-              <button
-                className={styles.crumbLink}
-                onClick={() => at("")}
-                type="button"
-              >
-                {route.folder}
-              </button>
-            ) : (
-              <h2 className={styles.sectionTitle}>{route.folder}</h2>
-            )}
-            {folderTrail(route.file ? folderOf(route.file) : dir).map(
-              (crumb) => (
-                <span className={styles.crumb} key={crumb.path}>
-                  <span className={styles.subtle}>/</span>
+                ) : null
+              }
+              trailingRef={setToolbarSlot}
+            >
+              <nav aria-label="Folder" className={styles.crumbs}>
+                {dir || route.file ? (
                   <button
                     className={styles.crumbLink}
-                    onClick={() => at(crumb.path)}
+                    onClick={() => at("")}
                     type="button"
                   >
-                    {crumb.name}
+                    {route.folder}
                   </button>
-                </span>
-              ),
-            )}
-            {route.file ? (
-              <span className={styles.crumb}>
-                <span className={styles.subtle}>/</span>
-                <span className={styles.sectionTitle}>
-                  {fileName(route.file)}
-                </span>
-              </span>
-            ) : null}
-          </nav>
-        </SectionHeader>
-        {meta && !route.file ? (
-          <p className={styles.countRow}>
-            {counted.length} {counted.length === 1 ? "item" : "items"}
-          </p>
-        ) : null}
-        <ToolbarSlot value={toolbarSlot}>
-          {folders.status === "ready" && !meta ? (
-            <div className={styles.filesBody} role="alert">
-              <p className="text-body">
-                This folder isn't available. It may have been deleted, or bound
-                to a channel you're not in.
-              </p>
-              <Button onClick={back}>Back to folders</Button>
-            </div>
-          ) : route.file ? (
-            <div className={styles.filesBody}>
-              <FolderFileView
-                channelId={meta?.channel}
-                context={{ session }}
-                folder={route.folder}
-                path={route.file}
-              />
-            </div>
-          ) : (
-            <>
-              {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target for files, with Upload as its button */}
-              <div
-                className={styles.filesBody}
-                data-dropping={dropping || undefined}
-                onDragOver={(event) => {
-                  if (!writable || !event.dataTransfer.types.includes("Files"))
-                    return;
-                  event.preventDefault();
-                  setDropping(true);
-                }}
-                onDragLeave={(event) => {
-                  if (event.currentTarget === event.target) setDropping(false);
-                }}
-                onDrop={dropFiles}
-              >
-                {dropping ? (
-                  <p className={styles.dropHint}>
-                    <CloudUploadIcon size={16} aria-hidden="true" /> Drop files
-                    to upload them into{" "}
-                    {dir ? fileName(dir.slice(0, -1)) : route.folder}
-                  </p>
-                ) : null}
-                {status ? (
-                  <p className="text-body" role="status">
-                    {status}
-                  </p>
-                ) : null}
-                {error ? (
-                  <p className={`text-body ${styles.error}`} role="alert">
-                    {error}
-                  </p>
-                ) : null}
-                {failed ? (
-                  <div role="alert">
-                    <p className="text-body">{failed}</p>
-                    <Button onClick={refresh}>Retry</Button>
-                  </div>
-                ) : items === null ? (
-                  <p className="text-body" role="status">
-                    <LoadingSpinner />
-                    Loading folder…
-                  </p>
-                ) : !entries.length ? (
-                  <p className="text-body" role="status">
-                    {dir
-                      ? "This folder is empty."
-                      : writable
-                        ? "No files yet. Upload some, or drop them here."
-                        : "No files yet."}
-                  </p>
-                ) : mode === "tiles" ? (
-                  <FolderTiles
-                    entries={entries}
-                    onOpen={open}
-                    thumbnailUrl={(file, type) =>
-                      itemUrl(route.folder, file.path, type)
-                    }
-                    {...extras}
-                  />
                 ) : (
-                  <FolderDetails
-                    changes={changes}
-                    entries={entries}
-                    onOpen={open}
-                    {...extras}
-                  />
+                  <h2 className={styles.sectionTitle}>{route.folder}</h2>
                 )}
-              </div>
-            </>
-          )}
-        </ToolbarSlot>
+                {folderTrail(route.file ? folderOf(route.file) : dir).map(
+                  (crumb) => (
+                    <span className={styles.crumb} key={crumb.path}>
+                      <span className={styles.subtle}>/</span>
+                      <button
+                        className={styles.crumbLink}
+                        onClick={() => at(crumb.path)}
+                        type="button"
+                      >
+                        {crumb.name}
+                      </button>
+                    </span>
+                  ),
+                )}
+                {route.file ? (
+                  <span className={styles.crumb}>
+                    <span className={styles.subtle}>/</span>
+                    <span className={styles.sectionTitle}>
+                      {fileName(route.file)}
+                    </span>
+                  </span>
+                ) : null}
+              </nav>
+            </SectionHeader>
+            {meta && !route.file ? (
+              <p className={styles.countRow}>
+                {counted.length} {counted.length === 1 ? "item" : "items"}
+              </p>
+            ) : null}
+            <ToolbarSlot value={toolbarSlot}>
+              {folders.status === "ready" && !meta ? (
+                <div className={styles.filesBody} role="alert">
+                  <p className="text-body">
+                    This folder is not available. It may have been deleted, or
+                    bound to a channel you are not in.
+                  </p>
+                  <Button onClick={back}>Back to folders</Button>
+                </div>
+              ) : route.file ? (
+                <div className={styles.filesBody}>
+                  <FolderFileView
+                    channelId={meta?.channel}
+                    context={{ session }}
+                    folder={route.folder}
+                    path={route.file}
+                  />
+                </div>
+              ) : (
+                <>
+                  {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target for files, with Upload as its button */}
+                  <div
+                    className={styles.filesBody}
+                    data-dropping={dropping || undefined}
+                    onDragOver={(event) => {
+                      if (
+                        !writable ||
+                        !event.dataTransfer.types.includes("Files")
+                      )
+                        return;
+                      event.preventDefault();
+                      setDropping(true);
+                    }}
+                    onDragLeave={(event) => {
+                      if (event.currentTarget === event.target)
+                        setDropping(false);
+                    }}
+                    onDrop={dropFiles}
+                  >
+                    {dropping ? (
+                      <p className={styles.dropHint}>
+                        <CloudUploadIcon size={16} aria-hidden="true" /> Drop
+                        files to upload them into{" "}
+                        {dir ? fileName(dir.slice(0, -1)) : route.folder}
+                      </p>
+                    ) : null}
+                    {status ? (
+                      <p className="text-body" role="status">
+                        {status}
+                      </p>
+                    ) : null}
+                    {unpacking ? (
+                      <p
+                        className={`text-body ${styles.unpacking}`}
+                        role="status"
+                      >
+                        <LoadingSpinner />
+                        Extracting {unpacking.name}… {unpacking.files}{" "}
+                        {unpacking.files === 1 ? "file" : "files"}
+                        <Button
+                          size="sm"
+                          variant="outline-subtle"
+                          onClick={() =>
+                            void cancelExtract(route.folder, unpacking.job)
+                          }
+                        >
+                          Cancel
+                        </Button>
+                      </p>
+                    ) : null}
+                    {notice ? (
+                      <p className="text-body" role="status">
+                        {notice}
+                      </p>
+                    ) : null}
+                    {error ? (
+                      <p className={`text-body ${styles.error}`} role="alert">
+                        {error}
+                      </p>
+                    ) : null}
+                    {failed ? (
+                      <div role="alert">
+                        <p className="text-body">{failed}</p>
+                        <Button onClick={refresh}>Retry</Button>
+                      </div>
+                    ) : items === null ? (
+                      <p className="text-body" role="status">
+                        <LoadingSpinner />
+                        Loading folder…
+                      </p>
+                    ) : !entries.length ? (
+                      <p className="text-body" role="status">
+                        {dir
+                          ? "This folder is empty."
+                          : writable
+                            ? "No files yet. Upload some, or drop them here."
+                            : "No files yet."}
+                      </p>
+                    ) : mode === "tiles" ? (
+                      <FolderTiles
+                        entries={entries}
+                        onOpen={open}
+                        thumbnailUrl={(file, type) =>
+                          itemUrl(route.folder, file.path, type)
+                        }
+                        {...extras}
+                      />
+                    ) : (
+                      <FolderDetails
+                        changes={changes}
+                        entries={entries}
+                        onOpen={open}
+                        {...extras}
+                      />
+                    )}
+                  </div>
+                </>
+              )}
+            </ToolbarSlot>
+          </>
+        )}
       </div>
       <MoveDialog
         entry={moving}
@@ -1015,6 +1168,53 @@ export function FolderPage({
           }}
           taken={taken}
         />
+      ) : null}
+      {asking ? (
+        <Dialog
+          footerGap="compact"
+          size="compact"
+          width="onboarding"
+          open
+          onOpenChange={(open) => {
+            if (!open) setAsking(null);
+          }}
+          title={`Replace existing files from ${asking.entry.name}?`}
+          description="The following files already exist in this folder:"
+          actions={
+            <>
+              <Button
+                type="button"
+                onClick={() => {
+                  setAsking(null);
+                  void unpack(asking.entry, "here", "keep");
+                }}
+              >
+                Keep both
+              </Button>
+              <Button
+                type="button"
+                variant="prominent"
+                onClick={() => {
+                  setAsking(null);
+                  void unpack(asking.entry, "here", "replace");
+                }}
+              >
+                Replace
+              </Button>
+            </>
+          }
+        >
+          <ul className={styles.clashList}>
+            {asking.files.map((path) => (
+              <li key={path}>{path}</li>
+            ))}
+            {asking.clashes > asking.files.length ? (
+              <li className={styles.subtle}>
+                and {asking.clashes - asking.files.length} more
+              </li>
+            ) : null}
+          </ul>
+        </Dialog>
       ) : null}
       {conflict ? (
         <Dialog

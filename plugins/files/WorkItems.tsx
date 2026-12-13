@@ -317,7 +317,7 @@ function ItemView({
     return (
       <div className={styles.note} role="alert">
         <p className="text-body">
-          This {kind === "prs" ? "review" : "task"} couldn't be read.
+          This {kind === "prs" ? "review" : "task"} could not be read.
         </p>
         <Button onClick={back}>Back</Button>
       </div>
@@ -574,7 +574,7 @@ export function WorkItems({
         </p>
       ) : state.status === "error" ? (
         <p className={styles.note} role="alert">
-          The repository couldn't be read.
+          This repository could not be read.
         </p>
       ) : !items.length ? (
         kind === "issues" ? (

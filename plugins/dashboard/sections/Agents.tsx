@@ -280,7 +280,7 @@ export function AgentsSection({
             </table>
             <p className={`${styles.muted} text-caption`}>
               Est. cost is what the API would charge for these tokens.
-              Subscriptions aren’t billed per token.
+              Subscriptions are not billed per token.
             </p>
           </div>
         </>

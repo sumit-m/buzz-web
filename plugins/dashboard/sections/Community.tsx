@@ -36,7 +36,7 @@ export function CommunitySection({ community }: { community: Community }) {
           />
         </Tiles>
       ) : (
-        <Empty>The community's metrics aren't available right now.</Empty>
+        <Empty>The community's metrics are not available right now.</Empty>
       )}
     </Section>
   );

@@ -40,7 +40,7 @@ export function createInstructionsTab(agents: Agents) {
     if (!hosted)
       return (
         <p className="text-body-sm text-secondary">
-          Instructions aren't available for this agent here.
+          Instructions are not available for this agent here.
         </p>
       );
     const save = () => {

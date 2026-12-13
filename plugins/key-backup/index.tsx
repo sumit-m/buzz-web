@@ -141,7 +141,7 @@ function KeyBackup({ reveal }: { reveal: Reveal }) {
       )}
       <p className="text-body-sm text-secondary">
         Buzz keeps your private key in this browser, encrypted with your
-        password. Buzz can’t recover it.
+        password. Buzz cannot recover it.
       </p>
     </div>
   );

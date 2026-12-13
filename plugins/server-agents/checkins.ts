@@ -96,7 +96,7 @@ function ready<T>(
       if (status === "ready") done(() => resolve(read(data)));
       else if (status === "error" || status === "unavailable")
         done(() =>
-          reject(new Error(error ?? "Workflows aren't available here")),
+          reject(new Error(error ?? "Workflows are not available here")),
         );
     };
     const stop = view.subscribe(check);
@@ -117,7 +117,7 @@ function ready<T>(
 function settled(workflows: WorkflowCapability, eventId: string) {
   return new Promise<void>((resolve, reject) => {
     const timer = setTimeout(
-      () => done(() => reject(new Error("The relay didn't answer"))),
+      () => done(() => reject(new Error("The relay did not answer"))),
       OPERATION_MS,
     );
     const check = () => {

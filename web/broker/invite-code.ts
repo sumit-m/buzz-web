@@ -13,7 +13,7 @@ export function readInvite(input: string, host = location.hostname) {
     if (/^https?:\/\//i.test(value)) {
       const url = new URL(value);
       const match = /^\/invite\/([^/]+)\/?$/.exec(url.pathname);
-      if (!match) return { problem: "That link isn’t an invite link." };
+      if (!match) return { problem: "That link is not an invite link." };
       if (url.hostname !== host)
         return {
           problem: `That invite is for ${url.hostname}. Open the link itself to join that community.`,
@@ -22,7 +22,7 @@ export function readInvite(input: string, host = location.hostname) {
     } else if (/^buzz:\/\//i.test(value))
       code = new URL(value).searchParams.get("code") ?? "";
   } catch {
-    return { problem: "That link isn’t an invite link." };
+    return { problem: "That link is not an invite link." };
   }
   return INVITE_CODE.test(code)
     ? { code }
