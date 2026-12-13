@@ -405,8 +405,8 @@
   height: 1.75rem;
   border: 0;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--zx-muted) 30%, transparent);
-  color: var(--zx-muted-foreground);
+  background: transparent;
+  color: var(--text-subtle);
   cursor: pointer;
   transition:
     background-color 150ms,
@@ -430,14 +430,16 @@
   line-height: 1.25rem;
   letter-spacing: -0.025em;
 }
+/* As Files' Repositories/Folders tabs (theme.css): plain until hovered, the
+   selected one filled. */
 .back:hover,
-.tab:hover {
-  background: color-mix(in srgb, var(--zx-muted) 55%, transparent);
-  color: var(--zx-foreground);
+.tab:hover:not([aria-selected="true"]) {
+  background: var(--interaction-hover);
+  color: var(--text-standard);
 }
 .tab[aria-selected="true"] {
-  background: var(--zx-muted);
-  color: var(--zx-foreground);
+  background: color-mix(in srgb, var(--zx-foreground) 14%, transparent);
+  color: var(--text-standard);
 }
 .back:focus-visible,
 .tab:focus-visible {
@@ -478,7 +480,22 @@
   white-space: nowrap;
 }
 .sectionTrailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   margin-inline-start: auto;
+  font-size: 0.8125rem;
+  color: var(--zx-muted-foreground);
+}
+.section[data-plain] {
+  background: transparent;
+}
+/* Under the path row, starting where its icon does. */
+.countRow {
+  margin: -0.875rem 1rem 0.75rem;
+  padding-inline: 1rem;
+  font-size: 0.8125rem;
+  color: var(--zx-muted-foreground);
 }
 .crumbLink {
   padding: 0;
@@ -883,14 +900,11 @@ button.row:hover {
   color: var(--text-subtle);
   font-size: 0.875rem;
 }
-.folderFile {
+/* A file below its toolbar. */
+.fileColumn {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-}
-.folderFileBar {
-  display: flex;
-  justify-content: flex-end;
+  gap: var(--space-2);
 }
 .folderMedia {
   display: block;

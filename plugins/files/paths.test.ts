@@ -42,6 +42,11 @@ test("tiles: media in the grid, sidecars hidden, other files as icons", () => {
   const { images, others } = splitTileEntries(entries);
   expect(images.map((e) => e.name)).toEqual(["h1.jpg", "c.MP4"]);
   expect(others.map((e) => e.name)).toEqual(["notes.json", "art"]);
+  const [art] = folderEntries(
+    ["art/a.png", "art/a.json", "art/notes.json", "art/sub/x.png"].map(file),
+    "",
+  );
+  expect(art).toMatchObject({ count: 4, tileCount: 3 });
 });
 
 test("breadcrumbs and sizes", () => {
