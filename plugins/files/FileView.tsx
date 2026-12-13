@@ -26,6 +26,7 @@ import {
 } from "./paths";
 import type { FileLocation, Repository } from "./relocate";
 import styles from "./Files.module.css";
+import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 /** Below the media, matching the page's padding. */
 const BOTTOM_PADDING_PX = 24;
@@ -178,9 +179,14 @@ export function FileView({
           <pre className={`text-code ${styles.code}`}>{text}</pre>
         ) : (
           <p className="text-body">
-            {TEXT_PATH.test(file.path) && file.size <= TEXT_BYTES
-              ? "Loading…"
-              : `A binary file, or text too large to show (${formatSize(file.size)}).`}{" "}
+            {TEXT_PATH.test(file.path) && file.size <= TEXT_BYTES ? (
+              <>
+                <LoadingSpinner />
+                Loading…
+              </>
+            ) : (
+              `A binary file, or text too large to show (${formatSize(file.size)}).`
+            )}{" "}
             <a className={styles.link} download={name} href={url}>
               Download
             </a>

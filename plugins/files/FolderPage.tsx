@@ -68,6 +68,7 @@ import { SectionHeader } from "./RepoParts";
 import { readSort, type Sort, writeSort, type Change } from "./sort";
 import { FolderDetails, FolderTiles, SortMenu, ViewModeToggle } from "./Tiles";
 import styles from "./Files.module.css";
+import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 export type FolderRoute = {
   folder: string;
@@ -249,6 +250,7 @@ function FolderFileView({
         </p>
       ) : text === null ? (
         <p className="text-body" role="status">
+          <LoadingSpinner />
           Loading…
         </p>
       ) : kind ? (
@@ -964,7 +966,8 @@ export function FolderPage({
                 </div>
               ) : items === null ? (
                 <p className="text-body" role="status">
-                  Loading the folder…
+                  <LoadingSpinner />
+                  Loading folder…
                 </p>
               ) : !entries.length ? (
                 <p className="text-body" role="status">

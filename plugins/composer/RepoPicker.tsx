@@ -22,6 +22,7 @@ import {
   normalizeFolder,
 } from "./folders";
 import styles from "./Panel.module.css";
+import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 export type Repository = Readonly<{
   owner: string;
@@ -126,7 +127,10 @@ function FolderPicker({
       />
       <div className={styles.folderRows}>
         {folders.status === "loading" ? (
-          <p className={styles.folderNote}>Loading folders…</p>
+          <p className={styles.folderNote}>
+            <LoadingSpinner />
+            Loading folders…
+          </p>
         ) : null}
         {folders.status === "error" ? (
           <p className={`${styles.folderNote} ${styles.error}`}>
