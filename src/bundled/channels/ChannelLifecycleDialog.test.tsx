@@ -244,7 +244,9 @@ it.skip.each([
   },
 );
 
-it.each([
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip.each([
   ["public", ""],
   ["private", " You may need an invitation to rejoin a private channel."],
   [undefined, " You may need an invitation to rejoin a private channel."],
