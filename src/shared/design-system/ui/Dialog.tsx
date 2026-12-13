@@ -65,6 +65,9 @@ export type DialogProps = {
   bodyLayout?: "flow" | "flex";
   /** Compact, standard, medium, wide, and expanded task modals. */
   size?: "compact" | "default" | "medium" | "wide" | "expanded";
+  /** LOCAL DIVERGENCE: a compact dialog as wide as AlertDialog's onboarding
+   * width, for a line that doesn't fit the compact one. */
+  width?: "compact" | "onboarding";
   /** Keep frequent surfaces such as search palettes immediate. */
   motion?: "default" | "none";
   /** An addressable dialog: its own navigation visit, so Back closes it. */
@@ -117,6 +120,7 @@ function MountedDialog({
   suspended,
   closeVariant = "subtle",
   size = "default",
+  width = "compact",
   visit = false,
   preventClose = false,
   motion = "default",
@@ -328,6 +332,7 @@ function MountedDialog({
           data-body-layout={bodyLayout}
           data-stepped={step ? "" : undefined}
           data-size={navigation ? "expanded" : size}
+          data-width={width === "onboarding" ? width : undefined}
           data-navigation={navigation ? "" : undefined}
           data-navigation-visit={visit ? "" : undefined}
           data-contained={container ? "" : undefined}

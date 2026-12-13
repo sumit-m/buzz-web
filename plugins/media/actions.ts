@@ -102,7 +102,7 @@ export function edit(
   const commands = draft.commands;
   if (!commands) return "Open the message box to edit this";
   if (draft.text.trim() && !commands.clearText())
-    return "The message box can't be changed right now";
+    return "The message box cannot be changed right now";
   if (draft.media.images.length || draft.media.videos) commands.detach();
   updateDraft(key, (current) => ({
     states: new Map(current.states).set(

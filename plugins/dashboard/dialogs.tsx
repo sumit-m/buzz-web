@@ -39,7 +39,7 @@ import {
 import { formatBytes, formatDateTime } from "./format";
 import styles from "./Dashboard.module.css";
 
-const WRONG_PASSWORD = "That password doesn't match. Try again.";
+const WRONG_PASSWORD = "That password does not match. Try again.";
 const POLL_MS = 2000;
 
 export const messageOf = (error: unknown) =>

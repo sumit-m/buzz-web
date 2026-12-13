@@ -16,6 +16,12 @@
 //   POST /api/web/folder/mkdir?folder&path
 //   POST /api/web/folder/move?folder&from&to[&create]
 //   POST /api/web/folder/delete?folder&path
+//   GET  /api/web/folder/archive/list?folder&path     an archive's entries
+//   GET  /api/web/folder/archive/entry?folder&path&entry[&type][&download]
+//   GET  /api/web/folder/archive/clashes?folder&path  its files already there
+//   POST /api/web/folder/archive/extract?folder&path&to[&clash]&job
+//                                                    progress lines as it goes
+//   POST /api/web/folder/archive/cancel?folder&job
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { finalizeEvent, getPublicKey } from "nostr-tools";
 import { MEMBERSHIPS } from "../../server/files/memberships.ts";
@@ -109,6 +115,11 @@ const ROUTES: Record<string, "GET" | "POST"> = {
   mkdir: "POST",
   move: "POST",
   delete: "POST",
+  "archive/list": "GET",
+  "archive/entry": "GET",
+  "archive/clashes": "GET",
+  "archive/extract": "POST",
+  "archive/cancel": "POST",
 };
 
 const json = (status: number, value: unknown): BrokerResponse => ({
