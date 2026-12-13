@@ -1,5 +1,5 @@
 /** Pieces 0.X's repository view repeats on every tab. */
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { relativeTimestamp } from "../../src/shared/relative-timestamp";
 import { Avatar } from "../../src/shared/design-system/ui/Avatar";
 import styles from "./Files.module.css";
@@ -9,19 +9,27 @@ export function SectionHeader({
   icon,
   title,
   children,
+  plain,
   trailing,
+  trailingRef,
 }: {
   icon: ReactNode;
   title?: string;
   children?: ReactNode;
+  /** No fill: a path row whose toolbar sits on its right. */
+  plain?: boolean;
   trailing?: ReactNode;
+  /** The right-hand end, for content rendered into it from below. */
+  trailingRef?: Ref<HTMLSpanElement>;
 }) {
   return (
-    <header className={styles.section}>
+    <header className={styles.section} data-plain={plain || undefined}>
       <span className={styles.sectionIcon}>{icon}</span>
       {title ? <h2 className={styles.sectionTitle}>{title}</h2> : children}
-      {trailing ? (
-        <span className={styles.sectionTrailing}>{trailing}</span>
+      {trailing || trailingRef ? (
+        <span className={styles.sectionTrailing} ref={trailingRef}>
+          {trailing}
+        </span>
       ) : null}
     </header>
   );

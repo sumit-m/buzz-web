@@ -14,6 +14,7 @@ import {
 import type { RelaySession } from "../../src/features/relay/session";
 import { parseImageSidecar, sidecarPathFor } from "../media/sidecar";
 import { blobUrl, readText } from "./client";
+import { FileToolbar } from "../viewer/DocumentView";
 import { FileContent } from "./FileContent";
 import { MediaSidebar } from "./MediaSidebar";
 import {
@@ -173,50 +174,56 @@ export function FileView({
       </div>
     );
   return (
-    <div className={styles.mediaView} data-testid="files-media">
-      <div className={styles.mediaBox} ref={mediaRef}>
-        {video ? (
-          // biome-ignore lint/a11y/useMediaCaption: generated videos carry no captions
-          <video
-            className={styles.viewed}
-            controls
-            data-testid="files-video"
-            onLoadedMetadata={(event) => {
-              const { videoWidth, videoHeight } = event.currentTarget;
-              if (videoWidth > 0 && videoHeight > 0)
-                setAspect({ path: file.path, value: videoWidth / videoHeight });
-            }}
-            playsInline
-            preload="metadata"
-            src={url}
-            style={fitted(imageAspect) ?? { width: box?.width }}
+    <div className={styles.fileColumn}>
+      {sidecarFile ? null : <FileToolbar download={url} name={name} />}
+      <div className={styles.mediaView} data-testid="files-media">
+        <div className={styles.mediaBox} ref={mediaRef}>
+          {video ? (
+            // biome-ignore lint/a11y/useMediaCaption: generated videos carry no captions
+            <video
+              className={styles.viewed}
+              controls
+              data-testid="files-video"
+              onLoadedMetadata={(event) => {
+                const { videoWidth, videoHeight } = event.currentTarget;
+                if (videoWidth > 0 && videoHeight > 0)
+                  setAspect({
+                    path: file.path,
+                    value: videoWidth / videoHeight,
+                  });
+              }}
+              playsInline
+              preload="metadata"
+              src={url}
+              style={fitted(imageAspect) ?? { width: box?.width }}
+            />
+          ) : (
+            <img
+              alt={name}
+              className={styles.viewed}
+              data-testid="files-image"
+              onLoad={(event) => {
+                const { naturalHeight, naturalWidth } = event.currentTarget;
+                if (naturalWidth > 0 && naturalHeight > 0)
+                  setAspect({
+                    path: file.path,
+                    value: naturalWidth / naturalHeight,
+                  });
+              }}
+              src={url}
+              style={fitted(imageAspect) ?? { visibility: "hidden" }}
+            />
+          )}
+        </div>
+        {sidecarText ? (
+          <MediaInfo
+            download={{ url, name }}
+            location={location}
+            session={session}
+            sidecarText={sidecarText}
           />
-        ) : (
-          <img
-            alt={name}
-            className={styles.viewed}
-            data-testid="files-image"
-            onLoad={(event) => {
-              const { naturalHeight, naturalWidth } = event.currentTarget;
-              if (naturalWidth > 0 && naturalHeight > 0)
-                setAspect({
-                  path: file.path,
-                  value: naturalWidth / naturalHeight,
-                });
-            }}
-            src={url}
-            style={fitted(imageAspect) ?? { visibility: "hidden" }}
-          />
-        )}
+        ) : null}
       </div>
-      {sidecarText ? (
-        <MediaInfo
-          download={{ url, name }}
-          location={location}
-          session={session}
-          sidecarText={sidecarText}
-        />
-      ) : null}
     </div>
   );
 }

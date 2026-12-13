@@ -2,7 +2,15 @@
  * that runs only its inline scripts, Markdown rendered, CSV as a table, SVG as
  * its picture, each with a Source toggle; JSON formatted and highlighted;
  * anything else as code. With a download link. */
-import { useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import {
   CodeIcon,
   DownloadIcon,
@@ -145,6 +153,43 @@ function Rendered({
   }
 }
 
+/** Where a page wants file toolbars drawn instead of above the file: the
+ * right end of its path row. */
+export const ToolbarSlot = createContext<HTMLElement | null>(null);
+
+/** The row above a file: its view controls, then a download icon at the
+ * right; in the page's `ToolbarSlot` when it has one. Nothing when it has
+ * neither controls nor a download. */
+export function FileToolbar({
+  children,
+  download,
+  name,
+}: {
+  children?: ReactNode;
+  download?: string | undefined;
+  name: string;
+}) {
+  const slot = useContext(ToolbarSlot);
+  if (!children && !download) return null;
+  const bar = (
+    <div className={styles.toolbar}>
+      {children}
+      {download ? (
+        <a
+          aria-label={`Download ${name}`}
+          className={styles.download}
+          download={name}
+          href={download}
+          title={`Download ${name}`}
+        >
+          <DownloadIcon size={16} aria-hidden="true" />
+        </a>
+      ) : null}
+    </div>
+  );
+  return slot ? createPortal(bar, slot) : bar;
+}
+
 export function DocumentView({
   download,
   image,
@@ -163,44 +208,36 @@ export function DocumentView({
   text: string;
 }) {
   const [source, setSource] = useState(false);
+  const colorMode = useColorMode();
   const rendered = RENDERED_LABEL[kind];
   return (
-    <div className={styles.document} data-testid="viewer-document">
-      {rendered || download ? (
-        <div className={styles.toolbar}>
-          {rendered ? (
-            <SegmentedToggle
-              label="View"
-              onChange={(view) => setSource(view === "source")}
-              options={[
-                {
-                  icon: <EyeIcon size={16} aria-hidden="true" />,
-                  label: rendered,
-                  value: "rendered",
-                },
-                {
-                  icon: <CodeIcon size={16} aria-hidden="true" />,
-                  label: "Source",
-                  testId: "viewer-source",
-                  value: "source",
-                },
-              ]}
-              value={source ? "source" : "rendered"}
-            />
-          ) : null}
-          {download ? (
-            <a
-              aria-label={`Download ${name}`}
-              className={styles.download}
-              download={name}
-              href={download}
-              title={`Download ${name}`}
-            >
-              <DownloadIcon size={16} aria-hidden="true" />
-            </a>
-          ) : null}
-        </div>
-      ) : null}
+    <div
+      className={styles.document}
+      data-color-mode={colorMode}
+      data-testid="viewer-document"
+    >
+      <FileToolbar download={download} name={name}>
+        {rendered ? (
+          <SegmentedToggle
+            label="View"
+            onChange={(view) => setSource(view === "source")}
+            options={[
+              {
+                icon: <EyeIcon size={16} aria-hidden="true" />,
+                label: rendered,
+                value: "rendered",
+              },
+              {
+                icon: <CodeIcon size={16} aria-hidden="true" />,
+                label: "Source",
+                testId: "viewer-source",
+                value: "source",
+              },
+            ]}
+            value={source ? "source" : "rendered"}
+          />
+        ) : null}
+      </FileToolbar>
       {rendered && source ? (
         <CodeFile name={name} text={text} />
       ) : (
@@ -236,11 +273,10 @@ export function DocumentFromUrl({
     setState({ status: "loading" });
     fetch(source, { signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok)
-          throw new Error(`The file couldn't be read (${response.status})`);
+        if (!response.ok) throw new Error("The file could not be read.");
         const bytes = await response.arrayBuffer();
         if (bytes.byteLength > MAX_DOCUMENT_BYTES)
-          throw new Error("The file is too large to show; download it instead");
+          throw new Error("This file is too large to view.");
         setState({ status: "ready", text: new TextDecoder().decode(bytes) });
       })
       .catch((error: unknown) => {

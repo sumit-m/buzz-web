@@ -24,6 +24,8 @@ export type FolderItem = Readonly<{
   modified: string;
   /** A directory's items, hidden ones left out. */
   count?: number;
+  /** A subfolder's `count` without image and video sidecars. */
+  tileCount?: number;
 }>;
 
 const url = (route: string, params: Record<string, string | undefined>) => {
