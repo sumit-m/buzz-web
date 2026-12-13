@@ -31,6 +31,7 @@ import {
   CheckIcon,
   FileCodeIcon,
   FileTextIcon,
+  FileZipIcon,
   FolderSimpleIcon,
   ImageIcon,
   ListBulletsIcon,
@@ -180,6 +181,12 @@ function entryKind(entry: Entry) {
   if (imageMimeForPath(entry.name)) return "image";
   if (/\.(json|js|ts|tsx|html|css|md|ya?ml|toml|py|sh)$/i.test(entry.name))
     return "code";
+  if (
+    /\.(zip|tar|tgz|gz|7z|rar|xz|bz2|tbz2?|txz|zst|tzst|lz4|iso|cab|cpio|lzh|lha)$/i.test(
+      entry.name,
+    )
+  )
+    return "archive";
   return "file";
 }
 
@@ -199,6 +206,8 @@ export function EntryIcon({
       return <ImageIcon size={size} aria-hidden="true" />;
     case "code":
       return <FileCodeIcon size={size} aria-hidden="true" />;
+    case "archive":
+      return <FileZipIcon size={size} aria-hidden="true" />;
     default:
       return <FileTextIcon size={size} aria-hidden="true" />;
   }

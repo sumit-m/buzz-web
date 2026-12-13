@@ -250,6 +250,17 @@ with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default):
   is under 1 MB (we add c,
   cpp, csharp, csv, lua, markdown, php, powershell, ruby and swift there as
   a LOCAL DIVERGENCE), plain past 20,000 lines.
+- archives (`ArchiveView.tsx`): a zip, tar, tgz or gz, and whatever else
+  the server's bsdtar reads (7z, rar, iso, tar.xz and more; the server's
+  `/buzz-files/capabilities` lists them), opens like a folder: the path goes
+  on into it, and its files open in the views above with their own download.
+  The file server reads it from the Folder's disk or the repository's clone
+  (`server/files/archives.ts`), with no size cap; a nested archive is a
+  download. In a Folder the viewer can change, an archive's menu has
+  Extract to "<name>/" (a new folder, `name (2)` when taken) and Extract
+  Here (asking once, Replace or Keep both, when files are already there);
+  the server unpacks it, skipping links and paths that leave the folder, up
+  to 20 GB, 100,000 files or an hour, with progress and Cancel.
 
 - live: a push from anyone (an agent saving, a move, a teammate) reads the
   repository again within a second, through the worker's own relay

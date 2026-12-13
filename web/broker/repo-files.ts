@@ -8,6 +8,11 @@
 //   GET  /api/web/repo/dates?owner&dtag           each file's created and last
 //                                                 changed time
 //   GET  /api/web/repo/watch?owner&dtag           new heads as pushes land
+//   GET  /api/web/repo/archive/list?owner&dtag&oid&name   an archive's entries
+//   GET  /api/web/repo/archive/entry?owner&dtag&oid&name&entry&type[&download]
+//                                                 one of its files
+//   GET  /api/web/repo/capabilities               the archive formats the
+//                                                 server opens
 //   POST /api/web/repo/delete {dtag}              deletes one of the user's
 //                                                 repositories (kind 5 naming
 //                                                 its announcement; the relay
@@ -71,6 +76,7 @@ function passOn(response: Response): BrokerResponse {
     "content-type",
     "content-length",
     "content-range",
+    "content-disposition",
     "accept-ranges",
     "cache-control",
     "x-content-type-options",
@@ -86,7 +92,7 @@ function passOn(response: Response): BrokerResponse {
 async function read(
   context: Context,
   request: BrokerRequest,
-  route: "blob" | "dates",
+  route: "blob" | "dates" | "archive/list" | "archive/entry",
 ) {
   const query = new URL(request.url, "https://web.invalid").searchParams;
   query.delete("community");
@@ -100,6 +106,15 @@ async function read(
         Authorization: `Nostr ${token(context, owner, dtag)}`,
         ...(range ? { Range: range } : {}),
       },
+      redirect: "error",
+    }),
+  );
+}
+
+/** The server's archive formats; asked without a token. */
+async function capabilities(context: Context) {
+  return passOn(
+    await fetch(`${context.community.origin}/buzz-files/capabilities`, {
       redirect: "error",
     }),
   );
@@ -276,7 +291,7 @@ async function announce(context: Context, request: BrokerRequest) {
   if (typeof body.channelId !== "string" || !CHANNEL.test(body.channelId))
     return json(400, { error: "Invalid channel" });
   if (body.tags === undefined && dtag.toLowerCase().endsWith(".git"))
-    return json(400, { error: "A name can't end in .git" });
+    return json(400, { error: "A name cannot end in .git" });
   const tags = announcementTags(dtag, body.channelId, body.name, body.tags);
   try {
     if (body.tags !== undefined) await bind(context, dtag, body.channelId);
@@ -350,6 +365,12 @@ export async function repoFiles(
       return await read(context, request, "blob");
     if (path === `${REPO_ROUTES}dates` && request.method === "GET")
       return await read(context, request, "dates");
+    if (path === `${REPO_ROUTES}archive/list` && request.method === "GET")
+      return await read(context, request, "archive/list");
+    if (path === `${REPO_ROUTES}archive/entry` && request.method === "GET")
+      return await read(context, request, "archive/entry");
+    if (path === `${REPO_ROUTES}capabilities` && request.method === "GET")
+      return await capabilities(context);
     if (path === `${REPO_ROUTES}watch` && request.method === "GET")
       return watch(context, request);
     if (path === `${REPO_ROUTES}item` && request.method === "POST")

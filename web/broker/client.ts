@@ -365,13 +365,13 @@ function action(label: string, paths: string[]) {
 /** Relay refusals of an invite, and of a key that isn't a member. */
 const REFUSALS: Record<string, string> = {
   invite_invalid:
-    "This invite code isn’t valid. It may have been revoked, or be for another community.",
+    "This invite code is not valid. It may have been revoked, or be for another community.",
   invite_expired:
     "This invite has expired. Ask a community admin for a new one.",
   invite_exhausted:
     "This invite has been used up. Ask a community admin for a new one.",
   not_member:
-    "This key isn’t a member of this community. Go back and join with an invite code.",
+    "This key is not a member of this community. Go back and join with an invite code.",
 };
 
 /** The invite code a page load of `/invite/<code>` carries, taken off the
@@ -465,7 +465,7 @@ function unlockScreen(
         ),
         key,
         paragraph(
-          "Buzz keeps your private key in this browser, encrypted with your password. Buzz can’t recover it.",
+          "Buzz keeps your private key in this browser, encrypted with your password. Buzz cannot recover it.",
           "buzz-unlock-hint",
         ),
       );
@@ -598,7 +598,7 @@ function unlockScreen(
           password.wrapper,
           confirm.wrapper,
           paragraph(
-            "Buzz can’t reset it. If you forget it, sign in again with your private key.",
+            "Buzz cannot reset it. If you forget it, sign in again with your private key.",
             "buzz-unlock-hint",
           ),
         );
@@ -672,7 +672,7 @@ function unlockScreen(
               mode !== "unlock" &&
                 password.element.value !== confirm.element.value,
               confirm,
-              "The passwords don’t match.",
+              "The passwords do not match.",
             ],
           ] as const
         ).find(([failedCheck]) => failedCheck);
@@ -738,7 +738,7 @@ function unlockScreen(
 function fatal(message: string) {
   const root = document.createElement("div");
   root.className = "buzz-unlock";
-  const { form, body } = card("Buzz can’t start");
+  const { form, body } = card("Buzz cannot start");
   body.append(paragraph(message, "buzz-unlock-lead"));
   root.append(form);
   document.body.append(root);

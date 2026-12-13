@@ -8,6 +8,11 @@ activation) and installed with `deploy/files/install.sh`; see
 - `main.ts`: the server. Upstream's snapshot reader
   (`browser-host/project-git.mjs`, `readGitSnapshot`) answers
   `/buzz-files/snapshot`; the rest is ours (`blob`, `dates`, `commit`).
+- `archives.ts`: archives in Files, for repositories and Folders: zip, tar,
+  gz and tgz read on Node's zlib, every other format through the host's
+  bsdtar (`apt install libarchive-tools`, then restart this service), and
+  unpacking into Folders behind its guards (`BUZZ_ARCHIVE_MAX_UNPACKED_GB`,
+  `BUZZ_ARCHIVE_MAX_FILES`, `BUZZ_ARCHIVE_MAX_MINUTES`).
 - `build.mjs`: bundles it into one file with Vite, so a host needs only
   Node and `git`.
 

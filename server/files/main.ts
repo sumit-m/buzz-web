@@ -17,6 +17,14 @@
 //   GET  /buzz-files/blob?owner&dtag&oid&type             a file's bytes
 //   GET  /buzz-files/dates?owner&dtag                     each file's dates
 //                                                         and last commit
+//   GET  /buzz-files/archive/list?owner&dtag&oid&name  an archive's entries
+//   GET  /buzz-files/archive/entry?owner&dtag&oid&name&entry&type[&download]
+//                                                     one of its files
+//                                                     (archives.ts; the blob
+//                                                     is copied out of the
+//                                                     clone, kept with it)
+//   GET  /buzz-files/capabilities                     the archive formats
+//                                                     this server opens
 //   GET  /buzz-files/health
 //   /buzz-files/folders, /buzz-files/folder/…  Folders (folders.ts): shared,
 //                            unversioned directories bound to a channel
@@ -26,8 +34,10 @@
 // BUZZ_RELAY_URL for one); any other host is refused. Pages of those
 // communities may call across them (a page switches community in place), so
 // their origins get CORS.
-import { execFile } from "node:child_process";
-import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { execFile, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import {
   createServer,
   type IncomingMessage,
@@ -35,7 +45,14 @@ import {
 } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { readGitSnapshot } from "../../browser-host/project-git.mjs";
+import {
+  archiveExtensions,
+  listArchive,
+  readEntry,
+  sendEntry,
+} from "./archives";
 import { folders } from "./folders";
 import { byteRange } from "./range";
 import { parseGitRead } from "../../src/features/repos/git.ts";
@@ -370,6 +387,81 @@ async function blob(
   response.end(bytes);
 }
 
+/** The blob as a file beside the clone, for reading it as an archive (a zip
+ * is read from its end); removed with the clone. */
+async function archiveCopy(entry: Clone, oid: string) {
+  const dir = join(entry.dir, "buzz-archives");
+  const path = join(dir, oid);
+  if (await exists(path)) return path;
+  await mkdir(dir, { recursive: true });
+  const temporary = `${path}.${randomUUID()}`;
+  const child = spawn("git", ["cat-file", "blob", oid], {
+    cwd: entry.dir,
+    env: gitEnv(undefined),
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const exit = new Promise<number | null>((resolve) => {
+    child.on("error", () => resolve(-1));
+    child.on("close", resolve);
+  });
+  try {
+    await pipeline(child.stdout, createWriteStream(temporary));
+    if ((await exit) !== 0) throw failure("Repository command failed", 502);
+    await rename(temporary, path);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
+  return path;
+}
+
+/** The archive a request names: its copy and its file name. */
+async function repoArchive(
+  relay: string,
+  query: URLSearchParams,
+  header: string | undefined,
+) {
+  const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const oid = (query.get("oid") ?? "").toLowerCase();
+  const name = query.get("name") ?? "";
+  if (!gitHash.test(oid) || !/^[^/\\\0]{1,255}$/.test(name))
+    throw failure("Invalid file", 400);
+  const entry = clone(relay, owner, dtag);
+  const token = tokenFor(header, entry.url);
+  const file = await exclusive(entry, async () => {
+    await ready(entry, token, false);
+    if (!(await hasObject(entry, oid))) await ready(entry, token, true);
+    if (!(await hasObject(entry, oid))) throw failure("File not found", 404);
+    return archiveCopy(entry, oid);
+  });
+  return { file, name };
+}
+
+async function archiveEntry(
+  relay: string,
+  query: URLSearchParams,
+  request: IncomingMessage,
+  response: ServerResponse,
+) {
+  const { file, name } = await repoArchive(
+    relay,
+    query,
+    request.headers.authorization,
+  );
+  const path = query.get("entry") ?? "";
+  const type = query.get("type") ?? "application/octet-stream";
+  if (!TYPES.test(type)) throw failure("Invalid file", 400);
+  const { size, body } = await readEntry(file, name, path);
+  await sendEntry(request, response, {
+    body,
+    size,
+    name: path.split("/").pop() ?? "file",
+    type,
+    download: query.has("download"),
+    cache: "private, max-age=31536000, immutable",
+  });
+}
+
 /** Each file's first and latest commit time in the clone's history (up to 100
  * commits; a file older than that dates from the oldest one), and its latest
  * commit's subject and author. */
@@ -507,6 +599,22 @@ const server = createServer(async (request, response) => {
       response.end();
     } else if (route === "GET /buzz-files/health")
       send(response, 200, { ok: true, clones: clones.size });
+    else if (route === "GET /buzz-files/capabilities")
+      send(response, 200, { archives: await archiveExtensions() });
+    else if (route === "GET /buzz-files/archive/list") {
+      const { file, name } = await repoArchive(
+        relayFor(request),
+        url.searchParams,
+        request.headers.authorization,
+      );
+      send(response, 200, await listArchive(file, name));
+    } else if (route === "GET /buzz-files/archive/entry")
+      await archiveEntry(
+        relayFor(request),
+        url.searchParams,
+        request,
+        response,
+      );
     else if (route === "GET /buzz-files/snapshot")
       send(
         response,
