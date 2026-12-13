@@ -50,14 +50,13 @@ const RELAY_LIST = (env.BUZZ_RELAY_URLS ?? env.BUZZ_RELAY_URL ?? "")
   .split(",")
   .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
-const ROOT =
-  env.BUZZ_FILES_DIR ?? join(homedir(), ".cache", "buzz-files");
+const ROOT = env.BUZZ_FILES_DIR ?? join(homedir(), ".cache", "buzz-files");
 const IDLE_MS = Number(env.BUZZ_FILES_IDLE_MINUTES ?? 120) * 60_000;
 const MAX_CLONES = Number(env.BUZZ_FILES_MAX_CLONES ?? 8);
 const TOKEN_MS = 50_000;
 const MAX_BYTES = 1024 * 1024 * 1024;
 const TYPES =
-  /^(image|video|audio)\/[\w.+-]+$|^(application\/json|text\/plain|application\/octet-stream)$/;
+  /^(image|video|audio)\/[\w.+-]+$|^(application\/json|application\/pdf|text\/plain|application\/octet-stream)$/;
 
 if (
   !RELAY_LIST.length ||
