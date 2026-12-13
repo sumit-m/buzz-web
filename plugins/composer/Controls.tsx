@@ -56,6 +56,7 @@ import { FolderGitIcon } from "../files/icons";
 import { type Repository, RepoPicker } from "./RepoPicker";
 import type { RelaySession } from "../../src/features/relay/session";
 import styles from "./Panel.module.css";
+import { SegmentedToggle } from "../shared/SegmentedToggle";
 
 type Icon = typeof SparklesIcon;
 /** The agents name 0.X's Lucide icons; these are the nearest the design
@@ -273,20 +274,16 @@ export function ModeToggle({
 }) {
   if (spec.modes.length < 2) return null;
   return (
-    <fieldset className={styles.modes} data-testid="composer-panel-mode">
-      <legend className="sr-only">Mode</legend>
-      {spec.modes.map((mode) => (
-        <button
-          aria-pressed={state.mode === mode.id}
-          className={`text-body ${styles.mode}`}
-          key={mode.id}
-          onClick={() => onChange(setMode(state, mode.id))}
-          type="button"
-        >
-          {mode.label}
-        </button>
-      ))}
-    </fieldset>
+    <SegmentedToggle
+      label="Mode"
+      onChange={(mode) => onChange(setMode(state, mode))}
+      options={spec.modes.map((mode) => ({
+        value: mode.id,
+        label: mode.label,
+      }))}
+      testId="composer-panel-mode"
+      value={state.mode}
+    />
   );
 }
 

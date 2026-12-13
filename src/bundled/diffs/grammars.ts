@@ -29,4 +29,15 @@ export const bundledLanguages = {
   yaml: () => import("@shikijs/langs/yaml"),
   yml: () => import("@shikijs/langs/yml"),
   zsh: () => import("@shikijs/langs/zsh"),
+  // LOCAL DIVERGENCE (buzz-web): more languages for the Files code view.
+  c: () => import("@shikijs/langs/c"),
+  cpp: () => import("@shikijs/langs/cpp"),
+  csharp: () => import("@shikijs/langs/csharp"),
+  csv: () => import("@shikijs/langs/csv"),
+  lua: () => import("@shikijs/langs/lua"),
+  markdown: () => import("@shikijs/langs/markdown"),
+  php: () => import("@shikijs/langs/php"),
+  powershell: () => import("@shikijs/langs/powershell"),
+  ruby: () => import("@shikijs/langs/ruby"),
+  swift: () => import("@shikijs/langs/swift"),
 };

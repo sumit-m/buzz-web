@@ -1,9 +1,11 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   documentKind,
   jsonTokens,
   linkedDocument,
+  parseDelimited,
   parseViewTarget,
+  readTextFile,
   sandboxedHtml,
   viewTarget,
 } from "./document";
@@ -23,6 +25,8 @@ test("the policy goes first, after the doctype", () => {
     ),
   ).toBe(true);
   expect(page).toContain("default-src 'none'");
+  // Inline scripts only: a script src matches no source.
+  expect(page).toMatch(/script-src 'unsafe-inline';/);
   expect(sandboxedHtml("<p>x</p>").startsWith("<meta")).toBe(true);
 });
 
@@ -84,4 +88,33 @@ test("links to this server's HTML and JSON files open in the viewer", () => {
   expect(linkedDocument("https://elsewhere.example/a.html", origin)).toBeNull();
   expect(linkedDocument(`${origin}/media/photo.png`, origin)).toBeNull();
   expect(linkedDocument("not a url", origin)).toBeNull();
+});
+
+test("CSV fields may quote delimiters, quotes and line breaks", () => {
+  expect(
+    parseDelimited('name,note\r\n"Smith, J","said ""hi""\nthen left"\n', ","),
+  ).toEqual([
+    ["name", "note"],
+    ["Smith, J", 'said "hi"\nthen left'],
+  ]);
+  expect(parseDelimited("a\tb\n1\t", "\t")).toEqual([
+    ["a", "b"],
+    ["1", ""],
+  ]);
+});
+
+test("a file reads as text unless its bytes are binary or too long", async () => {
+  const served = (bytes: Uint8Array<ArrayBuffer>) =>
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(bytes));
+  const signal = new AbortController().signal;
+  served(new TextEncoder().encode("FROM node:22\n"));
+  expect(await readTextFile("/f", signal)).toEqual({
+    status: "text",
+    text: "FROM node:22\n",
+  });
+  served(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00]));
+  expect(await readTextFile("/f", signal)).toEqual({ status: "binary" });
+  served(new TextEncoder().encode("x".repeat(11)));
+  expect(await readTextFile("/f", signal, 10)).toEqual({ status: "large" });
+  vi.restoreAllMocks();
 });
