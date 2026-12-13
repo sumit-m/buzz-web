@@ -66,11 +66,17 @@ function WithToolbar({
   );
 }
 
-/** The PDF read whole and shown from a blob URL: the file server serves no
- * PDF type, and the browser's viewer needs one. */
-function Pdf({ name, url }: { name: string; url: FileUrl }) {
+/** Firefox's viewer won't open a PDF a service worker serves (the frame
+ * stays blank), so Firefox reads the file whole into a blob first. */
+const STREAMS_PDF =
+  typeof navigator === "undefined" || !navigator.userAgent.includes("Firefox/");
+
+/** The PDF read whole into a blob, for Firefox: no size cap, but the file is
+ * held in memory. An object, not a frame: Firefox leaves a blob PDF frame
+ * blank on a service-worker page. */
+function BlobPdf({ name, url }: { name: string; url: FileUrl }) {
   const colorMode = useColorMode();
-  const source = url("application/octet-stream");
+  const source = url("application/pdf");
   const [shown, setShown] = useState<string | "error" | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -79,12 +85,12 @@ function Pdf({ name, url }: { name: string; url: FileUrl }) {
     fetch(source, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error("unreadable");
-        return response.arrayBuffer();
+        return response.blob();
       })
       .then(
-        (bytes) => {
+        (blob) => {
           made = URL.createObjectURL(
-            new Blob([bytes], { type: "application/pdf" }),
+            new Blob([blob], { type: "application/pdf" }),
           );
           setShown(made);
         },
@@ -97,20 +103,33 @@ function Pdf({ name, url }: { name: string; url: FileUrl }) {
   }, [source]);
   if (shown === "error") return <Note alert>{UNREADABLE}</Note>;
   if (!shown) return <Loading />;
-  // An object, not a frame: Firefox leaves a blob PDF frame blank on a page
-  // a service worker controls.
   return (
     <object
       aria-label={name}
       className={viewerStyles.pdf}
       data={shown}
       data-testid="files-pdf"
-      // Firefox's viewer takes the app's light or dark; Chrome's stays dark.
+      // Firefox's viewer takes the app's light or dark.
       style={{ colorScheme: colorMode }}
       type="application/pdf"
     >
       <Note>This browser cannot view PDFs.</Note>
     </object>
+  );
+}
+
+/** The PDF streamed from the file server into the browser's own viewer,
+ * which reads it in ranges: no size cap. A frame, as its load goes through
+ * the service worker that serves the file routes; an object's doesn't. */
+function Pdf({ name, url }: { name: string; url: FileUrl }) {
+  if (!STREAMS_PDF) return <BlobPdf name={name} url={url} />;
+  return (
+    <iframe
+      className={viewerStyles.pdf}
+      data-testid="files-pdf"
+      src={url("application/pdf")}
+      title={name}
+    />
   );
 }
 
