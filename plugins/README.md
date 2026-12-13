@@ -233,7 +233,20 @@ with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default):
   view, and kept in memory by blob id (the latest 500), never on disk;
 - a file: an image or video as wide as the free space, capped at the visible
   height, beside the info sidebar (as in messages) when its `.json` is
-  there; text files as text; anything else as a download.
+  there; audio in a player; a PDF in the browser's own viewer (an `<object>`
+  on a blob URL: the file server serves no PDF type, and Firefox leaves a
+  blob PDF frame blank on a service-worker page); any other file read as
+  text unless it is a known binary type, holds a NUL byte or passes 1 MB,
+  which download instead;
+- text views (`viewer/DocumentView.tsx`, shared with the viewer): Markdown
+  rendered (web links in a new tab, images beside the file loaded from the
+  same repository or Folder, raw HTML left out), CSV and TSV as a table
+  (first 1,000 rows), SVG as its picture, HTML as in the viewer, each with
+  a Source toggle; JSON highlighted; anything else as code with line
+  numbers, coloured by the diff viewer's Shiki worker (`@pierre/diffs`
+  `File`) when `src/bundled/diffs/grammars.ts` has its language (we add c,
+  cpp, csharp, csv, lua, markdown, php, powershell, ruby and swift there as
+  a LOCAL DIVERGENCE), plain past 20,000 lines.
 
 - live: a push from anyone (an agent saving, a move, a teammate) reads the
   repository again within a second, through the worker's own relay
@@ -244,8 +257,6 @@ with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default):
 - sort by name, last changed, created or size, either way (0.X's choices and
   `localStorage` key), folders first; dates come from the history this
   browser holds (100 commits), so older files date from the oldest of those;
-- `.html` files render as in the viewer (with a Source toggle), `.json`
-  files highlighted.
 
 A generated image or video in a repository or Folder shows its sidebar
 with Copy Prompt and Download; Edit and Regenerate are on the message in
@@ -263,9 +274,12 @@ An `.html` or `.json` attachment (by name or type: the agents post JSON as
 an eye), and the eye opens it beside the conversation, as a dialog or a side
 tab:
 
-- HTML in a sandboxed frame with no scripts, and a content policy with no
-  network (images, fonts and styles only from inside the page), with a
-  Source toggle;
+- HTML in a sandboxed frame (`allow-scripts` only, so an opaque origin with
+  no forms, popups, dialogs or navigation) that runs the page's own inline
+  scripts, and a content policy with no network: scripts, images, fonts and
+  styles only from inside the page, so no `<script src>` loads. Decided
+  2026-12-13: interactive HTML files are worth it; a slow script costs only
+  speed. With a Source toggle;
 - JSON pretty-printed and highlighted;
 - a download button. Files over 5 MB only download.
 

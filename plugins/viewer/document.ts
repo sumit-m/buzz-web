@@ -1,12 +1,109 @@
 /**
- * HTML and JSON files shown in the app: HTML rendered without scripts or
- * network, JSON formatted and highlighted. The browser counterpart of 0.X's
- * `htmlReport.ts` (`HtmlReportDialog`, `htmlDocumentPanel`). Pure: no React.
+ * Text files shown in the app: HTML rendered with only its own inline scripts
+ * and no network, JSON formatted and highlighted, Markdown and CSV rendered.
+ * The browser counterpart of 0.X's `htmlReport.ts` (`HtmlReportDialog`,
+ * `htmlDocumentPanel`). Pure: no React.
  */
 
 export type DocumentKind = "html" | "json";
 
 export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+
+/** How a text file is shown: its own view, or as code. */
+export type TextView =
+  | DocumentKind
+  | "markdown"
+  | "csv"
+  | "tsv"
+  | "svg"
+  | "code";
+
+export function textView(name: string): TextView {
+  const kind = documentKind(name, undefined);
+  if (kind) return kind;
+  const type = name.toLowerCase().split(".").pop();
+  if (type === "md" || type === "markdown") return "markdown";
+  if (type === "csv" || type === "tsv" || type === "svg") return type;
+  return "code";
+}
+
+export const MAX_TEXT_BYTES = 1024 * 1024;
+
+export type TextRead =
+  | { status: "text"; text: string }
+  | { status: "binary" }
+  | { status: "large" };
+
+/** The file at `url` as text, read no further than shows it is binary (a
+ * NUL byte, which text never has) or longer than `limit` bytes. */
+export async function readTextFile(
+  url: string,
+  signal: AbortSignal,
+  limit = MAX_TEXT_BYTES,
+): Promise<TextRead> {
+  const response = await fetch(url, { signal });
+  if (!response.ok || !response.body)
+    throw new Error("The file couldn't be read");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const stop = value.includes(0)
+      ? "binary"
+      : size + value.byteLength > limit
+        ? "large"
+        : null;
+    if (stop) {
+      await reader.cancel();
+      return { status: stop };
+    }
+    chunks.push(value);
+    size += value.byteLength;
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return { status: "text", text: new TextDecoder().decode(bytes) };
+}
+
+/** CSV or TSV rows: quoted fields may hold the delimiter, line breaks and
+ * doubled quotes. */
+export function parseDelimited(text: string, delimiter: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at];
+    if (quoted) {
+      if (char !== '"') field += char;
+      else if (text[at + 1] === '"') {
+        field += '"';
+        at++;
+      } else quoted = false;
+    } else if (char === '"' && field === "") quoted = true;
+    else if (char === delimiter) {
+      row.push(field);
+      field = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && text[at + 1] === "\n") at++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else field += char;
+  }
+  if (field !== "" || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
 
 export function documentKind(
   name: string | undefined,
@@ -18,10 +115,10 @@ export function documentKind(
   return null;
 }
 
-/** No scripts (the frame's sandbox), and no network: images, fonts and
- * styles only from inside the document. */
+/** No network: scripts, images, fonts and styles only from inside the
+ * document. A script `src` matches no source, so no outside code loads. */
 const POLICY =
-  "default-src 'none'; img-src data: blob:; media-src data: blob:; font-src data:; style-src 'unsafe-inline'";
+  "default-src 'none'; script-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; style-src 'unsafe-inline'";
 
 /** The document with the policy as the first thing in its head, after any
  * doctype so the page keeps its rendering mode. */

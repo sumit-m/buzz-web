@@ -17,24 +17,6 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
-.toggle {
-  display: flex;
-  padding: 2px;
-  border: 1px solid var(--border-standard);
-  border-radius: var(--radius-control);
-}
-.toggleButton {
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: calc(var(--radius-control) - 2px);
-  background: none;
-  color: var(--text-subtle);
-  cursor: pointer;
-}
-.toggleButton[aria-pressed="true"] {
-  background: var(--surface-inset);
-  color: var(--text-primary);
-}
 .download {
   display: inline-flex;
   padding: var(--space-1);
@@ -63,6 +45,101 @@
   background: var(--surface-inset);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* @pierre/diffs draws its own lines, numbers and colours in a shadow root. */
+.codeFile {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  line-height: var(--text-mono--line-height);
+}
+.codeFile diffs-container {
+  display: block;
+  --diffs-font-family: var(--font-mono);
+  --diffs-font-size: var(--text-mono);
+}
+.markdown {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+}
+.markdown img {
+  max-width: 100%;
+}
+.picture {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+  background: var(--surface-inset);
+}
+.picture img {
+  max-width: 100%;
+  max-height: 70vh;
+}
+.tableBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* As wide as its columns, so its own edge closes the last one. */
+.table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-control);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-body-sm);
+  line-height: var(--text-body-sm--line-height);
+  white-space: pre;
+}
+.table :where(th, td) {
+  padding: var(--space-1) var(--space-2);
+  border-right: 1px solid var(--border-standard);
+  border-bottom: 1px solid var(--border-standard);
+  text-align: left;
+  vertical-align: top;
+}
+.table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-inset);
+  font-weight: 600;
+}
+/* Dark theme: an unpicked SegmentedToggle option's track, mixed onto the
+   panel colour so rows don't show through the sticky header. */
+.table[data-color-mode="dark"] th {
+  background: color-mix(in srgb, var(--zx-muted) 60%, var(--zx-background));
+}
+.table tr:last-child td {
+  border-bottom: 0;
+}
+.table :where(th, td):last-child {
+  border-right: 0;
+}
+.tableNote {
+  margin: 0;
+  color: var(--text-metadata);
+}
+.player {
+  width: 100%;
+}
+.pdf {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 75vh;
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
 }
 .key {
   color: var(--text-categorical-purple);

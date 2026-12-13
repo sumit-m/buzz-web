@@ -1,8 +1,8 @@
 /**
  * One repository file: an image or video as wide as the free space, or as
  * tall as the visible pane when that is smaller, beside its info sidebar
- * when the folder holds its `.json` sidecar; text as text. Ported from 0.X's
- * `RepositoryImageView.tsx`.
+ * when the folder holds its `.json` sidecar; any other file as
+ * `FileContent` shows it. Ported from 0.X's `RepositoryImageView.tsx`.
  */
 import {
   type RefObject,
@@ -13,26 +13,22 @@ import {
 } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
 import { parseImageSidecar, sidecarPathFor } from "../media/sidecar";
-import { documentKind } from "../viewer/document";
-import { DocumentView } from "../viewer/DocumentView";
 import { blobUrl, readText } from "./client";
+import { FileContent } from "./FileContent";
 import { MediaSidebar } from "./MediaSidebar";
 import {
+  fileFormat,
   fileName,
-  formatSize,
   imageMimeForPath,
   type RepoFile,
+  relativePath,
   videoMimeForPath,
 } from "./paths";
 import type { FileLocation, Repository } from "./relocate";
 import styles from "./Files.module.css";
-import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 /** Below the media, matching the page's padding. */
 const BOTTOM_PADDING_PX = 24;
-const TEXT_BYTES = 1024 * 1024;
-const TEXT_PATH =
-  /\.(json|md|markdown|txt|ya?ml|toml|csv|tsv|html?|css|[cm]?[jt]sx?|py|rs|go|sh|xml|svg|ini|cfg|log)$/i;
 
 type Box = { height: number; width: number };
 
@@ -129,21 +125,15 @@ export function FileView({
   session: RelaySession;
 }) {
   const name = fileName(file.path);
-  const video = videoMimeForPath(file.path);
-  const image = imageMimeForPath(file.path);
-  const document = documentKind(file.path, undefined);
+  const format = fileFormat(file.path);
+  const video = format === "video" ? videoMimeForPath(file.path) : null;
+  const image = format === "image" ? imageMimeForPath(file.path) : null;
   const sidecarPath = sidecarPathFor(file.path);
   const sidecarFile =
     image || video
       ? (files.find((candidate) => candidate.path === sidecarPath) ?? null)
       : null;
   const sidecarText = useText(repository, sidecarFile);
-  const text = useText(
-    repository,
-    !image && !video && file.size <= TEXT_BYTES && TEXT_PATH.test(file.path)
-      ? file
-      : null,
-  );
   const mediaRef = useRef<HTMLDivElement>(null);
   const box = useVisibleBox(mediaRef);
   const [aspect, setAspect] = useState<{ path: string; value: number } | null>(
@@ -168,30 +158,18 @@ export function FileView({
   if (!image && !video)
     return (
       <div className={styles.fileView} data-testid="files-file">
-        {text !== null && document ? (
-          <DocumentView
-            download={url}
-            kind={document}
-            name={name}
-            text={text}
-          />
-        ) : text !== null ? (
-          <pre className={`text-code ${styles.code}`}>{text}</pre>
-        ) : (
-          <p className="text-body">
-            {TEXT_PATH.test(file.path) && file.size <= TEXT_BYTES ? (
-              <>
-                <LoadingSpinner />
-                Loading…
-              </>
-            ) : (
-              `A binary file, or text too large to show (${formatSize(file.size)}).`
-            )}{" "}
-            <a className={styles.link} download={name} href={url}>
-              Download
-            </a>
-          </p>
-        )}
+        <FileContent
+          download={url}
+          name={name}
+          resolveImage={(target) => {
+            const path = relativePath(file.path, target);
+            const found = path && files.find((item) => item.path === path);
+            const type = found && imageMimeForPath(found.path);
+            return found && type ? blobUrl(repository, found, type) : null;
+          }}
+          size={file.size}
+          url={(type) => blobUrl(repository, file, type)}
+        />
       </div>
     );
   return (
