@@ -33,6 +33,23 @@ export function blobUrl(
   return inCommunity(`${ROUTES}/blob?${query}`);
 }
 
+/** An archive in the repository: its entries (`list`) or one of them. */
+export function archiveUrl(
+  repository: Pick<Repository, "owner" | "dtag">,
+  file: Pick<RepoFile, "hash" | "path">,
+  route: "list" | "entry",
+  entry: Record<string, string> = {},
+) {
+  const query = new URLSearchParams({
+    owner: repository.owner,
+    dtag: repository.dtag,
+    oid: file.hash,
+    name: fileName(file.path),
+    ...entry,
+  });
+  return inCommunity(`${ROUTES}/archive/${route}?${query}`);
+}
+
 export async function readText(
   repository: Pick<Repository, "owner" | "dtag">,
   file: Pick<RepoFile, "hash">,
@@ -110,7 +127,7 @@ export async function findLocation(
     },
   );
   if (found === undefined)
-    throw new Error("Some repositories couldn't be read");
+    throw new Error("Some repositories could not be read");
   return found;
 }
 

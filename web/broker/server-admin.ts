@@ -82,7 +82,7 @@ export async function serverAdmin(
       ...(body ? { body } : {}),
     });
   } catch {
-    return json(502, { error: "The server can't be reached" });
+    return json(502, { error: "The server cannot be reached" });
   }
   if (response.ok && (path.endsWith("/download") || path === "upload")) {
     // The link is the API's; the page opens it on the relay's origin.
