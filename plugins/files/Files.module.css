@@ -490,6 +490,11 @@
 .section[data-plain] {
   background: transparent;
 }
+/* The plain folder glyph is shorter than the repository's, so centred it
+   reads high beside the path; a pixel lower lines it up by eye. */
+.pathFolderIcon {
+  transform: translateY(1px);
+}
 /* Under the path row, starting where its icon does. */
 .countRow {
   margin: -0.875rem 1rem 0.75rem;
