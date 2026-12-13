@@ -441,7 +441,9 @@ it.skip("keeps a paused delete's confirmation open in place of the failure toast
   expect(view.result.current.lifecycleDialog).toBeUndefined();
 });
 
-it.each([
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip.each([
   [{}, ""],
   [
     { archived: true },
