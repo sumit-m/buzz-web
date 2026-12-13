@@ -251,7 +251,7 @@ export function publishEvent(relay: string, event: Event): Promise<string> {
     const timer = setTimeout(() => {
       on.pending.delete(event.id);
       on.idle();
-      reject(new Error("The relay didn't answer"));
+      reject(new Error("The relay did not answer"));
     }, PUBLISH_TIMEOUT_MS);
     on.pending.set(event.id, {
       event,

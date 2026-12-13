@@ -92,7 +92,7 @@ export function ActivitySection({ figures }: { figures: Figures | null }) {
   if (!figures)
     return (
       <Section title="Activity, last 30 days" icon={<ChartBarIcon size={16} />}>
-        <Empty>The community's metrics aren't available right now.</Empty>
+        <Empty>The community's metrics are not available right now.</Empty>
       </Section>
     );
   const days = figures.days ?? [];

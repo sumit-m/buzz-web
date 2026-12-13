@@ -131,6 +131,85 @@ export const moveItem = (
 export const deleteItem = (folder: string, path: string) =>
   call("POST", "delete", { folder, path });
 
+/** An archive in the Folder: its entries, or one of them as `type`. */
+export const archiveListUrl = (folder: string, path: string) =>
+  url("archive/list", { folder, path });
+
+export const archiveEntryUrl = (
+  folder: string,
+  path: string,
+  entry: string,
+  type?: string,
+) => url("archive/entry", { folder, path, entry, type });
+
+export const archiveEntryDownloadUrl = (
+  folder: string,
+  path: string,
+  entry: string,
+) => url("archive/entry", { folder, path, entry, download: "" });
+
+/** How many of the archive's files are already beside it, and the first
+ * 500 of them. */
+export const archiveClashes = (folder: string, path: string) =>
+  call<{ clashes: number; files: string[] }>("GET", "archive/clashes", {
+    folder,
+    path,
+  });
+
+export type Unpacked = Readonly<{
+  files: number;
+  bytes: number;
+  skipped: number;
+  /** The new folder's name, unpacking into one. */
+  folder?: string;
+}>;
+
+/** Unpacks the archive into a new folder named after it, or beside it;
+ * `progress` hears how far it got. Rejects with `cancelled` when stopped. */
+export async function extractArchive(
+  folder: string,
+  path: string,
+  to: "new" | "here",
+  clash: "replace" | "keep",
+  job: string,
+  progress: (done: Unpacked) => void,
+): Promise<Unpacked> {
+  const response = await fetch(
+    url("archive/extract", { folder, path, to, clash, job }),
+    { method: "POST" },
+  );
+  if (!response.ok || !response.body) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(
+      typeof body.error === "string" ? body.error : "The folder server failed",
+    );
+  }
+  const lines = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffered = "";
+  for (;;) {
+    const { value, done } = await lines.read();
+    if (done) break;
+    buffered += value;
+    const parts = buffered.split("\n");
+    buffered = parts.pop() ?? "";
+    for (const part of parts) {
+      if (!part) continue;
+      const line = JSON.parse(part);
+      if (line.error)
+        throw Object.assign(new Error(line.error), {
+          cancelled: line.cancelled === true,
+          done: line as Unpacked,
+        });
+      if (line.done) return line as Unpacked;
+      progress(line as Unpacked);
+    }
+  }
+  throw new Error("The folder server stopped answering");
+}
+
+export const cancelExtract = (folder: string, job: string) =>
+  call("POST", "archive/cancel", { folder, job });
+
 /** "name (2).ext", the next free name beside `taken`. */
 export function freeName(name: string, taken: ReadonlySet<string>) {
   const dot = name.lastIndexOf(".");

@@ -300,6 +300,25 @@
   color: var(--text-danger);
 }
 
+/* The files an Extract Here would replace. */
+.clashList {
+  max-height: 14rem;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+  overflow-wrap: anywhere;
+}
+
+/* An archive being unpacked: how far, and Cancel. */
+.unpacking {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* Repository cards, as 0.X's: icon tile, name, owner/name · branch, and the
    owner's menu in the corner. */
 .repoGrid {

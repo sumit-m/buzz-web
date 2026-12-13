@@ -19,7 +19,15 @@ import { FullPageSurface } from "../../src/shared/design-system/ui/FullPageSurfa
 import { PanelHeader } from "../../src/shared/design-system/ui/PanelHeader";
 import { Tabs } from "../../src/shared/design-system/ui/Tabs";
 import { useRelay } from "../media/GeneratedMessage";
-import { blobUrl, readDates, readRepository, watchHeads } from "./client";
+import { archiveExtension, useArchiveFormats } from "./archives";
+import { ArchiveView } from "./ArchiveView";
+import {
+  archiveUrl,
+  blobUrl,
+  readDates,
+  readRepository,
+  watchHeads,
+} from "./client";
 import { ToolbarSlot } from "../viewer/DocumentView";
 import { FileView } from "./FileView";
 import { FolderList } from "./FolderList";
@@ -82,6 +90,8 @@ export type FilesRoute = {
   commit?: string;
   /** On Tasks or Review, one task or review. */
   item?: string;
+  /** An archive opened like a folder; `path` is then the path inside it. */
+  archive?: string;
 };
 
 export function parseFilesRoute(
@@ -89,7 +99,7 @@ export function parseFilesRoute(
 ): FilesRoute | null {
   if (!params || typeof params !== "object" || Array.isArray(params))
     return null;
-  const { owner, dtag, tab, path, commit, item } = params as Record<
+  const { owner, dtag, tab, path, commit, item, archive } = params as Record<
     string,
     unknown
   >;
@@ -103,7 +113,8 @@ export function parseFilesRoute(
     (commit !== undefined &&
       (typeof commit !== "string" || !/^[0-9a-f]{40,64}$/.test(commit))) ||
     (item !== undefined &&
-      (typeof item !== "string" || !/^[0-9a-f]{64}$/.test(item)))
+      (typeof item !== "string" || !/^[0-9a-f]{64}$/.test(item))) ||
+    (archive !== undefined && !ARCHIVE_PATH(archive))
   )
     return null;
   return {
@@ -113,8 +124,16 @@ export function parseFilesRoute(
     ...(path ? { path: path as string } : {}),
     ...(commit ? { commit: commit as string } : {}),
     ...(item ? { item: item as string } : {}),
+    ...(archive ? { archive: archive as string } : {}),
   };
 }
+
+/** An archive's path, or a path inside one: plain segments, none `..`. */
+const ARCHIVE_PATH = (value: unknown) =>
+  typeof value === "string" &&
+  value.length > 0 &&
+  value.length <= 4096 &&
+  !value.split("/").includes("..");
 
 /** The Folders tab. */
 export type FoldersListRoute = { list: "folders" };
@@ -130,17 +149,22 @@ export function parseFolderRoute(
 ): FolderRoute | null {
   if (!params || typeof params !== "object" || Array.isArray(params))
     return null;
-  const { folder, path, file } = params as Record<string, unknown>;
+  const { folder, path, file, archive } = params as Record<string, unknown>;
   if (
     typeof folder !== "string" ||
     !FOLDER_NAME.test(folder) ||
+    (archive !== undefined &&
+      (!FOLDER_PATH(archive) || String(archive).endsWith("/"))) ||
     (path !== undefined &&
-      (!FOLDER_PATH(path) || !String(path).endsWith("/"))) ||
+      (archive !== undefined
+        ? !ARCHIVE_PATH(path)
+        : !FOLDER_PATH(path) || !String(path).endsWith("/"))) ||
     (file !== undefined && !FOLDER_PATH(file))
   )
     return null;
   return {
     folder,
+    ...(archive ? { archive: archive as string } : {}),
     ...(path ? { path: path as string } : {}),
     ...(file ? { file: file as string } : {}),
   };
@@ -322,7 +346,9 @@ export function FilesTab({
 }) {
   const [mode, setMode] = useState(readViewMode);
   const [sort, setSort] = useState(readSort);
-  const path = route.path ?? "";
+  const formats = useArchiveFormats();
+  // Until the archive is found, the folder it's in.
+  const path = route.archive ? folderOf(route.archive) : (route.path ?? "");
   const ready = state.status === "ready";
   const files = ready ? state.snapshot.files : [];
   const file = files.find((candidate) => candidate.path === path) ?? null;
@@ -350,13 +376,58 @@ export function FilesTab({
       ? entryChanges(entries, files, dates, history?.last ?? null)
       : undefined;
   const openEntry = (entry: Entry) =>
-    go({ owner: route.owner, dtag: route.dtag, path: entry.path });
+    go({
+      owner: route.owner,
+      dtag: route.dtag,
+      ...(entry.type === "file" && archiveExtension(entry.name, formats)
+        ? { archive: entry.path }
+        : { path: entry.path }),
+    });
   const at = (path: string) =>
     go({ owner: route.owner, dtag: route.dtag, ...(path ? { path } : {}) });
   const latest = ready ? state.snapshot.commits[0] : undefined;
   // Tiles hide image and video sidecars; the list shows them.
   const counted = mode === "tiles" ? withoutSidecars(entries) : entries;
   const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
+  const archive = route.archive
+    ? files.find((candidate) => candidate.path === route.archive)
+    : undefined;
+
+  if (archive)
+    return (
+      <ArchiveView
+        archive={archive.path}
+        archiveDownload={blobUrl(
+          repository,
+          archive,
+          "application/octet-stream",
+        )}
+        atOutside={at}
+        download={(entry) =>
+          archiveUrl(repository, archive, "entry", {
+            entry,
+            type: "application/octet-stream",
+            download: "",
+          })
+        }
+        entryUrl={(entry, type) =>
+          archiveUrl(repository, archive, "entry", { entry, type })
+        }
+        go={(inner) =>
+          go({
+            owner: route.owner,
+            dtag: route.dtag,
+            archive: archive.path,
+            ...(inner ? { path: inner } : {}),
+          })
+        }
+        icon={<FolderGitIcon size={16} aria-hidden="true" />}
+        key={archive.path}
+        listUrl={archiveUrl(repository, archive, "list")}
+        path={route.path ?? ""}
+        rootLabel={repository.name}
+      />
+    );
 
   return (
     <>
@@ -438,7 +509,7 @@ export function FilesTab({
             </p>
           ) : state.status === "error" ? (
             <div role="alert">
-              <p className="text-body">The repository couldn't be read.</p>
+              <p className="text-body">This repository could not be read.</p>
               <Button onClick={reload}>Retry</Button>
             </div>
           ) : file ? (

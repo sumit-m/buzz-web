@@ -111,7 +111,7 @@ export function createDashboardPage(deps: {
               title={
                 error instanceof DashboardError && error.status === 403
                   ? "Only the community's owner can see the Dashboard"
-                  : "The Dashboard didn't load"
+                  : "The Dashboard did not load"
               }
               description={error.message}
               action={
@@ -183,7 +183,7 @@ export function createDashboardPage(deps: {
         )}
         {dashboard.community.errors.length > 0 && (
           <p className={`${styles.warning} ${styles.notice} text-body-sm`}>
-            Some metrics couldn't be gathered:{" "}
+            Some metrics could not be gathered:{" "}
             {dashboard.community.errors.join("; ")}
           </p>
         )}

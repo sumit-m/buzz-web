@@ -213,7 +213,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
           );
           if (!found)
             throw new Error(
-              "That agent doesn't run on this community's server",
+              "That agent does not run on this community's server",
             );
           return { pubkey: wanted.pubkey };
         }
@@ -237,7 +237,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
       // profile; pictures aren't kept there.
       profile: async ({ pubkey, community, name, picture, signal }) => {
         if (picture)
-          throw new Error("A server agent's picture can't be changed yet");
+          throw new Error("A server agent's picture cannot be changed yet");
         await editAgent(community, pubkey, { displayName: name }, signal);
       },
       remove: async ({ pubkey, community, signal }) => {
