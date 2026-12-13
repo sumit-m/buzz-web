@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  relativePath,
   folderEntries,
   folderTrail,
   formatSize,
@@ -52,4 +53,13 @@ test("breadcrumbs and sizes", () => {
   expect(formatSize(512)).toBe("512 B");
   expect(formatSize(1536)).toBe("1.5 KB");
   expect(formatSize(5 * 1024 * 1024)).toBe("5.0 MB");
+});
+
+test("Markdown image paths stay inside the repository or Folder", () => {
+  expect(relativePath("docs/guide.md", "img/a%20b.png")).toBe(
+    "docs/img/a b.png",
+  );
+  expect(relativePath("docs/guide.md", "../logo.svg?raw=1")).toBe("logo.svg");
+  expect(relativePath("docs/guide.md", "/assets/x.png")).toBe("assets/x.png");
+  expect(relativePath("docs/guide.md", "../../secret.png")).toBe(null);
 });

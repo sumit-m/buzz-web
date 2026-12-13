@@ -34,8 +34,6 @@ import {
   parseImageSidecar,
   sidecarPathFor,
 } from "../media/sidecar";
-import { documentKind } from "../viewer/document";
-import { DocumentView } from "../viewer/DocumentView";
 import { folderLabel, useFolders } from "./FolderList";
 import {
   countItems,
@@ -51,16 +49,19 @@ import {
   uploadFile,
   validItemName,
 } from "./folders";
+import { FileContent } from "./FileContent";
 import { useChannelName } from "./manage";
 import { MediaSidebar } from "./MediaSidebar";
 import {
   type Entry,
+  fileFormat,
   fileName,
   folderOf,
   folderTrail,
   formatSize,
   imageMimeForPath,
   readViewMode,
+  relativePath,
   videoMimeForPath,
   writeViewMode,
 } from "./paths";
@@ -176,30 +177,9 @@ function FolderFileView({
   path: string;
 }) {
   const name = fileName(path);
-  const image = imageMimeForPath(name);
-  const video = videoMimeForPath(name);
-  const kind = documentKind(name, undefined);
-  const textual =
-    kind !== null ||
-    /\.(txt|md|csv|tsv|log|ya?ml|toml|ini|sh|py|js|ts|css|xml)$/i.test(name);
-  const [text, setText] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!textual) return;
-    let live = true;
-    fetch(itemUrl(folder, path, "text/plain"))
-      .then((response) => {
-        if (!response.ok) throw new Error("unreadable");
-        return response.text();
-      })
-      .then(
-        (read) => live && setText(read),
-        () => live && setFailed(true),
-      );
-    return () => {
-      live = false;
-    };
-  }, [folder, path, textual]);
+  const format = fileFormat(name);
+  const image = format === "image" ? imageMimeForPath(name) : null;
+  const video = format === "video" ? videoMimeForPath(name) : null;
   const sidecar = useFolderSidecar(folder, path, Boolean(image || video));
   const download = (
     <Button
@@ -240,28 +220,16 @@ function FolderFileView({
             />
           ) : null}
         </div>
-      ) : !textual ? (
-        <p className="text-body">
-          This file can't be shown here. Download it to open it.
-        </p>
-      ) : failed ? (
-        <p className="text-body" role="alert">
-          The file couldn't be read.
-        </p>
-      ) : text === null ? (
-        <p className="text-body" role="status">
-          <LoadingSpinner />
-          Loading…
-        </p>
-      ) : kind ? (
-        <DocumentView
-          download={downloadUrl(folder, path)}
-          kind={kind}
-          name={name}
-          text={text}
-        />
       ) : (
-        <pre className={styles.folderText}>{text}</pre>
+        <FileContent
+          name={name}
+          resolveImage={(target) => {
+            const found = relativePath(path, target);
+            const type = found && imageMimeForPath(found);
+            return found && type ? itemUrl(folder, found, type) : null;
+          }}
+          url={(type) => itemUrl(folder, path, type)}
+        />
       )}
     </div>
   );

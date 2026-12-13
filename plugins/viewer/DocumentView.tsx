@@ -1,15 +1,37 @@
-/** An HTML page rendered in a sandboxed frame (with a Source toggle), or
- * JSON formatted and highlighted, with a download link. */
-import { useEffect, useState } from "react";
-import { DownloadIcon } from "../../src/shared/design-system/icons/index";
+/** A text file shown in its own view: an HTML page in a sandboxed frame
+ * that runs only its inline scripts, Markdown rendered, CSV as a table, SVG as
+ * its picture, each with a Source toggle; JSON formatted and highlighted;
+ * anything else as code. With a download link. */
+import { useEffect, useMemo, useState } from "react";
+import {
+  CodeIcon,
+  DownloadIcon,
+  EyeIcon,
+} from "../../src/shared/design-system/icons/index";
+import { useColorMode } from "../../src/shared/color-mode";
+import { CodeFile } from "./CodeFile";
 import {
   type DocumentKind,
   jsonTokens,
   MAX_DOCUMENT_BYTES,
+  parseDelimited,
   sandboxedHtml,
+  type TextView,
 } from "./document";
+import { type ImageResolver, MarkdownFile } from "./MarkdownFile";
 import styles from "./Viewer.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { SegmentedToggle } from "../shared/SegmentedToggle";
+
+const RENDERED_LABEL: Partial<Record<TextView, string>> = {
+  html: "Page",
+  markdown: "Preview",
+  csv: "Table",
+  tsv: "Table",
+  svg: "Image",
+};
+
+const MAX_TABLE_ROWS = 1000;
 
 function Json({ text }: { text: string }) {
   const tokens = jsonTokens(text);
@@ -31,68 +53,163 @@ function Json({ text }: { text: string }) {
   );
 }
 
-export function DocumentView({
-  download,
+function Table({ text, delimiter }: { text: string; delimiter: string }) {
+  const rows = useMemo(
+    () => parseDelimited(text, delimiter),
+    [text, delimiter],
+  );
+  const colorMode = useColorMode();
+  const [head, ...body] = rows;
+  if (!head) return <p className="text-body">This file is empty.</p>;
+  const shown = body.slice(0, MAX_TABLE_ROWS);
+  return (
+    <div className={styles.tableBox}>
+      <table
+        className={styles.table}
+        data-color-mode={colorMode}
+        data-testid="viewer-table"
+      >
+        <thead>
+          <tr>
+            {head.map((cell, at) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: columns by position
+              <th key={at}>{cell}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((row, at) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: rows by position
+            <tr key={at}>
+              {row.map((cell, column) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: columns by position
+                <td key={column}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {body.length > shown.length ? (
+        <p className={`text-body ${styles.tableNote}`}>
+          The first {shown.length.toLocaleString()} of{" "}
+          {body.length.toLocaleString()} rows. Source shows them all.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Rendered({
+  image,
   kind,
   name,
+  resolveImage,
   text,
 }: {
-  /** A same-origin URL for the file's bytes. */
-  download?: string | undefined;
-  kind: DocumentKind;
+  image: string | undefined;
+  kind: TextView;
   name: string;
+  resolveImage: ImageResolver | undefined;
   text: string;
 }) {
-  const [source, setSource] = useState(false);
-  return (
-    <div className={styles.document} data-testid="viewer-document">
-      <div className={styles.toolbar}>
-        {kind === "html" ? (
-          // biome-ignore lint/a11y/useSemanticElements: a pair of toggle buttons
-          <div className={styles.toggle} role="group" aria-label="View">
-            <button
-              aria-pressed={!source}
-              className={styles.toggleButton}
-              onClick={() => setSource(false)}
-              type="button"
-            >
-              Page
-            </button>
-            <button
-              aria-pressed={source}
-              className={styles.toggleButton}
-              data-testid="viewer-source"
-              onClick={() => setSource(true)}
-              type="button"
-            >
-              Source
-            </button>
-          </div>
-        ) : null}
-        {download ? (
-          <a
-            aria-label={`Download ${name}`}
-            className={styles.download}
-            download={name}
-            href={download}
-            title={`Download ${name}`}
-          >
-            <DownloadIcon size={16} aria-hidden="true" />
-          </a>
-        ) : null}
-      </div>
-      {kind === "json" ? (
-        <Json text={text} />
-      ) : source ? (
-        <pre className={`text-code ${styles.code}`}>{text}</pre>
-      ) : (
+  switch (kind) {
+    case "html":
+      return (
         <iframe
           className={styles.frame}
           data-testid="viewer-html"
           referrerPolicy="no-referrer"
-          sandbox=""
+          sandbox="allow-scripts"
           srcDoc={sandboxedHtml(text)}
           title={name}
+        />
+      );
+    case "markdown":
+      return <MarkdownFile text={text} resolveImage={resolveImage} />;
+    case "csv":
+      return <Table text={text} delimiter="," />;
+    case "tsv":
+      return <Table text={text} delimiter={"\t"} />;
+    case "svg":
+      return image ? (
+        <div className={styles.picture}>
+          <img alt={name} src={image} />
+        </div>
+      ) : (
+        <CodeFile name={name} text={text} />
+      );
+    case "json":
+      return <Json text={text} />;
+    default:
+      return <CodeFile name={name} text={text} />;
+  }
+}
+
+export function DocumentView({
+  download,
+  image,
+  kind,
+  name,
+  resolveImage,
+  text,
+}: {
+  /** A same-origin URL for the file's bytes. */
+  download?: string | undefined;
+  /** For SVG: a same-origin URL that serves it as an image. */
+  image?: string | undefined;
+  kind: TextView;
+  name: string;
+  resolveImage?: ImageResolver | undefined;
+  text: string;
+}) {
+  const [source, setSource] = useState(false);
+  const rendered = RENDERED_LABEL[kind];
+  return (
+    <div className={styles.document} data-testid="viewer-document">
+      {rendered || download ? (
+        <div className={styles.toolbar}>
+          {rendered ? (
+            <SegmentedToggle
+              label="View"
+              onChange={(view) => setSource(view === "source")}
+              options={[
+                {
+                  icon: <EyeIcon size={16} aria-hidden="true" />,
+                  label: rendered,
+                  value: "rendered",
+                },
+                {
+                  icon: <CodeIcon size={16} aria-hidden="true" />,
+                  label: "Source",
+                  testId: "viewer-source",
+                  value: "source",
+                },
+              ]}
+              value={source ? "source" : "rendered"}
+            />
+          ) : null}
+          {download ? (
+            <a
+              aria-label={`Download ${name}`}
+              className={styles.download}
+              download={name}
+              href={download}
+              title={`Download ${name}`}
+            >
+              <DownloadIcon size={16} aria-hidden="true" />
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+      {rendered && source ? (
+        <CodeFile name={name} text={text} />
+      ) : (
+        <Rendered
+          image={image}
+          kind={kind}
+          name={name}
+          resolveImage={resolveImage}
+          text={text}
         />
       )}
     </div>

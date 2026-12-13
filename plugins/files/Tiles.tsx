@@ -56,6 +56,7 @@ import {
 } from "./sort";
 import { type Thumbnail, thumbnail } from "./thumbnails";
 import styles from "./Files.module.css";
+import { SegmentedToggle } from "../shared/SegmentedToggle";
 
 export function ViewModeToggle({
   mode,
@@ -64,28 +65,26 @@ export function ViewModeToggle({
   mode: ViewMode;
   onChange(mode: ViewMode): void;
 }) {
-  const options = [
-    { Icon: ListBulletsIcon, label: "Details", value: "details" },
-    { Icon: SquaresFourIcon, label: "Tiles", value: "tiles" },
-  ] as const;
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a pair of toggle buttons, not a form fieldset
-    <div aria-label="File view" className={styles.toggle} role="group">
-      {options.map(({ Icon, label, value }) => (
-        <button
-          aria-label={label}
-          aria-pressed={mode === value}
-          className={styles.toggleButton}
-          data-testid={`files-view-${value}`}
-          key={value}
-          onClick={() => onChange(value)}
-          title={label}
-          type="button"
-        >
-          <Icon size={14} aria-hidden="true" />
-        </button>
-      ))}
-    </div>
+    <SegmentedToggle
+      label="File view"
+      onChange={onChange}
+      options={[
+        {
+          icon: <ListBulletsIcon size={14} aria-hidden="true" />,
+          label: "Details",
+          testId: "files-view-details",
+          value: "details",
+        },
+        {
+          icon: <SquaresFourIcon size={14} aria-hidden="true" />,
+          label: "Tiles",
+          testId: "files-view-tiles",
+          value: "tiles",
+        },
+      ]}
+      value={mode}
+    />
   );
 }
 
