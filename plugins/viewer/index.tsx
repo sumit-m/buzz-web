@@ -1,5 +1,5 @@
 /** HTML and JSON attachments opened in a side tab of the conversation: HTML
- * rendered without scripts or network, JSON highlighted. The browser
+ * running only its own inline scripts, with no network; JSON highlighted. The browser
  * counterpart of 0.X's in-app HTML viewer docked in the channel panel. */
 import type { AttachmentRendererProps } from "../../src/features/conversation/contracts";
 import { formatFileSize } from "../../src/features/messages/FileAttachment";
