@@ -40,6 +40,7 @@ import type { Repository } from "./relocate";
 import { useBranches } from "./RepositoryList";
 import { useRepositories } from "./repositories";
 import { WorkItems } from "./WorkItems";
+import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 const LABELS: Record<RepositoryTab, string> = {
   overview: "Overview",
@@ -113,9 +114,10 @@ function Loading({ state }: { state: SnapshotState }) {
   if (state.status === "loading")
     return (
       <p className={styles.note} role="status">
+        <LoadingSpinner />
         {state.attempt
           ? "Still downloading the repository. A first visit to a large repository takes a while…"
-          : "Loading the repository…"}
+          : "Loading repository…"}
       </p>
     );
   return null;
@@ -240,7 +242,8 @@ function Commits({
           <Failed />
         ) : (
           <p className={styles.note} role="status">
-            Loading the commit…
+            <LoadingSpinner />
+            Loading commit…
           </p>
         )}
       </>
@@ -318,6 +321,7 @@ function Channels({
   if (state.status === "loading")
     return (
       <p className={styles.note} role="status">
+        <LoadingSpinner />
         Loading…
       </p>
     );
