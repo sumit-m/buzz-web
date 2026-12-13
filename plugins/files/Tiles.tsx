@@ -204,14 +204,13 @@ export function EntryIcon({
   }
 }
 
-const entryDetail = (entry: Entry) =>
-  entry.type === "directory"
-    ? entry.countUnit === "items"
-      ? `${entry.count ?? 0} ${entry.count === 1 ? "item" : "items"}`
-      : `${entry.count ?? 0} ${entry.count === 1 ? "file" : "files"}`
-    : entry.file
-      ? formatSize(entry.file.size)
-      : "";
+/** A folder's count leaves out the sidecars tiles hide. */
+function entryDetail(entry: Entry) {
+  if (entry.type !== "directory")
+    return entry.file ? formatSize(entry.file.size) : "";
+  const count = entry.tileCount ?? entry.count ?? 0;
+  return `${count} ${count === 1 ? "item" : "items"}`;
+}
 
 /** Where a file's bytes are read from, for its thumbnail. */
 export type ThumbnailUrl = (file: RepoFile, type: string) => string;
@@ -327,7 +326,7 @@ function Item({
 }
 
 /** A folder or a file with no picture, as the chat's HTML attachment card
- * (plugins/viewer DocumentCard): icon, name, then size or file count. */
+ * (plugins/viewer DocumentCard): icon, name, then size or item count. */
 function IconTile({
   entry,
   onOpen,

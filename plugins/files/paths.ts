@@ -12,10 +12,12 @@ export type Entry = Readonly<{
   type: "directory" | "file";
   /** Files only. */
   file?: RepoFile;
-  /** Folders only: the files inside, at any depth. */
+  /** Folders only: the files and folders directly inside, hidden ones left
+   * out. */
   count?: number;
-  /** What `count` counts: a Folder's subfolder counts its direct items. */
-  countUnit?: "files" | "items";
+  /** Folders only: `count` without the image and video sidecars that tiles
+   * hide. */
+  tileCount?: number;
 }>;
 
 const IMAGE_MIME_BY_EXTENSION: Record<string, string> = {
@@ -140,8 +142,16 @@ export function folderEntries(
   files: readonly RepoFile[],
   folder: string,
 ): Entry[] {
-  const directories = new Map<string, { name: string; count: number }>();
+  const directories = new Map<
+    string,
+    { name: string; items: Set<string>; tileItems: Set<string> }
+  >();
   const entries: Entry[] = [];
+  const mediaStems = new Set(
+    files
+      .filter((file) => isMedia({ name: file.path, type: "file" }))
+      .map((file) => stem(file.path)),
+  );
   for (const file of files) {
     if (!file.path.startsWith(folder)) continue;
     const rest = file.path.slice(folder.length);
@@ -153,18 +163,29 @@ export function folderEntries(
     const name = rest.slice(0, slash);
     if (name.startsWith(".")) continue;
     const path = `${folder}${name}/`;
-    const directory = directories.get(path);
-    if (directory) directory.count++;
-    else directories.set(path, { name, count: 1 });
+    const inside = rest.slice(slash + 1);
+    const item = inside.split("/")[0] ?? "";
+    let directory = directories.get(path);
+    if (!directory) {
+      directory = { name, items: new Set(), tileItems: new Set() };
+      directories.set(path, directory);
+    }
+    if (item.startsWith(".")) continue;
+    directory.items.add(item);
+    if (inside.includes("/") || !isSidecar(file.path, mediaStems))
+      directory.tileItems.add(item);
   }
   const byName = (a: Entry, b: Entry) =>
     a.name.localeCompare(b.name, undefined, { numeric: true });
-  const folders: Entry[] = [...directories].map(([path, { name, count }]) => ({
-    name,
-    path,
-    type: "directory",
-    count,
-  }));
+  const folders: Entry[] = [...directories].map(
+    ([path, { name, items, tileItems }]) => ({
+      name,
+      path,
+      type: "directory",
+      count: items.size,
+      tileCount: tileItems.size,
+    }),
+  );
   return [...folders.sort(byName), ...entries.sort(byName)];
 }
 
@@ -185,19 +206,30 @@ export function isMedia(entry: Pick<Entry, "name" | "type">) {
  * Images and videos for the masonry grid and everything else for icon tiles,
  * minus each one's `.json` sidecar (same name, `.json` extension, same folder).
  */
+/** A `.json` named after an image or video beside it: its sidecar. */
+function isSidecar(name: string, mediaStems: ReadonlySet<string>) {
+  return name.toLowerCase().endsWith(".json") && mediaStems.has(stem(name));
+}
+
+/** The entries tiles show: image and video sidecars left out. */
+export function withoutSidecars<T extends Pick<Entry, "name" | "type">>(
+  entries: readonly T[],
+) {
+  const mediaStems = new Set(
+    entries.filter(isMedia).map((entry) => stem(entry.name)),
+  );
+  return entries.filter(
+    (entry) => entry.type !== "file" || !isSidecar(entry.name, mediaStems),
+  );
+}
+
 export function splitTileEntries<T extends Pick<Entry, "name" | "type">>(
   entries: readonly T[],
 ) {
-  const imageStems = new Set(
-    entries.filter(isMedia).map((entry) => stem(entry.name)),
-  );
-  const isSidecar = (entry: T) =>
-    entry.type === "file" &&
-    entry.name.toLowerCase().endsWith(".json") &&
-    imageStems.has(stem(entry.name));
+  const shown = withoutSidecars(entries);
   return {
-    images: entries.filter(isMedia),
-    others: entries.filter((entry) => !isMedia(entry) && !isSidecar(entry)),
+    images: shown.filter(isMedia),
+    others: shown.filter((entry) => !isMedia(entry)),
   };
 }
 

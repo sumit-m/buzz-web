@@ -1,46 +1,39 @@
 /** A repository or Folder file that isn't an image or video: audio in a
- * player, a PDF in the browser's own viewer, text in its own view, and
- * anything else as a download. */
+ * player (the app's own, as in messages), a PDF in the browser's own viewer, text in its own view, and
+ * anything else as a note. Every state keeps the download icon at the top
+ * right. */
 import { type ReactNode, useEffect, useState } from "react";
+import { AudioAttachment } from "../../src/features/messages/AudioAttachment";
 import { useColorMode } from "../../src/shared/color-mode";
-import { DocumentView } from "../viewer/DocumentView";
-import { MAX_TEXT_BYTES, readTextFile, textView } from "../viewer/document";
+import { DocumentView, FileToolbar } from "../viewer/DocumentView";
+import {
+  MAX_TEXT_BYTES,
+  readTextFile,
+  type TextRead,
+  textView,
+} from "../viewer/document";
 import type { ImageResolver } from "../viewer/MarkdownFile";
 import viewerStyles from "../viewer/Viewer.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { audioMimeForPath, fileFormat, formatSize } from "./paths";
-import styles from "./Files.module.css";
 
 /** A file's bytes, served as `type`. */
 export type FileUrl = (type: string) => string;
 
-type Shown =
-  | { status: "loading" }
-  | { status: "text"; text: string }
-  | { status: "binary" }
-  | { status: "large" }
-  | { status: "error" };
+type Shown = { status: "loading" } | { status: "error" } | TextRead;
 
-function Note({
-  children,
-  download,
-  name,
-}: {
-  children: ReactNode;
-  download: string | undefined;
-  name: string;
-}) {
+const UNREADABLE = "The file could not be read.";
+const UNVIEWABLE = "This file format cannot be viewed.";
+
+const tooLarge = (size: number | undefined) =>
+  size === undefined
+    ? "This file is too large to view."
+    : `This file is too large to view (${formatSize(size)}).`;
+
+function Note({ alert, children }: { alert?: boolean; children: ReactNode }) {
   return (
-    <p className="text-body">
+    <p className="text-body" role={alert ? "alert" : undefined}>
       {children}
-      {download ? (
-        <>
-          {" "}
-          <a className={styles.link} download={name} href={download}>
-            Download
-          </a>
-        </>
-      ) : null}
     </p>
   );
 }
@@ -51,6 +44,25 @@ function Loading() {
       <LoadingSpinner />
       Loading…
     </p>
+  );
+}
+
+/** Anything but a rendered text file, below the shared toolbar. */
+function WithToolbar({
+  children,
+  download,
+  name,
+}: {
+  children: ReactNode;
+  download: string | undefined;
+  name: string;
+}) {
+  const colorMode = useColorMode();
+  return (
+    <div className={viewerStyles.document} data-color-mode={colorMode}>
+      <FileToolbar download={download} name={name} />
+      {children}
+    </div>
   );
 }
 
@@ -83,12 +95,7 @@ function Pdf({ name, url }: { name: string; url: FileUrl }) {
       if (made) URL.revokeObjectURL(made);
     };
   }, [source]);
-  if (shown === "error")
-    return (
-      <p className="text-body" role="alert">
-        The file couldn't be read.
-      </p>
-    );
+  if (shown === "error") return <Note alert>{UNREADABLE}</Note>;
   if (!shown) return <Loading />;
   // An object, not a frame: Firefox leaves a blob PDF frame blank on a page
   // a service worker controls.
@@ -102,7 +109,7 @@ function Pdf({ name, url }: { name: string; url: FileUrl }) {
       style={{ colorScheme: colorMode }}
       type="application/pdf"
     >
-      <p className="text-body">This browser can't show PDFs here.</p>
+      <Note>This browser cannot view PDFs.</Note>
     </object>
   );
 }
@@ -120,50 +127,45 @@ function Text({
   size: number | undefined;
   url: FileUrl;
 }) {
-  const tooLarge = size !== undefined && size > MAX_TEXT_BYTES;
+  const known = size !== undefined && size > MAX_TEXT_BYTES;
   const source = url("text/plain");
   const [shown, setShown] = useState<Shown>({ status: "loading" });
   useEffect(() => {
-    if (tooLarge) return;
+    if (known) return;
     const controller = new AbortController();
     setShown({ status: "loading" });
     readTextFile(source, controller.signal).then(setShown, () => {
       if (!controller.signal.aborted) setShown({ status: "error" });
     });
     return () => controller.abort();
-  }, [source, tooLarge]);
-  const status = tooLarge ? "large" : shown.status;
-  if (status === "loading") return <Loading />;
-  if (status === "error")
+  }, [source, known]);
+  if (!known && shown.status === "text") {
+    const kind = textView(name);
     return (
-      <p className="text-body" role="alert">
-        The file couldn't be read.
-      </p>
+      <DocumentView
+        download={download}
+        image={kind === "svg" ? url("image/svg+xml") : undefined}
+        kind={kind}
+        name={name}
+        resolveImage={resolveImage}
+        text={shown.text}
+      />
     );
-  if (status === "binary")
-    return (
-      <Note download={download} name={name}>
-        This file can't be shown here.
-      </Note>
-    );
-  if (shown.status !== "text" || tooLarge)
-    return (
-      <Note download={download} name={name}>
-        {size === undefined
-          ? "This file is too large to show here."
-          : `This file is too large to show here (${formatSize(size)}).`}
-      </Note>
-    );
-  const kind = textView(name);
+  }
   return (
-    <DocumentView
-      download={download}
-      image={kind === "svg" ? url("image/svg+xml") : undefined}
-      kind={kind}
-      name={name}
-      resolveImage={resolveImage}
-      text={shown.text}
-    />
+    <WithToolbar download={download} name={name}>
+      {known ? (
+        <Note>{tooLarge(size)}</Note>
+      ) : shown.status === "loading" ? (
+        <Loading />
+      ) : shown.status === "error" ? (
+        <Note alert>{UNREADABLE}</Note>
+      ) : shown.status === "binary" ? (
+        <Note>{UNVIEWABLE}</Note>
+      ) : (
+        <Note>{tooLarge(shown.status === "large" ? shown.size : size)}</Note>
+      )}
+    </WithToolbar>
   );
 }
 
@@ -174,8 +176,7 @@ export function FileContent({
   size,
   url,
 }: {
-  /** A download link, unless the page already shows one. */
-  download?: string | undefined;
+  download: string | undefined;
   name: string;
   /** For Markdown: images it names, relative to the file. */
   resolveImage?: ImageResolver | undefined;
@@ -184,31 +185,31 @@ export function FileContent({
 }) {
   const format = fileFormat(name);
   const audio = audioMimeForPath(name);
-  if (format === "audio" && audio)
+  if (format === "text")
     return (
-      // biome-ignore lint/a11y/useMediaCaption: the file's own audio
-      <audio
-        className={viewerStyles.player}
-        controls
-        data-testid="files-audio"
-        preload="metadata"
-        src={url(audio)}
+      <Text
+        download={download}
+        name={name}
+        resolveImage={resolveImage}
+        size={size}
+        url={url}
       />
     );
-  if (format === "pdf") return <Pdf name={name} url={url} />;
-  if (format === "binary")
-    return (
-      <Note download={download} name={name}>
-        This file can't be shown here.
-      </Note>
-    );
   return (
-    <Text
-      download={download}
-      name={name}
-      resolveImage={resolveImage}
-      size={size}
-      url={url}
-    />
+    <WithToolbar download={download} name={name}>
+      {format === "audio" && audio ? (
+        <div className={viewerStyles.audio} data-testid="files-audio">
+          <AudioAttachment
+            allowDownload={false}
+            attachment={{ kind: "audio", mime: audio, name, url: url(audio) }}
+            source={url(audio)}
+          />
+        </div>
+      ) : format === "pdf" ? (
+        <Pdf name={name} url={url} />
+      ) : (
+        <Note>{UNVIEWABLE}</Note>
+      )}
+    </WithToolbar>
   );
 }

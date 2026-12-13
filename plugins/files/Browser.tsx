@@ -20,6 +20,7 @@ import { PanelHeader } from "../../src/shared/design-system/ui/PanelHeader";
 import { Tabs } from "../../src/shared/design-system/ui/Tabs";
 import { useRelay } from "../media/GeneratedMessage";
 import { blobUrl, readDates, readRepository, watchHeads } from "./client";
+import { ToolbarSlot } from "../viewer/DocumentView";
 import { FileView } from "./FileView";
 import { FolderList } from "./FolderList";
 import { FolderPage, type FolderRoute } from "./FolderPage";
@@ -35,6 +36,7 @@ import {
   imageMimeForPath,
   readViewMode,
   videoMimeForPath,
+  withoutSidecars,
   writeViewMode,
 } from "./paths";
 import type { Repository } from "./relocate";
@@ -352,10 +354,40 @@ export function FilesTab({
   const at = (path: string) =>
     go({ owner: route.owner, dtag: route.dtag, ...(path ? { path } : {}) });
   const latest = ready ? state.snapshot.commits[0] : undefined;
+  // Tiles hide image and video sidecars; the list shows them.
+  const counted = mode === "tiles" ? withoutSidecars(entries) : entries;
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
 
   return (
     <>
-      <SectionHeader icon={<FolderGitIcon size={16} aria-hidden="true" />}>
+      <SectionHeader
+        icon={<FolderGitIcon size={16} aria-hidden="true" />}
+        plain
+        trailing={
+          ready && !file ? (
+            <>
+              <SortMenu
+                sort={sort}
+                onChange={(next) => {
+                  setSort(next);
+                  writeSort(next);
+                }}
+              />
+              <ViewModeToggle
+                mode={mode}
+                onChange={(next) => {
+                  setMode(next);
+                  writeViewMode(next);
+                }}
+              />
+              {latest ? (
+                <time className={styles.subtle}>{timeAgo(latest.date)}</time>
+              ) : null}
+            </>
+          ) : null
+        }
+        trailingRef={setToolbarSlot}
+      >
         <nav aria-label="Folder" className={styles.crumbs}>
           {folder || file ? (
             <button
@@ -391,80 +423,61 @@ export function FilesTab({
         </nav>
       </SectionHeader>
       {ready && !file ? (
-        <div className={styles.commitRow}>
-          <span>
-            {files.length} {files.length === 1 ? "file" : "files"}
-          </span>
-          <span className={styles.commitActions}>
-            <SortMenu
-              sort={sort}
-              onChange={(next) => {
-                setSort(next);
-                writeSort(next);
-              }}
-            />
-            <ViewModeToggle
-              mode={mode}
-              onChange={(next) => {
-                setMode(next);
-                writeViewMode(next);
-              }}
-            />
-          </span>
-          {latest ? (
-            <time className={styles.subtle}>{timeAgo(latest.date)}</time>
-          ) : null}
-        </div>
+        <p className={styles.countRow}>
+          {counted.length} {counted.length === 1 ? "item" : "items"}
+        </p>
       ) : null}
-      <div className={styles.filesBody}>
-        {state.status === "loading" ? (
-          <p className="text-body" role="status">
-            <LoadingSpinner />
-            {state.attempt
-              ? "Still downloading the repository. A first visit to a large repository takes a while…"
-              : "Loading repository…"}
-          </p>
-        ) : state.status === "error" ? (
-          <div role="alert">
-            <p className="text-body">The repository couldn't be read.</p>
-            <Button onClick={reload}>Retry</Button>
-          </div>
-        ) : file ? (
-          <FileView
-            file={file}
-            files={files}
-            key={file.path}
-            repository={repository}
-            session={session}
-          />
-        ) : null}
-        {gone ? (
-          <p
-            className={`text-body ${styles.notice}`}
-            role="status"
-            data-testid="files-gone"
-          >
-            {gone}
-          </p>
-        ) : null}
-        {state.status !== "ready" || file ? null : !entries.length ? (
-          <p className="text-body" role="status">
-            {files.length ? "This folder is empty." : "No files yet."}
-          </p>
-        ) : mode === "tiles" ? (
-          <FolderTiles
-            entries={entries}
-            onOpen={openEntry}
-            thumbnailUrl={(file, type) => blobUrl(repository, file, type)}
-          />
-        ) : (
-          <FolderDetails
-            changes={changes}
-            entries={entries}
-            onOpen={openEntry}
-          />
-        )}
-      </div>
+      <ToolbarSlot value={toolbarSlot}>
+        <div className={styles.filesBody}>
+          {state.status === "loading" ? (
+            <p className="text-body" role="status">
+              <LoadingSpinner />
+              {state.attempt
+                ? "Still downloading the repository. A first visit to a large repository takes a while…"
+                : "Loading repository…"}
+            </p>
+          ) : state.status === "error" ? (
+            <div role="alert">
+              <p className="text-body">The repository couldn't be read.</p>
+              <Button onClick={reload}>Retry</Button>
+            </div>
+          ) : file ? (
+            <FileView
+              file={file}
+              files={files}
+              key={file.path}
+              repository={repository}
+              session={session}
+            />
+          ) : null}
+          {gone ? (
+            <p
+              className={`text-body ${styles.notice}`}
+              role="status"
+              data-testid="files-gone"
+            >
+              {gone}
+            </p>
+          ) : null}
+          {state.status !== "ready" || file ? null : !entries.length ? (
+            <p className="text-body" role="status">
+              {files.length ? "This folder is empty." : "No files yet."}
+            </p>
+          ) : mode === "tiles" ? (
+            <FolderTiles
+              entries={entries}
+              onOpen={openEntry}
+              thumbnailUrl={(file, type) => blobUrl(repository, file, type)}
+            />
+          ) : (
+            <FolderDetails
+              changes={changes}
+              entries={entries}
+              onOpen={openEntry}
+            />
+          )}
+        </div>
+      </ToolbarSlot>
     </>
   );
 }

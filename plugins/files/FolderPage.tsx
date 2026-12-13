@@ -49,6 +49,7 @@ import {
   uploadFile,
   validItemName,
 } from "./folders";
+import { FileToolbar, ToolbarSlot } from "../viewer/DocumentView";
 import { FileContent } from "./FileContent";
 import { useChannelName } from "./manage";
 import { MediaSidebar } from "./MediaSidebar";
@@ -63,6 +64,7 @@ import {
   readViewMode,
   relativePath,
   videoMimeForPath,
+  withoutSidecars,
   writeViewMode,
 } from "./paths";
 import { SectionHeader } from "./RepoParts";
@@ -97,7 +99,9 @@ function toEntries(
             path: `${dir}${item.name}/`,
             type: "directory" as const,
             count: item.count ?? 0,
-            countUnit: "items" as const,
+            ...(item.tileCount === undefined
+              ? {}
+              : { tileCount: item.tileCount }),
           }
         : {
             name: item.name,
@@ -181,18 +185,14 @@ function FolderFileView({
   const image = format === "image" ? imageMimeForPath(name) : null;
   const video = format === "video" ? videoMimeForPath(name) : null;
   const sidecar = useFolderSidecar(folder, path, Boolean(image || video));
-  const download = (
-    <Button
-      size="sm"
-      variant="outline-subtle"
-      onClick={() => window.open(downloadUrl(folder, path), "_self")}
-    >
-      <DownloadIcon size={14} aria-hidden="true" /> Download
-    </Button>
-  );
+
   return (
-    <div className={styles.folderFile}>
-      {sidecar ? null : <div className={styles.folderFileBar}>{download}</div>}
+    <div className={styles.fileColumn}>
+      {image || video ? (
+        sidecar ? null : (
+          <FileToolbar download={downloadUrl(folder, path)} name={name} />
+        )
+      ) : null}
       {image || video ? (
         <div className={styles.mediaView}>
           <div className={styles.mediaBox}>
@@ -222,6 +222,7 @@ function FolderFileView({
         </div>
       ) : (
         <FileContent
+          download={downloadUrl(folder, path)}
           name={name}
           resolveImage={(target) => {
             const found = relativePath(path, target);
@@ -617,6 +618,7 @@ export function FolderPage({
   const [dropping, setDropping] = useState(false);
   const queue = useRef<Upload[]>([]);
   const picker = useRef<HTMLInputElement>(null);
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
   const refresh = () => setReload((n) => n + 1);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` reads again
@@ -638,6 +640,8 @@ export function FolderPage({
   const byName = new Map(shown.map((item) => [item.name, item]));
   const taken = new Set(shown.map((item) => item.name));
   const entries = sorted(toEntries(route.folder, dir, shown), byName, sort);
+  // Tiles hide image and video sidecars; the list shows them.
+  const counted = mode === "tiles" ? withoutSidecars(entries) : entries;
   const changes = new Map<string, Change>(
     entries.map((entry) => [
       entry.path,
@@ -790,67 +794,12 @@ export function FolderPage({
         <h2 className={styles.folderTitle}>{title}</h2>
       </div>
       <div className={styles.tabBody}>
-        <SectionHeader icon={<FolderSimpleIcon size={16} aria-hidden="true" />}>
-          <nav aria-label="Folder" className={styles.crumbs}>
-            {dir || route.file ? (
-              <button
-                className={styles.crumbLink}
-                onClick={() => at("")}
-                type="button"
-              >
-                {route.folder}
-              </button>
-            ) : (
-              <h2 className={styles.sectionTitle}>{route.folder}</h2>
-            )}
-            {folderTrail(route.file ? folderOf(route.file) : dir).map(
-              (crumb) => (
-                <span className={styles.crumb} key={crumb.path}>
-                  <span className={styles.subtle}>/</span>
-                  <button
-                    className={styles.crumbLink}
-                    onClick={() => at(crumb.path)}
-                    type="button"
-                  >
-                    {crumb.name}
-                  </button>
-                </span>
-              ),
-            )}
-            {route.file ? (
-              <span className={styles.crumb}>
-                <span className={styles.subtle}>/</span>
-                <span className={styles.sectionTitle}>
-                  {fileName(route.file)}
-                </span>
-              </span>
-            ) : null}
-          </nav>
-        </SectionHeader>
-        {folders.status === "ready" && !meta ? (
-          <div className={styles.filesBody} role="alert">
-            <p className="text-body">
-              This folder isn't available. It may have been deleted, or bound to
-              a channel you're not in.
-            </p>
-            <Button onClick={back}>Back to folders</Button>
-          </div>
-        ) : route.file ? (
-          <div className={styles.filesBody}>
-            <FolderFileView
-              channelId={meta?.channel}
-              context={{ session }}
-              folder={route.folder}
-              path={route.file}
-            />
-          </div>
-        ) : (
-          <>
-            <div className={styles.commitRow}>
-              <span>
-                {entries.length} {entries.length === 1 ? "item" : "items"}
-              </span>
-              <span className={styles.commitActions}>
+        <SectionHeader
+          icon={<FolderSimpleIcon size={16} aria-hidden="true" />}
+          plain
+          trailing={
+            meta && !route.file ? (
+              <>
                 {writable ? (
                   <>
                     <Button
@@ -893,78 +842,143 @@ export function FolderPage({
                     writeViewMode(value);
                   }}
                 />
+              </>
+            ) : null
+          }
+          trailingRef={setToolbarSlot}
+        >
+          <nav aria-label="Folder" className={styles.crumbs}>
+            {dir || route.file ? (
+              <button
+                className={styles.crumbLink}
+                onClick={() => at("")}
+                type="button"
+              >
+                {route.folder}
+              </button>
+            ) : (
+              <h2 className={styles.sectionTitle}>{route.folder}</h2>
+            )}
+            {folderTrail(route.file ? folderOf(route.file) : dir).map(
+              (crumb) => (
+                <span className={styles.crumb} key={crumb.path}>
+                  <span className={styles.subtle}>/</span>
+                  <button
+                    className={styles.crumbLink}
+                    onClick={() => at(crumb.path)}
+                    type="button"
+                  >
+                    {crumb.name}
+                  </button>
+                </span>
+              ),
+            )}
+            {route.file ? (
+              <span className={styles.crumb}>
+                <span className={styles.subtle}>/</span>
+                <span className={styles.sectionTitle}>
+                  {fileName(route.file)}
+                </span>
               </span>
+            ) : null}
+          </nav>
+        </SectionHeader>
+        {meta && !route.file ? (
+          <p className={styles.countRow}>
+            {counted.length} {counted.length === 1 ? "item" : "items"}
+          </p>
+        ) : null}
+        <ToolbarSlot value={toolbarSlot}>
+          {folders.status === "ready" && !meta ? (
+            <div className={styles.filesBody} role="alert">
+              <p className="text-body">
+                This folder isn't available. It may have been deleted, or bound
+                to a channel you're not in.
+              </p>
+              <Button onClick={back}>Back to folders</Button>
             </div>
-            {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target for files, with Upload as its button */}
-            <div
-              className={styles.filesBody}
-              data-dropping={dropping || undefined}
-              onDragOver={(event) => {
-                if (!writable || !event.dataTransfer.types.includes("Files"))
-                  return;
-                event.preventDefault();
-                setDropping(true);
-              }}
-              onDragLeave={(event) => {
-                if (event.currentTarget === event.target) setDropping(false);
-              }}
-              onDrop={dropFiles}
-            >
-              {dropping ? (
-                <p className={styles.dropHint}>
-                  <CloudUploadIcon size={16} aria-hidden="true" /> Drop files to
-                  upload them into{" "}
-                  {dir ? fileName(dir.slice(0, -1)) : route.folder}
-                </p>
-              ) : null}
-              {status ? (
-                <p className="text-body" role="status">
-                  {status}
-                </p>
-              ) : null}
-              {error ? (
-                <p className={`text-body ${styles.error}`} role="alert">
-                  {error}
-                </p>
-              ) : null}
-              {failed ? (
-                <div role="alert">
-                  <p className="text-body">{failed}</p>
-                  <Button onClick={refresh}>Retry</Button>
-                </div>
-              ) : items === null ? (
-                <p className="text-body" role="status">
-                  <LoadingSpinner />
-                  Loading folder…
-                </p>
-              ) : !entries.length ? (
-                <p className="text-body" role="status">
-                  {dir
-                    ? "This folder is empty."
-                    : writable
-                      ? "No files yet. Upload some, or drop them here."
-                      : "No files yet."}
-                </p>
-              ) : mode === "tiles" ? (
-                <FolderTiles
-                  entries={entries}
-                  onOpen={open}
-                  thumbnailUrl={(file, type) =>
-                    itemUrl(route.folder, file.path, type)
-                  }
-                  {...extras}
-                />
-              ) : (
-                <FolderDetails
-                  changes={changes}
-                  entries={entries}
-                  onOpen={open}
-                  {...extras}
-                />
-              )}
+          ) : route.file ? (
+            <div className={styles.filesBody}>
+              <FolderFileView
+                channelId={meta?.channel}
+                context={{ session }}
+                folder={route.folder}
+                path={route.file}
+              />
             </div>
-          </>
-        )}
+          ) : (
+            <>
+              {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target for files, with Upload as its button */}
+              <div
+                className={styles.filesBody}
+                data-dropping={dropping || undefined}
+                onDragOver={(event) => {
+                  if (!writable || !event.dataTransfer.types.includes("Files"))
+                    return;
+                  event.preventDefault();
+                  setDropping(true);
+                }}
+                onDragLeave={(event) => {
+                  if (event.currentTarget === event.target) setDropping(false);
+                }}
+                onDrop={dropFiles}
+              >
+                {dropping ? (
+                  <p className={styles.dropHint}>
+                    <CloudUploadIcon size={16} aria-hidden="true" /> Drop files
+                    to upload them into{" "}
+                    {dir ? fileName(dir.slice(0, -1)) : route.folder}
+                  </p>
+                ) : null}
+                {status ? (
+                  <p className="text-body" role="status">
+                    {status}
+                  </p>
+                ) : null}
+                {error ? (
+                  <p className={`text-body ${styles.error}`} role="alert">
+                    {error}
+                  </p>
+                ) : null}
+                {failed ? (
+                  <div role="alert">
+                    <p className="text-body">{failed}</p>
+                    <Button onClick={refresh}>Retry</Button>
+                  </div>
+                ) : items === null ? (
+                  <p className="text-body" role="status">
+                    <LoadingSpinner />
+                    Loading folder…
+                  </p>
+                ) : !entries.length ? (
+                  <p className="text-body" role="status">
+                    {dir
+                      ? "This folder is empty."
+                      : writable
+                        ? "No files yet. Upload some, or drop them here."
+                        : "No files yet."}
+                  </p>
+                ) : mode === "tiles" ? (
+                  <FolderTiles
+                    entries={entries}
+                    onOpen={open}
+                    thumbnailUrl={(file, type) =>
+                      itemUrl(route.folder, file.path, type)
+                    }
+                    {...extras}
+                  />
+                ) : (
+                  <FolderDetails
+                    changes={changes}
+                    entries={entries}
+                    onOpen={open}
+                    {...extras}
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </ToolbarSlot>
       </div>
       <MoveDialog
         entry={moving}

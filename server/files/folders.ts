@@ -374,6 +374,15 @@ async function exists(path: string) {
 
 const isUpload = (name: string) => name.startsWith(".buzz-upload-");
 
+/** Names without image and video sidecars (see `sidecarOf` below), which
+ * the client's tiles hide. */
+function withoutSidecars(names: string[]) {
+  const sidecars = new Set(
+    names.filter((name) => MEDIA.test(name)).map(sidecarOf),
+  );
+  return names.filter((name) => !sidecars.has(name));
+}
+
 async function list(dir: string, path: string | null) {
   const at = await inside(dir, path);
   if (!(await stat(at)).isDirectory()) throw failure("Not a folder", 400);
@@ -390,17 +399,19 @@ async function list(dir: string, path: string | null) {
     } catch {
       continue;
     }
-    const count = info.isDirectory()
+    const names = info.isDirectory()
       ? (await readdir(full).catch(() => [] as string[])).filter(
           (name) => !name.startsWith("."),
-        ).length
+        )
       : undefined;
     entries.push({
       name: item.name,
       type: info.isDirectory() ? "dir" : "file",
       size: info.isDirectory() ? 0 : info.size,
       modified: info.mtime.toISOString(),
-      ...(count === undefined ? {} : { count }),
+      ...(names === undefined
+        ? {}
+        : { count: names.length, tileCount: withoutSidecars(names).length }),
     });
   }
   return { entries };
