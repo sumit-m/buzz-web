@@ -38,29 +38,6 @@
 }
 /* 0.X's view toggle (RepositoryFileTiles): border-border/60, the pressed
    one bg-muted with the foreground text, the other muted-foreground. */
-.toggle {
-  display: flex;
-  padding: 2px;
-  border: 1px solid color-mix(in srgb, var(--zx-border) 60%, transparent);
-  border-radius: 0.375rem;
-}
-.toggleButton {
-  display: flex;
-  padding: 0.25rem;
-  border: 0;
-  border-radius: 0.25rem;
-  background: none;
-  color: var(--zx-muted-foreground);
-  cursor: pointer;
-  transition: color 150ms;
-}
-.toggleButton:hover {
-  color: var(--zx-foreground);
-}
-.toggleButton[aria-pressed="true"] {
-  background: var(--zx-muted);
-  color: var(--zx-foreground);
-}
 
 /* Folders and other files, then the images and videos. */
 .tiles {
@@ -272,15 +249,6 @@
 }
 .fileView {
   min-width: 0;
-}
-.code {
-  margin: 0;
-  padding: var(--space-3);
-  overflow: auto;
-  border-radius: var(--radius-container);
-  background: var(--surface-inset);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 /* A menu's caption. */
@@ -930,16 +898,6 @@ button.row:hover {
   max-height: 75vh;
   margin-inline: auto;
   border-radius: var(--radius-container);
-}
-.folderText {
-  margin: 0;
-  padding: var(--space-3);
-  overflow: auto;
-  border: 1px solid var(--border-standard);
-  border-radius: var(--radius-container);
-  font-family: var(--font-mono, monospace);
-  font-size: 0.8125rem;
-  white-space: pre-wrap;
 }
 .renameField {
   display: flex;
