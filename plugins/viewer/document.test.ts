@@ -115,6 +115,8 @@ test("a file reads as text unless its bytes are binary or too long", async () =>
   served(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00]));
   expect(await readTextFile("/f", signal)).toEqual({ status: "binary" });
   served(new TextEncoder().encode("x".repeat(11)));
-  expect(await readTextFile("/f", signal, 10)).toEqual({ status: "large" });
+  expect(await readTextFile("/f", signal, 10)).toMatchObject({
+    status: "large",
+  });
   vi.restoreAllMocks();
 });

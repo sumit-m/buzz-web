@@ -32,7 +32,7 @@ export const MAX_TEXT_BYTES = 1024 * 1024;
 export type TextRead =
   | { status: "text"; text: string }
   | { status: "binary" }
-  | { status: "large" };
+  | { status: "large"; size: number | undefined };
 
 /** The file at `url` as text, read no further than shows it is binary (a
  * NUL byte, which text never has) or longer than `limit` bytes. */
@@ -57,7 +57,9 @@ export async function readTextFile(
         : null;
     if (stop) {
       await reader.cancel();
-      return { status: stop };
+      if (stop === "binary") return { status: stop };
+      const length = Number(response.headers.get("content-length"));
+      return { status: stop, size: length > 0 ? length : undefined };
     }
     chunks.push(value);
     size += value.byteLength;
