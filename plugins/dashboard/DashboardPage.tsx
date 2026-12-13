@@ -33,6 +33,7 @@ import { CommunitySection } from "./sections/Community";
 import { ServerSection } from "./sections/Server";
 import { StorageSection } from "./sections/Storage";
 import styles from "./Dashboard.module.css";
+import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 const REFRESH_MS = 60_000;
 const AGE_TICK_MS = 5_000;
@@ -124,7 +125,15 @@ export function createDashboardPage(deps: {
               }
             />
           ) : (
-            <LoadingRegion pending label="Loading the Dashboard…">
+            <LoadingRegion
+              pending
+              label={
+                <>
+                  <LoadingSpinner />
+                  Loading Dashboard…
+                </>
+              }
+            >
               <div className={styles.placeholder} />
             </LoadingRegion>
           )}
