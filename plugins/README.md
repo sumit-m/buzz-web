@@ -233,10 +233,12 @@ with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default):
   view, and kept in memory by blob id (the latest 500), never on disk;
 - a file: an image or video as wide as the free space, capped at the visible
   height, beside the info sidebar (as in messages) when its `.json` is
-  there; audio in a player; a PDF in the browser's own viewer (an `<object>`
-  on a blob URL: the file server serves no PDF type, and Firefox leaves a
-  blob PDF frame blank on a service-worker page); any other file read as
-  text unless it is a known binary type, holds a NUL byte or passes 1 MB,
+  there; audio in a player; a PDF in the browser's own viewer, with no size
+  cap: streamed into a frame (a frame's load goes through the service
+  worker, an `<object>`'s doesn't), except in Firefox, whose viewer won't open
+  a service-worker PDF, so it reads the file into a blob shown in an
+  `<object>`; any other file read as
+  text unless it is a known binary type, holds a NUL byte or passes 5 MB,
   which download instead;
 - text views (`viewer/DocumentView.tsx`, shared with the viewer): Markdown
   rendered (web links in a new tab, images beside the file loaded from the
@@ -244,7 +246,8 @@ with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default):
   (first 1,000 rows), SVG as its picture, HTML as in the viewer, each with
   a Source toggle; JSON highlighted; anything else as code with line
   numbers, coloured by the diff viewer's Shiki worker (`@pierre/diffs`
-  `File`) when `src/bundled/diffs/grammars.ts` has its language (we add c,
+  `File`) when `src/bundled/diffs/grammars.ts` has its language and the file
+  is under 1 MB (we add c,
   cpp, csharp, csv, lua, markdown, php, powershell, ruby and swift there as
   a LOCAL DIVERGENCE), plain past 20,000 lines.
 

@@ -24,8 +24,10 @@ const BACKGROUND = {
   light: "pre { --diffs-bg: var(--surface-inset) !important; }",
 } as const;
 
-/** Longer files show as plain text: every line is drawn at once. */
+/** Bigger files show as plain text: every line is drawn at once, and
+ * highlighting grows with size. */
 const MAX_LINES_DRAWN = 20_000;
+const MAX_CHARS_HIGHLIGHTED = 1024 * 1024;
 
 /** Extensions @pierre/diffs doesn't map, as a grammar it has. */
 const LANGUAGE_BY_EXTENSION: Record<string, string> = { svg: "xml" };
@@ -49,7 +51,9 @@ export function CodeFile({ name, text }: { name: string; text: string }) {
     [lang, name, text],
   );
   const drawable = useMemo(
-    () => text.split("\n", MAX_LINES_DRAWN + 1).length <= MAX_LINES_DRAWN,
+    () =>
+      text.length <= MAX_CHARS_HIGHLIGHTED &&
+      text.split("\n", MAX_LINES_DRAWN + 1).length <= MAX_LINES_DRAWN,
     [text],
   );
   const [ready, setReady] = useState(
