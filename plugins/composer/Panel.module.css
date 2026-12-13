@@ -1,6 +1,5 @@
 /* Lines up with the composer below it (its width rule in Messages.module.css). */
-.panel,
-.modes {
+.panel {
   min-width: 0;
   margin: 0;
   border: 0;
@@ -34,30 +33,6 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-}
-
-/* 0.X's Image/Video switch: bg-muted/60 track, the picked mode on the
-   background with a border/60 edge (--zx-* from web/app/theme.css). */
-.modes {
-  display: inline-flex;
-  padding: 0.125rem;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--zx-muted) 60%, transparent);
-}
-.mode {
-  padding: 0.25rem 1rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--zx-muted-foreground);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  cursor: pointer;
-}
-.mode[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--zx-border) 60%, transparent);
-  background: var(--zx-background);
-  color: var(--zx-foreground);
 }
 
 .list,

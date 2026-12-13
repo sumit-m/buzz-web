@@ -1,0 +1,33 @@
+/* 0.X's Image/Video switch: bg-muted/60 track, the picked option on the
+   background with a border/60 edge (--zx-* from web/app/theme.css). */
+.group {
+  display: inline-flex;
+  flex: none;
+  padding: 0.125rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--zx-muted) 60%, transparent);
+}
+.option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--zx-muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  cursor: pointer;
+}
+.option[data-icon] {
+  padding: 0.25rem 0.625rem;
+}
+.option:hover {
+  color: var(--zx-foreground);
+}
+.option[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--zx-border) 60%, transparent);
+  background: var(--zx-background);
+  color: var(--zx-foreground);
+}

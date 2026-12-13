@@ -37,6 +37,25 @@ const VIDEO_MIME_BY_EXTENSION: Record<string, string> = {
   webm: "video/webm",
 };
 
+const AUDIO_MIME_BY_EXTENSION: Record<string, string> = {
+  aac: "audio/aac",
+  flac: "audio/flac",
+  m4a: "audio/mp4",
+  mp3: "audio/mpeg",
+  oga: "audio/ogg",
+  ogg: "audio/ogg",
+  opus: "audio/ogg",
+  wav: "audio/wav",
+  weba: "audio/webm",
+};
+
+/** Formats that are never text, so their bytes aren't read to find out. */
+const BINARY_EXTENSIONS = new Set(
+  "7z a apk bin bz2 class db deb dll dmg doc docx dylib eot exe gz heic iso jar mkv o odp ods odt otf ppt pptx psd rar rpm so sqlite tar tgz tif tiff ttf wasm woff woff2 xls xlsx xz zip zst".split(
+    " ",
+  ),
+);
+
 const extension = (path: string) =>
   path.includes(".") ? (path.split(".").pop()?.toLowerCase() ?? "") : "";
 
@@ -48,8 +67,52 @@ export function videoMimeForPath(path: string): string | null {
   return VIDEO_MIME_BY_EXTENSION[extension(path)] ?? null;
 }
 
+export function audioMimeForPath(path: string): string | null {
+  return AUDIO_MIME_BY_EXTENSION[extension(path)] ?? null;
+}
+
+/** How a file opens. SVG opens as text, beside its picture; any file not
+ * named here is read and shown as text unless its bytes are binary. */
+export type FileFormat =
+  | "image"
+  | "video"
+  | "audio"
+  | "pdf"
+  | "binary"
+  | "text";
+
+export function fileFormat(path: string): FileFormat {
+  const type = extension(path);
+  if (type === "svg") return "text";
+  if (IMAGE_MIME_BY_EXTENSION[type]) return "image";
+  if (VIDEO_MIME_BY_EXTENSION[type]) return "video";
+  if (AUDIO_MIME_BY_EXTENSION[type]) return "audio";
+  if (type === "pdf") return "pdf";
+  return BINARY_EXTENSIONS.has(type) ? "binary" : "text";
+}
+
 export function fileName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
+}
+
+/** `target` (a link in the file at `from`) as a path from the root, or null
+ * when it leads outside. */
+export function relativePath(from: string, target: string): string | null {
+  let clean: string;
+  try {
+    clean = decodeURIComponent(target.split(/[?#]/)[0] ?? "");
+  } catch {
+    return null;
+  }
+  const parts = clean.startsWith("/")
+    ? []
+    : folderOf(from).split("/").filter(Boolean);
+  for (const part of clean.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part !== "..") parts.push(part);
+    else if (!parts.pop()) return null;
+  }
+  return parts.join("/") || null;
 }
 
 /** `assets/foxes/` for `assets/foxes/h1.jpg`; `""` at the root. */
