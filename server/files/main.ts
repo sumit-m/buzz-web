@@ -53,7 +53,7 @@ import {
   readEntry,
   sendEntry,
 } from "./archives";
-import { folders } from "./folders";
+import { folders, TYPES } from "./folders";
 import { byteRange } from "./range";
 import { parseGitRead } from "../../src/features/repos/git.ts";
 import {
@@ -72,8 +72,6 @@ const IDLE_MS = Number(env.BUZZ_FILES_IDLE_MINUTES ?? 120) * 60_000;
 const MAX_CLONES = Number(env.BUZZ_FILES_MAX_CLONES ?? 8);
 const TOKEN_MS = 50_000;
 const MAX_BYTES = 1024 * 1024 * 1024;
-const TYPES =
-  /^(image|video|audio)\/[\w.+-]+$|^(application\/json|application\/pdf|text\/plain|application\/octet-stream)$/;
 
 if (
   !RELAY_LIST.length ||
@@ -567,6 +565,16 @@ async function stop(code: number) {
   process.exit(code);
 }
 
+const REQUEST_BASE = "http://files.invalid";
+
+function requestUrl(path = "/") {
+  try {
+    return new URL(path, REQUEST_BASE);
+  } catch {
+    throw failure("Invalid request", 400);
+  }
+}
+
 function send(response: ServerResponse, status: number, value: unknown) {
   response.writeHead(status, {
     "content-type": "application/json",
@@ -578,7 +586,7 @@ function send(response: ServerResponse, status: number, value: unknown) {
 const server = createServer(async (request, response) => {
   inFlight++;
   lastRequest = Date.now();
-  const url = new URL(request.url ?? "/", "http://files.invalid");
+  let url = new URL("/", REQUEST_BASE);
   const origin = request.headers.origin;
   if (origin && ORIGINS.has(origin)) {
     response.setHeader("access-control-allow-origin", origin);
@@ -589,6 +597,7 @@ const server = createServer(async (request, response) => {
   }
   response.setHeader("vary", "origin");
   try {
+    url = requestUrl(request.url);
     const route = `${request.method} ${url.pathname}`;
     if (request.method === "OPTIONS") {
       response.writeHead(204, {

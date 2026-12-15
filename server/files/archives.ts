@@ -5,28 +5,32 @@
 // zip, tar, gz and tgz are read by this file on Node's zlib. Every other
 // format comes from the host's bsdtar (libarchive-tools), when it has one:
 // its `--version` line says which (capabilities), `-tv` lists, `-xOq` reads
-// one entry, and unpacking reads its pax stream (`-cf - @archive`), so every
-// format unpacks through the same guards.
+// one entry, and `-x` unpacks into a private folder beside the target, from
+// which only regular files and folders are moved in. bsdtar only ever reads
+// archives: never `@archive`, which makes it read the files an mtree names
+// from this host, and an mtree is refused.
 //
 // Unpacking skips any entry whose path leaves the target (zip-slip), links,
 // and devices, and never writes through a link. It stops at MAX_UNPACKED
 // bytes, MAX_FILES files or MAX_MINUTES, or when cancelled; what it wrote
-// stays.
+// stays, except for bsdtar formats, which land only once fully unpacked.
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import {
+  chmod,
   type FileHandle,
   lstat,
   mkdir,
   open,
+  readdir,
   rename,
   rm,
   stat,
   utimes,
 } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createInflateRaw } from "node:zlib";
@@ -642,14 +646,14 @@ export function bsdtarLine(line: string, now = Date.now()) {
 
 async function bsdtarList(file: string) {
   const out: Buffer[] = [];
-  for await (const chunk of bsdtarRun(["-tvf", file])) out.push(chunk);
-  return Buffer.concat(out)
-    .toString("utf8")
-    .split("\n")
-    .flatMap((line) => {
-      const entry = line && bsdtarLine(line);
-      return entry ? [entry] : [];
-    });
+  for await (const chunk of bsdtarRun(["-tvvvf", file])) out.push(chunk);
+  const listing = Buffer.concat(out).toString("utf8");
+  if (/^Archive Format: mtree\b/m.test(listing))
+    throw failure("This archive format is not supported", 415);
+  return listing.split("\n").flatMap((line) => {
+    const entry = line && bsdtarLine(line);
+    return entry ? [entry] : [];
+  });
 }
 
 /* One archive, opened: its entries by clean path, kept briefly so browsing
@@ -718,14 +722,13 @@ async function* records(
     };
     return;
   }
+  if (format === "bsdtar")
+    throw new Error("bsdtar formats are read by bsdtar itself");
   let source: Source;
   if (format === "tar") source = new FileSource(await open(file, "r"));
-  else if (format === "tgz") {
+  else {
     const { stream, close } = gunzipped(file);
     source = new StreamSource(stream, close);
-  } else {
-    const run = bsdtarRun(["-cf", "-", "--format=pax", `@${file}`]);
-    source = new StreamSource(run, () => void run.return(undefined));
   }
   try {
     yield* walkTar(source);
@@ -1010,6 +1013,35 @@ export async function clashes(file: string, name: string, into: string) {
 
 export type Progress = { files: number; bytes: number; skipped: number };
 
+const tooMany = () =>
+  failure(`The archive holds more than ${MAX_FILES} files`, 413);
+const tooBig = () =>
+  failure(`The archive unpacks to more than ${MAX_UNPACKED / GB} GB`, 413);
+const skippable = (error: unknown) => {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === "ENAMETOOLONG" || code === "EINVAL" || code === "EILSEQ";
+};
+
+/** Where a file `parts` lands under `into`: beside one already there when
+ * keeping both or when a folder has its name; null when a file or a link is
+ * in the way of its folder. */
+async function targetFor(
+  into: string,
+  parts: string[],
+  clash: "replace" | "keep",
+) {
+  const parent = await makeDirs(into, parts.slice(0, -1));
+  if (!parent) return null;
+  const leaf = parts[parts.length - 1] as string;
+  const there = await lstat(join(parent, leaf)).catch(() => null);
+  return join(
+    parent,
+    there && (clash === "keep" || there.isDirectory())
+      ? await freeIn(parent, leaf)
+      : leaf,
+  );
+}
+
 /** Unpacks the archive into `into` (a real directory), every format through
  * the same guards. A file already there is replaced or kept beside the new
  * one ("name (2).ext"); a folder already there is merged into. */
@@ -1029,6 +1061,14 @@ export async function extractArchive(
     if (Date.now() > deadline)
       throw failure(`Unpacking took longer than ${MAX_MINUTES} minutes`, 413);
   };
+  if (format === "bsdtar")
+    return extractWithBsdtar(file, name, into, clash, {
+      done,
+      stop,
+      signal,
+      deadline,
+      progress,
+    });
   for await (const record of records(file, format, name)) {
     stop();
     const path = cleanPath(record.path);
@@ -1047,22 +1087,13 @@ export async function extractArchive(
         if (!(await makeDirs(into, parts))) done.skipped++;
         continue;
       }
-      if (done.files >= MAX_FILES)
-        throw failure(`The archive holds more than ${MAX_FILES} files`, 413);
-      const parent = await makeDirs(into, parts.slice(0, -1));
-      if (!parent) {
+      if (done.files >= MAX_FILES) throw tooMany();
+      const target = await targetFor(into, parts, clash);
+      if (!target) {
         done.skipped++;
         continue;
       }
-      const leaf = parts[parts.length - 1] as string;
-      const there = await lstat(join(parent, leaf)).catch(() => null);
-      const target = join(
-        parent,
-        there && (clash === "keep" || there.isDirectory())
-          ? await freeIn(parent, leaf)
-          : leaf,
-      );
-      const temporary = join(parent, `.buzz-upload-${randomUUID()}`);
+      const temporary = join(dirname(target), `.buzz-upload-${randomUUID()}`);
       try {
         await pipeline(
           record.body(),
@@ -1070,11 +1101,7 @@ export async function extractArchive(
             for await (const chunk of chunks) {
               stop();
               done.bytes += chunk.length;
-              if (done.bytes > MAX_UNPACKED)
-                throw failure(
-                  `The archive unpacks to more than ${MAX_UNPACKED / GB} GB`,
-                  413,
-                );
+              if (done.bytes > MAX_UNPACKED) throw tooBig();
               yield chunk;
             }
           },
@@ -1090,8 +1117,7 @@ export async function extractArchive(
       done.files++;
       progress(done);
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code === "ENAMETOOLONG" || code === "EINVAL" || code === "EILSEQ") {
+      if (skippable(error)) {
         done.skipped++;
         continue;
       }
@@ -1099,6 +1125,165 @@ export async function extractArchive(
     }
   }
   return done;
+}
+
+type Run = {
+  done: Progress;
+  stop: () => void;
+  signal: AbortSignal;
+  deadline: number;
+  progress: (done: Progress) => void;
+};
+
+/** A bsdtar format: unpacked whole by bsdtar in read mode into a private
+ * folder inside `into`, then its regular files and folders moved in. Sizes
+ * are checked against the listing first and each file is capped as it is
+ * written, so the cap is the listing's word plus that backstop. */
+async function extractWithBsdtar(
+  file: string,
+  name: string,
+  into: string,
+  clash: "replace" | "keep",
+  run: Run,
+) {
+  const { items } = await opened(file, name);
+  let files = 0;
+  let bytes = 0;
+  for (const item of items.values())
+    if (item.type === "file") {
+      files++;
+      bytes += item.size;
+    }
+  if (files > MAX_FILES) throw tooMany();
+  if (bytes > MAX_UNPACKED) throw tooBig();
+  const staging = join(into, `.buzz-upload-${randomUUID()}`);
+  await mkdir(staging, { mode: 0o700 });
+  try {
+    await unpackWithBsdtar(file, staging, items, run);
+    run.stop();
+    await moveIn(staging, [], into, clash, items, run);
+    run.done.skipped += Math.max(0, files - run.done.files - run.done.skipped);
+    return run.done;
+  } catch (error) {
+    throw Object.assign(error as Error, { progress: run.done });
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+}
+
+/** `bsdtar -x` into `staging`, reporting each file it writes. A file over
+ * the cap is cut off by the kernel: that fails the whole run, as a cut file
+ * must not land. Other errors leave the entries bsdtar could write. */
+function unpackWithBsdtar(
+  file: string,
+  staging: string,
+  items: Map<string, Item>,
+  { signal, deadline, progress }: Run,
+) {
+  const child = spawn(
+    "prlimit",
+    [
+      `--fsize=${MAX_UNPACKED}`,
+      "--",
+      "bsdtar",
+      "-xvf",
+      file,
+      "-C",
+      staging,
+      "--no-same-owner",
+      "--no-acls",
+      "--no-xattrs",
+      "--no-fflags",
+    ],
+    { env: BSDTAR_ENV, stdio: ["ignore", "ignore", "pipe"] },
+  );
+  const seen: Progress = { files: 0, bytes: 0, skipped: 0 };
+  let stderr = "";
+  let pending = "";
+  child.stderr.on("data", (data: Buffer) => {
+    pending += data.toString("utf8");
+    const lines = pending.split("\n");
+    pending = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.startsWith("x ")) {
+        if (stderr.length < 4096) stderr += `${line}\n`;
+        continue;
+      }
+      const item = items.get(cleanPath(bsdtarName(line.slice(2))) ?? "");
+      if (item?.type !== "file") continue;
+      seen.files++;
+      seen.bytes += item.size;
+      progress(seen);
+    }
+  });
+  const kill = () => child.kill("SIGKILL");
+  signal.addEventListener("abort", kill, { once: true });
+  const timer = setTimeout(kill, Math.max(0, deadline - Date.now()));
+  return new Promise<void>((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", (code, killed) => {
+      signal.removeEventListener("abort", kill);
+      clearTimeout(timer);
+      if (killed === "SIGXFSZ") reject(tooBig());
+      else if (killed)
+        reject(
+          signal.aborted
+            ? failure("Cancelled", 499)
+            : failure(`Unpacking took longer than ${MAX_MINUTES} minutes`, 413),
+        );
+      else if (code !== 0 && !seen.files) reject(unreadable(stderr.trim()));
+      else resolve();
+    });
+  });
+}
+
+/** Moves what bsdtar wrote under `staging` into `into`: regular files whose
+ * size matches the listing, and folders; anything else stays behind. */
+async function moveIn(
+  staging: string,
+  parts: string[],
+  into: string,
+  clash: "replace" | "keep",
+  items: Map<string, Item>,
+  run: Run,
+) {
+  const { done, stop, progress } = run;
+  for (const entry of await readdir(join(staging, ...parts))) {
+    stop();
+    const at = [...parts, entry];
+    const path = cleanPath(at.join("/"));
+    const info = await lstat(join(staging, ...at));
+    if (!path || at.some(reserved)) {
+      if (info.isFile()) done.skipped++;
+      continue;
+    }
+    try {
+      if (info.isDirectory()) {
+        if (await makeDirs(into, at))
+          await moveIn(staging, at, into, clash, items, run);
+        continue;
+      }
+      const listed = items.get(path);
+      if (!info.isFile() || (listed && listed.size !== info.size)) {
+        done.skipped++;
+        continue;
+      }
+      if (done.files >= MAX_FILES) throw tooMany();
+      const target = await targetFor(into, at, clash);
+      if (!target) {
+        done.skipped++;
+        continue;
+      }
+      await chmod(join(staging, ...at), 0o660);
+      await rename(join(staging, ...at), target);
+      done.files++;
+      done.bytes += info.size;
+      progress(done);
+    } catch (error) {
+      if (!skippable(error)) throw error;
+      done.skipped++;
+    }
+  }
 }
 
 /** An unpacking's progress as lines of JSON, then its outcome. */
