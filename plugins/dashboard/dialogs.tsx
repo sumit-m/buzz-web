@@ -8,6 +8,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useRef,
   useState,
 } from "react";
 import {
@@ -476,6 +477,9 @@ export function RestoreFileDialog({
   const [watch, setWatch] = useState<{ skip: number | undefined }>();
   const [ended, setEnded] = useState(false);
   const [safety, setSafety] = useState(true);
+  const upload = useRef<AbortController>(undefined);
+  const [cancellable, setCancellable] = useState(false);
+  useEffect(() => () => upload.current?.abort(), []);
   const when = formatDateTime(time);
   const uploading = sent !== undefined && !watch;
   const submit = async (event: FormEvent) => {
@@ -487,13 +491,21 @@ export function RestoreFileDialog({
       const before = await currentJob(community);
       const url = await uploadLink(community, file.size);
       setSent(0);
-      await uploadBackup(url, file, setSent);
+      upload.current = new AbortController();
+      setCancellable(true);
+      await uploadBackup(url, file, setSent, upload.current.signal);
+      upload.current = undefined;
+      setCancellable(false);
       await restoreFile(community, safety);
       refreshAttention();
       setWatch({ skip: before?.started });
     } catch (error) {
       setSent(undefined);
-      setFailure(messageOf(error));
+      // A cancelled upload goes back to the form; the server discards the
+      // part it received.
+      if (!upload.current?.signal.aborted) setFailure(messageOf(error));
+      upload.current = undefined;
+      setCancellable(false);
     } finally {
       setPending(false);
     }
@@ -514,10 +526,16 @@ export function RestoreFileDialog({
       }
       actions={
         sent !== undefined ? (
-          ended && (
+          ended ? (
             <Button variant="subtle" onClick={onClose}>
               Close
             </Button>
+          ) : (
+            cancellable && (
+              <Button variant="subtle" onClick={() => upload.current?.abort()}>
+                Cancel upload
+              </Button>
+            )
           )
         ) : (
           <>

@@ -83,7 +83,14 @@ function CostCell({ agent }: { agent: AgentRow }) {
   );
 }
 
-function UsageTiles({ agents }: { agents: readonly AgentRow[] }) {
+function UsageTiles({
+  agents,
+  prices,
+}: {
+  agents: readonly AgentRow[];
+  /** Whether list prices have loaded; before, nothing counts as partial. */
+  prices: boolean;
+}) {
   const now = (value: (usage: Usage) => number) =>
     total(agents, (a) => (a.usage ? value(a.usage) : 0));
   const before = (value: (usage: Usage) => number) =>
@@ -97,6 +104,7 @@ function UsageTiles({ agents }: { agents: readonly AgentRow[] }) {
       .join(" · ") || undefined;
   const tokens = now((u) => u.input + u.output);
   const cost = usd((a) => a.usage);
+  const partial = prices && agents.some((a) => costOf(a.usage).partial);
   const images = (u: Usage) => u.images;
   const videos = (u: Usage) => u.videos;
   return (
@@ -117,7 +125,12 @@ function UsageTiles({ agents }: { agents: readonly AgentRow[] }) {
       />
       <Tile
         label="Est. cost, 30 days"
-        value={formatUsd(cost)}
+        value={
+          <span title={partial ? "Some tokens have no list price" : undefined}>
+            {partial ? "≥ " : ""}
+            {formatUsd(cost)}
+          </span>
+        }
         large
         detail={
           <Change
@@ -155,7 +168,7 @@ export function AgentsSection({
   openAgent(pubkey: string): void;
 }) {
   // Re-renders once list prices load, so estimates join reported costs.
-  usePrices();
+  const prices = usePrices();
   const tokens = total(agents, (a) => tokensOf(a.usage));
   const images = total(agents, (a) => a.usage?.images ?? 0);
   const videos = total(agents, (a) => a.usage?.videos ?? 0);
@@ -164,7 +177,7 @@ export function AgentsSection({
     <Section title="Agents" icon={<RobotIcon size={16} />}>
       {agents.length ? (
         <>
-          <UsageTiles agents={agents} />
+          <UsageTiles agents={agents} prices={prices} />
           <div className={styles.tableWrap}>
             <table className={`${styles.table} text-body-sm`}>
               <thead className="text-caption">
@@ -272,7 +285,7 @@ export function AgentsSection({
                     ].join(" · ")}
                   </td>
                   <td data-numeric>
-                    {cost.some((c) => c.partial) ? "≥ " : ""}
+                    {prices && cost.some((c) => c.partial) ? "≥ " : ""}
                     {formatUsd(cost.reduce((sum, c) => sum + c.usd, 0))}
                   </td>
                 </tr>

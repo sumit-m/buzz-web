@@ -40,7 +40,10 @@ export function PackagesSection({
 }) {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const [watch, setWatch] = useState<{ skip: number | undefined }>();
+  const [watch, setWatch] = useState<{
+    skip: number | undefined;
+    reload: boolean;
+  }>();
   const [checking, setChecking] = useState(false);
   /** Refresh: asks the server to check GitHub, then waits for its newer
    * figures. */
@@ -70,7 +73,7 @@ export function PackagesSection({
     try {
       const before = await currentJob(origin);
       await updatePackages(origin);
-      setWatch({ skip: before?.started });
+      setWatch({ skip: before?.started, reload });
     } catch (error) {
       setFailure(messageOf(error));
     } finally {
@@ -188,7 +191,7 @@ export function PackagesSection({
         <UpdateDialog
           community={origin}
           skip={watch.skip}
-          reload={reload}
+          reload={watch.reload}
           onClose={() => setWatch(undefined)}
           onUpdated={onChanged}
         />
