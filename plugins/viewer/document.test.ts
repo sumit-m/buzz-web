@@ -7,6 +7,7 @@ import {
   parseViewTarget,
   readTextFile,
   sandboxedHtml,
+  viewerPage,
   viewTarget,
 } from "./document";
 
@@ -28,6 +29,15 @@ test("the policy goes first, after the doctype", () => {
   // Inline scripts only: a script src matches no source.
   expect(page).toMatch(/script-src 'unsafe-inline';/);
   expect(sandboxedHtml("<p>x</p>").startsWith("<meta")).toBe(true);
+});
+
+test("the document stays inside its own frame's srcdoc", () => {
+  const html = 'a"></iframe><script>parent.x=1</script>&quot;';
+  const page = viewerPage(html);
+  const srcdoc = page.match(/ srcdoc="([^"]*)"><\/iframe>$/)?.[1];
+  expect(srcdoc?.replaceAll("&quot;", '"').replaceAll("&amp;", "&")).toBe(
+    sandboxedHtml(html),
+  );
 });
 
 test("JSON tokens", () => {

@@ -130,6 +130,17 @@ export function sandboxedHtml(html: string): string {
   return `${doctype}${meta}${html.slice(doctype.length)}`;
 }
 
+/** The page the viewer frames: the document in a sandboxed frame of its
+ * own, inside a page whose policy loads no frame from anywhere. A policy
+ * cannot stop a page navigating itself, but the page that holds the frame
+ * refuses the load, so the document never reaches the network that way. */
+export function viewerPage(html: string): string {
+  const inner = sandboxedHtml(html)
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;");
+  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${POLICY}"><style>html,body{margin:0;height:100%;overflow:hidden}iframe{display:block;border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${inner}"></iframe>`;
+}
+
 export type JsonToken = Readonly<{
   text: string;
   kind: "key" | "string" | "number" | "literal" | "plain";

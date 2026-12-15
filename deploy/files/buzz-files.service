@@ -14,6 +14,7 @@ Group=buzz-files
 ExecStart=@NODE@ /opt/buzz-files/files.mjs
 EnvironmentFile=/etc/buzz-files/env
 CacheDirectory=buzz-files
+CacheDirectoryMode=0700
 Environment=BUZZ_FILES_DIR=%C/buzz-files
 # Exits by itself when idle; the socket starts it again.
 Restart=no
@@ -28,6 +29,17 @@ ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 LockPersonality=yes
+ProtectKernelLogs=yes
+PrivateDevices=yes
+RestrictNamespaces=yes
+CapabilityBoundingSet=
+# Node, git over https to the relay, prlimit and bsdtar need nothing more;
+# /opt stays visible (Node and the server live there), and SUID/SGID stays
+# allowed: Folders are setgid (2770).
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TasksMax=256
 # An empty /mnt hides WSL's Windows drives; WSL's resolver config, which
 # /etc/resolv.conf points at, is bound back.
 TemporaryFileSystem=/mnt:ro

@@ -1,15 +1,20 @@
 // The folder server's access rules: who reads, who writes, who owns, and that
 // a path can't leave its Folder. The relay's membership answer is stubbed;
 // files are real, in a temporary root.
+import { spawn } from "node:child_process";
 import {
+  appendFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -132,6 +137,48 @@ it("lets a member make a Folder they own, and its channel's members use it", asy
         )
       ).headers.get("content-type"),
     ).toBe(served);
+});
+
+it("sends a file exactly as long as announced while an agent still writes it", async () => {
+  const path = join(root, "srv", "community.example", "data", "growing.bin");
+  const first = Buffer.alloc(16 * 1024 * 1024, 1);
+  writeFileSync(path, first);
+  // Every byte the server puts on the connection, read slowly, so it is
+  // still mid-file when the agent appends: any byte past the announced
+  // length would be read as the start of the next response.
+  const token = Buffer.from(
+    JSON.stringify({
+      pubkey: ALICE,
+      tags: [["u", `${RELAY}/query`]],
+      n: signed++,
+    }),
+  ).toString("base64");
+  const socket = connect(Number(new URL(base).port), "127.0.0.1");
+  socket.write(
+    "GET /buzz-files/folder/blob?folder=data&path=growing.bin HTTP/1.1\r\n" +
+      `host: folders.test\r\nauthorization: Nostr ${token}\r\nconnection: close\r\n\r\n`,
+  );
+  const chunks: Buffer[] = [];
+  let appended = false;
+  await new Promise<void>((done) => {
+    socket.on("data", (chunk: Buffer) => {
+      chunks.push(chunk);
+      if (appended) return;
+      appended = true;
+      socket.pause();
+      appendFileSync(path, Buffer.alloc(16 * 1024 * 1024, 2));
+      setTimeout(() => socket.resume(), 50);
+    });
+    socket.on("close", () => done());
+  });
+  const all = Buffer.concat(chunks);
+  const head = all.indexOf("\r\n\r\n") + 4;
+  const length = Number(
+    /content-length: (\d+)/i.exec(all.subarray(0, head).toString())?.[1],
+  );
+  expect(length).toBe(first.length);
+  expect(all.length - head).toBe(length);
+  expect(all.subarray(head).equals(first)).toBe(true);
 });
 
 it("lets a guest read but not change a Folder, and keeps strangers out", async () => {
@@ -267,3 +314,70 @@ it("clears an upload left by a killed server, and an unreadable archive leaves n
   await extract.text();
   expect(existsSync(join(shared, "broken"))).toBe(false);
 });
+
+it("never reads, lists or writes through a folder swapped for a link while it works", async () => {
+  const data = join(root, "srv", "community.example", "shared");
+  const outside = mkdtempSync(join(tmpdir(), "buzz-outside-"));
+  writeFileSync(join(outside, "secret.txt"), "OUTSIDE");
+  mkdirSync(join(data, "real"));
+  writeFileSync(join(data, "real", "secret.txt"), "inside");
+  symlinkSync(join(data, "real", "secret.txt"), join(data, "inner.txt"));
+  symlinkSync(outside, join(data, "link"));
+  const bob = as(BOB);
+  // A link that stays inside the Folder is followed.
+  expect(
+    await (await bob("GET", "folder/blob?folder=shared&path=inner.txt")).text(),
+  ).toBe("inside");
+  // `swap` is the real folder, then the link out, over and over.
+  const swapper = spawn(process.execPath, [
+    "-e",
+    `const { renameSync } = require("node:fs");
+     const [dir, real, link] = process.argv.slice(1).map((n) => dir_ + n);
+     for (;;) {
+       try { renameSync(real, dir); renameSync(dir, real); } catch {}
+       try { renameSync(link, dir); renameSync(dir, link); } catch {}
+     }`.replace("dir_ + n", `${JSON.stringify(`${data}/`)} + n`),
+    "swap",
+    "real",
+    "link",
+  ]);
+  try {
+    const seen = new Set<string>();
+    for (let round = 0; round < 60; round++) {
+      const answers = await Promise.all(
+        Array.from({ length: 10 }, async (_, at) => {
+          const asked =
+            at % 2
+              ? bob("GET", "folder/blob?folder=shared&path=swap/secret.txt")
+              : bob("GET", "folder/list?folder=shared&path=swap");
+          // A request that meets the folder mid-swap may fail; only what
+          // it answers matters.
+          return Promise.race([
+            asked.then((answer) => answer.text()).catch(() => ""),
+            new Promise<string>((done) => setTimeout(() => done(""), 2000)),
+          ]);
+        }),
+      );
+      for (const answer of answers) seen.add(answer);
+      await Promise.race([
+        bob(
+          "POST",
+          `folder/upload?folder=shared&path=swap&name=up-${round}.txt`,
+          "x",
+        ).catch(() => {}),
+        new Promise((done) => setTimeout(done, 2000)),
+      ]);
+    }
+    expect([...seen].some((answer) => answer.includes("OUTSIDE"))).toBe(false);
+    expect(
+      [...seen].some(
+        (answer) => answer.includes("secret.txt") || answer === "inside",
+      ),
+    ).toBe(true);
+  } finally {
+    swapper.kill();
+    await new Promise((done) => swapper.once("exit", done));
+  }
+  expect(readdirSync(outside)).toEqual(["secret.txt"]);
+  rmSync(outside, { recursive: true, force: true });
+}, 30_000);
