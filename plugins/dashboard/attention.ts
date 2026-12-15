@@ -1,6 +1,7 @@
 // Whether the viewer owns the selected community, and why the Dashboard icon
 // shows a dot: asked every 5 minutes, and at once after the Dashboard changes
 // something (`refreshAttention`).
+import { LOCKED_ERROR } from "../../web/broker/protocol";
 import { DashboardError, readAttention } from "./client";
 
 const EVERY_MS = 5 * 60_000;
@@ -26,15 +27,18 @@ async function ask(community: string) {
   try {
     set(community, { owner: true, reasons: await readAttention(community) });
   } catch (error) {
-    // 503: the owner passed, but the server's metrics are stale.
-    if (error instanceof DashboardError && error.status === 503)
+    if (!(error instanceof DashboardError)) return;
+    // Refused: not the owner.
+    if ([401, 403, 404].includes(error.status))
+      set(community, { owner: false, reasons: [] });
+    // The server's 503: the owner passed, but its metrics are stale.
+    else if (error.status === 503 && error.message !== LOCKED_ERROR)
       set(community, {
         owner: true,
         reasons: ["the server's metrics are out of date"],
       });
-    else if (error instanceof DashboardError)
-      set(community, { owner: false, reasons: [] });
-    // A network failure keeps what was known.
+    // Anything else (a locked broker, a server or network failure) keeps
+    // what was known.
   }
 }
 
