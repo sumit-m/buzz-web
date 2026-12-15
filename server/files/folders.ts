@@ -88,6 +88,7 @@ import {
   within,
 } from "./anchored";
 import { MEMBERSHIPS } from "./memberships";
+import { failure, send } from "./reply";
 
 const env = process.env;
 const REGISTRY = env.BUZZ_FOLDERS;
@@ -102,9 +103,6 @@ export const TYPES =
 const NAME = /^[a-zA-Z0-9._-]{1,64}$/;
 const CHANNEL =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-const failure = (message: string, status: number) =>
-  Object.assign(new Error(message), { status });
 
 type Membership = { role: string; archived: boolean };
 type Access = { viewer: string; channels: Map<string, Membership> };
@@ -855,14 +853,6 @@ async function extract(
     await made?.close().catch(() => {});
     await close();
   }
-}
-
-function send(response: ServerResponse, status: number, value: unknown) {
-  response.writeHead(status, {
-    "content-type": "application/json",
-    "cache-control": "no-store",
-  });
-  response.end(JSON.stringify(value));
 }
 
 /** Answers a Folders route, or returns false for any other. */

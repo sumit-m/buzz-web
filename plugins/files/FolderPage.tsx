@@ -72,15 +72,13 @@ import {
   folderTrail,
   formatSize,
   imageMimeForPath,
-  readViewMode,
   relativePath,
   videoMimeForPath,
   withoutSidecars,
-  writeViewMode,
 } from "./paths";
+import { Crumbs, FolderItems, ItemCount, useViewPrefs } from "./listing";
 import { SectionHeader } from "./RepoParts";
-import { readSort, type Sort, writeSort, type Change } from "./sort";
-import { FolderDetails, FolderTiles, SortMenu, ViewModeToggle } from "./Tiles";
+import type { Change, Sort } from "./sort";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 
@@ -630,8 +628,7 @@ export function FolderPage({
   const place = JSON.stringify([route.folder, dir]);
   const items = listing?.place === place ? listing.items : null;
   const [failed, setFailed] = useState<string>();
-  const [mode, setMode] = useState(readViewMode);
-  const [sort, setSort] = useState(readSort);
+  const { mode, sort, controls } = useViewPrefs();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [moving, setMoving] = useState<Entry | null>(null);
   const [deleting, setDeleting] = useState<Entry | null>(null);
@@ -1005,66 +1002,34 @@ export function FolderPage({
                         />
                       </>
                     ) : null}
-                    <SortMenu
-                      sort={sort}
-                      onChange={(value) => {
-                        setSort(value);
-                        writeSort(value);
-                      }}
-                    />
-                    <ViewModeToggle
-                      mode={mode}
-                      onChange={(value) => {
-                        setMode(value);
-                        writeViewMode(value);
-                      }}
-                    />
+                    {controls}
                   </>
                 ) : null
               }
               trailingRef={setToolbarSlot}
             >
-              <nav aria-label="Folder" className={styles.crumbs}>
-                {dir || route.file ? (
-                  <button
-                    className={styles.crumbLink}
-                    onClick={() => at("")}
-                    type="button"
-                  >
-                    {route.folder}
-                  </button>
-                ) : (
-                  <h2 className={styles.sectionTitle}>{route.folder}</h2>
-                )}
-                {folderTrail(route.file ? folderOf(route.file) : dir).map(
-                  (crumb) => (
-                    <span className={styles.crumb} key={crumb.path}>
-                      <span className={styles.subtle}>/</span>
-                      <button
-                        className={styles.crumbLink}
-                        onClick={() => at(crumb.path)}
-                        type="button"
-                      >
-                        {crumb.name}
-                      </button>
-                    </span>
+              <Crumbs
+                items={[
+                  {
+                    key: "",
+                    label: route.folder,
+                    onClick: dir || route.file ? () => at("") : undefined,
+                    heading: true,
+                  },
+                  ...folderTrail(route.file ? folderOf(route.file) : dir).map(
+                    (crumb) => ({
+                      key: crumb.path,
+                      label: crumb.name,
+                      onClick: () => at(crumb.path),
+                    }),
                   ),
-                )}
-                {route.file ? (
-                  <span className={styles.crumb}>
-                    <span className={styles.subtle}>/</span>
-                    <span className={styles.sectionTitle}>
-                      {fileName(route.file)}
-                    </span>
-                  </span>
-                ) : null}
-              </nav>
+                  ...(route.file
+                    ? [{ key: route.file, label: fileName(route.file) }]
+                    : []),
+                ]}
+              />
             </SectionHeader>
-            {meta && !route.file ? (
-              <p className={styles.countRow}>
-                {counted.length} {counted.length === 1 ? "item" : "items"}
-              </p>
-            ) : null}
+            {meta && !route.file ? <ItemCount count={counted.length} /> : null}
             <ToolbarSlot value={toolbarSlot}>
               {folders.status === "ready" && !meta ? (
                 <div className={styles.filesBody} role="alert">
@@ -1155,28 +1120,22 @@ export function FolderPage({
                         <LoadingSpinner />
                         Loading folder…
                       </p>
-                    ) : !entries.length ? (
-                      <p className="text-body" role="status">
-                        {dir
-                          ? "This folder is empty."
-                          : writable
-                            ? "No files yet. Upload some, or drop them here."
-                            : "No files yet."}
-                      </p>
-                    ) : mode === "tiles" ? (
-                      <FolderTiles
+                    ) : (
+                      <FolderItems
+                        changes={changes}
+                        empty={
+                          dir
+                            ? "This folder is empty."
+                            : writable
+                              ? "No files yet. Upload some, or drop them here."
+                              : "No files yet."
+                        }
                         entries={entries}
+                        mode={mode}
                         onOpen={open}
                         thumbnailUrl={(file, type) =>
                           itemUrl(route.folder, file.path, type)
                         }
-                        {...extras}
-                      />
-                    ) : (
-                      <FolderDetails
-                        changes={changes}
-                        entries={entries}
-                        onOpen={open}
                         {...extras}
                       />
                     )}

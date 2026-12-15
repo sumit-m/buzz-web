@@ -2,7 +2,8 @@
 // shows a dot: asked every 5 minutes, and at once after the Dashboard changes
 // something (`refreshAttention`).
 import { LOCKED_ERROR } from "../../web/broker/protocol";
-import { DashboardError, readAttention } from "./client";
+import { ServerError } from "../shared/server-call";
+import { readAttention } from "./client";
 
 const EVERY_MS = 5 * 60_000;
 
@@ -27,7 +28,7 @@ async function ask(community: string) {
   try {
     set(community, { owner: true, reasons: await readAttention(community) });
   } catch (error) {
-    if (!(error instanceof DashboardError)) return;
+    if (!(error instanceof ServerError)) return;
     // Refused: not the owner.
     if ([401, 403, 404].includes(error.status))
       set(community, { owner: false, reasons: [] });

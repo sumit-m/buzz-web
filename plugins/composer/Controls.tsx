@@ -52,7 +52,7 @@ import {
   ShapesIcon,
   SpeechIcon,
 } from "./LucideIcons";
-import { FolderGitIcon } from "../files/icons";
+import { FolderGitIcon } from "../shared/icons";
 import { type Repository, RepoPicker } from "./RepoPicker";
 import type { RelaySession } from "../../src/features/relay/session";
 import styles from "./Panel.module.css";

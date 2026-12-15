@@ -18,12 +18,8 @@ import { Switch } from "../../../src/shared/design-system/ui/Switch";
 import { refreshAttention } from "../attention";
 import { type Backups, type Snapshot, switchBackups } from "../client";
 import { readBackupFile } from "../backup-file";
-import {
-  DownloadDialog,
-  messageOf,
-  RestoreDialog,
-  RestoreFileDialog,
-} from "../dialogs";
+import { DownloadDialog, RestoreDialog, RestoreFileDialog } from "../dialogs";
+import { messageOf } from "../../shared/server-call";
 import {
   formatBytes,
   formatBytesOf,

@@ -3,7 +3,7 @@
  * attachment card does. */
 import type { LinkPreviewProps } from "../../src/features/conversation/contracts";
 import type { RelayData } from "../../src/features/relay/service";
-import { useRelaySession } from "../media/GeneratedMessage";
+import { useRelaySession } from "../shared/relay";
 import { DocumentCard } from "./DocumentCard";
 import { communityOrigin } from "../../web/app/community";
 import { linkedDocument, viewTarget } from "./document";

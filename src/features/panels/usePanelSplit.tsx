@@ -38,6 +38,10 @@ function loadSplit(scope: string | undefined, key: string) {
  * Each page owns its split. The preferred width is saved per community and
  * viewer workspace (`scope`) under the page's `name`, so it survives the dock
  * closing, page switches and restarts; without a scope it stays in memory.
+ *
+ * LOCAL DIVERGENCE: built-in splits don't mark their container
+ * `data-panel-cards`, so their regions stay on the page's one surface
+ * instead of floating apart as upstream's cards (our chat panel's look).
  */
 export function usePanelSplit(
   scope: string | undefined,

@@ -6,7 +6,7 @@ import { formatFileSize } from "../../src/features/messages/FileAttachment";
 import type { RelayData } from "../../src/features/relay/service";
 import type { PluginModule } from "../../src/plugins/api";
 import { communityOrigin, followCommunities } from "../../web/app/community";
-import { useRelaySession } from "../media/GeneratedMessage";
+import { useRelaySession } from "../shared/relay";
 import { DocumentCard } from "./DocumentCard";
 import {
   documentKind,

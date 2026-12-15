@@ -7,7 +7,8 @@
 // (models.tsx); Settings → Server agents adds one the server has that isn't
 // in Agents. Their profile has Stop, Restart and Disable and a Runtime tab
 // (runtime.tsx); Delete deletes them from the server.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useRead } from "../shared/server-call";
+import { useState, useSyncExternalStore } from "react";
 import type { PluginModule } from "../../src/plugins/api";
 import type {
   Agent,
@@ -53,27 +54,12 @@ const HEX = /^[0-9a-f]{64}$/;
 
 /** The server's agents in the selected community, read once per mount. */
 function useServerAgents() {
-  const [state, setState] = useState<{
-    agents?: readonly ServerAgent[];
-    error?: string;
-  }>({});
-  const [reads, setReads] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `reads` asks again.
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({});
-    listServerAgents(communityOrigin(), controller.signal).then(
-      (agents) => setState({ agents }),
-      (error: unknown) => {
-        if (!controller.signal.aborted)
-          setState({
-            error: error instanceof Error ? error.message : String(error),
-          });
-      },
-    );
-    return () => controller.abort();
-  }, [reads]);
-  return { ...state, reload: () => setReads((count) => count + 1) };
+  const read = useRead(
+    (signal) => listServerAgents(communityOrigin(), signal),
+    "agents",
+    { fresh: true },
+  );
+  return { agents: read.value, error: read.error, reload: read.reload };
 }
 
 /** Pubkeys of the agents Agents lists, set up, in the selected community. */

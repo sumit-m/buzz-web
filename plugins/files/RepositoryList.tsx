@@ -42,7 +42,8 @@ import {
   useChannelName,
 } from "./manage";
 import { AccessMenu } from "./AccessMenu";
-import { FolderGitIcon } from "./icons";
+import { FolderGitIcon } from "../shared/icons";
+import { NAME } from "./paths";
 import { useRepositoryList } from "./repositories";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 
@@ -183,8 +184,6 @@ function DeleteRepositoryDialog({
     </Dialog>
   );
 }
-
-const NAME = /^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/;
 
 /** 0.X's Create repository, drawn in the page as Create agent is: a name and
  * the channel whose members get access. */
