@@ -10,6 +10,8 @@ import {
   type AgentPanel,
   composerPayload,
   composerTag,
+  repoControl,
+  setRepo,
   stateFromSidecar,
 } from "../composer/state";
 import {
@@ -87,15 +89,18 @@ export function editTarget(channelId: string, threadRootId?: string) {
   return null;
 }
 
+const lastEdit = new Map<string, object>();
+
 /**
  * Loads the request into the composer in place of what it held: the
  * mention, the prompt, the sources it started from and the panel set from
- * the sidecar. Returns why it can't, or null.
+ * the sidecar. Returns why it can't, or null. `folder` is where the file
+ * is saved, once a lookup finds it.
  */
 export function edit(
   key: string,
   request: Request,
-  repo: string | null = null,
+  folder: Promise<string | null> = Promise.resolve(null),
   files: readonly UploadedAttachment[] = sources(request.sidecar),
 ): string | null {
   const draft = getDraft(key);
@@ -104,12 +109,25 @@ export function edit(
   if (draft.text.trim() && !commands.clearText())
     return "The message box cannot be changed right now";
   if (draft.media.images.length || draft.media.videos) commands.detach();
+  const { pubkey } = request.panel;
   updateDraft(key, (current) => ({
-    states: new Map(current.states).set(
-      request.panel.pubkey,
-      panelState(request, repo),
-    ),
+    states: new Map(current.states).set(pubkey, panelState(request, null)),
   }));
+  // The folder arrives later. It lands only if this is still the last Edit
+  // there and no folder was chosen meanwhile; attachments may have adjusted
+  // the panel since.
+  const mark = {};
+  lastEdit.set(key, mark);
+  void folder.then((repo) => {
+    if (!repo || lastEdit.get(key) !== mark) return;
+    if (!repoControl(request.panel.composer)) return;
+    updateDraft(key, (current) => {
+      const state = current.states.get(pubkey);
+      return state && state.repo === null
+        ? { states: new Map(current.states).set(pubkey, setRepo(state, repo)) }
+        : {};
+    });
+  });
   if (files.length) commands.attach(files);
   commands.insertMention({ pubkey: request.panel.pubkey, name: request.name });
   commands.insertText(` ${request.prompt.replace(/\s+/g, " ").trim()}`);
