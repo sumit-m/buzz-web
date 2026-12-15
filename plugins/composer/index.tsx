@@ -117,14 +117,20 @@ function TextWatcher({
     updateDraft(key, { text: observation.text, prose: observation.prose });
   }, [key, observation.text, observation.prose]);
   const state = activeState(draft);
-  const spec = draft.active?.panel.composer;
+  const { media, recipients, active } = draft;
+  const spec = active?.panel.composer;
+  // Keyed on the parts of the draft the marks use: the draft's own copy of
+  // the text changing must not mark the same text again.
   useEffect(() => {
     if (!spec || !state) return;
-    const index = shownIndex(spec, state, draft.media);
-    const agent = draft.active?.panel.label ?? "This agent";
+    const index = shownIndex(spec, state, media);
+    const agent = active?.panel.label ?? "This agent";
     // 0.X's colours: known handles yellow, unknown grey; an attached image's
     // reference as a pill with its thumbnail.
-    const marks = findHandles(observation.text, skipNames(draft))
+    const marks = findHandles(
+      observation.text,
+      skipNames({ recipients, active }),
+    )
       .filter((span) =>
         observation.prose.some(
           (run) => run.start <= span.start && span.end <= run.end,
@@ -147,7 +153,7 @@ function TextWatcher({
       });
     const withdraw = publish(marks);
     return withdraw || undefined;
-  }, [observation, publish, spec, state, draft]);
+  }, [observation, publish, spec, state, media, recipients, active]);
   return null;
 }
 
