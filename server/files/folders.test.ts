@@ -1,7 +1,14 @@
 // The folder server's access rules: who reads, who writes, who owns, and that
 // a path can't leave its Folder. The relay's membership answer is stubbed;
 // files are real, in a temporary root.
-import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -221,4 +228,29 @@ it("deletes a link, not the file it points to", async () => {
   ).toBe(200);
   expect(existsSync(join(shared, "keep.txt"))).toBe(true);
   expect(existsSync(join(shared, "link.txt"))).toBe(false);
+});
+
+it("clears an upload left by a killed server, and an unreadable archive leaves no folder", async () => {
+  const shared = join(root, "srv", "community.example", "shared");
+  const stale = join(shared, ".buzz-upload-stale");
+  const fresh = join(shared, ".buzz-upload-fresh");
+  writeFileSync(stale, "x");
+  writeFileSync(fresh, "x");
+  const old = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+  utimesSync(stale, old, old);
+  await as(ALICE)("GET", "folder/list?folder=shared&path=");
+  await vi.waitFor(() => expect(existsSync(stale)).toBe(false));
+  expect(existsSync(fresh)).toBe(true);
+
+  await as(ALICE)(
+    "POST",
+    "folder/upload?folder=shared&path=&name=broken.zip",
+    "not an archive",
+  );
+  const extract = await as(ALICE)(
+    "POST",
+    "folder/archive/extract?folder=shared&path=broken.zip&to=new&job=job-broken-1",
+  );
+  await extract.text();
+  expect(existsSync(join(shared, "broken"))).toBe(false);
 });

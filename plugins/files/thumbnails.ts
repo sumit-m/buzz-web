@@ -2,7 +2,8 @@
  * Tile thumbnails made in the browser from a file's bytes: an image drawn to
  * a canvas, a video's first frame. Made one or two at a time in the order
  * asked, and kept in memory only (by blob id, so a file is drawn once per
- * tab), the oldest given up past KEEP. The browser counterpart of 0.X's
+ * tab), the oldest given up past KEEP; one that could not be made is tried
+ * again after RETRY_MS. The browser counterpart of 0.X's
  * `repositoryThumbnails.ts` and `repositoryVideo.ts`.
  */
 
@@ -18,6 +19,9 @@ const AT_ONCE = 2;
 const TIMEOUT_MS = 20_000;
 /** Thumbnails kept at once; about 20 KB each. */
 const KEEP = 500;
+/** How long a thumbnail that could not be made stays given up before the
+ * next ask tries again. Long enough that re-renders don't retry it. */
+const RETRY_MS = 45_000;
 
 type Drawn = { blob: Blob; width: number; height: number };
 
@@ -96,7 +100,13 @@ function fromVideo(url: string): Promise<Drawn | null> {
   });
 }
 
-const made = new Map<string, Promise<Thumbnail | null>>();
+type Kept = {
+  result: Promise<Thumbnail | null>;
+  settled: boolean;
+  failedAt?: number;
+};
+
+const made = new Map<string, Kept>();
 const waiting: (() => void)[] = [];
 let running = 0;
 
@@ -115,13 +125,14 @@ function turn<T>(run: () => Promise<T>): Promise<T> {
     });
 }
 
-/** Gives up the oldest thumbnails past KEEP, releasing their object URLs. */
+/** Gives up the oldest settled thumbnails past KEEP, releasing their object
+ * URLs. One still being made is left: a tile is waiting for its URL. */
 function trim() {
-  while (made.size > KEEP) {
-    const [oldest, thumbnail] = made.entries().next().value ?? [];
-    if (oldest === undefined || !thumbnail) return;
-    made.delete(oldest);
-    void thumbnail.then((value) => value && URL.revokeObjectURL(value.src));
+  for (const [key, kept] of made) {
+    if (made.size <= KEEP) return;
+    if (!kept.settled) continue;
+    made.delete(key);
+    void kept.result.then((value) => value && URL.revokeObjectURL(value.src));
   }
 }
 
@@ -136,21 +147,29 @@ export function thumbnail(
   if (kept) {
     // Most recently used last, so `trim` gives up the oldest.
     made.delete(key);
-    made.set(key, kept);
-    return kept;
+    const stale =
+      kept.failedAt !== undefined && Date.now() - kept.failedAt > RETRY_MS;
+    if (!stale) {
+      made.set(key, kept);
+      return kept.result;
+    }
   }
-  const result = turn(() =>
+  const entry: Kept = { result: Promise.resolve(null), settled: false };
+  entry.result = turn(() =>
     (kind === "video" ? fromVideo(url) : fromImage(url)).catch(() => null),
-  ).then((drawn) =>
-    drawn
-      ? {
-          src: URL.createObjectURL(drawn.blob),
-          width: drawn.width,
-          height: drawn.height,
-        }
-      : null,
-  );
-  made.set(key, result);
+  ).then((drawn) => {
+    entry.settled = true;
+    if (!drawn) {
+      entry.failedAt = Date.now();
+      return null;
+    }
+    return {
+      src: URL.createObjectURL(drawn.blob),
+      width: drawn.width,
+      height: drawn.height,
+    };
+  });
+  made.set(key, entry);
   trim();
-  return result;
+  return entry.result;
 }

@@ -46,6 +46,7 @@ import {
   cancelExtract,
   countItems,
   deleteItem,
+  downloadThroughFrame,
   downloadUrl,
   extractArchive,
   type FolderItem,
@@ -636,6 +637,8 @@ export function FolderPage({
   const [error, setError] = useState<string>();
   const [dropping, setDropping] = useState(false);
   const queue = useRef<Upload[]>([]);
+  /** The folder the running uploads go to, while they run. */
+  const uploading = useRef<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
   const formats = useArchiveFormats();
@@ -714,6 +717,7 @@ export function FolderPage({
   const next = async (): Promise<void> => {
     const upload = queue.current.shift();
     if (!upload) {
+      uploading.current = null;
       setStatus(undefined);
       refresh();
       return;
@@ -737,13 +741,30 @@ export function FolderPage({
   const upload = (files: readonly File[]) => {
     if (!files.length) return;
     setError(undefined);
-    const started = queue.current.length === 0 && !conflict;
+    setNotice(undefined);
+    // The running uploads keep the folder they started in, so files for
+    // another one wait until they finish.
+    if (uploading.current !== null && uploading.current !== place) {
+      setError(
+        "Uploads to another folder are still running; add these when they finish.",
+      );
+      return;
+    }
+    const skipped = files.filter((file) => !validItemName(file.name));
+    if (skipped.length)
+      setNotice(
+        `Not uploaded: ${skipped.map((file) => file.name).join(", ")}. ${skipped.every((file) => file.name.startsWith(".")) ? "Names starting with a dot stay hidden in Folders." : "A name cannot start with a dot, contain a slash or be longer than 255 characters."}`,
+      );
+    const started = uploading.current === null;
     queue.current.push(
       ...files
         .filter((file) => validItemName(file.name))
         .map((file) => ({ file, name: file.name })),
     );
-    if (started) void next();
+    if (started && queue.current.length) {
+      uploading.current = place;
+      void next();
+    }
   };
   const dropFiles = (event: DragEvent) => {
     if (!canUpload || !event.dataTransfer.types.includes("Files")) return;
@@ -807,7 +828,10 @@ export function FolderPage({
         {entry.type === "file" ? (
           <MenuItem
             onClick={() =>
-              window.open(downloadUrl(route.folder, entry.path), "_self")
+              downloadThroughFrame(
+                downloadUrl(route.folder, entry.path),
+                (why) => setError(`${entry.name}: ${why}`),
+              )
             }
           >
             <DownloadIcon size={16} aria-hidden="true" /> Download
