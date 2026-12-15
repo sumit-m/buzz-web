@@ -20,6 +20,7 @@ import {
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { AssetRow } from "../composer/Assets";
+import { saveFile } from "../shared/save-file";
 import {
   type AssetEntry,
   type AssetIndex,
@@ -164,22 +165,6 @@ function sourcesLabel(
   if (sources.every((source) => source.m?.startsWith("video/"))) return "Video";
   if (sources.length === 1) return frame === "1" ? "First frame" : "Image";
   return "Images";
-}
-
-/** Saves the file at `url` as `name`; a page it can't read opens instead. */
-async function saveFile(url: string, name: string) {
-  try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(String(response.status));
-    const href = URL.createObjectURL(await response.blob());
-    const link = document.createElement("a");
-    link.href = href;
-    link.download = name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(href), 60_000);
-  } catch {
-    window.open(url, "_blank", "noopener");
-  }
 }
 
 export type SidebarActions = Readonly<{
