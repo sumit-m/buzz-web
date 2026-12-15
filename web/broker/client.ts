@@ -50,12 +50,15 @@ function connectBroker() {
   return { call, attach };
 }
 
-/** The live stream route (`/api/relay/<community>/stream`), sent to the
- * broker worker directly. Through the service worker, a browser that stops
- * the idle service worker (Firefox does, every few minutes) cuts the page's
- * end of the stream without the broker hearing of it; each lost stream then
- * held one of the broker's eight live slots until no new one could open. */
-const DIRECT_ROUTE = /^\/api\/relay\/(?:[^/]+\/)?stream$/;
+/** The long-lived routes, the live stream (`/api/relay/<community>/stream`)
+ * and a repository's head watch (`/api/web/repo/watch`), sent to the broker
+ * worker directly. Through the service worker, a browser that stops the idle
+ * service worker (Firefox does, every few minutes) cuts the page's end
+ * without the broker hearing of it: each lost stream held one of the
+ * broker's eight live slots until no new one could open, and each lost watch
+ * kept its timer and relay subscription. */
+const DIRECT_ROUTE =
+  /^(?:\/api\/relay\/(?:[^/]+\/)?stream|\/api\/web\/repo\/watch)$/;
 
 function failedResponse(error: string) {
   return new Response(JSON.stringify({ error }), {

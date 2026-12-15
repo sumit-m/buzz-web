@@ -20,7 +20,13 @@ import { communityOf } from "./community.ts";
 import { configureRelaySocket } from "./relay-socket.ts";
 import { forgetRepositoryTokens } from "./replacements/project-git.ts";
 import { forgetKey, sealKey, storedPubkey, unsealKey } from "./vault.ts";
-import type { Attach, BrokerState, Call, Reply } from "./protocol.ts";
+import {
+  type Attach,
+  type BrokerState,
+  type Call,
+  LOCKED_ERROR,
+  type Reply,
+} from "./protocol.ts";
 
 declare const self: SharedWorkerGlobalScope;
 
@@ -95,7 +101,7 @@ async function start(secret: Uint8Array) {
   viewer = getPublicKey(secret);
   ownKey = secret.slice();
   configureRelaySocket(() => {
-    if (!ownKey) throw new Error("The Buzz key is locked");
+    if (!ownKey) throw new Error(LOCKED_ERROR);
     return ownKey.slice();
   });
   secret.fill(0);
@@ -127,7 +133,7 @@ function parseSecret(input: string): Uint8Array {
 /** One of the broker's own relay routes, for the sign-in screens: the relay's
  * JSON, or an Error carrying its `error` and `status`. */
 async function relayCall(route: string, payload: unknown) {
-  if (!middleware) throw new Error("The Buzz key is locked");
+  if (!middleware) throw new Error(LOCKED_ERROR);
   const response = await serve(middleware, {
     method: "POST",
     url: `/api/relay/${route}`,
@@ -205,7 +211,7 @@ const locked = (request: BrokerRequest) => ({
     ["cache-control", "no-store"],
   ] as [string, string][],
   body: new Blob([
-    JSON.stringify({ error: "The Buzz key is locked", path: request.url }),
+    JSON.stringify({ error: LOCKED_ERROR, path: request.url }),
   ]).stream(),
 });
 
