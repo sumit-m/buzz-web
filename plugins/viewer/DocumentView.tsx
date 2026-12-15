@@ -43,7 +43,7 @@ const RENDERED_LABEL: Partial<Record<TextView, string>> = {
 const MAX_TABLE_ROWS = 1000;
 
 function Json({ text }: { text: string }) {
-  const tokens = jsonTokens(text);
+  const tokens = useMemo(() => jsonTokens(text), [text]);
   return (
     <pre className={`text-code ${styles.code}`} data-testid="viewer-json">
       {tokens
