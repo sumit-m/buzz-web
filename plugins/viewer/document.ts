@@ -138,8 +138,13 @@ export type JsonToken = Readonly<{
 const TOKEN =
   /("(?:\\.|[^"\\])*")(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 
+/** Past these, JSON is shown pretty-printed but without colours: a span per
+ * token would make the page too heavy to scroll. */
+const MAX_COLOURED_JSON_CHARS = 1_000_000;
+const MAX_COLOURED_JSON_LINES = 20_000;
+
 /** The JSON pretty-printed and split into highlightable tokens, or null when
- * it isn't JSON. */
+ * it isn't JSON. A large one comes back as one plain token. */
 export function jsonTokens(text: string): JsonToken[] | null {
   let pretty: string;
   try {
@@ -147,6 +152,12 @@ export function jsonTokens(text: string): JsonToken[] | null {
   } catch {
     return null;
   }
+  if (
+    pretty.length > MAX_COLOURED_JSON_CHARS ||
+    pretty.split("\n", MAX_COLOURED_JSON_LINES + 1).length >
+      MAX_COLOURED_JSON_LINES
+  )
+    return [{ text: pretty, kind: "plain" }];
   const tokens: JsonToken[] = [];
   let at = 0;
   for (const match of pretty.matchAll(TOKEN)) {

@@ -30,7 +30,7 @@ import {
   imageEntries,
   uniqueHandles,
   withEntries,
-  withoutHandle,
+  handleRanges,
 } from "./handles";
 import { loadMemory } from "./memory";
 import { usePanels } from "./panels";
@@ -82,29 +82,20 @@ function insertPrompt(key: string, text: string) {
   commands.focus();
 }
 
-/** The host has no command to delete a range, so the draft is emptied and
- * written again without the handle. */
+/** Takes `handle` out of the prompt, one range at a time from the end, so the
+ * rest of the draft keeps its formatting, links, mentions and undo. */
 function removeHandle(key: string, handle: string) {
   const current = getDraft(key);
   const commands = current.commands;
   if (!commands) return;
-  const pieces = withoutHandle(
+  const ranges = handleRanges(
     current.text,
     current.prose,
     handle,
-    current.recipients,
+    current.recipients.map((recipient) => recipient.name),
   );
-  if (!commands.clearText()) return;
-  let afterMention = false;
-  for (const piece of pieces) {
-    if ("mention" in piece) commands.insertMention(piece.mention);
-    // The host puts a space after each mention it inserts.
-    else
-      commands.insertText(
-        afterMention ? piece.text.replace(/^ /, "") : piece.text,
-      );
-    afterMention = "mention" in piece;
-  }
+  for (const range of ranges.reverse())
+    if (!commands.replaceText(range.start, range.end, "")) break;
   commands.focus();
 }
 
