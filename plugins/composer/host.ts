@@ -62,27 +62,36 @@ export function detachAll(
   ).clear();
 }
 
-const durations = new Map<File, number | null>();
 /** Attached videos' lengths in seconds, by uploaded URL: the send gate sees
  * only the uploaded attachments, after the composer has let go of its files. */
 export const videoLengths = new Map<string, number>();
 
-function videoDuration(file: File, done: () => void): number | null {
-  if (durations.has(file)) return durations.get(file) ?? null;
-  durations.set(file, null);
-  const url = URL.createObjectURL(file);
-  const video = document.createElement("video");
-  video.preload = "metadata";
-  const finish = (seconds: number | null) => {
-    URL.revokeObjectURL(url);
-    durations.set(file, seconds);
-    done();
-  };
-  video.onloadedmetadata = () =>
-    finish(Number.isFinite(video.duration) ? video.duration : null);
-  video.onerror = () => finish(null);
-  video.src = url;
-  return null;
+/** A video's length, read once per file for every composer that shows it;
+ * `seconds` is undefined until `ready`. Weak, so a sent or removed file is
+ * not kept for the tab's life. */
+type VideoLength = { seconds?: number | null; ready: Promise<void> };
+const videoLengthsByFile = new WeakMap<File, VideoLength>();
+
+function videoLength(file: File): VideoLength {
+  const known = videoLengthsByFile.get(file);
+  if (known) return known;
+  const length: VideoLength = { ready: Promise.resolve() };
+  length.ready = new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    const finish = (seconds: number | null) => {
+      URL.revokeObjectURL(url);
+      length.seconds = seconds;
+      resolve();
+    };
+    video.onloadedmetadata = () =>
+      finish(Number.isFinite(video.duration) ? video.duration : null);
+    video.onerror = () => finish(null);
+    video.src = url;
+  });
+  videoLengthsByFile.set(file, length);
+  return length;
 }
 
 /**
@@ -103,7 +112,11 @@ export function useDraftMedia(
     const store = attachmentDraft(session, key, channelId);
     const thumbs = new Map<File, string>();
     let last = "";
+    // A length read after this composer closed must not make it thumbnails
+    // or report media again.
+    let live = true;
     const read = () => {
+      if (!live) return;
       const items = store
         .snapshot()
         .filter((item: DraftAttachment) => item.status !== "error");
@@ -130,10 +143,12 @@ export function useDraftMedia(
           images.push({ id: item.id, thumb });
         } else if (type.startsWith("video/")) {
           videos++;
-          const seconds = videoDuration(item.file, read);
-          if (seconds === null) continue;
-          lengths.push(seconds);
-          if (item.uploaded) videoLengths.set(item.uploaded.url, seconds);
+          const length = videoLength(item.file);
+          if (length.seconds === undefined) void length.ready.then(read);
+          if (length.seconds == null) continue;
+          lengths.push(length.seconds);
+          if (item.uploaded)
+            videoLengths.set(item.uploaded.url, length.seconds);
         }
       }
       const media: DraftMedia =
@@ -153,6 +168,7 @@ export function useDraftMedia(
     const stopCounts = subscribeAttachmentDraftCounts(session, read);
     read();
     return () => {
+      live = false;
       stopItems();
       stopCounts();
       for (const url of thumbs.values()) URL.revokeObjectURL(url);
