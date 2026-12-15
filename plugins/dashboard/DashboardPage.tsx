@@ -15,13 +15,9 @@ import { LoadingRegion } from "../../src/shared/design-system/ui/LoadingRegion";
 import { useAgentTabMemory } from "../../web/app/agent-tab-memory";
 import type { CommunityReader } from "../../src/features/communities/service";
 import { communityOrigin } from "../../web/app/community";
-import {
-  type Dashboard,
-  DashboardError,
-  type JobStatus,
-  readDashboard,
-} from "./client";
-import { messageOf, RunningJobDialog } from "./dialogs";
+import { type Dashboard, type JobStatus, readDashboard } from "./client";
+import { messageOf, ServerError } from "../shared/server-call";
+import { RunningJobDialog } from "./dialogs";
 import { formatAge, formatDateTime } from "./format";
 import { ServerIcon } from "../../src/shared/design-system/icons";
 import { ActivitySection } from "./sections/Activity";
@@ -114,7 +110,7 @@ export function createDashboardPage(deps: {
             <EmptyState
               icon={<WarningCircleIcon size={20} />}
               title={
-                error instanceof DashboardError && error.status === 403
+                error instanceof ServerError && error.status === 403
                   ? "Only the community's owner can see the Dashboard"
                   : "The Dashboard did not load"
               }

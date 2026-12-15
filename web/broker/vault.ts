@@ -109,7 +109,3 @@ export async function storedPubkey(): Promise<string | undefined> {
   return (await run<Sealed | undefined>("readonly", (store) => store.get(ID)))
     ?.pubkey;
 }
-
-export async function forgetKey() {
-  await run("readwrite", (store) => store.delete(ID));
-}
