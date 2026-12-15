@@ -119,6 +119,19 @@ it("lets a member make a Folder they own, and its channel's members use it", asy
   ).toBe(200);
   const read = await as(ALICE)("GET", "folder/blob?folder=data&path=a.txt");
   expect(await read.text()).toBe("hi");
+  for (const [asked, served] of [
+    ["text/plain", "text/plain"],
+    ["text/html", "application/octet-stream"],
+    ["image/x%2Bxml", "application/octet-stream"],
+  ])
+    expect(
+      (
+        await as(ALICE)(
+          "GET",
+          `folder/blob?folder=data&path=a.txt&type=${asked}`,
+        )
+      ).headers.get("content-type"),
+    ).toBe(served);
 });
 
 it("lets a guest read but not change a Folder, and keeps strangers out", async () => {
