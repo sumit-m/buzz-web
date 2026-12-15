@@ -8,6 +8,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync, gzipSync } from "node:zlib";
@@ -269,6 +270,58 @@ it("stops when cancelled, keeping what it wrote", async () => {
     extractArchive(file, "c.tar", into, "keep", controller.signal, () => {}),
   ).rejects.toThrow("Cancelled");
 });
+
+const hasBsdtar = (() => {
+  try {
+    execFileSync("bsdtar", ["--version"]);
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+it.skipIf(!hasBsdtar)(
+  "unpacks a bsdtar format in read mode and never reads host files",
+  async () => {
+    const source = mkdtempSync(join(tmpdir(), "buzz-source-"));
+    mkdirSync(join(source, "dir"));
+    writeFileSync(join(source, "a.txt"), "alpha");
+    writeFileSync(join(source, "dir/b.txt"), "beta");
+    const packed = join(mkdtempSync(join(tmpdir(), "buzz-7z-")), "x.7z");
+    execFileSync("bsdtar", [
+      "-cf",
+      packed,
+      "--format=7zip",
+      "-C",
+      source,
+      "a.txt",
+      "dir",
+    ]);
+    const into = mkdtempSync(join(tmpdir(), "buzz-into-"));
+    const run = (file: string, name: string) =>
+      extractArchive(
+        file,
+        name,
+        into,
+        "keep",
+        new AbortController().signal,
+        () => {},
+      );
+    expect(await run(packed, "x.7z")).toMatchObject({ files: 2, skipped: 0 });
+    expect(readFileSync(join(into, "a.txt"), "utf8")).toBe("alpha");
+    expect(readFileSync(join(into, "dir/b.txt"), "utf8")).toBe("beta");
+
+    const secret = join(source, "secret.txt");
+    writeFileSync(secret, "host file");
+    const mtree = write(
+      "m.7z",
+      Buffer.from(`#mtree\nleak type=file contents=${secret}\n`),
+    );
+    await expect(listArchive(mtree, "m.7z")).rejects.toThrow("not supported");
+    await expect(run(mtree, "m.7z")).rejects.toThrow("not supported");
+    expect(readdirSync(into).sort()).toEqual(["a.txt", "dir"]);
+  },
+);
 
 it("knows bsdtar's formats from its version line", () => {
   expect(
