@@ -61,6 +61,7 @@ import {
   realpath,
   rename,
   rm,
+  rmdir,
   stat,
   writeFile,
 } from "node:fs/promises";
@@ -405,6 +406,16 @@ async function exists(path: string) {
 }
 
 const isUpload = (name: string) => name.startsWith(".buzz-upload-");
+/** An upload's temporary file this old was left by a killed server: an
+ * upload still running writes to it, which keeps it newer. */
+const STALE_UPLOAD_MS = 24 * 60 * 60 * 1000;
+
+/** Removes a left-over upload temporary that a listing met. */
+async function dropStaleUpload(path: string) {
+  const info = await lstat(path).catch(() => undefined);
+  if (info && Date.now() - info.mtimeMs > STALE_UPLOAD_MS)
+    await rm(path, { force: true, recursive: true }).catch(() => {});
+}
 
 /** Names without image and video sidecars (see `sidecarOf` below), which
  * the client's tiles hide. */
@@ -420,7 +431,10 @@ async function list(dir: string, path: string | null) {
   if (!(await stat(at)).isDirectory()) throw failure("Not a folder", 400);
   const entries = [];
   for (const item of await readdir(at, { withFileTypes: true })) {
-    if (isUpload(item.name)) continue;
+    if (isUpload(item.name)) {
+      void dropStaleUpload(join(at, item.name));
+      continue;
+    }
     const full = join(at, item.name);
     let info: Awaited<ReturnType<typeof stat>>;
     try {
@@ -703,10 +717,19 @@ async function extract(
   const clash = query.get("clash") === "replace" ? "replace" : "keep";
   await streamExtract(
     response,
-    async (signal, progress) => ({
-      ...(await extractArchive(file, name, into, clash, signal, progress)),
-      ...(folder ? { folder } : {}),
-    }),
+    async (signal, progress) => {
+      try {
+        return {
+          ...(await extractArchive(file, name, into, clash, signal, progress)),
+          ...(folder ? { folder } : {}),
+        };
+      } catch (error) {
+        // An archive that could not be read leaves no empty folder behind;
+        // one with files in it (a later failure, a cancel) stays.
+        if (folder) await rmdir(into).catch(() => {});
+        throw error;
+      }
+    },
     jobs,
     `${viewer}:${job}`,
   );
