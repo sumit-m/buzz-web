@@ -13,12 +13,22 @@ import { type Event, type EventTemplate, finalizeEvent } from "nostr-tools";
 
 const KIND_REPO_STATE = 30618;
 const RETRY_MS = [1_000, 5_000, 15_000, 30_000];
+/** A watcher's subscription the relay closed (`CLOSED`, or after a refused
+ * AUTH) is asked again on its own, the socket left as it is. */
+const REQUEST_RETRY_MS = [2_000, 10_000, 30_000, 60_000];
 const PUBLISH_TIMEOUT_MS = 15_000;
+
+/** Spreads retries out, so clients that lost the relay together don't all
+ * come back at once. */
+const jittered = (ms = 30_000) => Math.round(ms * (0.75 + Math.random() * 0.5));
 
 type Watcher = {
   dtag: string;
   id: string;
   send(line: string): void;
+  /** Times in a row the relay closed its subscription. */
+  refused?: number;
+  retry?: ReturnType<typeof setTimeout> | undefined;
 };
 type Pending = {
   event: Event;
@@ -75,6 +85,11 @@ class Link {
   close() {
     clearTimeout(this.retry);
     this.retry = undefined;
+    for (const watcher of this.watchers.values()) {
+      clearTimeout(watcher.retry);
+      watcher.retry = undefined;
+      watcher.refused = 0;
+    }
     this.socket?.close();
     this.socket = undefined;
     this.ready = false;
@@ -89,6 +104,21 @@ class Link {
     for (const { settle } of this.pending.values()) settle(error);
     this.pending.clear();
     this.close();
+  }
+
+  /** Asks for a closed subscription again, later each time. */
+  private refused(watcher: Watcher) {
+    const delay =
+      REQUEST_RETRY_MS[
+        Math.min(watcher.refused ?? 0, REQUEST_RETRY_MS.length - 1)
+      ];
+    watcher.refused = (watcher.refused ?? 0) + 1;
+    clearTimeout(watcher.retry);
+    watcher.retry = setTimeout(() => {
+      watcher.retry = undefined;
+      if (this.ready && this.watchers.get(watcher.id) === watcher)
+        this.request(watcher);
+    }, jittered(delay));
   }
 
   connect() {
@@ -143,6 +173,16 @@ class Link {
             : new Error(String(message[3] || "The relay refused it")),
         );
         this.idle();
+      } else if (type === "CLOSED") {
+        const watcher = this.watchers.get(String(message[1]));
+        if (watcher) this.refused(watcher);
+      } else if (type === "EOSE") {
+        // Taken again after a refusal: pushes may have been missed.
+        const watcher = this.watchers.get(String(message[1]));
+        if (watcher?.refused) {
+          watcher.refused = 0;
+          watcher.send("reconnect");
+        }
       } else if (type === "EVENT") {
         const event = message[2] as { kind?: number; tags?: string[][] };
         if (event?.kind !== KIND_REPO_STATE) return;
@@ -165,7 +205,7 @@ class Link {
       if (!this.wanted()) return;
       this.retry = setTimeout(
         () => this.connect(),
-        RETRY_MS[Math.min(this.failures, RETRY_MS.length - 1)],
+        jittered(RETRY_MS[Math.min(this.failures, RETRY_MS.length - 1)]),
       );
       this.failures++;
     };
@@ -205,6 +245,7 @@ export function watchRepository(
   const stop = () => {
     clearInterval(heartbeat);
     if (!watcher) return;
+    clearTimeout(watcher.retry);
     on.watchers.delete(watcher.id);
     if (on.ready) on.send(["CLOSE", watcher.id]);
     watcher = undefined;

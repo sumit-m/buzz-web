@@ -285,10 +285,13 @@ export function ProviderConfiguration({
     const pick = found.preferredEffort ?? offered("high") ?? offered("default");
     onChange(pick ? { ...rest, effort: pick } : rest, { suggested: true });
   }, [second.offer]);
+  // A model's effort levels must have arrived (an empty list counts), or
+  // the agent would be made before its effort is suggested.
   const creatable =
     ready &&
     !first.expired &&
-    (!harness.models || (!!first.offer && !!config.model && !second.error));
+    (!harness.models ||
+      (!!first.offer && !!config.model && !!second.offer && !second.error));
   useLayoutEffect(() => onReadyChange?.(creatable), [creatable, onReadyChange]);
   const providers = harnesses?.length ? (
     <Select
