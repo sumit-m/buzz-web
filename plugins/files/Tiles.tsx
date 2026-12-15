@@ -368,19 +368,22 @@ function IconTile({
 function useThumbnail(thumbnailUrl: ThumbnailUrl, entry: Entry) {
   const ref = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<Thumbnail | null | undefined>();
-  const file = entry.file;
+  const latest = useRef({ thumbnailUrl, file: entry.file });
+  latest.current = { thumbnailUrl, file: entry.file };
+  const hash = entry.file?.hash;
   useEffect(() => {
     const element = ref.current;
-    if (!element || !file) return;
+    if (!element || !hash) return;
     let live = true;
     const video = videoMimeForPath(entry.name);
     const observer = new IntersectionObserver(
       (seen) => {
-        if (!seen.some((item) => item.isIntersecting)) return;
+        const { thumbnailUrl, file } = latest.current;
+        if (!file || !seen.some((item) => item.isIntersecting)) return;
         observer.disconnect();
         const type = video ?? imageMimeForPath(entry.name) ?? "image/png";
         void thumbnail(
-          file.hash,
+          hash,
           thumbnailUrl(file, type),
           video ? "video" : "image",
         ).then((made) => live && setState(made));
@@ -392,7 +395,7 @@ function useThumbnail(thumbnailUrl: ThumbnailUrl, entry: Entry) {
       live = false;
       observer.disconnect();
     };
-  }, [thumbnailUrl, entry.name, file]);
+  }, [entry.name, hash]);
   return { ref, state };
 }
 
