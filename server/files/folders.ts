@@ -374,6 +374,17 @@ async function inside(dir: string, path: string | null) {
   return real;
 }
 
+/** The entry at `path` itself, a link not followed: its parent resolved
+ * under `dir`, so Delete and Move act on a link, not on what it points to. */
+async function leaf(dir: string, path: string | null) {
+  const parts = segments(path);
+  const name = parts.pop();
+  if (!name) return dir;
+  const at = join(await inside(dir, parts.join("/")), name);
+  if (!(await exists(at))) throw failure("Not found", 404);
+  return at;
+}
+
 /** A new name in an existing directory of the Folder. */
 async function newPath(dir: string, path: string | null) {
   const parts = segments(path);
@@ -456,7 +467,7 @@ async function dirs(dir: string) {
 }
 
 async function count(dir: string, path: string | null) {
-  const at = await inside(dir, path);
+  const at = await leaf(dir, path);
   let files = 0;
   let bytes = 0;
   const walk = async (where: string) => {
@@ -469,7 +480,7 @@ async function count(dir: string, path: string | null) {
       }
     }
   };
-  const info = await stat(at);
+  const info = await lstat(at);
   if (info.isDirectory()) await walk(at);
   else {
     files = 1;
@@ -606,7 +617,7 @@ async function move(
   to: string | null,
   create: boolean,
 ) {
-  const source = await inside(dir, from);
+  const source = await leaf(dir, from);
   if (source === dir) throw failure("The folder itself cannot be moved", 400);
   if (create) await makeParents(dir, segments(to).slice(0, -1));
   const target = await newPath(dir, to);
@@ -631,7 +642,7 @@ async function move(
 }
 
 async function remove(dir: string, path: string | null) {
-  const target = await inside(dir, path);
+  const target = await leaf(dir, path);
   if (target === dir) throw failure("The folder itself cannot be deleted", 400);
   const sidecar = await sidecarBeside(target);
   await rm(target, { recursive: true });

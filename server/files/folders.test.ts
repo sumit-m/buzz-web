@@ -1,7 +1,7 @@
 // The folder server's access rules: who reads, who writes, who owns, and that
 // a path can't leave its Folder. The relay's membership answer is stubbed;
 // files are real, in a temporary root.
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -205,4 +205,20 @@ it("moves, renames and deletes a generated image with its details file", async (
 
   await alice()("POST", "folder/delete?folder=shared&path=art/cat.png");
   expect(await names("art")).toEqual([]);
+});
+
+it("deletes a link, not the file it points to", async () => {
+  const shared = join(root, "srv", "community.example", "shared");
+  await as(ALICE)(
+    "POST",
+    "folder/upload?folder=shared&path=&name=keep.txt",
+    "x",
+  );
+  symlinkSync(join(shared, "keep.txt"), join(shared, "link.txt"));
+  expect(
+    (await as(ALICE)("POST", "folder/delete?folder=shared&path=link.txt"))
+      .status,
+  ).toBe(200);
+  expect(existsSync(join(shared, "keep.txt"))).toBe(true);
+  expect(existsSync(join(shared, "link.txt"))).toBe(false);
 });
