@@ -23,6 +23,7 @@ import {
   type DocumentKind,
   jsonTokens,
   MAX_DOCUMENT_BYTES,
+  readTextFile,
   parseDelimited,
   sandboxedHtml,
   type TextView,
@@ -276,13 +277,13 @@ export function DocumentFromUrl({
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: "loading" });
-    fetch(source, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("The file could not be read.");
-        const bytes = await response.arrayBuffer();
-        if (bytes.byteLength > MAX_DOCUMENT_BYTES)
+    readTextFile(source, controller.signal, MAX_DOCUMENT_BYTES)
+      .then((read) => {
+        if (read.status === "large")
           throw new Error("This file is too large to view.");
-        setState({ status: "ready", text: new TextDecoder().decode(bytes) });
+        if (read.status === "binary")
+          throw new Error("This file is not text, so it cannot be shown.");
+        setState({ status: "ready", text: read.text });
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted)

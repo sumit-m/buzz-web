@@ -5,17 +5,12 @@
  * save; a solo channel has its own. Ported from the lookup half of 0.X's
  * `ImageRepoButton`.
  */
-import { useMemo } from "react";
 import { useChannelList } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
 import type { ImageSidecar } from "../media/sidecar";
 import { findLocation } from "./client";
-import {
-  candidateRepositories,
-  type FileLocation,
-  repositoryId,
-} from "./relocate";
-import { useRepositories } from "./repositories";
+import { candidateRepositories, type FileLocation } from "./relocate";
+import { fromHome } from "./repositories";
 
 const LOOKUP_MS = 30_000;
 const lookups = new Map<
@@ -35,7 +30,6 @@ export function useSavedLocation({
   session: RelaySession;
   sidecar: ImageSidecar;
 }) {
-  const all = useRepositories(session);
   const list = useChannelList(session.channels);
   const channel =
     list.status === "ready"
@@ -44,25 +38,24 @@ export function useSavedLocation({
         )
       : undefined;
   const saves = channel !== undefined && channel.channelType !== "dm";
-  const repositories = useMemo(
-    () =>
-      candidateRepositories(all, {
-        channelId,
-        originRepo: sidecar.origin?.repo ?? null,
-      }),
-    [all, channelId, sidecar.origin?.repo],
-  );
   const name = sidecar.values.name ?? imageName;
-  const key = `${name}|${repositories.map(repositoryId).join(",")}`;
+  const originRepo = sidecar.origin?.repo ?? null;
+  const key = `${channelId}|${originRepo}|${name}`;
   return (): Promise<FileLocation | null> => {
     if (!saves) return Promise.resolve(null);
     const kept = lookups.get(key);
     if (kept && Date.now() - kept.at < LOOKUP_MS) return kept.found;
-    const found = findLocation(
-      session,
-      repositories,
-      name,
-      AbortSignal.timeout(60_000),
+    const signal = AbortSignal.timeout(60_000);
+    const found = session.repositories.home(channelId, signal).then((home) =>
+      findLocation(
+        session,
+        candidateRepositories(fromHome(home, channelId), {
+          channelId,
+          originRepo,
+        }),
+        name,
+        signal,
+      ),
     );
     lookups.set(key, { at: Date.now(), found });
     found.catch(() => lookups.delete(key));

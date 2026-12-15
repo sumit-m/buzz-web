@@ -43,10 +43,17 @@ const MAX_FILES = Number(env.BUZZ_ARCHIVE_MAX_FILES ?? 100_000);
 const MAX_MINUTES = Number(env.BUZZ_ARCHIVE_MAX_MINUTES ?? 60);
 /** More entries than any real archive lists; stops a listing bomb. */
 const MAX_ENTRIES = 500_000;
+/** Longer names are left out of a listing: no real file has one, and each
+ * would be held for as long as the listing is kept. */
+const MAX_PATH = 4096;
+/** A listing still running after this fails. It is not stopped when its
+ * client leaves: other requests for the same archive may be waiting on it. */
+const LIST_MS = 2 * 60_000;
 const CHUNK = 256 * 1024;
 
 const failure = (message: string, status: number) =>
   Object.assign(new Error(message), { status });
+const tooSlow = () => failure("This archive takes too long to read", 413);
 const unreadable = (detail?: string) =>
   Object.assign(failure("The archive could not be read", 422), {
     ...(detail ? { detail } : {}),
@@ -148,12 +155,19 @@ function text(bytes: Uint8Array) {
 /* Reading bytes in order, from a file (where skipping is a seek) or a stream. */
 
 abstract class Source {
+  /** When reading must stop (a listing's deadline). */
+  until = Number.POSITIVE_INFINITY;
   /** Up to `max` bytes, null at the end. */
   abstract next(max: number): Promise<Buffer | null>;
   abstract close(): void;
 
+  protected check() {
+    if (Date.now() > this.until) throw tooSlow();
+  }
+
   /** `n` bytes, fewer only at the end. */
   async read(n: number) {
+    this.check();
     const parts: Buffer[] = [];
     let got = 0;
     while (got < n) {
@@ -167,6 +181,7 @@ abstract class Source {
 
   async skip(n: number) {
     for (let left = n; left > 0; ) {
+      this.check();
       const chunk = await this.next(Math.min(left, CHUNK));
       if (!chunk) return;
       left -= chunk.length;
@@ -543,12 +558,26 @@ function gunzipped(file: string) {
 
 const BSDTAR_ENV = { ...env, LC_ALL: "C.UTF-8", TZ: "UTC" };
 
-/** A bsdtar run's output as it comes; throws if it fails. */
-async function* bsdtarRun(args: string[]): AsyncGenerator<Buffer> {
+/** A bsdtar run's output as it comes; throws if it fails or is still
+ * running at `until`. */
+async function* bsdtarRun(
+  args: string[],
+  until = Number.POSITIVE_INFINITY,
+): AsyncGenerator<Buffer> {
   const child = spawn("bsdtar", args, {
     env: BSDTAR_ENV,
     stdio: ["ignore", "pipe", "pipe"],
   });
+  let late = false;
+  const timer = Number.isFinite(until)
+    ? setTimeout(
+        () => {
+          late = true;
+          child.kill();
+        },
+        Math.max(0, until - Date.now()),
+      )
+    : undefined;
   let stderr = "";
   child.stderr.on("data", (data) => {
     if (stderr.length < 4096) stderr += data;
@@ -559,8 +588,11 @@ async function* bsdtarRun(args: string[]): AsyncGenerator<Buffer> {
   });
   try {
     yield* child.stdout as AsyncIterable<Buffer>;
-    if ((await exit) !== 0) throw unreadable(stderr.trim());
+    const code = await exit;
+    if (late) throw tooSlow();
+    if (code !== 0) throw unreadable(stderr.trim());
   } finally {
+    clearTimeout(timer);
     if (child.exitCode === null) child.kill();
   }
 }
@@ -604,10 +636,13 @@ function bsdtarName(name: string) {
 }
 
 const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
+/** mode, links, uid, gid, size, date, name: owners are numbers
+ * (`--numeric-owner`), so no field but the name holds a space. */
 const LISTED =
-  /^([-dlbcpsh][-rwxsStTl+.@]{9,})\s+\d+\s+(?:.*?)\s+(\d+)\s+([A-Z][a-z]{2}) +(\d{1,2}) +(?:(\d{4})|(\d\d):(\d\d)) (.*)$/;
+  /^([-dlbcpsh][-rwxsStTl+.@]{9,})\s+\d+\s+\S+\s+\S+\s+(\d+)\s+([A-Z][a-z]{2}) +(\d{1,2}) +(?:(\d{4})|(\d\d):(\d\d)) (.*)$/;
 
-/** One `bsdtar -tv` line (LC_ALL=C.UTF-8, TZ=UTC); null for links. */
+/** One `bsdtar -tv --numeric-owner` line (LC_ALL=C.UTF-8, TZ=UTC); null for
+ * links. */
 export function bsdtarLine(line: string, now = Date.now()) {
   const match = line.match(LISTED);
   if (!match) return null;
@@ -644,16 +679,38 @@ export function bsdtarLine(line: string, now = Date.now()) {
   };
 }
 
-async function bsdtarList(file: string) {
-  const out: Buffer[] = [];
-  for await (const chunk of bsdtarRun(["-tvvvf", file])) out.push(chunk);
-  const listing = Buffer.concat(out).toString("utf8");
-  if (/^Archive Format: mtree\b/m.test(listing))
-    throw failure("This archive format is not supported", 415);
-  return listing.split("\n").flatMap((line) => {
-    const entry = line && bsdtarLine(line);
-    return entry ? [entry] : [];
-  });
+/** The listing's entries as bsdtar prints them, line by line; a line too
+ * long to be a usable entry is skipped unread. */
+async function* bsdtarList(file: string, until: number) {
+  const longest = MAX_PATH * 4 + 256;
+  let mtree = false;
+  let rest = Buffer.alloc(0);
+  let skipping = false;
+  const take = (line: Buffer) => {
+    const text = line.toString("utf8");
+    if (/^Archive Format: mtree\b/.test(text)) mtree = true;
+    return text ? bsdtarLine(text) : null;
+  };
+  for await (const chunk of bsdtarRun(
+    ["-tvvvf", file, "--numeric-owner"],
+    until,
+  )) {
+    let data = rest.length ? Buffer.concat([rest, chunk]) : chunk;
+    for (let end = data.indexOf(10); end >= 0; end = data.indexOf(10)) {
+      const entry = skipping ? null : take(data.subarray(0, end));
+      skipping = false;
+      if (entry) yield entry;
+      data = data.subarray(end + 1);
+    }
+    rest = Buffer.from(data);
+    if (rest.length > longest) {
+      rest = Buffer.alloc(0);
+      skipping = true;
+    }
+  }
+  const last = skipping ? null : take(rest);
+  if (mtree) throw failure("This archive format is not supported", 415);
+  if (last) yield last;
 }
 
 /* One archive, opened: its entries by clean path, kept briefly so browsing
@@ -675,6 +732,7 @@ async function* records(
   file: string,
   format: Format,
   name: string,
+  until = Number.POSITIVE_INFINITY,
 ): AsyncGenerator<Record_> {
   if (format === "zip") {
     const handle = await open(file, "r");
@@ -730,6 +788,7 @@ async function* records(
     const { stream, close } = gunzipped(file);
     source = new StreamSource(stream, close);
   }
+  source.until = until;
   try {
     yield* walkTar(source);
   } finally {
@@ -740,13 +799,15 @@ async function* records(
 async function readArchive(file: string, name: string): Promise<Opened> {
   const format = await formatOf(name);
   const items = new Map<string, Item>();
+  const until = Date.now() + LIST_MS;
   const add = (item: Item) => {
+    if (Buffer.byteLength(item.raw) > MAX_PATH) return;
     if (items.size >= MAX_ENTRIES)
       throw failure("This archive has too many entries to show", 413);
     items.set(item.path, item);
   };
   if (format === "bsdtar") {
-    for (const entry of await bsdtarList(file)) {
+    for await (const entry of bsdtarList(file, until)) {
       const path = cleanPath(entry.raw);
       if (path && entry.type !== "other")
         add({
@@ -783,7 +844,7 @@ async function readArchive(file: string, name: string): Promise<Opened> {
     }
     return { format, items };
   }
-  for await (const record of records(file, format, name)) {
+  for await (const record of records(file, format, name, until)) {
     const path = cleanPath(record.path);
     if (path && record.type !== "other")
       add({
@@ -871,7 +932,24 @@ async function* slice(body: AsyncIterable<Buffer>, start: number, end: number) {
   }
 }
 
-/** Sends one entry, with byte ranges when its size is known. */
+/** `body` cut to `length` bytes; failing if it has fewer, so a response
+ * that announced its length is never short or long. */
+async function* exactly(body: AsyncIterable<Buffer>, length: number) {
+  let left = length;
+  for await (const chunk of body) {
+    if (chunk.length >= left) {
+      if (left) yield chunk.subarray(0, left);
+      return;
+    }
+    left -= chunk.length;
+    yield chunk;
+  }
+  if (left > 0) throw failure("The file ends early", 502);
+}
+
+/** Sends one entry, with byte ranges when its size is known. A `body`
+ * given as a function is asked to start at the range's first byte (a file it
+ * can seek in); otherwise the range is cut from the whole body. */
 export async function sendEntry(
   request: IncomingMessage,
   response: ServerResponse,
@@ -883,7 +961,7 @@ export async function sendEntry(
     download,
     cache,
   }: {
-    body: AsyncGenerator<Buffer>;
+    body: AsyncGenerator<Buffer> | ((start: number) => AsyncGenerator<Buffer>);
     size: number | undefined;
     name: string;
     type: string;
@@ -891,9 +969,15 @@ export async function sendEntry(
     cache: string;
   },
 ) {
+  const range =
+    size === undefined ? null : byteRange(request.headers.range, size);
+  const offset = typeof body === "function" ? (range?.start ?? 0) : 0;
+  const stream = typeof body === "function" ? body(offset) : body;
   try {
-    await sendBody(request, response, {
-      body,
+    await sendBody(response, {
+      body: stream,
+      offset,
+      range,
       size,
       name,
       type,
@@ -904,15 +988,16 @@ export async function sendEntry(
     // A client gone before the stream started never reaches the body, so its
     // bsdtar or file stays open; ending it here frees them. Not awaited: the
     // body may still be mid-read, and an async generator queues the return.
-    void body.return(undefined).catch(() => {});
+    void stream.return(undefined).catch(() => {});
   }
 }
 
 async function sendBody(
-  request: IncomingMessage,
   response: ServerResponse,
   {
     body,
+    offset,
+    range,
     size,
     name,
     type,
@@ -920,6 +1005,8 @@ async function sendBody(
     cache,
   }: {
     body: AsyncGenerator<Buffer>;
+    offset: number;
+    range: { start: number; end: number } | null;
     size: number | undefined;
     name: string;
     type: string;
@@ -927,12 +1014,15 @@ async function sendBody(
     cache: string;
   },
 ) {
-  const range =
-    size === undefined ? null : byteRange(request.headers.range, size);
   const ready = await primed(
     range
-      ? (slice(body, range.start, range.end) as AsyncGenerator<Buffer>)
-      : body,
+      ? exactly(
+          slice(body, range.start - offset, range.end - offset),
+          range.end - range.start + 1,
+        )
+      : size === undefined
+        ? body
+        : exactly(body, size),
   );
   const headers: Record<string, string | number> = {
     "content-type": download ? "application/octet-stream" : type,

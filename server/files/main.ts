@@ -36,7 +36,7 @@
 // their origins get CORS.
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import {
   createServer,
@@ -54,7 +54,6 @@ import {
   sendEntry,
 } from "./archives";
 import { folders, TYPES } from "./folders";
-import { byteRange } from "./range";
 import { parseGitRead } from "../../src/features/repos/git.ts";
 import {
   entityDtag,
@@ -72,6 +71,10 @@ const IDLE_MS = Number(env.BUZZ_FILES_IDLE_MINUTES ?? 120) * 60_000;
 const MAX_CLONES = Number(env.BUZZ_FILES_MAX_CLONES ?? 8);
 const TOKEN_MS = 50_000;
 const MAX_BYTES = 1024 * 1024 * 1024;
+/** Local git commands and `ls-remote`; a fetch has none (a first clone of a
+ * large repository takes as long as it takes), only git's low-speed limit. */
+const LOCAL_MS = 2 * 60_000;
+const ASK_MS = 60_000;
 
 if (
   !RELAY_LIST.length ||
@@ -101,6 +104,13 @@ type Clone = {
   used: number;
   /** Tokens the relay accepted for this repository, by when. */
   tokens: Map<string, number>;
+  /** The last `dates` answer, for the head it was read at. */
+  dates?: { head: string; value: Dates };
+};
+
+type Dates = {
+  dates: Record<string, [number, number]>;
+  last: Record<string, [string, string]>;
 };
 
 const clones = new Map<string, Clone>();
@@ -116,6 +126,9 @@ function gitEnv(token: string | undefined) {
     "protocol.http.allow": "always",
     "protocol.https.allow": "always",
     "fetch.fsckObjects": "true",
+    // A transfer slower than 1 KB/s for a minute is given up.
+    "http.lowSpeedLimit": "1000",
+    "http.lowSpeedTime": "60",
     "transfer.fsckObjects": "true",
     "core.quotePath": "false",
     ...(token ? { "http.extraHeader": `Authorization: Nostr ${token}` } : {}),
@@ -145,7 +158,14 @@ function git(
     token,
     input,
     extraEnv,
-  }: { token?: string; input?: Uint8Array; extraEnv?: NodeJS.ProcessEnv } = {},
+    timeout = LOCAL_MS,
+  }: {
+    token?: string;
+    input?: Uint8Array;
+    extraEnv?: NodeJS.ProcessEnv;
+    /** 0 for none. */
+    timeout?: number;
+  } = {},
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const child = execFile(
@@ -156,8 +176,17 @@ function git(
         env: { ...gitEnv(token), ...extraEnv },
         maxBuffer: MAX_BYTES,
         encoding: "buffer",
+        timeout,
       },
       (error, stdout, stderr) => {
+        if (
+          timeout &&
+          error?.killed &&
+          error.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
+        ) {
+          reject(failure("The repository took too long to answer", 504));
+          return;
+        }
         // Never return argv or stderr to a client: they can carry the token.
         if (error) {
           const detail = stderr
@@ -256,7 +285,10 @@ async function ready(entry: Clone, token: string, latest: boolean) {
   if (fresh && cloned && !latest) return;
   await mkdir(ROOT, { recursive: true });
   const refs = (
-    await git(ROOT, ["ls-remote", "--symref", "--", entry.url], { token })
+    await git(ROOT, ["ls-remote", "--symref", "--", entry.url], {
+      token,
+      timeout: ASK_MS,
+    })
   ).toString("utf8");
   entry.tokens.set(token, Date.now());
   for (const [key, at] of entry.tokens)
@@ -281,7 +313,7 @@ async function ready(entry: Clone, token: string, latest: boolean) {
     await git(
       entry.dir,
       ["fetch", "--no-tags", "--depth=101", "--", entry.url, "HEAD"],
-      { token },
+      { token, timeout: 0 },
     );
     entry.head = (
       await git(entry.dir, ["rev-parse", "--verify", "FETCH_HEAD^{commit}"])
@@ -331,9 +363,7 @@ async function snapshot(
         await git(
           entry.dir,
           ["fetch", "--no-tags", "--depth=1", "--", entry.url, read.commit],
-          {
-            token,
-          },
+          { token, timeout: 0 },
         ).catch(() => {
           throw failure("Repository revision or file not found", 404);
         });
@@ -358,36 +388,64 @@ async function blob(
     throw failure("Invalid file", 400);
   const entry = clone(relay, owner, dtag);
   const token = tokenFor(request.headers.authorization, entry.url);
-  const bytes = await exclusive(entry, async () => {
+  const ranged = request.headers.range !== undefined;
+  const { size, body } = await exclusive(entry, async () => {
     // A blob is the same whenever it is read: no sync needed if the clone has it.
     await ready(entry, token, false);
     if (!(await hasObject(entry, oid))) await ready(entry, token, true);
     if (!(await hasObject(entry, oid))) throw failure("File not found", 404);
-    return git(entry.dir, ["cat-file", "blob", oid]);
+    const size = Number(
+      (await git(entry.dir, ["cat-file", "-s", oid])).toString().trim(),
+    );
+    // A range (a video seeking) is read from a copy, so each seek starts at
+    // its byte instead of decompressing the blob from its start again.
+    if (ranged) {
+      const copy = await blobCopy(entry, oid);
+      return { size, body: (start: number) => fileBody(copy, start) };
+    }
+    return { size, body: blobBody(entry, oid) };
   });
-  const headers = {
-    "content-type": type,
-    "cache-control": "private, max-age=31536000, immutable",
-    "accept-ranges": "bytes",
-    "x-content-type-options": "nosniff",
-  };
-  const range = byteRange(request.headers.range, bytes.byteLength);
-  if (range) {
-    response.writeHead(206, {
-      ...headers,
-      "content-range": `bytes ${range.start}-${range.end}/${bytes.byteLength}`,
-      "content-length": range.end - range.start + 1,
-    });
-    response.end(bytes.subarray(range.start, range.end + 1));
-    return;
+  await sendEntry(request, response, {
+    body,
+    size,
+    name: "file",
+    type,
+    download: false,
+    cache: "private, max-age=31536000, immutable",
+  });
+}
+
+/** The blob as `git cat-file` streams it. */
+async function* blobBody(entry: Clone, oid: string): AsyncGenerator<Buffer> {
+  const child = spawn("git", ["cat-file", "blob", oid], {
+    cwd: entry.dir,
+    env: gitEnv(undefined),
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const exit = new Promise<number | null>((resolve) => {
+    child.on("error", () => resolve(-1));
+    child.on("close", resolve);
+  });
+  try {
+    yield* child.stdout as AsyncIterable<Buffer>;
+    if ((await exit) !== 0) throw failure("Repository command failed", 502);
+  } finally {
+    if (child.exitCode === null) child.kill();
   }
-  response.writeHead(200, { ...headers, "content-length": bytes.byteLength });
-  response.end(bytes);
+}
+
+async function* fileBody(path: string, start: number): AsyncGenerator<Buffer> {
+  const stream = createReadStream(path, { start, highWaterMark: 256 * 1024 });
+  try {
+    yield* stream as AsyncIterable<Buffer>;
+  } finally {
+    stream.destroy();
+  }
 }
 
 /** The blob as a file beside the clone, for reading it as an archive (a zip
- * is read from its end); removed with the clone. */
-async function archiveCopy(entry: Clone, oid: string) {
+ * is read from its end) or by ranges; removed with the clone. */
+async function blobCopy(entry: Clone, oid: string) {
   const dir = join(entry.dir, "buzz-archives");
   const path = join(dir, oid);
   if (await exists(path)) return path;
@@ -430,7 +488,7 @@ async function repoArchive(
     await ready(entry, token, false);
     if (!(await hasObject(entry, oid))) await ready(entry, token, true);
     if (!(await hasObject(entry, oid))) throw failure("File not found", 404);
-    return archiveCopy(entry, oid);
+    return blobCopy(entry, oid);
   });
   return { file, name };
 }
@@ -473,55 +531,63 @@ async function dates(
   const token = tokenFor(header, entry.url);
   return exclusive(entry, async () => {
     await ready(entry, token, true);
-    if (!entry.head) return { head: entry.head ?? null, dates: {}, last: {} };
-    const changes = async (filter: string[]) => {
-      const out = (
-        await git(entry.dir, [
-          "log",
-          "-100",
-          "--format=%x01%ct%x02%an%x02%s",
-          "--name-only",
-          "--no-renames",
-          "-z",
-          ...filter,
-          entry.head as string,
-          "--",
-        ])
-      ).toString("utf8");
-      const found: [string, number, string, string][] = [];
-      let at = 0;
-      let author = "";
-      let subject = "";
-      for (const part of out.split("\0")) {
-        for (const piece of part.split("\n")) {
-          if (piece.startsWith("\x01")) {
-            const [time = "0", name = "", text = ""] = piece
-              .slice(1)
-              .split("\x02");
-            at = Number(time);
-            author = name;
-            subject = text;
-          } else if (piece) found.push([piece, at, subject, author]);
-        }
-      }
-      return found;
-    };
-    const result: Record<string, [number, number]> = {};
-    // Each file's latest commit: its subject and author.
-    const last: Record<string, [string, string]> = {};
-    for (const [path, at, subject, author] of await changes([])) {
-      const known = result[path];
-      if (!known) {
-        result[path] = [at, at];
-        last[path] = [subject, author];
-      }
-    }
-    for (const [path, at] of await changes(["--diff-filter=A"])) {
-      const known = result[path];
-      if (known) known[0] = at;
-    }
-    return { head: entry.head, dates: result, last };
+    const head = entry.head;
+    if (!head) return { head: head ?? null, dates: {}, last: {} };
+    if (entry.dates?.head !== head)
+      entry.dates = { head, value: await readDates(entry, head) };
+    return { head, ...entry.dates.value };
   });
+}
+
+/** `dates` at `head`: the history it reads only changes with the head. */
+async function readDates(entry: Clone, head: string): Promise<Dates> {
+  const changes = async (filter: string[]) => {
+    const out = (
+      await git(entry.dir, [
+        "log",
+        "-100",
+        "--format=%x01%ct%x02%an%x02%s",
+        "--name-only",
+        "--no-renames",
+        "-z",
+        ...filter,
+        head,
+        "--",
+      ])
+    ).toString("utf8");
+    const found: [string, number, string, string][] = [];
+    let at = 0;
+    let author = "";
+    let subject = "";
+    for (const part of out.split("\0")) {
+      for (const piece of part.split("\n")) {
+        if (piece.startsWith("\x01")) {
+          const [time = "0", name = "", text = ""] = piece
+            .slice(1)
+            .split("\x02");
+          at = Number(time);
+          author = name;
+          subject = text;
+        } else if (piece) found.push([piece, at, subject, author]);
+      }
+    }
+    return found;
+  };
+  const result: Record<string, [number, number]> = {};
+  // Each file's latest commit: its subject and author.
+  const last: Record<string, [string, string]> = {};
+  for (const [path, at, subject, author] of await changes([])) {
+    const known = result[path];
+    if (!known) {
+      result[path] = [at, at];
+      last[path] = [subject, author];
+    }
+  }
+  for (const [path, at] of await changes(["--diff-filter=A"])) {
+    const known = result[path];
+    if (known) known[0] = at;
+  }
+  return { dates: result, last };
 }
 
 async function remove(entry: Clone) {
