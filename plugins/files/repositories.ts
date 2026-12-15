@@ -42,6 +42,19 @@ export function useRepositories(
   /** Changing it reads the channels' repositories again. */
   reload = 0,
 ): readonly Repository[] {
+  return useRepositoryList(session, channelId, reload).repositories;
+}
+
+/** The repositories, and whether every channel's were read: `loading`
+ * until each first read settles, `failed` when any of them failed. */
+export function useRepositoryList(
+  session: RelaySession | undefined,
+  channelId?: string,
+  reload = 0,
+): {
+  repositories: readonly Repository[];
+  status: "loading" | "ready" | "failed";
+} {
   const list = useChannelList(session?.channels ?? NO_CHANNELS);
   const channels = (list.status === "ready" ? list.channels : []) as readonly {
     id: string;
@@ -65,24 +78,38 @@ export function useRepositories(
       ? merged(ids.map((id) => fromHome(session.repositories.peekHome(id), id)))
       : [],
   );
+  const [read, setRead] = useState<{ key: string; failed: boolean }>();
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `ids`; `reload` reads again
   useEffect(() => {
+    setRead(undefined);
     if (!session || !ids.length) return;
     const controller = new AbortController();
     const found = new Map<string, Repository[]>();
     const show = () => setRepositories(merged([...found.values()]));
-    for (const id of ids) {
+    const reads = ids.map((id) => {
       found.set(id, fromHome(session.repositories.peekHome(id), id));
-      session.repositories
-        .home(id, controller.signal)
-        .then((home) => {
-          found.set(id, fromHome(home, id));
-          show();
-        })
-        .catch(() => {});
-    }
+      return session.repositories.home(id, controller.signal).then((home) => {
+        found.set(id, fromHome(home, id));
+        show();
+      });
+    });
     show();
+    void Promise.allSettled(reads).then((settled) => {
+      if (!controller.signal.aborted)
+        setRead({
+          key: `${key}#${reload}`,
+          failed: settled.some((result) => result.status === "rejected"),
+        });
+    });
     return () => controller.abort();
   }, [session, key, reload]);
-  return repositories;
+  const status =
+    list.status === "ready" && !channelId && !ids.length
+      ? "ready"
+      : read?.key !== `${key}#${reload}`
+        ? "loading"
+        : read.failed
+          ? "failed"
+          : "ready";
+  return { repositories, status };
 }
