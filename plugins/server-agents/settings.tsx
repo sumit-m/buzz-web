@@ -67,14 +67,26 @@ const message = (reason: unknown) =>
 /** Saves `change` over what the agent runs with now, then reads the
  * settings again either way: a failed save may still have been written
  * before the restart failed, and the controls must show what the server
- * has, not the choice that didn't go through. */
-export function useSave(agent: Agent, runtime: Runtime, saved: () => void) {
-  const [pending, setPending] = useState(false);
+ * has, not the choice that didn't go through.
+ *
+ * One per Runtime tab: every save sends the whole settings document, so
+ * `pending` holds until the read after it lands, and a second change can't
+ * start from the snapshot the first one replaced. */
+export function useSave(
+  agent: Agent,
+  runtime: Runtime | undefined,
+  saved: () => void,
+) {
+  const [saving, setSaving] = useState(false);
+  const [sentWith, setSentWith] = useState<Runtime>();
   const [error, setError] = useState<string>();
+  const pending = saving || (!!runtime && sentWith === runtime);
   const save = async (
     change: Partial<Settings> & { effort?: string | null },
   ) => {
-    setPending(true);
+    if (!runtime || pending) return;
+    setSaving(true);
+    setSentWith(runtime);
     setError(undefined);
     try {
       const effort =
@@ -94,12 +106,14 @@ export function useSave(agent: Agent, runtime: Runtime, saved: () => void) {
     } catch (reason) {
       setError(message(reason));
     } finally {
-      setPending(false);
+      setSaving(false);
       saved();
     }
   };
   return { pending, error, save };
 }
+
+export type SettingsSave = ReturnType<typeof useSave>;
 
 /** The people `allowlist` admits: those chosen, then a directory search. */
 function People({
@@ -224,17 +238,15 @@ function Warning({ children }: { children: string }) {
 
 /** Who can send instructions, conversation context and parallel turns. */
 export function AgentSettings({
-  agent,
   runtime,
-  saved,
+  settings,
   session,
 }: {
-  agent: Agent;
   runtime: Runtime;
-  saved(): void;
+  settings: SettingsSave;
   session: RelaySession | undefined;
 }) {
-  const { pending, error, save } = useSave(agent, runtime, saved);
+  const { pending, error, save } = settings;
   const [who, setWho] = useState(runtime.respondTo);
   const [people, setPeople] = useState<readonly string[]>(runtime.allowlist);
   const [parallel, setParallel] = useState(String(runtime.parallel));
