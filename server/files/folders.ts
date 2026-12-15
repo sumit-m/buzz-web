@@ -51,9 +51,10 @@
 //                                                    answers progress lines
 //   POST /buzz-files/folder/archive/cancel?folder&job
 import { randomUUID } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
+import { createWriteStream } from "node:fs";
 import {
   chmod,
+  type FileHandle,
   lstat,
   mkdir,
   readdir,
@@ -62,11 +63,11 @@ import {
   rename,
   rm,
   rmdir,
-  stat,
+  unlink,
   writeFile,
 } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { dirname, join, sep } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { pipeline } from "node:stream/promises";
 import {
   clashes,
@@ -78,8 +79,15 @@ import {
   stemOf,
   streamExtract,
 } from "./archives";
+import {
+  openChild,
+  openFolders,
+  openPath,
+  realOf,
+  via,
+  within,
+} from "./anchored";
 import { MEMBERSHIPS } from "./memberships";
-import { byteRange } from "./range";
 
 const env = process.env;
 const REGISTRY = env.BUZZ_FOLDERS;
@@ -363,39 +371,61 @@ function segments(path: string | null) {
   return parts;
 }
 
-/** `path` resolved under `dir`, refused if it (or a link in it) leaves. */
-async function inside(dir: string, path: string | null) {
-  const target = join(dir, ...segments(path));
-  let real: string;
-  try {
-    real = await realpath(target);
-  } catch {
+/** A file or folder of the Folder, open, and where it really is. */
+type Opened = { handle: FileHandle; real: string };
+
+/** `path` in the Folder `dir`, links followed, opened and then refused
+ * unless the open handle really is inside: what is checked is what is
+ * used. The caller closes it. */
+async function openIn(dir: string, path: string | null): Promise<Opened> {
+  const handle = await openPath(join(dir, ...segments(path)));
+  if (!handle) throw failure("Not found", 404);
+  const real = await realOf(handle).catch(() => "");
+  if (!within(dir, real)) {
+    await handle.close();
     throw failure("Not found", 404);
   }
-  if (real !== dir && !real.startsWith(dir + sep))
-    throw failure("Not found", 404);
-  return real;
+  return { handle, real };
 }
 
-/** The entry at `path` itself, a link not followed: its parent resolved
- * under `dir`, so Delete and Move act on a link, not on what it points to. */
-async function leaf(dir: string, path: string | null) {
-  const parts = segments(path);
-  const name = parts.pop();
-  if (!name) return dir;
-  const at = join(await inside(dir, parts.join("/")), name);
-  if (!(await exists(at))) throw failure("Not found", 404);
+/** A folder of the Folder, opened as `openIn` does. */
+async function openFolderIn(dir: string, path: string | null) {
+  const at = await openIn(dir, path);
+  if (!(await at.handle.stat()).isDirectory()) {
+    await at.handle.close();
+    throw failure("Not a folder", 400);
+  }
   return at;
 }
 
-/** A new name in an existing directory of the Folder. */
-async function newPath(dir: string, path: string | null) {
+/** The entry at `path` itself, a link not followed: its folder opened
+ * under `dir` and its name, so Delete and Move act on a link, not on what
+ * it points to. No name is the Folder itself. */
+async function leafIn(dir: string, path: string | null) {
+  const parts = segments(path);
+  const name = parts.pop() ?? "";
+  const parent = await openFolderIn(dir, parts.join("/"));
+  if (name && !(await exists(via(parent.handle, name)))) {
+    await parent.handle.close();
+    throw failure("Not found", 404);
+  }
+  return { parent, name };
+}
+
+/** A new name in an existing folder of the Folder. */
+async function newIn(dir: string, path: string | null) {
   const parts = segments(path);
   const name = parts.pop();
   if (!name) throw failure("Invalid name", 400);
-  const parent = await inside(dir, parts.join("/"));
-  if (!(await stat(parent)).isDirectory()) throw failure("Not a folder", 400);
-  return join(parent, name);
+  return { parent: await openFolderIn(dir, parts.join("/")), name };
+}
+
+async function closing<T>(handle: FileHandle, use: () => Promise<T>) {
+  try {
+    return await use();
+  } finally {
+    await handle.close().catch(() => {});
+  }
 }
 
 async function exists(path: string) {
@@ -407,16 +437,34 @@ async function exists(path: string) {
   }
 }
 
+/** `name` in the open folder `dir` gone: a folder emptied one level at a
+ * time through its own handle, a link removed, never what it points to. */
+async function removeEntry(dir: FileHandle, name: string): Promise<void> {
+  const folder = await openChild(dir, name, true);
+  if (!folder) {
+    await unlink(via(dir, name));
+    return;
+  }
+  await closing(folder, async () => {
+    for (const child of await readdir(via(folder)))
+      await removeEntry(folder, child);
+  });
+  await rmdir(via(dir, name));
+}
+
 const isUpload = (name: string) => name.startsWith(".buzz-upload-");
 /** An upload's temporary file this old was left by a killed server: an
  * upload still running writes to it, which keeps it newer. */
 const STALE_UPLOAD_MS = 24 * 60 * 60 * 1000;
 
 /** Removes a left-over upload temporary that a listing met. */
-async function dropStaleUpload(path: string) {
-  const info = await lstat(path).catch(() => undefined);
-  if (info && Date.now() - info.mtimeMs > STALE_UPLOAD_MS)
-    await rm(path, { force: true, recursive: true }).catch(() => {});
+async function dropStaleUpload(dir: string, path: string | null, name: string) {
+  const at = await openFolderIn(dir, path);
+  await closing(at.handle, async () => {
+    const info = await lstat(via(at.handle, name)).catch(() => undefined);
+    if (info && Date.now() - info.mtimeMs > STALE_UPLOAD_MS)
+      await removeEntry(at.handle, name);
+  });
 }
 
 /** Names without image and video sidecars (see `sidecarOf` below), which
@@ -428,80 +476,111 @@ function withoutSidecars(names: string[]) {
   return names.filter((name) => !sidecars.has(name));
 }
 
-async function list(dir: string, path: string | null) {
-  const at = await inside(dir, path);
-  if (!(await stat(at)).isDirectory()) throw failure("Not a folder", 400);
-  const entries = [];
-  for (const item of await readdir(at, { withFileTypes: true })) {
-    if (isUpload(item.name)) {
-      void dropStaleUpload(join(at, item.name));
-      continue;
-    }
-    const full = join(at, item.name);
-    let info: Awaited<ReturnType<typeof stat>>;
-    try {
-      // A link counts only if it stays inside the Folder.
-      const real = await realpath(full);
-      if (real !== dir && !real.startsWith(dir + sep)) continue;
-      info = await stat(real);
-    } catch {
-      continue;
-    }
+/** What a listing shows of `name` in the open folder `parent`: what it
+ * opens to, if that is inside the Folder; itself, if it cannot be opened and
+ * is no link; null otherwise. */
+async function describe(parent: FileHandle, name: string, dir: string) {
+  const child = await openPath(via(parent, name)).catch(() => null);
+  if (!child) {
+    const info = await lstat(via(parent, name)).catch(() => null);
+    return info && !info.isSymbolicLink()
+      ? { info, names: info.isDirectory() ? [] : undefined }
+      : null;
+  }
+  return closing(child, async () => {
+    // A link counts only if it stays inside the Folder.
+    if (!within(dir, await realOf(child).catch(() => ""))) return null;
+    const info = await child.stat();
     const names = info.isDirectory()
-      ? (await readdir(full).catch(() => [] as string[])).filter(
-          (name) => !name.startsWith("."),
+      ? (await readdir(via(child)).catch(() => [] as string[])).filter(
+          (entry) => !entry.startsWith("."),
         )
       : undefined;
-    entries.push({
-      name: item.name,
-      type: info.isDirectory() ? "dir" : "file",
-      size: info.isDirectory() ? 0 : info.size,
-      modified: info.mtime.toISOString(),
-      ...(names === undefined
-        ? {}
-        : { count: names.length, tileCount: withoutSidecars(names).length }),
-    });
-  }
-  return { entries };
+    return { info, names };
+  });
+}
+
+async function list(dir: string, path: string | null) {
+  const at = await openFolderIn(dir, path);
+  return closing(at.handle, async () => {
+    const entries = [];
+    for (const item of await readdir(via(at.handle))) {
+      if (isUpload(item)) {
+        void dropStaleUpload(dir, path, item).catch(() => {});
+        continue;
+      }
+      const shown = await describe(at.handle, item, dir);
+      if (!shown) continue;
+      const { info, names } = shown;
+      entries.push({
+        name: item,
+        type: info.isDirectory() ? "dir" : "file",
+        size: info.isDirectory() ? 0 : info.size,
+        modified: info.mtime.toISOString(),
+        ...(names === undefined
+          ? {}
+          : { count: names.length, tileCount: withoutSidecars(names).length }),
+      });
+    }
+    return { entries };
+  });
 }
 
 /** Subfolder paths at every level, hidden ones left out, up to 2000. */
 async function dirs(dir: string) {
   const found: string[] = [];
-  const walk = async (where: string, prefix: string) => {
-    const entries = await readdir(where, { withFileTypes: true });
+  const walk = async (where: FileHandle, prefix: string) => {
+    const entries = await readdir(via(where), { withFileTypes: true });
     for (const item of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       if (!item.isDirectory() || item.name.startsWith(".")) continue;
       if (found.length >= 2000) return;
       const path = prefix ? `${prefix}/${item.name}` : item.name;
+      const sub = await openChild(where, item.name, true);
+      if (!sub) continue;
       found.push(path);
-      await walk(join(where, item.name), path);
+      await closing(sub, () => walk(sub, path));
     }
   };
-  await walk(dir, "");
+  const root = await openFolderIn(dir, "");
+  await closing(root.handle, () => walk(root.handle, ""));
   return { dirs: found };
 }
 
 async function count(dir: string, path: string | null) {
-  const at = await leaf(dir, path);
+  const { parent, name } = await leafIn(dir, path);
   let files = 0;
   let bytes = 0;
-  const walk = async (where: string) => {
-    for (const item of await readdir(where, { withFileTypes: true })) {
-      const full = join(where, item.name);
-      if (item.isDirectory()) await walk(full);
-      else if (item.isFile()) {
+  const walk = async (where: FileHandle) => {
+    for (const item of await readdir(via(where), { withFileTypes: true })) {
+      if (item.isDirectory()) {
+        const sub = await openChild(where, item.name, true);
+        if (sub) await closing(sub, () => walk(sub));
+      } else if (item.isFile()) {
+        const info = await lstat(via(where, item.name)).catch(() => null);
+        if (!info?.isFile()) continue;
         files++;
-        bytes += (await stat(full)).size;
+        bytes += info.size;
       }
     }
   };
-  const info = await lstat(at);
-  if (info.isDirectory()) await walk(at);
-  else {
-    files = 1;
-    bytes = info.size;
-  }
+  await closing(parent.handle, async () => {
+    if (!name) return walk(parent.handle);
+    const entry = await openChild(parent.handle, name);
+    if (!entry) {
+      // A link counts as itself.
+      files = 1;
+      bytes = (await lstat(via(parent.handle, name))).size;
+      return;
+    }
+    await closing(entry, async () => {
+      const info = await entry.stat();
+      if (info.isDirectory()) await walk(entry);
+      else {
+        files = 1;
+        bytes = info.size;
+      }
+    });
+  });
   return { files, bytes };
 }
 
@@ -511,41 +590,33 @@ async function blob(
   request: IncomingMessage,
   response: ServerResponse,
 ) {
-  const at = await inside(dir, query.get("path"));
-  const info = await stat(at);
-  if (!info.isFile()) throw failure("Not a file", 400);
-  const download = query.has("download");
-  const asked = query.get("type") ?? "application/octet-stream";
-  const type =
-    !download && TYPES.test(asked) ? asked : "application/octet-stream";
-  const name = at.split(sep).pop() ?? "file";
-  const headers: Record<string, string | number> = {
-    "content-type": type,
-    "cache-control": "private, no-cache",
-    "accept-ranges": "bytes",
-    "x-content-type-options": "nosniff",
-    "last-modified": info.mtime.toUTCString(),
-    ...(download
-      ? {
-          "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
-        }
-      : {}),
-  };
-  const range = byteRange(request.headers.range, info.size);
-  if (range) {
-    response.writeHead(206, {
-      ...headers,
-      "content-range": `bytes ${range.start}-${range.end}/${info.size}`,
-      "content-length": range.end - range.start + 1,
+  const { handle, real } = await openIn(dir, query.get("path"));
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) throw failure("Not a file", 400);
+    const asked = query.get("type") ?? "application/octet-stream";
+    // Exactly the size it had when opened: a file an agent is still writing
+    // never sends more than announced, and one cut short ends the response.
+    await sendEntry(request, response, {
+      body: (start) => fileFrom(handle, start),
+      size: info.size,
+      name: basename(real),
+      type: TYPES.test(asked) ? asked : "application/octet-stream",
+      download: query.has("download"),
+      cache: "private, no-cache",
+      modified: info.mtime,
     });
-    await pipeline(
-      createReadStream(at, { start: range.start, end: range.end }),
-      response,
-    );
-    return;
+  } finally {
+    await handle.close();
   }
-  response.writeHead(200, { ...headers, "content-length": info.size });
-  await pipeline(createReadStream(at), response);
+}
+
+async function* fileFrom(handle: FileHandle, start: number) {
+  yield* handle.createReadStream({
+    start,
+    autoClose: false,
+    highWaterMark: 256 * 1024,
+  }) as AsyncIterable<Buffer>;
 }
 
 async function upload(
@@ -553,63 +624,66 @@ async function upload(
   query: URLSearchParams,
   request: IncomingMessage,
 ) {
-  const parent = await inside(dir, query.get("path"));
-  if (!(await stat(parent)).isDirectory()) throw failure("Not a folder", 400);
   const [name] = segments(query.get("name"));
   if (!name || segments(query.get("name")).length !== 1 || isUpload(name))
     throw failure("Invalid name", 400);
-  const target = join(parent, name);
-  const replace = query.has("replace");
-  if (!replace && (await exists(target)))
-    throw failure("A file with that name is already there", 409);
-  if (replace && (await exists(target)) && (await lstat(target)).isDirectory())
-    throw failure("A folder with that name is already there", 409);
-  const declared = Number(request.headers["content-length"] ?? 0);
-  if (declared > MAX_UPLOAD) throw failure("The file is too large", 413);
-  const temporary = join(parent, `.buzz-upload-${randomUUID()}`);
-  let size = 0;
-  try {
-    await pipeline(
-      request,
-      async function* (source) {
-        for await (const chunk of source as AsyncIterable<Buffer>) {
-          size += chunk.length;
-          if (size > MAX_UPLOAD) throw failure("The file is too large", 413);
-          yield chunk;
-        }
-      },
-      createWriteStream(temporary, { flags: "wx", mode: 0o660 }),
-    );
+  const parent = await openFolderIn(dir, query.get("path"));
+  return closing(parent.handle, async () => {
+    const target = via(parent.handle, name);
+    const replace = query.has("replace");
     if (!replace && (await exists(target)))
       throw failure("A file with that name is already there", 409);
-    await rename(temporary, target);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
-  return { name, size };
+    if (
+      replace &&
+      (await exists(target)) &&
+      (await lstat(target)).isDirectory()
+    )
+      throw failure("A folder with that name is already there", 409);
+    const declared = Number(request.headers["content-length"] ?? 0);
+    if (declared > MAX_UPLOAD) throw failure("The file is too large", 413);
+    const temporary = via(parent.handle, `.buzz-upload-${randomUUID()}`);
+    let size = 0;
+    try {
+      await pipeline(
+        request,
+        async function* (source) {
+          for await (const chunk of source as AsyncIterable<Buffer>) {
+            size += chunk.length;
+            if (size > MAX_UPLOAD) throw failure("The file is too large", 413);
+            yield chunk;
+          }
+        },
+        createWriteStream(temporary, { flags: "wx", mode: 0o660 }),
+      );
+      if (!replace && (await exists(target)))
+        throw failure("A file with that name is already there", 409);
+      await rename(temporary, target);
+    } catch (error) {
+      await rm(temporary, { force: true });
+      throw error;
+    }
+    return { name, size };
+  });
 }
 
 async function makeDir(dir: string, path: string | null) {
-  const target = await newPath(dir, path);
-  if (await exists(target)) throw failure("That name is already there", 409);
-  await mkdir(target, { mode: 0o770 });
+  const { parent, name } = await newIn(dir, path);
+  await closing(parent.handle, async () => {
+    const target = via(parent.handle, name);
+    if (await exists(target)) throw failure("That name is already there", 409);
+    await mkdir(target, { mode: 0o770 });
+  });
   return { ok: true };
 }
 
-/** Each missing directory of `parts` under `dir`, made in turn. */
+/** Each missing folder of `parts` under the Folder `dir`, made in turn. */
 async function makeParents(dir: string, parts: string[]) {
-  let at = dir;
-  for (const part of parts) {
-    at = join(at, part);
-    try {
-      if (!(await lstat(at)).isDirectory())
-        throw failure("A file is in the way of that destination", 409);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      await mkdir(at, { mode: 0o770 });
-    }
-  }
+  const root = await openFolderIn(dir, "");
+  const last = await closing(root.handle, () =>
+    openFolders(root.handle, parts, true),
+  );
+  if (!last) throw failure("A file is in the way of that destination", 409);
+  await last.close();
 }
 
 /** Generated images and videos keep their details in `<stem>.json` beside
@@ -617,11 +691,12 @@ async function makeParents(dir: string, parts: string[]) {
 const MEDIA = /\.(png|jpe?g|webp|gif|avif|bmp|mp4|webm|mov|m4v)$/i;
 const sidecarOf = (path: string) => path.replace(/\.[^./\\]+$/, ".json");
 
-async function sidecarBeside(path: string) {
-  if (!MEDIA.test(path)) return null;
-  const sidecar = sidecarOf(path);
+/** The details file beside `name` in the open folder `dir`, if it has one. */
+async function sidecarBeside(dir: FileHandle, name: string) {
+  if (!MEDIA.test(name)) return null;
+  const sidecar = sidecarOf(name);
   try {
-    return (await lstat(sidecar)).isFile() ? sidecar : null;
+    return (await lstat(via(dir, sidecar))).isFile() ? sidecar : null;
   } catch {
     return null;
   }
@@ -633,48 +708,75 @@ async function move(
   to: string | null,
   create: boolean,
 ) {
-  const source = await leaf(dir, from);
-  if (source === dir) throw failure("The folder itself cannot be moved", 400);
-  if (create) await makeParents(dir, segments(to).slice(0, -1));
-  const target = await newPath(dir, to);
-  if (await exists(target)) throw failure("That name is already there", 409);
-  if (target.startsWith(source + sep))
-    throw failure("A folder cannot go inside itself", 400);
-  const sidecar = await sidecarBeside(source);
-  // A new name without an extension has no `.json` of its own to take.
-  const sidecarTarget =
-    sidecar && sidecarOf(target) !== target ? sidecarOf(target) : null;
-  if (sidecarTarget && (await exists(sidecarTarget)))
-    throw failure("Its details file's name is already there", 409);
-  await rename(source, target);
-  if (sidecar && sidecarTarget)
-    try {
-      await rename(sidecar, sidecarTarget);
-    } catch (error) {
-      await rename(target, source).catch(() => {});
-      throw error;
-    }
-  return { ok: true };
+  const source = await leafIn(dir, from);
+  return closing(source.parent.handle, async () => {
+    if (!source.name) throw failure("The folder itself cannot be moved", 400);
+    if (create) await makeParents(dir, segments(to).slice(0, -1));
+    const target = await newIn(dir, to);
+    return closing(target.parent.handle, async () => {
+      const from = via(source.parent.handle, source.name);
+      const to = via(target.parent.handle, target.name);
+      if (await exists(to)) throw failure("That name is already there", 409);
+      const moved = join(source.parent.real, source.name);
+      if (within(moved, target.parent.real))
+        throw failure("A folder cannot go inside itself", 400);
+      const sidecar = await sidecarBeside(source.parent.handle, source.name);
+      // A new name without an extension has no `.json` of its own to take.
+      const sidecarName =
+        sidecar && sidecarOf(target.name) !== target.name
+          ? sidecarOf(target.name)
+          : null;
+      const sidecarTo = sidecarName && via(target.parent.handle, sidecarName);
+      if (sidecarTo && (await exists(sidecarTo)))
+        throw failure("Its details file's name is already there", 409);
+      await rename(from, to);
+      if (sidecar && sidecarTo)
+        try {
+          await rename(via(source.parent.handle, sidecar), sidecarTo);
+        } catch (error) {
+          await rename(to, from).catch(() => {});
+          throw error;
+        }
+      return { ok: true };
+    });
+  });
 }
 
 async function remove(dir: string, path: string | null) {
-  const target = await leaf(dir, path);
-  if (target === dir) throw failure("The folder itself cannot be deleted", 400);
-  const sidecar = await sidecarBeside(target);
-  await rm(target, { recursive: true });
-  if (sidecar) await rm(sidecar, { force: true });
-  return { ok: true };
+  const { parent, name } = await leafIn(dir, path);
+  return closing(parent.handle, async () => {
+    if (!name) throw failure("The folder itself cannot be deleted", 400);
+    const sidecar = await sidecarBeside(parent.handle, name);
+    await removeEntry(parent.handle, name);
+    if (sidecar) await unlink(via(parent.handle, sidecar)).catch(() => {});
+    return { ok: true };
+  });
 }
 
 /** Unpackings under way, by user and job, for Cancel. */
 const jobs = new Map<string, AbortController>();
 const JOB = /^[\w-]{8,64}$/;
 
-/** The archive at `path` in the Folder, and its name. */
+/** The archive at `path` in the Folder, open, with its name and the folder
+ * it is in, both through their handles; `close` lets both go. */
 async function archiveAt(dir: string, path: string | null) {
-  const file = await inside(dir, path);
-  if (!(await stat(file)).isFile()) throw failure("Not a file", 400);
-  return { file, name: file.split(sep).pop() ?? "" };
+  const { handle, real } = await openIn(dir, path);
+  try {
+    if (!(await handle.stat()).isFile()) throw failure("Not a file", 400);
+    const beside = await openFolderIn(dir, relative(dir, dirname(real)));
+    return {
+      file: via(handle),
+      name: basename(real),
+      beside: beside.handle,
+      close: async () => {
+        await handle.close().catch(() => {});
+        await beside.handle.close().catch(() => {});
+      },
+    };
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
 }
 
 async function archiveEntry(
@@ -683,18 +785,22 @@ async function archiveEntry(
   request: IncomingMessage,
   response: ServerResponse,
 ) {
-  const { file, name } = await archiveAt(dir, query.get("path"));
-  const path = query.get("entry") ?? "";
-  const { size, body } = await readEntry(file, name, path);
-  const asked = query.get("type") ?? "application/octet-stream";
-  await sendEntry(request, response, {
-    body,
-    size,
-    name: path.split("/").pop() ?? "file",
-    type: TYPES.test(asked) ? asked : "application/octet-stream",
-    download: query.has("download"),
-    cache: "private, no-cache",
-  });
+  const { file, name, close } = await archiveAt(dir, query.get("path"));
+  try {
+    const path = query.get("entry") ?? "";
+    const { size, body } = await readEntry(file, name, path);
+    const asked = query.get("type") ?? "application/octet-stream";
+    await sendEntry(request, response, {
+      body,
+      size,
+      name: path.split("/").pop() ?? "file",
+      type: TYPES.test(asked) ? asked : "application/octet-stream",
+      download: query.has("download"),
+      cache: "private, no-cache",
+    });
+  } finally {
+    await close();
+  }
 }
 
 async function extract(
@@ -703,38 +809,52 @@ async function extract(
   response: ServerResponse,
   viewer: string,
 ) {
-  const { file, name } = await archiveAt(dir, query.get("path"));
   const to = query.get("to");
   const job = query.get("job") ?? "";
   if ((to !== "new" && to !== "here") || !JOB.test(job))
     throw failure("Invalid request", 400);
-  const beside = dirname(file);
-  let folder: string | undefined;
-  let into = beside;
-  if (to === "new") {
-    folder = await freeIn(beside, await stemOf(name));
-    into = join(beside, folder);
-    await mkdir(into, { mode: 0o770 });
+  const { file, name, beside, close } = await archiveAt(dir, query.get("path"));
+  let made: FileHandle | null = null;
+  try {
+    let folder: string | undefined;
+    let into = beside;
+    if (to === "new") {
+      folder = await freeIn(via(beside), await stemOf(name));
+      await mkdir(via(beside, folder), { mode: 0o770 });
+      made = await openChild(beside, folder, true);
+      if (!made) throw failure("The new folder could not be made", 409);
+      into = made;
+    }
+    const clash = query.get("clash") === "replace" ? "replace" : "keep";
+    await streamExtract(
+      response,
+      async (signal, progress) => {
+        try {
+          return {
+            ...(await extractArchive(
+              file,
+              name,
+              via(into),
+              clash,
+              signal,
+              progress,
+            )),
+            ...(folder ? { folder } : {}),
+          };
+        } catch (error) {
+          // An archive that could not be read leaves no empty folder behind;
+          // one with files in it (a later failure, a cancel) stays.
+          if (folder) await rmdir(via(beside, folder)).catch(() => {});
+          throw error;
+        }
+      },
+      jobs,
+      `${viewer}:${job}`,
+    );
+  } finally {
+    await made?.close().catch(() => {});
+    await close();
   }
-  const clash = query.get("clash") === "replace" ? "replace" : "keep";
-  await streamExtract(
-    response,
-    async (signal, progress) => {
-      try {
-        return {
-          ...(await extractArchive(file, name, into, clash, signal, progress)),
-          ...(folder ? { folder } : {}),
-        };
-      } catch (error) {
-        // An archive that could not be read leaves no empty folder behind;
-        // one with files in it (a later failure, a cancel) stays.
-        if (folder) await rmdir(into).catch(() => {});
-        throw error;
-      }
-    },
-    jobs,
-    `${viewer}:${job}`,
-  );
 }
 
 function send(response: ServerResponse, status: number, value: unknown) {
@@ -827,16 +947,24 @@ export async function folders(
       send(response, 200, await remove(dir, query.get("path")));
       return true;
     case "GET /buzz-files/folder/archive/list": {
-      const { file, name } = await archiveAt(dir, query.get("path"));
-      send(response, 200, await listArchive(file, name));
+      const { file, name, close } = await archiveAt(dir, query.get("path"));
+      try {
+        send(response, 200, await listArchive(file, name));
+      } finally {
+        await close();
+      }
       return true;
     }
     case "GET /buzz-files/folder/archive/entry":
       await archiveEntry(dir, query, request, response);
       return true;
     case "GET /buzz-files/folder/archive/clashes": {
-      const { file, name } = await archiveAt(dir, query.get("path"));
-      send(response, 200, await clashes(file, name, dirname(file)));
+      const at = await archiveAt(dir, query.get("path"));
+      try {
+        send(response, 200, await clashes(at.file, at.name, via(at.beside)));
+      } finally {
+        await at.close();
+      }
       return true;
     }
     case "POST /buzz-files/folder/archive/extract":
