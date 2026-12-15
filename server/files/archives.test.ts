@@ -19,6 +19,7 @@ import {
   extractArchive,
   listArchive,
   readEntry,
+  sendEntry,
 } from "./archives";
 
 const root = mkdtempSync(join(tmpdir(), "buzz-archives-"));
@@ -308,4 +309,33 @@ it("reads bsdtar's listing, escaped names included", () => {
   expect(
     bsdtarLine("lrwxrwxrwx  0 0      0           0 Dec 13 20:42 l -> x", now),
   ).toBeNull();
+});
+
+it("lets go of an entry's reader when the client is gone before it streams", async () => {
+  let released = false;
+  const body = (async function* () {
+    try {
+      yield Buffer.from("first");
+      yield Buffer.from("second");
+    } finally {
+      released = true;
+    }
+  })();
+  const gone = {
+    writeHead() {
+      throw new Error("the client is gone");
+    },
+  };
+  await expect(
+    sendEntry({ headers: {} } as never, gone as never, {
+      body,
+      size: 11,
+      name: "a.txt",
+      type: "text/plain",
+      download: false,
+      cache: "no-store",
+    }),
+  ).rejects.toThrow("gone");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(released).toBe(true);
 });
