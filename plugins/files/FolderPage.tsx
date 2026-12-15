@@ -10,6 +10,7 @@ import {
   type CSSProperties,
   type DragEvent,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -610,7 +611,10 @@ export function FolderPage({
   route: FolderRoute;
 }) {
   const [reload, setReload] = useState(0);
-  const folders = useFolders(reload);
+  // Read again only when a listing fails: the Folder may be gone or its
+  // access changed; what's inside it changing leaves it as it was.
+  const [foldersRead, setFoldersRead] = useState(0);
+  const folders = useFolders(foldersRead);
   const meta =
     folders.status === "ready"
       ? folders.folders.find((f) => f.name === route.folder)
@@ -664,7 +668,9 @@ export function FolderPage({
       (read) =>
         setListing({ place: JSON.stringify([route.folder, dir]), items: read }),
       (failure) => {
-        if (!controller.signal.aborted) setFailed(message(failure));
+        if (controller.signal.aborted) return;
+        setFailed(message(failure));
+        setFoldersRead((n) => n + 1);
       },
     );
     return () => controller.abort();
@@ -674,22 +680,28 @@ export function FolderPage({
   // Uploads wait for the listing: it is what a clashing name is checked
   // against before asking Replace or Keep both.
   const canUpload = writable && items !== null;
-  const shown = items ?? [];
-  const byName = new Map(shown.map((item) => [item.name, item]));
-  const taken = new Set(shown.map((item) => item.name));
-  const entries = sorted(toEntries(route.folder, dir, shown), byName, sort);
-  // Tiles hide image and video sidecars; the list shows them.
-  const counted = mode === "tiles" ? withoutSidecars(entries) : entries;
-  const changes = new Map<string, Change>(
-    entries.map((entry) => [
-      entry.path,
-      {
-        at: seconds(byName.get(entry.name)?.modified ?? ""),
-        subject: "",
-        author: "",
-      },
-    ]),
-  );
+  const { byName, taken, entries, counted, changes } = useMemo(() => {
+    const shown = items ?? [];
+    const byName = new Map(shown.map((item) => [item.name, item]));
+    const entries = sorted(toEntries(route.folder, dir, shown), byName, sort);
+    return {
+      byName,
+      taken: new Set(byName.keys()),
+      entries,
+      // Tiles hide image and video sidecars; the list shows them.
+      counted: mode === "tiles" ? withoutSidecars(entries) : entries,
+      changes: new Map<string, Change>(
+        entries.map((entry) => [
+          entry.path,
+          {
+            at: seconds(byName.get(entry.name)?.modified ?? ""),
+            subject: "",
+            author: "",
+          },
+        ]),
+      ),
+    };
+  }, [items, route.folder, dir, sort, mode]);
   const at = (path: string) =>
     go({ folder: route.folder, ...(path ? { path } : {}) });
   const open = (entry: Entry) =>
