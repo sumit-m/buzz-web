@@ -4,8 +4,8 @@
 // Started by systemd on the first request (socket activation) and gone after
 // IDLE minutes without one, taking its clones with it. Clones are bare and
 // shallow (101 commits, as upstream's reader), kept in a cache folder while in
-// use: at most MAX_CLONES, each removed IDLE minutes after its last request,
-// and all of them at start and exit.
+// use: at most MAX_CLONES the relay has accepted a token for, each removed
+// IDLE minutes after its last request, and all of them at start and exit.
 //
 // Access stays the relay's decision: every request carries the user's NIP-98
 // token for that repository, which this process hands to the relay with each
@@ -104,6 +104,11 @@ type Clone = {
   used: number;
   /** Tokens the relay accepted for this repository, by when. */
   tokens: Map<string, number>;
+  /** The relay has accepted a token for it once: only then does it count
+   * toward MAX_CLONES and can it push another clone out. */
+  accepted: boolean;
+  /** Requests running or waiting on it. */
+  pending: number;
   /** The last `dates` answer, for the head it was read at. */
   dates?: { head: string; value: Dates };
 };
@@ -237,8 +242,14 @@ function relayFor(request: IncomingMessage) {
   return relay;
 }
 
+const repoUrl = (relay: string, owner: string, dtag: string) =>
+  `${relay}/git/${owner}/${dtag}.git`;
+
+/** The clone for a repository, made on first use. A new one costs nothing
+ * until the relay accepts a token for it (`ready`), so requests the relay
+ * refuses never push a real clone out. */
 function clone(relay: string, owner: string, dtag: string): Clone {
-  const url = `${relay}/git/${owner}/${dtag}.git`;
+  const url = repoUrl(relay, owner, dtag);
   let entry = clones.get(url);
   if (!entry) {
     entry = {
@@ -252,18 +263,29 @@ function clone(relay: string, owner: string, dtag: string): Clone {
       branch: "main",
       used: Date.now(),
       tokens: new Map(),
+      accepted: false,
+      pending: 0,
     };
     clones.set(url, entry);
-    void evictBeyondLimit();
   }
   entry.used = Date.now();
   return entry;
 }
 
-/** Runs `use` once the clone's earlier work is done, one at a time. */
+/** Runs `use` once the clone's earlier work is done, one at a time. A clone
+ * the relay never accepted is forgotten when its last request fails. */
 function exclusive<T>(entry: Clone, use: () => Promise<T>): Promise<T> {
+  entry.pending++;
   const run = entry.queue.then(use);
   entry.queue = run.catch(() => {});
+  const settled = () => {
+    entry.pending--;
+  };
+  run.then(settled, () => {
+    settled();
+    if (!entry.accepted && !entry.pending && clones.get(entry.url) === entry)
+      clones.delete(entry.url);
+  });
   return run;
 }
 
@@ -291,6 +313,10 @@ async function ready(entry: Clone, token: string, latest: boolean) {
     })
   ).toString("utf8");
   entry.tokens.set(token, Date.now());
+  if (!entry.accepted) {
+    entry.accepted = true;
+    void evictBeyondLimit();
+  }
   for (const [key, at] of entry.tokens)
     if (Date.now() - at > TOKEN_MS) entry.tokens.delete(key);
   if (!refs.trim()) {
@@ -341,8 +367,8 @@ async function snapshot(
     ...(query.get("commit") ? { commit: query.get("commit") } : {}),
     ...(query.get("path") ? { path: query.get("path") } : {}),
   });
+  const token = tokenFor(header, repoUrl(relay, read.owner, read.dtag));
   const entry = clone(relay, read.owner, read.dtag);
-  const token = tokenFor(header, entry.url);
   return exclusive(entry, async () => {
     await ready(entry, token, true);
     if (entry.head === null) {
@@ -386,8 +412,11 @@ async function blob(
   const type = query.get("type") ?? "application/octet-stream";
   if (!gitHash.test(oid) || !TYPES.test(type))
     throw failure("Invalid file", 400);
+  const token = tokenFor(
+    request.headers.authorization,
+    repoUrl(relay, owner, dtag),
+  );
   const entry = clone(relay, owner, dtag);
-  const token = tokenFor(request.headers.authorization, entry.url);
   const ranged = request.headers.range !== undefined;
   const { size, body } = await exclusive(entry, async () => {
     // A blob is the same whenever it is read: no sync needed if the clone has it.
@@ -482,8 +511,8 @@ async function repoArchive(
   const name = query.get("name") ?? "";
   if (!gitHash.test(oid) || !/^[^/\\\0]{1,255}$/.test(name))
     throw failure("Invalid file", 400);
+  const token = tokenFor(header, repoUrl(relay, owner, dtag));
   const entry = clone(relay, owner, dtag);
-  const token = tokenFor(header, entry.url);
   const file = await exclusive(entry, async () => {
     await ready(entry, token, false);
     if (!(await hasObject(entry, oid))) await ready(entry, token, true);
@@ -527,8 +556,8 @@ async function dates(
   header: string | undefined,
 ) {
   const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const token = tokenFor(header, repoUrl(relay, owner, dtag));
   const entry = clone(relay, owner, dtag);
-  const token = tokenFor(header, entry.url);
   return exclusive(entry, async () => {
     await ready(entry, token, true);
     const head = entry.head;
@@ -597,7 +626,9 @@ async function remove(entry: Clone) {
 }
 
 async function evictBeyondLimit() {
-  const byAge = [...clones.values()].sort((a, b) => a.used - b.used);
+  const byAge = [...clones.values()]
+    .filter((entry) => entry.accepted)
+    .sort((a, b) => a.used - b.used);
   while (byAge.length > MAX_CLONES) {
     const oldest = byAge.shift();
     if (oldest) await remove(oldest);
