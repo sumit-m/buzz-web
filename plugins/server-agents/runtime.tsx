@@ -47,7 +47,7 @@ import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
 import { useRelaySession } from "../media/GeneratedMessage";
 import { ModelRows } from "./models";
-import { AgentSettings, useSave } from "./settings";
+import { AgentSettings, type SettingsSave, useSave } from "./settings";
 import styles from "./runtime.module.css";
 
 const LOG_LINES = 300;
@@ -537,12 +537,13 @@ function ServerModelSettings({
   agent,
   runtime,
   saved,
+  settings: effort,
 }: {
   agent: Agent;
   runtime: Runtime;
   saved(): void;
+  settings: SettingsSave;
 }) {
-  const effort = useSave(agent, runtime, saved);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const edit = (change: Edit) => {
@@ -586,6 +587,7 @@ function RuntimeTab({
   session,
 }: AgentViewProps & { session: RelaySession | undefined }) {
   const { runtime, error, reload } = useRuntime(agent);
+  const settings = useSave(agent, runtime, () => announce(agent.pubkey));
   const [view, setView] = useState<"runtime" | "log">("runtime");
   if (view === "log")
     return (
@@ -671,9 +673,8 @@ function RuntimeTab({
             subtitle={<code>{runtime.acp}</code>}
           />
           <AgentSettings
-            agent={agent}
             runtime={runtime}
-            saved={() => announce(agent.pubkey)}
+            settings={settings}
             session={session}
           />
           <TextRow
@@ -715,6 +716,7 @@ function RuntimeTab({
               agent={agent}
               runtime={runtime}
               saved={() => announce(agent.pubkey)}
+              settings={settings}
             />
           ) : (
             <>
