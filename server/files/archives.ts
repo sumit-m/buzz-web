@@ -12,7 +12,8 @@
 //
 // Unpacking skips any entry whose path leaves the target (zip-slip), links,
 // and devices, and never writes through a link. It stops at MAX_UNPACKED
-// bytes, MAX_FILES files or MAX_MINUTES, or when cancelled; what it wrote
+// bytes, MAX_FILES files, MAX_DIRS folders, MAX_MINUTES or the disk's free
+// space floor, or when cancelled; at most MAX_JOBS run at once; what it wrote
 // stays, except for bsdtar formats, which land only once fully unpacked.
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -27,13 +28,15 @@ import {
   rename,
   rm,
   stat,
-  utimes,
+  statfs,
+  lutimes,
 } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createInflateRaw } from "node:zlib";
+import { openFolders, openPath, via } from "./anchored";
 import { byteRange } from "./range";
 
 const env = process.env;
@@ -41,6 +44,16 @@ const GB = 1024 * 1024 * 1024;
 const MAX_UNPACKED = Number(env.BUZZ_ARCHIVE_MAX_UNPACKED_GB ?? 20) * GB;
 const MAX_FILES = Number(env.BUZZ_ARCHIVE_MAX_FILES ?? 100_000);
 const MAX_MINUTES = Number(env.BUZZ_ARCHIVE_MAX_MINUTES ?? 60);
+/** Folders an unpacking may make, those its files imply included. */
+const MAX_DIRS = Number(env.BUZZ_ARCHIVE_MAX_DIRS ?? 50_000);
+/** Unpackings that run at once; the rest wait their turn (and may be
+ * cancelled while they wait). */
+const MAX_JOBS = Number(env.BUZZ_ARCHIVE_MAX_JOBS ?? 2);
+/** The disk's free space an unpacking leaves: the relay and its database
+ * share it. The larger of this and 5% of the disk. */
+const MIN_FREE = Number(env.BUZZ_ARCHIVE_MIN_FREE_GB ?? 1) * GB;
+/** Written bytes between two looks at the free space. */
+const SPACE_EVERY = 64 * 1024 * 1024;
 /** More entries than any real archive lists; stops a listing bomb. */
 const MAX_ENTRIES = 500_000;
 /** Longer names are left out of a listing: no real file has one, and each
@@ -860,7 +873,9 @@ async function readArchive(file: string, name: string): Promise<Opened> {
 
 async function opened(file: string, name: string) {
   const info = await stat(file);
-  const key = `${file}\0${name}\0${info.size}\0${info.mtimeMs}`;
+  // By the file itself: a path may be an open handle's, and those numbers
+  // are reused.
+  const key = `${info.dev}:${info.ino}\0${name}\0${info.size}\0${info.mtimeMs}`;
   const now = Date.now();
   for (const [at, entry] of kept) if (now - entry.at > OPEN_MS) kept.delete(at);
   let entry = kept.get(key);
@@ -960,6 +975,7 @@ export async function sendEntry(
     type,
     download,
     cache,
+    modified,
   }: {
     body: AsyncGenerator<Buffer> | ((start: number) => AsyncGenerator<Buffer>);
     size: number | undefined;
@@ -967,6 +983,7 @@ export async function sendEntry(
     type: string;
     download: boolean;
     cache: string;
+    modified?: Date;
   },
 ) {
   const range =
@@ -983,6 +1000,7 @@ export async function sendEntry(
       type,
       download,
       cache,
+      modified,
     });
   } finally {
     // A client gone before the stream started never reaches the body, so its
@@ -1003,6 +1021,7 @@ async function sendBody(
     type,
     download,
     cache,
+    modified,
   }: {
     body: AsyncGenerator<Buffer>;
     offset: number;
@@ -1012,6 +1031,7 @@ async function sendBody(
     type: string;
     download: boolean;
     cache: string;
+    modified?: Date;
   },
 ) {
   const ready = await primed(
@@ -1029,6 +1049,7 @@ async function sendBody(
     "cache-control": cache,
     "x-content-type-options": "nosniff",
     ...(size === undefined ? {} : { "accept-ranges": "bytes" }),
+    ...(modified ? { "last-modified": modified.toUTCString() } : {}),
     ...(download
       ? {
           "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
@@ -1069,34 +1090,39 @@ export async function freeIn(dir: string, name: string) {
   }
 }
 
-/** The directories of `parts` under `into`, made where missing; null when
- * a file or a link is in the way. */
-async function makeDirs(into: string, parts: string[]) {
-  let at = into;
-  for (const part of parts) {
-    at = join(at, part);
-    const info = await lstat(at).catch(() => null);
-    if (!info) await mkdir(at, { mode: 0o770 });
-    else if (info.isSymbolicLink() || !info.isDirectory()) return null;
-  }
-  return at;
-}
-
 const reserved = (part: string) => part.startsWith(".buzz-upload-");
 
 /** How many of the archive's files are already in `into`, and the first
- * MAX_CLASHES of them. */
+ * MAX_CLASHES of them. Folders are looked up through open handles, never
+ * through a link. */
 const MAX_CLASHES = 500;
 export async function clashes(file: string, name: string, into: string) {
   const { items } = await opened(file, name);
+  const base = await openPath(into, true);
+  if (!base) throw failure("Not a folder", 400);
   let count = 0;
   const files: string[] = [];
-  for (const item of items.values()) {
-    if (item.type !== "file") continue;
-    const info = await lstat(join(into, item.path)).catch(() => null);
-    if (!info || info.isDirectory()) continue;
-    count++;
-    if (files.length < MAX_CLASHES) files.push(item.path);
+  // Archives list a folder's files together: its handle is kept for them.
+  let held: { path: string; dir: FileHandle | null } | null = null;
+  try {
+    for (const item of items.values()) {
+      if (item.type !== "file") continue;
+      const parts = item.path.split("/");
+      const leaf = parts.pop() as string;
+      const path = parts.join("/");
+      if (held?.path !== path) {
+        await held?.dir?.close();
+        held = { path, dir: await openFolders(base, parts, false) };
+      }
+      if (!held.dir) continue;
+      const info = await lstat(via(held.dir, leaf)).catch(() => null);
+      if (!info || info.isDirectory()) continue;
+      count++;
+      if (files.length < MAX_CLASHES) files.push(item.path);
+    }
+  } finally {
+    await held?.dir?.close();
+    await base.close();
   }
   return { clashes: count, files };
 }
@@ -1105,6 +1131,59 @@ export type Progress = { files: number; bytes: number; skipped: number };
 
 const tooMany = () =>
   failure(`The archive holds more than ${MAX_FILES} files`, 413);
+const tooManyDirs = () =>
+  failure(`The archive makes more than ${MAX_DIRS} folders`, 413);
+const diskFull = () =>
+  failure(
+    "The disk is almost full, so the archive was not unpacked further",
+    507,
+  );
+
+/** Whether the disk holding `path` has less free space than unpackings
+ * must leave. */
+async function lowOnSpace(path: string) {
+  const disk = await statfs(path);
+  const floor = Math.max(MIN_FREE, disk.blocks * disk.bsize * 0.05);
+  return disk.bavail * disk.bsize < floor;
+}
+
+/** The distinct folders `path` (a file's when `file`) makes, counted into
+ * `dirs`; throws past MAX_DIRS. */
+function countDirs(dirs: Set<string>, path: string, file: boolean) {
+  const parts = path.split("/");
+  for (let at = file ? parts.length - 1 : parts.length; at > 0; at--) {
+    const dir = parts.slice(0, at).join("/");
+    if (dirs.has(dir)) break;
+    dirs.add(dir);
+  }
+  if (dirs.size > MAX_DIRS) throw tooManyDirs();
+}
+
+let running = 0;
+const waiting: (() => void)[] = [];
+
+/** A turn among MAX_JOBS unpackings; its release lets the next one in. */
+async function turn(signal: AbortSignal) {
+  while (running >= MAX_JOBS) {
+    signal.throwIfAborted();
+    await new Promise<void>((resolve) => {
+      const go = () => {
+        signal.removeEventListener("abort", go);
+        const at = waiting.indexOf(go);
+        if (at >= 0) waiting.splice(at, 1);
+        resolve();
+      };
+      waiting.push(go);
+      signal.addEventListener("abort", go, { once: true });
+    });
+  }
+  if (signal.aborted) throw failure("Cancelled", 499);
+  running++;
+  return () => {
+    running--;
+    waiting.shift()?.();
+  };
+}
 const tooBig = () =>
   failure(`The archive unpacks to more than ${MAX_UNPACKED / GB} GB`, 413);
 const skippable = (error: unknown) => {
@@ -1112,29 +1191,43 @@ const skippable = (error: unknown) => {
   return code === "ENAMETOOLONG" || code === "EINVAL" || code === "EILSEQ";
 };
 
-/** Where a file `parts` lands under `into`: beside one already there when
- * keeping both or when a folder has its name; null when a file or a link is
- * in the way of its folder. */
+/** Where a file `parts` lands under the open folder `into`: its folder,
+ * open, and its name there, beside one already there when keeping both or
+ * when a folder has its name; null when a file or a link is in the way of
+ * its folder. The caller closes the folder. */
 async function targetFor(
-  into: string,
+  into: FileHandle,
   parts: string[],
   clash: "replace" | "keep",
 ) {
-  const parent = await makeDirs(into, parts.slice(0, -1));
-  if (!parent) return null;
-  const leaf = parts[parts.length - 1] as string;
-  const there = await lstat(join(parent, leaf)).catch(() => null);
-  return join(
-    parent,
-    there && (clash === "keep" || there.isDirectory())
-      ? await freeIn(parent, leaf)
-      : leaf,
-  );
+  const dir = await openFolders(into, parts.slice(0, -1), true);
+  if (!dir) return null;
+  try {
+    const leaf = parts[parts.length - 1] as string;
+    const there = await lstat(via(dir, leaf)).catch(() => null);
+    const name =
+      there && (clash === "keep" || there.isDirectory())
+        ? await freeIn(via(dir), leaf)
+        : leaf;
+    return { dir, name };
+  } catch (error) {
+    await dir.close();
+    throw error;
+  }
 }
 
-/** Unpacks the archive into `into` (a real directory), every format through
- * the same guards. A file already there is replaced or kept beside the new
- * one ("name (2).ext"); a folder already there is merged into. */
+/** The folders `parts` under the open folder `into`, made where missing;
+ * false when a file or a link is in the way. */
+async function makeDirs(into: FileHandle, parts: string[]) {
+  const dir = await openFolders(into, parts, true);
+  await dir?.close();
+  return dir !== null;
+}
+
+/** Unpacks the archive into the folder `into`, every format through the
+ * same guards, writing only through open folder handles (an agent may change
+ * the folder meanwhile). A file already there is replaced or kept beside the
+ * new one ("name (2).ext"); a folder already there is merged into. */
 export async function extractArchive(
   file: string,
   name: string,
@@ -1143,8 +1236,35 @@ export async function extractArchive(
   signal: AbortSignal,
   progress: (done: Progress) => void,
 ) {
+  const release = await turn(signal).catch((error) => {
+    throw signal.aborted ? failure("Cancelled", 499) : error;
+  });
+  try {
+    const base = await openPath(into, true);
+    if (!base) throw failure("Not a folder", 400);
+    try {
+      if (await lowOnSpace(via(base))) throw diskFull();
+      return await unpack(file, name, base, clash, signal, progress);
+    } finally {
+      await base.close();
+    }
+  } finally {
+    release();
+  }
+}
+
+async function unpack(
+  file: string,
+  name: string,
+  into: FileHandle,
+  clash: "replace" | "keep",
+  signal: AbortSignal,
+  progress: (done: Progress) => void,
+) {
   const format = await formatOf(name);
   const done: Progress = { files: 0, bytes: 0, skipped: 0 };
+  const dirs = new Set<string>();
+  let checked = 0;
   const deadline = Date.now() + MAX_MINUTES * 60_000;
   const stop = () => {
     if (signal.aborted) throw failure("Cancelled", 499);
@@ -1173,6 +1293,7 @@ export async function extractArchive(
       continue;
     }
     try {
+      countDirs(dirs, path, record.type !== "dir");
       if (record.type === "dir") {
         if (!(await makeDirs(into, parts))) done.skipped++;
         continue;
@@ -1183,7 +1304,8 @@ export async function extractArchive(
         done.skipped++;
         continue;
       }
-      const temporary = join(dirname(target), `.buzz-upload-${randomUUID()}`);
+      const temporary = via(target.dir, `.buzz-upload-${randomUUID()}`);
+      const final = via(target.dir, target.name);
       try {
         await pipeline(
           record.body(),
@@ -1192,18 +1314,24 @@ export async function extractArchive(
               stop();
               done.bytes += chunk.length;
               if (done.bytes > MAX_UNPACKED) throw tooBig();
+              if (done.bytes - checked > SPACE_EVERY) {
+                checked = done.bytes;
+                if (await lowOnSpace(via(into))) throw diskFull();
+              }
               yield chunk;
             }
           },
           createWriteStream(temporary, { flags: "wx", mode: 0o660 }),
         );
-        await rename(temporary, target);
+        await rename(temporary, final);
+        const at = new Date(record.modified * 1000);
+        await lutimes(final, at, at).catch(() => {});
       } catch (error) {
         await rm(temporary, { force: true });
         throw error;
+      } finally {
+        await target.dir.close();
       }
-      const at = new Date(record.modified * 1000);
-      await utimes(target, at, at).catch(() => {});
       done.files++;
       progress(done);
     } catch (error) {
@@ -1232,7 +1360,7 @@ type Run = {
 async function extractWithBsdtar(
   file: string,
   name: string,
-  into: string,
+  into: FileHandle,
   clash: "replace" | "keep",
   run: Run,
 ) {
@@ -1246,10 +1374,14 @@ async function extractWithBsdtar(
     }
   if (files > MAX_FILES) throw tooMany();
   if (bytes > MAX_UNPACKED) throw tooBig();
-  const staging = join(into, `.buzz-upload-${randomUUID()}`);
+  const dirs = new Set<string>();
+  for (const [path, item] of items)
+    if (item.type === "file" || item.type === "dir")
+      countDirs(dirs, path, item.type === "file");
+  const staging = via(into, `.buzz-upload-${randomUUID()}`);
   await mkdir(staging, { mode: 0o700 });
   try {
-    await unpackWithBsdtar(file, staging, items, run);
+    await unpackWithBsdtar(file, staging, into, items, run);
     run.stop();
     await moveIn(staging, [], into, clash, items, run);
     run.done.skipped += Math.max(0, files - run.done.files - run.done.skipped);
@@ -1267,6 +1399,7 @@ async function extractWithBsdtar(
 function unpackWithBsdtar(
   file: string,
   staging: string,
+  into: FileHandle,
   items: Map<string, Item>,
   { signal, deadline, progress }: Run,
 ) {
@@ -1309,12 +1442,25 @@ function unpackWithBsdtar(
   const kill = () => child.kill("SIGKILL");
   signal.addEventListener("abort", kill, { once: true });
   const timer = setTimeout(kill, Math.max(0, deadline - Date.now()));
+  let full = false;
+  const space = setInterval(() => {
+    lowOnSpace(via(into)).then(
+      (low) => {
+        if (!low) return;
+        full = true;
+        kill();
+      },
+      () => {},
+    );
+  }, 2000);
   return new Promise<void>((resolve, reject) => {
     child.on("error", reject);
     child.on("close", (code, killed) => {
       signal.removeEventListener("abort", kill);
       clearTimeout(timer);
-      if (killed === "SIGXFSZ") reject(tooBig());
+      clearInterval(space);
+      if (full) reject(diskFull());
+      else if (killed === "SIGXFSZ") reject(tooBig());
       else if (killed)
         reject(
           signal.aborted
@@ -1332,7 +1478,7 @@ function unpackWithBsdtar(
 async function moveIn(
   staging: string,
   parts: string[],
-  into: string,
+  into: FileHandle,
   clash: "replace" | "keep",
   items: Map<string, Item>,
   run: Run,
@@ -1364,8 +1510,12 @@ async function moveIn(
         done.skipped++;
         continue;
       }
-      await chmod(join(staging, ...at), 0o660);
-      await rename(join(staging, ...at), target);
+      try {
+        await chmod(join(staging, ...at), 0o660);
+        await rename(join(staging, ...at), via(target.dir, target.name));
+      } finally {
+        await target.dir.close();
+      }
       done.files++;
       done.bytes += info.size;
       progress(done);

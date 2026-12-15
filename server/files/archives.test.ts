@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
 import { deflateRawSync, gzipSync } from "node:zlib";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   bsdtarFormats,
   bsdtarLine,
@@ -369,6 +369,51 @@ it("stops when cancelled, keeping what it wrote", async () => {
   await expect(
     extractArchive(file, "c.tar", into, "keep", controller.signal, () => {}),
   ).rejects.toThrow("Cancelled");
+});
+
+it("stops at its folder limit, and a queued unpacking can be cancelled", async () => {
+  vi.stubEnv("BUZZ_ARCHIVE_MAX_DIRS", "3");
+  vi.stubEnv("BUZZ_ARCHIVE_MAX_JOBS", "0");
+  vi.resetModules();
+  const limited = await import("./archives");
+  vi.unstubAllEnvs();
+  const into = mkdtempSync(join(tmpdir(), "buzz-into-"));
+  const file = write(
+    "d.zip",
+    zip(
+      ["a/x", "b/x", "c/x", "d/x"].map((name) => ({
+        name,
+        data: Buffer.from("x"),
+      })),
+    ),
+  );
+  const controller = new AbortController();
+  const queued = limited.extractArchive(
+    file,
+    "d.zip",
+    into,
+    "keep",
+    controller.signal,
+    () => {},
+  );
+  controller.abort();
+  await expect(queued).rejects.toThrow("Cancelled");
+
+  vi.stubEnv("BUZZ_ARCHIVE_MAX_DIRS", "3");
+  vi.resetModules();
+  const folders = await import("./archives");
+  vi.unstubAllEnvs();
+  await expect(
+    folders.extractArchive(
+      file,
+      "d.zip",
+      into,
+      "keep",
+      new AbortController().signal,
+      () => {},
+    ),
+  ).rejects.toThrow("more than 3 folders");
+  expect(readdirSync(into).sort()).toEqual(["a", "b", "c"]);
 });
 
 it.skipIf(!hasBsdtar)(
