@@ -64,7 +64,10 @@ const CONTEXT = [
 const message = (reason: unknown) =>
   reason instanceof Error ? reason.message : String(reason);
 
-/** Saves `change` over what the agent runs with now. */
+/** Saves `change` over what the agent runs with now, then reads the
+ * settings again either way: a failed save may still have been written
+ * before the restart failed, and the controls must show what the server
+ * has, not the choice that didn't go through. */
 export function useSave(agent: Agent, runtime: Runtime, saved: () => void) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
@@ -88,11 +91,11 @@ export function useSave(agent: Agent, runtime: Runtime, saved: () => void) {
         },
         AbortSignal.timeout(30_000),
       );
-      saved();
     } catch (reason) {
       setError(message(reason));
     } finally {
       setPending(false);
+      saved();
     }
   };
   return { pending, error, save };
