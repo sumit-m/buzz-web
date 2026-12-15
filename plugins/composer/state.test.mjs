@@ -5,7 +5,6 @@ import {
   applyPreset,
   composerPayload,
   composerTag,
-  effectiveValue,
   followAttachments,
   IMAGES_KEY,
   initialPanelState,
@@ -323,8 +322,7 @@ test("a sidecar with an image attached starts the image mode from its settings",
   assert.deepEqual(state.picks, { model: "mango-v2", aspect: "square" });
   assert.equal(state.preset, null);
   assert.equal(state.repo, "site:img/");
-  const res = spec.controls.find((control) => control.id === "res");
-  assert.equal(effectiveValue(state, res, spec), "auto");
+  assert.equal(resolvePanel(state, spec).values.res, "auto");
 });
 
 test("a pick of images follows the attachments and gates other options", () => {

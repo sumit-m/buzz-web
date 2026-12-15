@@ -4,6 +4,7 @@
 // effort its harness offers for its model. The server keeps them over
 // agents.toml (buzz-agents `settings.rs`) and restarts the agent to apply
 // them.
+import { messageOf } from "../shared/server-call";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Agent } from "../../src/features/agents/service";
 import { usePeople } from "../../src/features/direct-messages/usePeople";
@@ -61,9 +62,6 @@ const CONTEXT = [
   },
 ];
 
-const message = (reason: unknown) =>
-  reason instanceof Error ? reason.message : String(reason);
-
 /** Saves `change` over what the agent runs with now, then reads the
  * settings again either way: a failed save may still have been written
  * before the restart failed, and the controls must show what the server
@@ -104,7 +102,7 @@ export function useSave(
         AbortSignal.timeout(30_000),
       );
     } catch (reason) {
-      setError(message(reason));
+      setError(messageOf(reason));
     } finally {
       setSaving(false);
       saved();

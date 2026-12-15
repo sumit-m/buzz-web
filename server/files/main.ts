@@ -60,6 +60,7 @@ import {
   entityHex,
   gitHash,
 } from "../../src/features/repos/routes.ts";
+import { failure, send } from "./reply";
 
 const env = process.env;
 const RELAY_LIST = (env.BUZZ_RELAY_URLS ?? env.BUZZ_RELAY_URL ?? "")
@@ -90,9 +91,6 @@ const RELAYS = new Map(
   RELAY_LIST.map((origin) => [new URL(origin).host, origin]),
 );
 const ORIGINS = new Set(RELAYS.values());
-
-const failure = (message: string, status: number) =>
-  Object.assign(new Error(message), { status });
 
 type Clone = {
   url: string;
@@ -670,14 +668,6 @@ function requestUrl(path = "/") {
   } catch {
     throw failure("Invalid request", 400);
   }
-}
-
-function send(response: ServerResponse, status: number, value: unknown) {
-  response.writeHead(status, {
-    "content-type": "application/json",
-    "cache-control": "no-store",
-  });
-  response.end(JSON.stringify(value));
 }
 
 const server = createServer(async (request, response) => {

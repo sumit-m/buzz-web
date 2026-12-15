@@ -2,8 +2,8 @@
  * buzz-agents' API on the community's server, through the web worker
  * (`web/broker/server-agents.ts`), which signs each request as the owner.
  */
-import { relayOrigin } from "../../src/features/communities/destination";
 import type { NipOaAuthorization } from "../../src/features/host/service";
+import { callServer, serverRoute } from "../shared/server-call";
 
 const ROUTES = "/api/web/server-agents/agents";
 const HARNESS_ROUTES = "/api/web/server-agents/harnesses";
@@ -116,50 +116,14 @@ export type Settings = Readonly<{
 
 export type LogLine = Readonly<{ at: number; priority: number; text: string }>;
 
-/** A route for `community` (its wss:// or https:// URL). */
-function route(
+const route = (
   community: string,
   path = "",
   params: Record<string, string> = {},
-) {
-  const origin = relayOrigin(community);
-  const query = new URLSearchParams(params);
-  if (origin !== location.origin) query.set("community", origin);
-  const search = query.toString();
-  return `${ROUTES}${path}${search ? `?${search}` : ""}`;
-}
-
-async function call<T>(
-  url: string,
-  signal: AbortSignal,
-  body?: unknown,
-): Promise<T | undefined> {
-  const response = await fetch(url, {
-    method: body === undefined ? "GET" : "POST",
-    signal,
-    ...(body === undefined
-      ? {}
-      : {
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }),
-  });
-  if (!response.ok) {
-    const reason = await response
-      .json()
-      .then((value: { error?: unknown }) => value.error)
-      .catch(() => undefined);
-    throw new Error(
-      typeof reason === "string" && reason
-        ? reason
-        : `The server answered ${response.status}`,
-    );
-  }
-  return response.status === 204 ? undefined : ((await response.json()) as T);
-}
+) => serverRoute(ROUTES, community, path, params);
 
 export async function listServerAgents(community: string, signal: AbortSignal) {
-  return (await call<ServerAgent[]>(route(community), signal)) ?? [];
+  return (await callServer<ServerAgent[]>(route(community), signal)) ?? [];
 }
 
 export const activate = (
@@ -167,7 +131,8 @@ export const activate = (
   pubkey: string,
   auth: NipOaAuthorization,
   signal: AbortSignal,
-) => call<void>(route(community, `/${pubkey}/activate`), signal, { auth });
+) =>
+  callServer<void>(route(community, `/${pubkey}/activate`), signal, { auth });
 
 /** Deletes it from the server; `copyLeft` when its key stays for its agent
  * in another community. */
@@ -176,7 +141,7 @@ export const deleteAgent = async (
   pubkey: string,
   signal: AbortSignal,
 ) =>
-  (await call<{ copyLeft: boolean }>(
+  (await callServer<{ copyLeft: boolean }>(
     route(community, `/${pubkey}/delete`),
     signal,
     {},
@@ -189,7 +154,7 @@ export const setEnabled = (
   enabled: boolean,
   signal: AbortSignal,
 ) =>
-  call<void>(
+  callServer<void>(
     route(community, `/${pubkey}/${enabled ? "enable" : "disable"}`),
     signal,
     {},
@@ -200,7 +165,7 @@ export const editAgent = (
   pubkey: string,
   edit: Edit,
   signal: AbortSignal,
-) => call<void>(route(community, `/${pubkey}/edit`), signal, edit);
+) => callServer<void>(route(community, `/${pubkey}/edit`), signal, edit);
 
 /** A new agent in `community`; the app then activates it with the owner's
  * attestation, which starts it. */
@@ -209,7 +174,7 @@ export async function createAgent(
   creation: Creation,
   signal: AbortSignal,
 ) {
-  const made = await call<{ name: string; pubkey: string }>(
+  const made = await callServer<{ name: string; pubkey: string }>(
     route(community),
     signal,
     creation,
@@ -218,20 +183,14 @@ export async function createAgent(
   return made;
 }
 
-function harnessRoute(
+const harnessRoute = (
   community: string,
   path = "",
   params: Record<string, string> = {},
-) {
-  const origin = relayOrigin(community);
-  const query = new URLSearchParams(params);
-  if (origin !== location.origin) query.set("community", origin);
-  const search = query.toString();
-  return `${HARNESS_ROUTES}${path}${search ? `?${search}` : ""}`;
-}
+) => serverRoute(HARNESS_ROUTES, community, path, params);
 
 export async function listHarnesses(community: string, signal: AbortSignal) {
-  return (await call<Harness[]>(harnessRoute(community), signal)) ?? [];
+  return (await callServer<Harness[]>(harnessRoute(community), signal)) ?? [];
 }
 
 /** Asks the harness, on the server, what it offers now: its models and
@@ -242,7 +201,7 @@ export async function offer(
   model: string | undefined,
   signal: AbortSignal,
 ) {
-  const found = await call<Offer>(
+  const found = await callServer<Offer>(
     harnessRoute(community, `/${harness}/offer`, model ? { model } : {}),
     signal,
   );
@@ -255,7 +214,7 @@ export async function runtime(
   pubkey: string,
   signal: AbortSignal,
 ) {
-  const found = await call<Runtime>(
+  const found = await callServer<Runtime>(
     route(community, `/${pubkey}/runtime`),
     signal,
   );
@@ -269,7 +228,7 @@ export const control = (
   pubkey: string,
   verb: "start" | "stop" | "restart",
   signal: AbortSignal,
-) => call<void>(route(community, `/${pubkey}/${verb}`), signal, {});
+) => callServer<void>(route(community, `/${pubkey}/${verb}`), signal, {});
 
 export const readLog = async (
   community: string,
@@ -278,7 +237,7 @@ export const readLog = async (
   signal: AbortSignal,
 ) =>
   (
-    await call<{ lines: LogLine[] }>(
+    await callServer<{ lines: LogLine[] }>(
       route(community, `/${pubkey}/log`, { lines: String(lines) }),
       signal,
     )
@@ -290,7 +249,7 @@ export async function readInstructions(
   pubkey: string,
   signal: AbortSignal,
 ) {
-  const found = await call<{ instructions: string }>(
+  const found = await callServer<{ instructions: string }>(
     route(community, `/${pubkey}/instructions`),
     signal,
   );
@@ -304,7 +263,7 @@ export const writeInstructions = (
   instructions: string,
   signal: AbortSignal,
 ) =>
-  call<void>(route(community, `/${pubkey}/instructions`), signal, {
+  callServer<void>(route(community, `/${pubkey}/instructions`), signal, {
     instructions,
   });
 
@@ -315,7 +274,8 @@ export const writeSettings = (
   pubkey: string,
   settings: Settings & { effort: string },
   signal: AbortSignal,
-) => call<void>(route(community, `/${pubkey}/settings`), signal, settings);
+) =>
+  callServer<void>(route(community, `/${pubkey}/settings`), signal, settings);
 
 /** Asks the agent to cancel its turn in the channel, over the relay. */
 export const cancelTurn = (
@@ -323,4 +283,7 @@ export const cancelTurn = (
   pubkey: string,
   channelId: string,
   signal: AbortSignal,
-) => call<void>(route(community, `/${pubkey}/cancel`), signal, { channelId });
+) =>
+  callServer<void>(route(community, `/${pubkey}/cancel`), signal, {
+    channelId,
+  });

@@ -2,14 +2,12 @@
 // edits them here, the server keeps them (buzz-agents' API) and buzz-acp
 // gives them to the agent every session. Bestie's switches add and remove
 // their sections through the same provider.
+import { messageOf } from "../shared/server-call";
 import { useEffect, useState } from "react";
 import type { Agents, AgentViewProps } from "../../src/features/agents/service";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { InlineHeader } from "../../src/shared/design-system/ui/Header";
 import { Textarea } from "../../src/shared/design-system/ui/Textarea";
-
-const message = (reason: unknown) =>
-  reason instanceof Error ? reason.message : String(reason);
 
 export function createInstructionsTab(agents: Agents) {
   return function InstructionsTab({ agent }: AgentViewProps) {
@@ -32,7 +30,7 @@ export function createInstructionsTab(agents: Agents) {
           setState({});
         },
         (error: unknown) => {
-          if (!controller.signal.aborted) setState({ error: message(error) });
+          if (!controller.signal.aborted) setState({ error: messageOf(error) });
         },
       );
       return () => controller.abort();
@@ -51,7 +49,7 @@ export function createInstructionsTab(agents: Agents) {
           setBase(draft);
           setState({});
         },
-        (error: unknown) => setState({ error: message(error) }),
+        (error: unknown) => setState({ error: messageOf(error) }),
       );
     };
     const changed = base !== undefined && draft !== base;

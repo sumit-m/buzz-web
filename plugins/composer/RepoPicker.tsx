@@ -15,7 +15,7 @@ import {
 import { Input } from "../../src/shared/design-system/ui/Input";
 import { readRepository } from "../files/client";
 import { listDirs } from "../files/folders";
-import { FolderGitIcon } from "../files/icons";
+import { FolderGitIcon } from "../shared/icons";
 import {
   folderSuggestions,
   foldersFromFilePaths,

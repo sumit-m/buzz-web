@@ -5,6 +5,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import type { PluginModule } from "../../src/plugins/api";
 import { writeClipboardSecret } from "../../src/shared/clipboard";
+import { buzzWeb } from "../../web/broker/buzz-web";
 import {
   CopyIcon,
   DownloadIcon,
@@ -164,8 +165,7 @@ function KeyBackup({ reveal }: { reveal: Reveal }) {
 }
 
 export const apply: PluginModule["apply"] = (ctx) => {
-  const reveal = (globalThis as { __BUZZ_WEB__?: { revealKey?: Reveal } })
-    .__BUZZ_WEB__?.revealKey;
+  const reveal = buzzWeb()?.revealKey;
   if (!reveal) return;
   ctx.settingsCards.register({
     id: "key-backup",

@@ -1,18 +1,26 @@
-# Repository server
+# File server
 
-The web client's repository reads and writes, run next to the relay so no
-browser keeps a copy of a repository. Started on demand by systemd (socket
+The web client's repository reads and writes and its Folders, run next to the
+relay so no browser keeps a copy of a repository. Started on demand by systemd (socket
 activation) and installed with `deploy/files/install.sh`; see
 `deploy/README.md`.
 
 - `main.ts`: the server. Upstream's snapshot reader
   (`browser-host/project-git.mjs`, `readGitSnapshot`) answers
   `/buzz-files/snapshot`; the rest is ours (`blob`, `dates`, `commit`).
+- `folders.ts`: Folders, shared directories each bound to one channel
+  (`/buzz-files/folder/…`); `memberships.ts` is the relay query a Folders
+  token is signed over.
+- `anchored.ts`: every Folder path is opened first and used through its
+  handle, so a link an agent swaps in is never followed.
 - `archives.ts`: archives in Files, for repositories and Folders: zip, tar,
   gz and tgz read on Node's zlib, every other format through the host's
   bsdtar (`apt install libarchive-tools`, then restart this service), and
   unpacking into Folders behind its guards (`BUZZ_ARCHIVE_MAX_UNPACKED_GB`,
-  `BUZZ_ARCHIVE_MAX_FILES`, `BUZZ_ARCHIVE_MAX_MINUTES`).
+  `BUZZ_ARCHIVE_MAX_FILES`, `BUZZ_ARCHIVE_MAX_DIRS`,
+  `BUZZ_ARCHIVE_MAX_MINUTES`, `BUZZ_ARCHIVE_MAX_JOBS`,
+  `BUZZ_ARCHIVE_MIN_FREE_GB`).
+- `range.ts`: byte ranges for media seeking.
 - `build.mjs`: bundles it into one file with Vite, so a host needs only
   Node and `git`.
 

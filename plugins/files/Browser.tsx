@@ -3,7 +3,7 @@
  * repository's folders as tiles or details, and its files. The browser
  * counterpart of 0.X's repository Files tab with its tiles view.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type {
   JsonValue,
@@ -18,7 +18,7 @@ import { Button } from "../../src/shared/design-system/ui/Button";
 import { FullPageSurface } from "../../src/shared/design-system/ui/FullPageSurface";
 import { PanelHeader } from "../../src/shared/design-system/ui/PanelHeader";
 import { Tabs } from "../../src/shared/design-system/ui/Tabs";
-import { useRelay } from "../media/GeneratedMessage";
+import { useRelay } from "../shared/relay";
 import { archiveExtension, useArchiveFormats } from "./archives";
 import { ArchiveView } from "./ArchiveView";
 import {
@@ -32,36 +32,30 @@ import { ToolbarSlot } from "../viewer/DocumentView";
 import { FileView } from "./FileView";
 import { FolderList } from "./FolderList";
 import { FolderPage, type FolderRoute } from "./FolderPage";
-import { FolderGitIcon } from "./icons";
+import { FolderGitIcon } from "../shared/icons";
+import {
+  Crumbs,
+  FolderItems,
+  ItemCount,
+  useFolderView,
+  useViewPrefs,
+} from "./listing";
 import {
   changedMedia,
   type Entry,
-  existingFolder,
   fileName,
-  folderEntries,
   folderOf,
   folderTrail,
   imageMimeForPath,
-  readViewMode,
+  NAME,
   videoMimeForPath,
-  withoutSidecars,
-  writeViewMode,
 } from "./paths";
 import type { Repository } from "./relocate";
 import { RepositoryList } from "./RepositoryList";
 import { RepositoryPage } from "./RepositoryPage";
 import { SectionHeader, timeAgo } from "./RepoParts";
-import {
-  entryChanges,
-  type FileCommits,
-  type FileDates,
-  needsDates,
-  readSort,
-  sortEntries,
-  writeSort,
-} from "./sort";
+import { type FileCommits, type FileDates, needsDates } from "./sort";
 import { thumbnail } from "./thumbnails";
-import { FolderDetails, FolderTiles, SortMenu, ViewModeToggle } from "./Tiles";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 
@@ -107,7 +101,7 @@ export function parseFilesRoute(
     typeof owner !== "string" ||
     !/^[0-9a-f]{64}$/.test(owner) ||
     typeof dtag !== "string" ||
-    !/^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/.test(dtag) ||
+    !NAME.test(dtag) ||
     (tab !== undefined && !REPOSITORY_TABS.includes(tab as RepositoryTab)) ||
     (path !== undefined && (typeof path !== "string" || path.length > 4096)) ||
     (commit !== undefined &&
@@ -138,7 +132,6 @@ const ARCHIVE_PATH = (value: unknown) =>
 /** The Folders tab. */
 export type FoldersListRoute = { list: "folders" };
 
-const FOLDER_NAME = /^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/;
 const FOLDER_PATH = (value: unknown) =>
   typeof value === "string" &&
   value.length <= 4096 &&
@@ -152,7 +145,7 @@ export function parseFolderRoute(
   const { folder, path, file, archive } = params as Record<string, unknown>;
   if (
     typeof folder !== "string" ||
-    !FOLDER_NAME.test(folder) ||
+    !NAME.test(folder) ||
     (archive !== undefined &&
       (!FOLDER_PATH(archive) || String(archive).endsWith("/"))) ||
     (path !== undefined &&
@@ -374,44 +367,30 @@ export function FilesTab({
   session: RelaySession;
   state: SnapshotState;
 }) {
-  const [mode, setMode] = useState(readViewMode);
-  const [sort, setSort] = useState(readSort);
+  const { mode, sort, controls } = useViewPrefs();
   const formats = useArchiveFormats();
   // Until the archive is found, the folder it's in.
   const path = route.archive ? folderOf(route.archive) : (route.path ?? "");
   const ready = state.status === "ready";
   const files = ready ? state.snapshot.files : [];
-  const file = files.find((candidate) => candidate.path === path) ?? null;
-  const asked = file
-    ? folderOf(path)
-    : path && !path.endsWith("/")
-      ? `${path}/`
-      : path;
-  // A file or folder moved or deleted elsewhere falls back to the nearest
-  // folder that still has files, as 0.X's Files view did.
-  const folder = ready ? existingFolder(files, asked) : asked;
-  const gone =
-    ready && folder !== asked
-      ? `${fileName(path.replace(/\/$/, ""))} is no longer in ${repository.name}.`
-      : null;
   const history = useDates(
     route,
     ready ? state.snapshot.head : undefined,
     needsDates(sort) || mode === "details",
   );
-  const dates = history?.dates ?? null;
-  const last = history?.last ?? null;
-  const entries = useMemo(
-    () => sortEntries(folderEntries(files, folder), files, dates, sort),
-    [files, folder, dates, sort],
-  );
-  const changes = useMemo(
-    () =>
-      mode === "details"
-        ? entryChanges(entries, files, dates, last)
-        : undefined,
-    [mode, entries, files, dates, last],
-  );
+  const { file, asked, folder, entries, changes, counted } = useFolderView({
+    dates: history?.dates ?? null,
+    files,
+    last: history?.last ?? null,
+    mode,
+    path,
+    ready,
+    sort,
+  });
+  const gone =
+    ready && folder !== asked
+      ? `${fileName(path.replace(/\/$/, ""))} is no longer in ${repository.name}.`
+      : null;
   const openEntry = (entry: Entry) =>
     go({
       owner: route.owner,
@@ -423,11 +402,6 @@ export function FilesTab({
   const at = (path: string) =>
     go({ owner: route.owner, dtag: route.dtag, ...(path ? { path } : {}) });
   const latest = ready ? state.snapshot.commits[0] : undefined;
-  // Tiles hide image and video sidecars; the list shows them.
-  const counted = useMemo(
-    () => (mode === "tiles" ? withoutSidecars(entries) : entries),
-    [mode, entries],
-  );
   const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
   const archive = route.archive
     ? files.find((candidate) => candidate.path === route.archive)
@@ -477,20 +451,7 @@ export function FilesTab({
         trailing={
           ready && !file ? (
             <>
-              <SortMenu
-                sort={sort}
-                onChange={(next) => {
-                  setSort(next);
-                  writeSort(next);
-                }}
-              />
-              <ViewModeToggle
-                mode={mode}
-                onChange={(next) => {
-                  setMode(next);
-                  writeViewMode(next);
-                }}
-              />
+              {controls}
               {latest ? (
                 <time className={styles.subtle}>{timeAgo(latest.date)}</time>
               ) : null}
@@ -499,45 +460,26 @@ export function FilesTab({
         }
         trailingRef={setToolbarSlot}
       >
-        <nav aria-label="Folder" className={styles.crumbs}>
-          {folder || file ? (
-            <button
-              className={styles.crumbLink}
-              onClick={() => at("")}
-              type="button"
-            >
-              {repository.name}
-            </button>
-          ) : (
-            <h2 className={styles.sectionTitle}>{repository.name}</h2>
-          )}
-          {folderTrail(folder).map((crumb) => (
-            <span className={styles.crumb} key={crumb.path}>
-              <span className={styles.subtle}>/</span>
-              <button
-                className={styles.crumbLink}
-                onClick={() => at(crumb.path)}
-                type="button"
-              >
-                {crumb.name}
-              </button>
-            </span>
-          ))}
-          {file ? (
-            <span className={styles.crumb}>
-              <span className={styles.subtle}>/</span>
-              <span className={styles.sectionTitle}>
-                {file.path.slice(folder.length)}
-              </span>
-            </span>
-          ) : null}
-        </nav>
+        <Crumbs
+          items={[
+            {
+              key: "",
+              label: repository.name,
+              onClick: folder || file ? () => at("") : undefined,
+              heading: true,
+            },
+            ...folderTrail(folder).map((crumb) => ({
+              key: crumb.path,
+              label: crumb.name,
+              onClick: () => at(crumb.path),
+            })),
+            ...(file
+              ? [{ key: file.path, label: file.path.slice(folder.length) }]
+              : []),
+          ]}
+        />
       </SectionHeader>
-      {ready && !file ? (
-        <p className={styles.countRow}>
-          {counted.length} {counted.length === 1 ? "item" : "items"}
-        </p>
-      ) : null}
+      {ready && !file ? <ItemCount count={counted.length} /> : null}
       <ToolbarSlot value={toolbarSlot}>
         <div className={styles.filesBody}>
           {state.status === "loading" ? (
@@ -570,21 +512,14 @@ export function FilesTab({
               {gone}
             </p>
           ) : null}
-          {state.status !== "ready" || file ? null : !entries.length ? (
-            <p className="text-body" role="status">
-              {files.length ? "This folder is empty." : "No files yet."}
-            </p>
-          ) : mode === "tiles" ? (
-            <FolderTiles
+          {state.status !== "ready" || file ? null : (
+            <FolderItems
+              changes={changes}
+              empty={files.length ? "This folder is empty." : "No files yet."}
               entries={entries}
+              mode={mode}
               onOpen={openEntry}
               thumbnailUrl={(file, type) => blobUrl(repository, file, type)}
-            />
-          ) : (
-            <FolderDetails
-              changes={changes}
-              entries={entries}
-              onOpen={openEntry}
             />
           )}
         </div>

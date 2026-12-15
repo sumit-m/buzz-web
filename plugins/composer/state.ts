@@ -318,15 +318,6 @@ export function resolvePanel(
   );
 }
 
-/** The value a control shows and sends. */
-export function effectiveValue(
-  state: ComposerPanelState,
-  control: ComposerControl,
-  spec: ComposerSpec,
-): string {
-  return resolvePanel(state, spec).values[control.id] ?? "";
-}
-
 /**
  * A pick a change left unoffered (4K after switching to a model without it)
  * becomes the new pick's default for it (the model's own resolution), or is
@@ -547,17 +538,6 @@ export function imageRules(
     }
   }
   return { refs, max };
-}
-
-/** The shortest length among attached videos, or null when none is known. */
-export function shortestDuration(
-  media: readonly { type: string; duration?: number }[],
-): number | null {
-  const lengths = media
-    .filter((item) => item.type.startsWith("video/"))
-    .map((item) => item.duration)
-    .filter((seconds): seconds is number => Number.isFinite(seconds));
-  return lengths.length > 0 ? Math.min(...lengths) : null;
 }
 
 /**
