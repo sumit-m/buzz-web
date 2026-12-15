@@ -5,6 +5,7 @@
  * (`server/files/folders.ts`); nothing of a Folder is kept here.
  */
 import { inCommunity } from "../../web/app/community";
+import { NAME } from "./paths";
 
 const ROUTES = "/api/web/folder";
 
@@ -249,8 +250,7 @@ export function freeName(name: string, taken: ReadonlySet<string>) {
   }
 }
 
-const FOLDER_NAME = /^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/;
-export const validFolderName = (name: string) => FOLDER_NAME.test(name);
+export const validFolderName = (name: string) => NAME.test(name);
 
 /** A name for an item inside a Folder: no slashes, not hidden. */
 export const validItemName = (name: string) =>

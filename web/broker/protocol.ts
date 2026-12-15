@@ -1,5 +1,5 @@
 // Messages between pages, the service worker and the broker worker.
-import type { BrokerRequest, BrokerResponse } from "./bridge.ts";
+import type { BrokerRequest } from "./bridge.ts";
 
 /** The error a locked broker answers every request with, so a page can tell
  * it apart from what a server answered. */
@@ -30,8 +30,6 @@ export type Command =
   /** The stored private key as nsec, for the user to back up. */
   | { type: "reveal"; passphrase: string }
   | { type: "verify"; passphrase: string }
-  | { type: "lock" }
-  | { type: "forget" }
   | { type: "diagnostics" }
   | { type: "fetch"; request: BrokerRequest };
 
@@ -43,9 +41,3 @@ export type Reply =
 
 /** Page → broker worker: a port the service worker will send requests on. */
 export type Attach = { type: "attach"; port: MessagePort };
-
-/** Service worker ↔ page. */
-export type WorkerToPage = { type: "buzz-broker-port-request" };
-export type PageToWorker = { type: "buzz-broker-port"; port: MessagePort };
-
-export type FetchValue = BrokerResponse;

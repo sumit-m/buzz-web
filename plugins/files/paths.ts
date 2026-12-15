@@ -117,13 +117,13 @@ export function relativePath(from: string, target: string): string | null {
   return parts.join("/") || null;
 }
 
+/** A repository's or a Folder's name, as the relay and the file server
+ * accept it. */
+export const NAME = /^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/;
+
 /** `assets/foxes/` for `assets/foxes/h1.jpg`; `""` at the root. */
 export function folderOf(path: string): string {
   return path.slice(0, path.lastIndexOf("/") + 1);
-}
-
-export function folderLabel(folder: string): string {
-  return folder || "/";
 }
 
 /** `a/b/` as `["a/", "a/b/"]`, for breadcrumbs. */

@@ -13,7 +13,8 @@ import {
   readDashboard,
   updatePackages,
 } from "../client";
-import { currentJob, messageOf, UpdateDialog } from "../dialogs";
+import { messageOf } from "../../shared/server-call";
+import { currentJob, UpdateDialog } from "../dialogs";
 import { formatAge } from "../format";
 import { outdated, updates } from "../packages";
 import styles from "../Dashboard.module.css";
