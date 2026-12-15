@@ -48,6 +48,10 @@ test("JSON tokens", () => {
     JSON.stringify({ a: "b", n: -1.5, t: true, z: null }, null, 2),
   );
   expect(jsonTokens("not json")).toBe(null);
+  const big = JSON.stringify(Array.from({ length: 25_000 }, (_, n) => n));
+  expect(jsonTokens(big)).toEqual([
+    { text: JSON.stringify(JSON.parse(big), null, 2), kind: "plain" },
+  ]);
 });
 
 test("view targets stay on the page's origin", () => {
