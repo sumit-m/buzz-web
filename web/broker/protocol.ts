@@ -1,6 +1,10 @@
 // Messages between pages, the service worker and the broker worker.
 import type { BrokerRequest, BrokerResponse } from "./bridge.ts";
 
+/** The error a locked broker answers every request with, so a page can tell
+ * it apart from what a server answered. */
+export const LOCKED_ERROR = "The Buzz key is locked";
+
 export type BrokerState = {
   /** Public key of the key stored in this browser, if any. */
   stored?: string | undefined;
