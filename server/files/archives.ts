@@ -888,6 +888,42 @@ export async function sendEntry(
     cache: string;
   },
 ) {
+  try {
+    await sendBody(request, response, {
+      body,
+      size,
+      name,
+      type,
+      download,
+      cache,
+    });
+  } finally {
+    // A client gone before the stream started never reaches the body, so its
+    // bsdtar or file stays open; ending it here frees them. Not awaited: the
+    // body may still be mid-read, and an async generator queues the return.
+    void body.return(undefined).catch(() => {});
+  }
+}
+
+async function sendBody(
+  request: IncomingMessage,
+  response: ServerResponse,
+  {
+    body,
+    size,
+    name,
+    type,
+    download,
+    cache,
+  }: {
+    body: AsyncGenerator<Buffer>;
+    size: number | undefined;
+    name: string;
+    type: string;
+    download: boolean;
+    cache: string;
+  },
+) {
   const range =
     size === undefined ? null : byteRange(request.headers.range, size);
   const ready = await primed(
