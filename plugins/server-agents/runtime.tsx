@@ -39,7 +39,6 @@ import {
   editAgent,
   readLog,
   control,
-  runtime,
   setEnabled,
 } from "./client";
 import { archiveAgent } from "../../src/features/agents/relay-removal";
@@ -47,44 +46,15 @@ import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
 import { useRelaySession } from "../media/GeneratedMessage";
 import { ModelRows } from "./models";
+import { announce, useRuntime } from "./runtime-store";
 import { AgentSettings, type SettingsSave, useSave } from "./settings";
 import styles from "./runtime.module.css";
 
 const LOG_LINES = 300;
 const LOG_REFRESH_MS = 30_000;
 
-/** Tells every view of an agent's runtime to read it again. */
-const changed = new EventTarget();
-const announce = (pubkey: string) =>
-  changed.dispatchEvent(new CustomEvent("changed", { detail: pubkey }));
-
 const message = (reason: unknown) =>
   reason instanceof Error ? reason.message : String(reason);
-
-function useRuntime(agent: Agent) {
-  const [state, setState] = useState<{ runtime?: Runtime; error?: string }>({});
-  const [reads, setReads] = useState(0);
-  useEffect(() => {
-    const again = (event: Event) => {
-      if ((event as CustomEvent<string>).detail === agent.pubkey)
-        setReads((count) => count + 1);
-    };
-    changed.addEventListener("changed", again);
-    return () => changed.removeEventListener("changed", again);
-  }, [agent.pubkey]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `reads` asks again.
-  useEffect(() => {
-    const controller = new AbortController();
-    runtime(agent.relay, agent.pubkey, controller.signal).then(
-      (runtime) => setState({ runtime }),
-      (error: unknown) => {
-        if (!controller.signal.aborted) setState({ error: message(error) });
-      },
-    );
-    return () => controller.abort();
-  }, [agent.relay, agent.pubkey, reads]);
-  return { ...state, reload: () => setReads((count) => count + 1) };
-}
 
 /** Disabled: off on the server until enabled, and its identity archived,
  * so nothing offers it (pickers, mentions, new DMs); it stays a member of its
@@ -151,9 +121,10 @@ function ServerAgentActions({
   variant: "glass" | "subtle";
   session: RelaySession | undefined;
 }) {
-  const { runtime } = useRuntime(agent);
+  const { runtime, error: unread } = useRuntime(agent);
   const [pending, setPending] = useState<"toggle" | "restart" | "switch">();
-  const [error, setError] = useState("");
+  const [failed, setError] = useState("");
+  const error = failed || unread;
   const state = runtime?.status.state;
   const live = state !== undefined && state !== "stopped" && state !== "failed";
   const act = (verb: "start" | "stop" | "restart") => {
