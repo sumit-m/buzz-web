@@ -87,6 +87,8 @@ function DraftWatcher(props: ComposerToolProps) {
           attachUploaded(session, scope, channelId, threadRootId, files);
         },
         clearText: () => latest.current.clearText?.() ?? false,
+        replaceText: (start, end, text) =>
+          latest.current.replaceText?.(start, end, text) ?? false,
         detach: () => {
           const { session, scope, channelId, threadRootId } = latest.current;
           detachAll(session, scope, channelId, threadRootId);
