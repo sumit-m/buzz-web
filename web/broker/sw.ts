@@ -4,6 +4,7 @@
 // the broker whenever it has none.
 import type { Command, Reply } from "./protocol.ts";
 import type { BrokerResponse } from "./bridge.ts";
+import { namedCommunity, navigable, navigationHeaders } from "./navigation.ts";
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -13,6 +14,10 @@ const HEADERS_WAIT_MS = 60_000;
 // A body (a Folder upload) gets its headers deadline plus time to send it at
 // a slow link's pace.
 const SLOWEST_BODY_BYTES_PER_MS = 128;
+// The communities our own pages have asked about, kept across restarts: a
+// page opened from a link may only name one of these.
+const COMMUNITIES_CACHE = "buzz-communities";
+const COMMUNITIES_KEY = "/buzz-broker/communities";
 
 let port: MessagePort | undefined;
 let serial = 0;
@@ -136,6 +141,47 @@ async function forward(event: FetchEvent): Promise<Response> {
   });
 }
 
+let communities: Promise<Set<string>> | undefined;
+
+function knownCommunities() {
+  communities ??= caches
+    .open(COMMUNITIES_CACHE)
+    .then((cache) => cache.match(COMMUNITIES_KEY))
+    .then((stored) => (stored ? stored.json() : []))
+    .then((list: string[]) => new Set(list))
+    .catch(() => new Set<string>());
+  return communities;
+}
+
+async function remember(community: string) {
+  const known = await knownCommunities();
+  if (known.has(community)) return;
+  known.add(community);
+  const cache = await caches.open(COMMUNITIES_CACHE);
+  await cache.put(COMMUNITIES_KEY, Response.json([...known]));
+}
+
+/** A page opened on a broker route: a read of a file or media only, from
+ * this origin's community or one our pages use, never run as our page. */
+async function navigate(event: FetchEvent, url: URL): Promise<Response> {
+  if (!navigable(event.request.method, url.pathname))
+    return failure(403, "This address cannot be opened as a page");
+  const community = namedCommunity(url);
+  if (
+    community === undefined ||
+    (community &&
+      community !== self.location.origin &&
+      !(await knownCommunities()).has(community))
+  )
+    return failure(400, "Invalid community");
+  const response = await forward(event);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: navigationHeaders([...response.headers]),
+  });
+}
+
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
   event.waitUntil(self.clients.claim()),
@@ -151,5 +197,14 @@ self.addEventListener("fetch", (event) => {
     !ROUTES.some((route) => url.pathname.startsWith(route))
   )
     return;
+  if (event.request.mode === "navigate") {
+    event.respondWith(navigate(event, url));
+    return;
+  }
+  // Only our own pages' requests reach here: another site's are not ours to
+  // answer, and its navigations are handled above.
+  const community = namedCommunity(url);
+  if (community && community !== self.location.origin)
+    event.waitUntil(remember(community));
   event.respondWith(forward(event));
 });

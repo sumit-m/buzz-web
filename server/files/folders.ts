@@ -87,8 +87,10 @@ const ROOT = env.BUZZ_FOLDERS_ROOT ?? "/srv/buzz-folders";
 const TOKEN_MS = 50_000;
 const MAX_UPLOAD = Number(env.BUZZ_FOLDER_MAX_UPLOAD_MB ?? 2048) * 1024 * 1024;
 /** The types a file is served as; anything else is a download. */
-const TYPES =
-  /^(image|video|audio)\/[\w.+-]+$|^(application\/json|application\/pdf|text\/plain|application\/octet-stream)$/;
+/** Types a file may be served as when asked: shown by a browser without
+ * running anything; no `+xml` but SVG, which the page shows as an image. */
+export const TYPES =
+  /^(image\/(svg\+xml|[\w.-]+)|(video|audio)\/[\w.-]+|application\/(json|pdf|octet-stream)|text\/plain)$/;
 const NAME = /^[a-zA-Z0-9._-]{1,64}$/;
 const CHANNEL =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
