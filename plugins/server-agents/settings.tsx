@@ -4,7 +4,7 @@
 // effort its harness offers for its model. The server keeps them over
 // agents.toml (buzz-agents `settings.rs`) and restarts the agent to apply
 // them.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Agent } from "../../src/features/agents/service";
 import { usePeople } from "../../src/features/direct-messages/usePeople";
 import type { RelaySession } from "../../src/features/relay/session";
@@ -247,14 +247,23 @@ export function AgentSettings({
   session: RelaySession | undefined;
 }) {
   const { pending, error, save } = settings;
-  const [who, setWho] = useState(runtime.respondTo);
-  const [people, setPeople] = useState<readonly string[]>(runtime.allowlist);
-  const [parallel, setParallel] = useState(String(runtime.parallel));
+  // Unsaved edits over what the server has: a status re-read leaves them,
+  // Cancel drops them, and so does the read after a save landing.
+  const [draftWho, setWho] = useState<string>();
+  const [draftPeople, setPeople] = useState<readonly string[]>();
+  const [draftParallel, setParallel] = useState<string>();
+  const who = draftWho ?? runtime.respondTo;
+  const people = draftPeople ?? runtime.allowlist;
+  const parallel = draftParallel ?? String(runtime.parallel);
+  const wasPending = useRef(false);
   useEffect(() => {
-    setWho(runtime.respondTo);
-    setPeople(runtime.allowlist);
-    setParallel(String(runtime.parallel));
-  }, [runtime]);
+    if (wasPending.current && !pending) {
+      setWho(undefined);
+      setPeople(undefined);
+      setParallel(undefined);
+    }
+    wasPending.current = pending;
+  }, [pending]);
   const whoOption = WHO.find((option) => option.value === who);
   const peopleChanged =
     people.length !== runtime.allowlist.length ||
@@ -264,7 +273,7 @@ export function AgentSettings({
   const commitParallel = () => {
     if (parallelValid && count !== runtime.parallel)
       void save({ parallel: count });
-    else if (!parallelValid) setParallel(String(runtime.parallel));
+    else setParallel(undefined);
   };
   return (
     <>
@@ -302,8 +311,8 @@ export function AgentSettings({
                 size="sm"
                 disabled={pending}
                 onClick={() => {
-                  setWho(runtime.respondTo);
-                  setPeople(runtime.allowlist);
+                  setWho(undefined);
+                  setPeople(undefined);
                 }}
               >
                 Cancel

@@ -43,7 +43,8 @@ import {
 } from "./manage";
 import { AccessMenu } from "./AccessMenu";
 import { FolderGitIcon } from "./icons";
-import { useRepositories } from "./repositories";
+import { useRepositoryList } from "./repositories";
+import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 /** Each repository's default branch, from the relay-signed ref state
  * (kind 30618: `d` the repository, `p` its owner, `HEAD` the branch). */
@@ -194,7 +195,7 @@ function CreateRepositoryForm({
   viewer,
 }: {
   onClose(): void;
-  onCreated(): void;
+  onCreated(name: string): void;
   session: RelaySession;
   viewer: string;
 }) {
@@ -212,7 +213,7 @@ function CreateRepositoryForm({
       if (await ownsRepository(session, viewer, trimmed))
         throw new Error(`You already have a repository named ${trimmed}.`);
       await createRepository(trimmed, trimmed, channelId);
-      onCreated();
+      onCreated(trimmed);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -397,7 +398,11 @@ export function RepositoryList({
   viewer: string | undefined;
 }) {
   const [reload, setReload] = useState(0);
-  const listed = useRepositories(session, undefined, reload);
+  const { repositories: listed, status } = useRepositoryList(
+    session,
+    undefined,
+    reload,
+  );
   const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set());
   const repositories = listed.filter(
     (r) => !deleted.has(`${r.owner}/${r.dtag}`),
@@ -434,22 +439,51 @@ export function RepositoryList({
       {creating && viewer ? (
         <CreateRepositoryForm
           onClose={() => setCreating(false)}
-          onCreated={() => {
+          onCreated={(name) => {
             setCreating(false);
+            // A name deleted earlier in this visit is shown again once made.
+            setDeleted(
+              (current) =>
+                new Set(
+                  [...current].filter((key) => key !== `${viewer}/${name}`),
+                ),
+            );
             refresh();
           }}
           session={session}
           viewer={viewer}
         />
+      ) : status === "loading" && !repositories.length ? (
+        <p className={styles.note} role="status">
+          <LoadingSpinner />
+          Loading repositories…
+        </p>
+      ) : status === "failed" && !repositories.length ? (
+        <div className={styles.note} role="alert">
+          <p className="text-body">Could not load repositories.</p>
+          <Button onClick={refresh}>Retry</Button>
+        </div>
       ) : (
-        <Cards
-          go={go}
-          onDelete={setDeleting}
-          onMoved={refresh}
-          repositories={repositories}
-          session={session}
-          viewer={viewer}
-        />
+        <>
+          {status === "failed" ? (
+            <div className={styles.note} role="status">
+              <p className="text-body-sm">
+                Some channels' repositories could not be loaded.
+              </p>
+              <Button size="sm" onClick={refresh}>
+                Retry
+              </Button>
+            </div>
+          ) : null}
+          <Cards
+            go={go}
+            onDelete={setDeleting}
+            onMoved={refresh}
+            repositories={repositories}
+            session={session}
+            viewer={viewer}
+          />
+        </>
       )}
       <DeleteRepositoryDialog
         repository={deleting}
