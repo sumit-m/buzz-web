@@ -213,9 +213,13 @@ export function PanelAccessory({
       getDraft(key).media.images.length,
       getDraft(key).media.videos,
     );
-    updateDraft(key, (current) => ({
-      states: new Map(current.states).set(pubkey, initial),
-    }));
+    // Picks kept from before a channel switch may have come back since this
+    // render: those win.
+    updateDraft(key, (current) =>
+      current.states.has(pubkey)
+        ? {}
+        : { states: new Map(current.states).set(pubkey, initial) },
+    );
   }, [key, channelId, spec, pubkey, harnessId, missing, direct]);
 
   // The channel list can load after the settings did.
