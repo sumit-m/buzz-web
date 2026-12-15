@@ -25,8 +25,8 @@ import {
   MAX_DOCUMENT_BYTES,
   readTextFile,
   parseDelimited,
-  sandboxedHtml,
   type TextView,
+  viewerPage,
 } from "./document";
 import { type ImageResolver, MarkdownFile } from "./MarkdownFile";
 import styles from "./Viewer.module.css";
@@ -130,7 +130,7 @@ function Rendered({
           data-testid="viewer-html"
           referrerPolicy="no-referrer"
           sandbox="allow-scripts"
-          srcDoc={sandboxedHtml(text)}
+          srcDoc={viewerPage(text)}
           title={name}
         />
       );
