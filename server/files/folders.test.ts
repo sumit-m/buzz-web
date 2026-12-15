@@ -328,12 +328,18 @@ it("never reads, lists or writes through a folder swapped for a link while it wo
   expect(
     await (await bob("GET", "folder/blob?folder=shared&path=inner.txt")).text(),
   ).toBe("inside");
-  // `swap` is the real folder, then the link out, over and over.
+  // `swap` is the real folder, then the link out, over and over; it stops
+  // by itself when this test's process is gone or after a minute, so a
+  // killed run leaves no loop behind.
   const swapper = spawn(process.execPath, [
     "-e",
     `const { renameSync } = require("node:fs");
      const [dir, real, link] = process.argv.slice(1).map((n) => dir_ + n);
-     for (;;) {
+     const parent = process.ppid;
+     const until = Date.now() + 60_000;
+     const gone = () => { try { process.kill(parent, 0); return false; } catch { return true; } };
+     for (let i = 0; ; i++) {
+       if (i % 1000 === 0 && (gone() || Date.now() > until)) process.exit();
        try { renameSync(real, dir); renameSync(dir, real); } catch {}
        try { renameSync(link, dir); renameSync(dir, link); } catch {}
      }`.replace("dir_ + n", `${JSON.stringify(`${data}/`)} + n`),
