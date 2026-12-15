@@ -50,9 +50,16 @@ export const messageOf = (error: unknown) =>
 export const currentJob = (community: string) =>
   readJob(community).catch(() => null);
 
-function usePassword() {
+/** The password field of a dialog that stays mounted while closed: what
+ * was typed goes when it closes, and once it has been checked. */
+function usePassword(open: boolean) {
   const [password, setPassword] = useState("");
   const [wrong, setWrong] = useState(false);
+  useEffect(() => {
+    if (open) return;
+    setPassword("");
+    setWrong(false);
+  }, [open]);
   return {
     password,
     wrong,
@@ -71,6 +78,7 @@ function usePassword() {
     ),
     /** Whether the password is right; marks the field when it isn't. */
     check: async () => {
+      setPassword("");
       const right = await verifyPassword(password);
       setWrong(!right);
       return right;
@@ -109,7 +117,7 @@ export function DownloadDialog({
   onClose(): void;
 }) {
   const form = useId();
-  const password = usePassword();
+  const password = usePassword(open);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const submit = async (event: FormEvent) => {
@@ -312,7 +320,7 @@ export function RestoreDialog({
   onClose(): void;
 }) {
   const form = useId();
-  const password = usePassword();
+  const password = usePassword(open);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [watch, setWatch] = useState<{ skip: number | undefined }>();
@@ -470,7 +478,7 @@ export function RestoreFileDialog({
   onClose(): void;
 }) {
   const form = useId();
-  const password = usePassword();
+  const password = usePassword(open);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [sent, setSent] = useState<number>();
