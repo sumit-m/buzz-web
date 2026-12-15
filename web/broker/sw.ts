@@ -10,6 +10,9 @@ declare const self: ServiceWorkerGlobalScope;
 const ROUTES = ["/api/relay/", "/api/builderlab/", "/api/web/"];
 const PORT_WAIT_MS = 5_000;
 const HEADERS_WAIT_MS = 60_000;
+// A body (a Folder upload) gets its headers deadline plus time to send it at
+// a slow link's pace.
+const SLOWEST_BODY_BYTES_PER_MS = 128;
 
 let port: MessagePort | undefined;
 let serial = 0;
@@ -49,15 +52,24 @@ async function brokerPort(clientId: string): Promise<MessagePort> {
   });
 }
 
-function call(target: MessagePort, command: Command, transfer: Transferable[]) {
+function call(
+  target: MessagePort,
+  command: Command,
+  transfer: Transferable[],
+  bodyBytes = 0,
+) {
   const id = ++serial;
   return new Promise<Reply>((resolve) => {
-    const timer = setTimeout(() => {
-      replies.delete(id);
-      // A port that stops answering belongs to a broker that has gone away.
-      if (port === target) port = undefined;
-      resolve({ id, ok: false, error: "The broker did not answer in time" });
-    }, HEADERS_WAIT_MS);
+    const timer = setTimeout(
+      () => {
+        replies.delete(id);
+        // A port that stops answering belongs to a broker that has gone
+        // away; one still taking a body may just be on a slow link.
+        if (port === target && !bodyBytes) port = undefined;
+        resolve({ id, ok: false, error: "The broker did not answer in time" });
+      },
+      HEADERS_WAIT_MS + bodyBytes / SLOWEST_BODY_BYTES_PER_MS,
+    );
     replies.set(id, (reply) => {
       clearTimeout(timer);
       resolve(reply);
@@ -86,9 +98,8 @@ async function forward(event: FetchEvent): Promise<Response> {
     return failure(503, String((error as Error).message));
   }
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  const body = hasBody
-    ? new Blob([await request.arrayBuffer()]).stream()
-    : null;
+  const blob = hasBody ? await request.blob() : null;
+  const body = blob ? blob.stream() : null;
   const reply = await call(
     target,
     {
@@ -101,6 +112,7 @@ async function forward(event: FetchEvent): Promise<Response> {
       },
     },
     body ? [body] : [],
+    blob?.size ?? 0,
   );
   if (!reply.ok) return failure(502, reply.error);
   const response = reply.value as BrokerResponse;
