@@ -219,10 +219,13 @@ async function governanceHead(context: Context, document: string) {
       kind: 27235,
       created_at: Math.floor(Date.now() / 1000),
       content: "",
+      // A retry within the same second would otherwise sign the same
+      // event, which the relay refuses as a replay.
       tags: [
         ["u", url],
         ["method", "POST"],
         ["payload", payload],
+        ["nonce", bytesToHex(crypto.getRandomValues(new Uint8Array(8)))],
       ],
     },
     context.key,
