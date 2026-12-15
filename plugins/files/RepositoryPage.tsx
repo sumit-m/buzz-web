@@ -527,6 +527,14 @@ export function RepositoryPage({
             title={LABELS[tab]}
           />
         ) : null}
+        {state.status === "ready" && state.stale ? (
+          <div className={styles.note} role="status">
+            <p className="text-body-sm">Could not refresh the repository.</p>
+            <Button size="sm" onClick={reload}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
         {state.status === "error" &&
         (tab === "overview" || tab === "commits" || tab === "contributors") ? (
           <Failed retry={reload} />
