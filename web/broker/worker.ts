@@ -182,6 +182,12 @@ async function state(): Promise<BrokerState> {
 }
 
 async function unlockWith(secret: Uint8Array) {
+  // Another tab unlocking with the key already in use: the passphrase was
+  // right, and restarting would cut every open tab's watchers off.
+  if (middleware && getPublicKey(secret) === viewer) {
+    secret.fill(0);
+    return;
+  }
   failure = undefined;
   try {
     await start(secret);
