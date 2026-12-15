@@ -65,8 +65,11 @@ afterEach(() => {
 it("binds the repository on the relay's head, then announces it in the new channel", async () => {
   const heads = ["absent-read", "a".repeat(64)];
   const queried: unknown[] = [];
+  const auths: string[] = [];
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
     queried.push(JSON.parse(String(init.body)));
+    const header = new Headers(init.headers).get("authorization") ?? "";
+    auths.push(JSON.parse(atob(header.replace("Nostr ", ""))).id);
     const head = heads.shift();
     return Response.json({
       governance_head: 1,
@@ -84,6 +87,8 @@ it("binds the repository on the relay's head, then announces it in the new chann
     [{ governance_head: 1, document }],
     [{ governance_head: 1, document }],
   ]);
+  // The read again is signed afresh, or the relay refuses it as a replay.
+  expect(new Set(auths).size).toBe(2);
   const [bind, announcement] = published;
   expect(bind).toMatchObject({
     kind: 9060,

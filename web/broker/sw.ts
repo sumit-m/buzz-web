@@ -24,12 +24,25 @@ const portWaiters = new Set<(port: MessagePort) => void>();
 function adopt(next: MessagePort) {
   port = next;
   next.onmessage = ({ data }: MessageEvent<Reply>) => {
-    replies.get(data.id)?.(data);
+    const waiting = replies.get(data.id);
     replies.delete(data.id);
+    if (waiting) waiting(data);
+    else
+      lateBody(data)
+        ?.cancel()
+        .catch(() => {});
   };
   next.start();
   for (const resolve of portWaiters) resolve(next);
   portWaiters.clear();
+}
+
+/** The body of a reply nobody waits for any more (it came after its
+ * deadline): cancelled, so the broker frees the slot streaming it. */
+function lateBody(reply: Reply) {
+  if (!reply.ok) return undefined;
+  const body = (reply.value as Partial<BrokerResponse> | undefined)?.body;
+  return body instanceof ReadableStream ? body : undefined;
 }
 
 async function brokerPort(clientId: string): Promise<MessagePort> {
