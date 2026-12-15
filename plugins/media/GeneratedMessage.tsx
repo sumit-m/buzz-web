@@ -5,7 +5,7 @@
  * hidden. The message's other attachments stay with the host.
  */
 import { nip19 } from "nostr-tools";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import type { TargetOpener } from "../../src/features/conversation/contracts";
 import type { Conversation } from "../../src/features/conversation/service";
 import type { ChannelMessage } from "../../src/features/relay/contracts";
@@ -27,27 +27,10 @@ import {
   parseImageSidecar,
 } from "./sidecar";
 import { Sidebar } from "./Sidebar";
+import { useRelay } from "../shared/relay";
 import styles from "./Media.module.css";
 
 export const BOX = { width: 512, height: 720 } as const;
-
-export function useRelaySession(relay: RelayData): RelaySession | undefined {
-  return useRelay(relay).session;
-}
-
-/** The ready session, its viewer and its navigation scope. */
-export function useRelay(relay: RelayData) {
-  const snapshot = useSyncExternalStore(relay.subscribe, relay.snapshot);
-  if (snapshot.status !== "ready") return {};
-  return {
-    session: snapshot.session,
-    viewer: snapshot.viewer,
-    scope:
-      snapshot.viewer && snapshot.origin
-        ? { viewer: snapshot.viewer, communityOrigin: snapshot.origin }
-        : undefined,
-  };
-}
 
 const sidecars = new Map<string, Promise<ImageSidecar | null>>();
 

@@ -649,7 +649,8 @@ it("opens settings for a selected agent beside the grid and follows the arrow ke
   expect(grid).toBeInTheDocument();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("opens the side panel with the type's tabs and the app's Settings and Memory tabs", async () => {
   const user = userEvent.setup();
@@ -660,8 +661,8 @@ it.skip("opens the side panel with the type's tabs and the app's Settings and Me
   const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
   expect(tabs).toEqual([
     "Agents",
-    "Your agents",
-    "Your teams",
+    "Agents",
+    "Teams",
     "Marketplace",
     "AAda",
     "Reply",
@@ -2221,7 +2222,8 @@ async function openImport(user: ReturnType<typeof userEvent.setup>) {
   );
 }
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("explains shared team members before importing and shares the account reminder preference", async () => {
   const user = userEvent.setup();
@@ -2245,7 +2247,12 @@ it.skip("explains shared team members before importing and shares the account re
     });
   });
   const open = async () => {
-    await user.click(screen.getByRole("tab", { name: "Your teams" }));
+    await user.click(
+      within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+        "tab",
+        { name: "Teams" },
+      ),
+    );
     await user.click(screen.getByRole("button", { name: "New team" }));
     await user.click(
       await screen.findByRole("menuitem", { name: "Import a team" }),
@@ -2300,7 +2307,12 @@ it.skip("explains shared team members before importing and shares the account re
   await waitFor(() => expect(agents.join).toHaveBeenCalledTimes(2));
   expect(agents.join).toHaveBeenNthCalledWith(1, bea.key);
   expect(agents.join).toHaveBeenNthCalledWith(2, cy.key);
-  await user.click(screen.getByRole("tab", { name: "Your agents" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Agents" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "New agent" }));
   await user.click(
     await screen.findByRole("menuitem", { name: "Import an agent" }),
@@ -2330,9 +2342,7 @@ it.skip("explains shared team members before importing and shares the account re
   expect(agents.join).toHaveBeenCalledTimes(3);
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("stops queued team joins when the destination changes", async () => {
+it("stops queued team joins when the destination changes", async () => {
   const user = userEvent.setup();
   const { agents, relay, rerender } = setup([agent("Ada", 1)], { found: [] });
   const bea = { ...agent("Bea", 2), relay: "wss://other.example" };
@@ -2358,7 +2368,12 @@ it.skip("stops queued team joins when the destination changes", async () => {
       members: [bea.pubkey, cy.pubkey],
     });
   });
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "New team" }));
   await user.click(
     await screen.findByRole("menuitem", { name: "Import a team" }),
@@ -2420,9 +2435,7 @@ it.skip.each(["agents", "teams"])(
   },
 );
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("offers New team on Your teams with create and import, but no marketplace", async () => {
+it("offers New team on Your teams with create and import, but no marketplace", async () => {
   const user = userEvent.setup();
   const { agents } = setup([agent("Ada", 1)]);
   agents.portable.mockResolvedValue({
@@ -2431,7 +2444,12 @@ it.skip("offers New team on Your teams with create and import, but no marketplac
     warnings: [],
     here: [],
   });
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   expect(
     screen.queryByRole("button", { name: "New agent" }),
   ).not.toBeInTheDocument();
@@ -2446,7 +2464,8 @@ it.skip("offers New team on Your teams with create and import, but no marketplac
   expect(screen.getByRole("form", { name: "New team" })).toBeInTheDocument();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("hides Import a team when there is nothing to import, and keeps Import an agent for files", async () => {
   const user = userEvent.setup();
@@ -2454,7 +2473,12 @@ it.skip("hides Import a team when there is nothing to import, and keeps Import a
   await act(async () => {
     await agents.portable.mock.results[0]?.value;
   });
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "New team" }));
   expect(
     await screen.findByRole("menuitem", { name: "Create a new team" }),
@@ -2463,7 +2487,12 @@ it.skip("hides Import a team when there is nothing to import, and keeps Import a
     screen.queryByRole("menuitem", { name: "Import a team" }),
   ).not.toBeInTheDocument();
   await user.keyboard("{Escape}");
-  await user.click(screen.getByRole("tab", { name: "Your agents" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Agents" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "New agent" }));
   await user.click(
     await screen.findByRole("menuitem", { name: "Import an agent" }),
@@ -2488,17 +2517,18 @@ it.skip("offers a first agent from a file when discovery finds nothing", async (
   expect(within(dialog).getByLabelText("Choose file")).toBeInTheDocument();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip.each([
   [
-    "Your agents",
+    "Agents",
     "New agent",
     "Import an agent",
     "No agents found in the sources we could read.",
   ],
   [
-    "Your teams",
+    "Teams",
     "New team",
     "Import a team",
     "No teams found in the sources we could read.",
@@ -2654,7 +2684,8 @@ it.skip("imports an old Buzz agent as the type chosen on its button", async () =
   });
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("shows only teams in Import a team and only agents in Import an agent", async () => {
   const user = userEvent.setup();
@@ -2674,7 +2705,12 @@ it.skip("shows only teams in Import a team and only agents in Import an agent", 
     within(teamDialog).queryByRole("region", { name: "Agents to import" }),
   ).not.toBeInTheDocument();
   await user.click(within(teamDialog).getByRole("button", { name: "Close" }));
-  await user.click(screen.getByRole("tab", { name: "Your agents" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Agents" },
+    ),
+  );
   await user.click(
     await screen.findByRole("button", { name: /Import them now/ }),
   );
@@ -2689,7 +2725,8 @@ it.skip("shows only teams in Import a team and only agents in Import an agent", 
   ).not.toBeInTheDocument();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("keeps Import a team from closing while a team import is pending", async () => {
   const user = userEvent.setup();
@@ -2730,7 +2767,8 @@ it.skip("keeps Import a team from closing while a team import is pending", async
   ).not.toBeInTheDocument();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("lists old teams with how many members are here, and imports one as a team", async () => {
   const user = userEvent.setup();
@@ -2758,13 +2796,16 @@ it.skip("lists old teams with how many members are here, and imports one as a te
   expect(
     screen.queryByRole("dialog", { name: "Import a team" }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("tab", { name: "Your teams" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  expect(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  ).toHaveAttribute("aria-selected", "true");
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("counts no member of a team as here when they were imported into another community", async () => {
   const user = userEvent.setup();
@@ -2789,7 +2830,8 @@ it.skip("counts no member of a team as here when they were imported into another
   ).toBeEnabled();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("keeps a team whose members are all here importable with no agents to list", async () => {
   const user = userEvent.setup();
@@ -2823,16 +2865,19 @@ it.skip("keeps a team whose members are all here importable with no agents to li
     screen.queryByRole("region", { name: "Agents to import" }),
   ).not.toBeInTheDocument();
   expect(agents.portTeam).toHaveBeenCalled();
-  expect(screen.getByRole("tab", { name: "Your teams" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  expect(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  ).toHaveAttribute("aria-selected", "true");
   expect(
     screen.getByRole("button", { name: /Night Shift/ }),
   ).toBeInTheDocument();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("keeps Import open and names each part of a team import that did not come", async () => {
   const user = userEvent.setup();
@@ -2892,7 +2937,8 @@ it.skip("keeps Import open and names each part of a team import that did not com
   );
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("neither counts nor adds a member another account on this device has", async () => {
   const user = userEvent.setup();
@@ -2927,13 +2973,19 @@ it.skip("neither counts nor adds a member another account on this device has", a
   );
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("makes a team of chosen agents and lists it with its members", async () => {
   const user = userEvent.setup();
   const ada = agent("Ada", 1);
   const { agents, notify } = setup([ada, agent("Bo", 2), agent("Cy", 3)]);
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   expect(screen.queryByRole("grid", { name: "Teams" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "New team" }));
   await user.click(
@@ -3014,11 +3066,17 @@ it.skip("makes a team of chosen agents and lists it with its members", async () 
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(screen.queryByRole("list", { name: "Teams" })).not.toBeInTheDocument();
   await waitFor(() =>
-    expect(screen.getByRole("tab", { name: "Your teams" })).toHaveFocus(),
+    expect(
+      within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+        "tab",
+        { name: "Teams" },
+      ),
+    ).toHaveFocus(),
   );
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("keeps a local team with a draft from moving, so its editor stays open, and lets it move once saved", async () => {
   const ada = agent("Ada", 1);
@@ -3038,7 +3096,12 @@ it.skip("keeps a local team with a draft from moving, so its editor stays open, 
           teams: [{ ...local, id: "moved-team", revision: "confirmed" }],
         });
     });
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(
     within(screen.getByRole("list", { name: "Teams" })).getByRole("button", {
       name: "Crew",
@@ -3058,7 +3121,8 @@ it.skip("keeps a local team with a draft from moving, so its editor stays open, 
   expect(view.held.has(local.id)).toBe(false);
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("offers hosted agents as members, warning that they may not get the instructions", async () => {
   const user = userEvent.setup();
@@ -3069,7 +3133,12 @@ it.skip("offers hosted agents as members, warning that they may not get the inst
     { ...agent("Bo", 3), place: "hosted", unfinished: true },
     { ...agent("Cy", 4), place: "elsewhere" },
   ]);
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "New team" }));
   await user.click(
     await screen.findByRole("menuitem", { name: "Create a new team" }),
@@ -3095,9 +3164,7 @@ it.skip("offers hosted agents as members, warning that they may not get the inst
   expect(instructions).toHaveAccessibleDescription(local);
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("offers hosted agents only to a team Save puts in this community", async () => {
+it("offers hosted agents only to a team Save puts in this community", async () => {
   const user = userEvent.setup();
   const ada = agent("Ada", 1);
   const synced = (id: string, name: string) => ({
@@ -3117,7 +3184,12 @@ it.skip("offers hosted agents only to a team Save puts in this community", async
   // Away's home is another community, and a new team made here is local.
   agents.teamHere.mockImplementation(({ id }) => id === "synced");
   const sky = () => screen.queryByRole("checkbox", { name: "Sky" });
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   for (const name of ["Crew", "Away", "Synced"]) {
     await user.click(screen.getByRole("button", { name }));
     expect(screen.getByRole("checkbox", { name: "Ada" })).toBeChecked();
@@ -3133,7 +3205,8 @@ it.skip("offers hosted agents only to a team Save puts in this community", async
   expect(sky()).not.toBeInTheDocument();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("leaves a hosted agent picked in another community off a new team, keeping the rest", async () => {
   const user = userEvent.setup();
@@ -3161,7 +3234,12 @@ it.skip("leaves a hosted agent picked in another community off a new team, keepi
   agents.teamHere.mockImplementation(
     ({ id }, community = selected) => !!id || community === selected,
   );
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "New team" }));
   await user.click(
     await screen.findByRole("menuitem", { name: "Create a new team" }),
@@ -3205,14 +3283,17 @@ it.skip("leaves a hosted agent picked in another community off a new team, keepi
   );
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("keeps a hosted agent picked for a new team while its community lists agents again", async () => {
+it("keeps a hosted agent picked for a new team while its community lists agents again", async () => {
   const user = userEvent.setup();
   const ada = agent("Ada", 1);
   const sky: Agent = { ...agent("Sky", 2), place: "hosted" };
   const { agents, show } = setup([ada, sky]);
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "New team" }));
   await user.click(
     await screen.findByRole("menuitem", { name: "Create a new team" }),
@@ -3250,14 +3331,20 @@ it.skip("keeps a hosted agent picked for a new team while its community lists ag
   });
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("lets a hosted agent picked for a new team be unchecked once it is no longer listed", async () => {
   const user = userEvent.setup();
   const ada = agent("Ada", 1);
   const sky: Agent = { ...agent("Sky", 2), place: "hosted" };
   const { agents, show } = setup([ada, sky]);
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "New team" }));
   await user.click(
     await screen.findByRole("menuitem", { name: "Create a new team" }),
@@ -3291,9 +3378,7 @@ it.skip("lets a hosted agent picked for a new team be unchecked once it is no lo
   });
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("offers an open new team hosted agents once its community is known to sync teams", async () => {
+it("offers an open new team hosted agents once its community is known to sync teams", async () => {
   const user = userEvent.setup();
   const { agents, change } = setup([
     agent("Ada", 1),
@@ -3303,7 +3388,12 @@ it.skip("offers an open new team hosted agents once its community is known to sy
   agents.teamHere.mockImplementation(
     ({ id }) => !id && !!agents.snapshot().syncsTeams,
   );
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "New team" }));
   await user.click(
     await screen.findByRole("menuitem", { name: "Create a new team" }),
@@ -3339,8 +3429,7 @@ it("lists a team's members missing from the owner's agents, so each can be remov
       ? [{ key: left, origin: "https://other.example", connected: true }]
       : [],
   );
-  // LOCAL DIVERGENCE (buzz-web): the tab reads Teams.
-  await user.click(screen.getByRole("tab", { name: "Teams" }));
+  await user.click(screen.getByRole("tab", { name: "Your teams" }));
   await user.click(screen.getByRole("button", { name: "Crew" }));
   expect(screen.getByRole("checkbox", { name: "Bo" })).toBeChecked();
   expect(
@@ -3363,26 +3452,40 @@ it("lists a team's members missing from the owner's agents, so each can be remov
   );
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("closes the team editor when leaving Your teams", async () => {
+it("closes the team editor when leaving Your teams", async () => {
   const user = userEvent.setup();
   const { agents } = setup([agent("Ada", 1)]);
   await act(() =>
     agents.saveTeam({ name: "Crew", instructions: "", members: [] }),
   );
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "Crew" }));
   expect(screen.getByRole("form", { name: "Edit Crew" })).toBeInTheDocument();
-  await user.click(screen.getByRole("tab", { name: "Your agents" }));
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Agents" },
+    ),
+  );
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   expect(
     screen.queryByRole("form", { name: "Edit Crew" }),
   ).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Crew" })).toBeInTheDocument();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("asks before Escape, Close or another tab drops a team's unsaved edits", async () => {
   const user = userEvent.setup();
@@ -3390,7 +3493,12 @@ it.skip("asks before Escape, Close or another tab drops a team's unsaved edits",
   await act(() =>
     agents.saveTeam({ name: "Crew", instructions: "Before.", members: [] }),
   );
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   const open = () => user.click(screen.getByRole("button", { name: "Crew" }));
   const prompt = () =>
     screen.findByRole("alertdialog", { name: "Discard changes?" });
@@ -3432,25 +3540,44 @@ it.skip("asks before Escape, Close or another tab drops a team's unsaved edits",
   edited();
 
   // The Your agents tab asks too, and Keep editing stays on Your teams.
-  await user.click(screen.getByRole("tab", { name: "Your agents" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Agents" },
+    ),
+  );
   asked = await prompt();
   await user.click(within(asked).getByRole("button", { name: "Keep editing" }));
-  expect(screen.getByRole("tab", { name: "Your teams" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  expect(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  ).toHaveAttribute("aria-selected", "true");
   edited();
   // Discard changes leaves, and the reopened team shows its saved version.
-  await user.click(screen.getByRole("tab", { name: "Your agents" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Agents" },
+    ),
+  );
   asked = await prompt();
   await user.click(
     within(asked).getByRole("button", { name: "Discard changes" }),
   );
-  expect(screen.getByRole("tab", { name: "Your agents" })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  expect(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Agents" },
+    ),
+  ).toHaveAttribute("aria-selected", "true");
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
   );
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
   expect(screen.queryByRole("form", { name: "Edit Crew" })).toBeNull();
   await open();
   expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Crew");
@@ -3477,12 +3604,15 @@ it.skip("asks before Escape, Close or another tab drops a team's unsaved edits",
   expect(agents.saveTeam).toHaveBeenCalledOnce();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("asks before dropping a new team with a name, and closes an empty one at once", async () => {
+it("asks before dropping a new team with a name, and closes an empty one at once", async () => {
   const user = userEvent.setup();
   setup([agent("Ada", 1)]);
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   const create = async () => {
     await user.click(screen.getByRole("button", { name: "New team" }));
     await user.click(
@@ -3508,9 +3638,7 @@ it.skip("asks before dropping a new team with a name, and closes an empty one at
   expect(screen.queryByRole("form", { name: "New team" })).toBeNull();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("offers New team again when the team being edited disappears", async () => {
+it("offers New team again when the team being edited disappears", async () => {
   const user = userEvent.setup();
   const { agents } = setup([agent("Ada", 1)]);
   await act(async () => {
@@ -3527,7 +3655,12 @@ it.skip("offers New team again when the team being edited disappears", async () 
       members: [],
     });
   });
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "Gone" }));
   expect(
     screen.queryByRole("button", { name: "New team" }),
@@ -3598,9 +3731,7 @@ it("links a profile whose type's plugin is off to Manage plugins", async () => {
   });
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("shows a synced team only where its members are, after switching communities", async () => {
+it("shows a synced team only where its members are, after switching communities", async () => {
   const user = userEvent.setup();
   const sky: Agent = { ...agent("Sky", 2), place: "hosted" };
   const { agents, show } = setup([agent("Ada", 1), sky], {
@@ -3631,7 +3762,12 @@ it.skip("shows a synced team only where its members are, after switching communi
     within(screen.getByRole("list", { name: "Teams" }))
       .getAllByRole("button")
       .map((card) => card.getAttribute("aria-label"));
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   expect(listed()).toEqual(["Sky crew", "Empty", "Stale"]);
   await user.click(screen.getByRole("button", { name: "Sky crew" }));
   expect(
@@ -3646,7 +3782,8 @@ it.skip("shows a synced team only where its members are, after switching communi
   expect(listed()).toEqual(["Empty", "Stale"]);
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// LOCAL DIVERGENCE (buzz-web): meets another of our changes (no Import an
+// agent, a team with a description in place of instructions); see
 // plugins/README.md
 it.skip("keeps a synced team in its home while none of its members is listed", async () => {
   const user = userEvent.setup();
@@ -3661,7 +3798,12 @@ it.skip("keeps a synced team in its home while none of its members is listed", a
       },
     ],
   });
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   expect(agents.teamHere).toHaveBeenCalledWith({ id: "gone" }, undefined);
   await user.click(screen.getByRole("button", { name: "Gone" }));
   await user.click(screen.getByRole("button", { name: "Delete team" }));
@@ -3675,9 +3817,7 @@ it.skip("keeps a synced team in its home while none of its members is listed", a
   expect(agents.removeTeam).toHaveBeenCalledWith("gone");
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("keeps a failed team delete in its dialog, and only there", async () => {
+it("keeps a failed team delete in its dialog, and only there", async () => {
   const user = userEvent.setup();
   const { agents } = setup([agent("Ada", 1)], {
     teams: [
@@ -3697,7 +3837,12 @@ it.skip("keeps a failed team delete in its dialog, and only there", async () => 
         fail = reject;
       }),
   );
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "Crew" }));
   await user.click(screen.getByRole("button", { name: "Delete team" }));
   const dialog = await screen.findByRole("alertdialog", {
@@ -3729,9 +3874,7 @@ it.skip("keeps a failed team delete in its dialog, and only there", async () => 
   );
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("keeps a local team's editor open through a failed delete, for a retry", async () => {
+it("keeps a local team's editor open through a failed delete, for a retry", async () => {
   const user = userEvent.setup();
   const ada = agent("Ada", 1);
   const crew = {
@@ -3752,7 +3895,12 @@ it.skip("keeps a local team's editor open through a failed delete, for a retry",
     change({ teams: [crew] });
     throw new Error("Could not save teams");
   });
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "Crew" }));
   await user.click(screen.getByRole("button", { name: "Delete team" }));
   const dialog = await screen.findByRole("alertdialog", {
@@ -3774,13 +3922,16 @@ it.skip("keeps a local team's editor open through a failed delete, for a retry",
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(screen.queryByRole("form", { name: "Edit Crew" })).toBeNull();
   await waitFor(() =>
-    expect(screen.getByRole("tab", { name: "Your teams" })).toHaveFocus(),
+    expect(
+      within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+        "tab",
+        { name: "Teams" },
+      ),
+    ).toHaveFocus(),
   );
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("closes a synced team's editor when its delete ends, before the team leaves the list", async () => {
+it("closes a synced team's editor when its delete ends, before the team leaves the list", async () => {
   const user = userEvent.setup();
   const { agents, change } = setup([agent("Ada", 1)], {
     teams: [
@@ -3800,7 +3951,12 @@ it.skip("closes a synced team's editor when its delete ends, before the team lea
         finish = resolve;
       }),
   );
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "Crew" }));
   await user.click(screen.getByRole("button", { name: "Delete team" }));
   const dialog = await screen.findByRole("alertdialog", {
@@ -3816,16 +3972,24 @@ it.skip("closes a synced team's editor when its delete ends, before the team lea
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(screen.queryByRole("form", { name: "Edit Crew" })).toBeNull();
   await waitFor(() =>
-    expect(screen.getByRole("tab", { name: "Your teams" })).toHaveFocus(),
+    expect(
+      within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+        "tab",
+        { name: "Teams" },
+      ),
+    ).toHaveFocus(),
   );
   act(() => change({ teams: [] }));
   expect(screen.queryByRole("button", { name: "Crew" })).toBeNull();
-  expect(screen.getByRole("tab", { name: "Your teams" })).toHaveFocus();
+  expect(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  ).toHaveFocus();
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("focuses Your teams when a team is deleted elsewhere under its dialog", async () => {
+it("focuses Your teams when a team is deleted elsewhere under its dialog", async () => {
   const user = userEvent.setup();
   const { change } = setup([agent("Ada", 1)], {
     teams: [
@@ -3838,7 +4002,12 @@ it.skip("focuses Your teams when a team is deleted elsewhere under its dialog", 
       },
     ],
   });
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "Crew" }));
   await user.click(screen.getByRole("button", { name: "Delete team" }));
   await screen.findByRole("alertdialog", { name: "Delete Crew?" });
@@ -3846,7 +4015,12 @@ it.skip("focuses Your teams when a team is deleted elsewhere under its dialog", 
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(screen.queryByRole("form", { name: "Edit Crew" })).toBeNull();
   await waitFor(() =>
-    expect(screen.getByRole("tab", { name: "Your teams" })).toHaveFocus(),
+    expect(
+      within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+        "tab",
+        { name: "Teams" },
+      ),
+    ).toHaveFocus(),
   );
 });
 
@@ -4863,9 +5037,7 @@ it.skip("removes an existing avatar through the image editor and explicit Save",
   expect(agents.save).toHaveBeenCalledWith("1".repeat(64), { picture: null });
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("retains the selected profile draft while viewing teams", async () => {
+it("retains the selected profile draft while viewing teams", async () => {
   const user = userEvent.setup();
   const { agents } = setup([agent("Ada", 1)], { dirtySettings: true });
   await user.click(
@@ -4874,7 +5046,12 @@ it.skip("retains the selected profile draft while viewing teams", async () => {
   const field = screen.getByRole("textbox", { name: "Reply" });
   await user.clear(field);
   await user.type(field, "Unsaved reply");
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   expect(screen.getByRole("button", { name: "New team" })).toBeVisible();
   expect(
     screen.queryByRole("region", { name: "Agent profile" }),
@@ -4882,7 +5059,12 @@ it.skip("retains the selected profile draft while viewing teams", async () => {
   expect(field).toBeInTheDocument();
   expect(field).not.toBeVisible();
   expect(agents.save).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("tab", { name: "Your agents" }));
+  await user.click(
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Agents" },
+    ),
+  );
   expect(screen.getByRole("textbox", { name: "Reply" })).toBe(field);
   expect(field).toBeVisible();
   expect(field).toHaveValue("Unsaved reply");
@@ -5294,9 +5476,7 @@ it("focuses the closed agent's card after discarding a draft over ×, panel Esca
   await waitFor(() => expect(cell("Bo")).toHaveFocus());
 });
 
-// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
-// plugins/README.md
-it.skip("focuses a cleanly closed panel's card, and leaves focus held outside the panel", async () => {
+it("focuses a cleanly closed panel's card, and leaves focus held outside the panel", async () => {
   const user = userEvent.setup();
   const sky: Agent = {
     ...agent("Sky", 4),
@@ -5325,7 +5505,9 @@ it.skip("focuses a cleanly closed panel's card, and leaves focus held outside th
 
   // Native Close Tab still closes the panel from outside it, leaving focus.
   await user.click(within(grid).getByText("Ada"));
-  const yours = screen.getByRole("tab", { name: "Your agents" });
+  const yours = within(
+    screen.getByRole("tablist", { name: "Agent tabs" }),
+  ).getByRole("tab", { name: "Agents" });
   yours.focus();
   expect(closeTab()).toBe("handled");
   expect(

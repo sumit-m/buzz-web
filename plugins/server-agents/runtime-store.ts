@@ -1,6 +1,7 @@
 /** One read of each agent's runtime for every view that shows it: the
  * profile's buttons, the Runtime tab and Delete's wording agree, and a failed
  * read is seen by all of them. */
+import { messageOf } from "../shared/server-call";
 import { useCallback, useSyncExternalStore } from "react";
 import { type Runtime, runtime as readRuntime } from "./client";
 
@@ -22,9 +23,6 @@ const NOTHING: RuntimeView = {};
 const entries = new Map<string, Entry>();
 const keyOf = (relay: string, pubkey: string) => `${relay} ${pubkey}`;
 
-const message = (reason: unknown) =>
-  reason instanceof Error ? reason.message : String(reason);
-
 function read(entry: Entry) {
   entry.reading?.abort();
   const controller = new AbortController();
@@ -39,7 +37,7 @@ function read(entry: Entry) {
     (runtime) => settle({ runtime }),
     (error: unknown) => {
       if (!controller.signal.aborted)
-        settle({ runtime: entry.view.runtime, error: message(error) });
+        settle({ runtime: entry.view.runtime, error: messageOf(error) });
     },
   );
 }

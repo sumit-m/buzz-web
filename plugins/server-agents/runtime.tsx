@@ -3,6 +3,7 @@
 // unit's state, how it is set up (model, effort and mode asked of its harness
 // live; about and memory editable) and its harness log (buzz-acp and the
 // harness, from the server's journal).
+import { messageOf, useRead } from "../shared/server-call";
 import {
   useEffect,
   useLayoutEffect,
@@ -44,7 +45,7 @@ import {
 import { archiveAgent } from "../../src/features/agents/relay-removal";
 import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
-import { useRelaySession } from "../media/GeneratedMessage";
+import { useRelaySession } from "../shared/relay";
 import { ModelRows } from "./models";
 import { announce, useRuntime } from "./runtime-store";
 import { AgentSettings, type SettingsSave, useSave } from "./settings";
@@ -52,9 +53,6 @@ import styles from "./runtime.module.css";
 
 const LOG_LINES = 300;
 const LOG_REFRESH_MS = 30_000;
-
-const message = (reason: unknown) =>
-  reason instanceof Error ? reason.message : String(reason);
 
 /** Disabled: off on the server until enabled, and its identity archived,
  * so nothing offers it (pickers, mentions, new DMs); it stays a member of its
@@ -131,7 +129,7 @@ function ServerAgentActions({
     setPending(verb === "restart" ? "restart" : "toggle");
     setError("");
     control(agent.relay, agent.pubkey, verb, AbortSignal.timeout(60_000))
-      .catch((reason: unknown) => setError(message(reason)))
+      .catch((reason: unknown) => setError(messageOf(reason)))
       .finally(() => {
         setPending(undefined);
         announce(agent.pubkey);
@@ -142,7 +140,7 @@ function ServerAgentActions({
     setPending("switch");
     setError("");
     switchAgent(agent, session, runtime.disabled)
-      .catch((reason: unknown) => setError(message(reason)))
+      .catch((reason: unknown) => setError(messageOf(reason)))
       .finally(() => {
         setPending(undefined);
         announce(agent.pubkey);
@@ -286,24 +284,18 @@ function HarnessLog({
   unit?: string | undefined;
   back: () => void;
 }) {
-  const [state, setState] = useState<{ lines?: LogLine[]; error?: string }>({});
-  const [reads, setReads] = useState(0);
+  const read = useRead(
+    (signal) => readLog(agent.relay, agent.pubkey, LOG_LINES, signal),
+    `${agent.relay}\n${agent.pubkey}`,
+  );
+  const state = { lines: read.value, error: read.error };
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `reads` asks again.
-  useEffect(() => {
-    const controller = new AbortController();
-    readLog(agent.relay, agent.pubkey, LOG_LINES, controller.signal).then(
-      (lines) => setState({ lines }),
-      (error: unknown) => {
-        if (!controller.signal.aborted) setState({ error: message(error) });
-      },
-    );
-    return () => controller.abort();
-  }, [agent.relay, agent.pubkey, reads]);
+  const { reload } = read;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one timer for the panel's life; `reload` only counts up.
   useEffect(() => {
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") setReads((n) => n + 1);
+      if (document.visibilityState === "visible") reload();
     }, LOG_REFRESH_MS);
     return () => clearInterval(timer);
   }, []);
@@ -370,7 +362,7 @@ function HarnessLog({
           aria-label="Refresh the log"
           title={`Refresh (the last ${LOG_LINES} lines; also every 30 seconds)`}
           icon={<ArrowClockwiseIcon aria-hidden="true" />}
-          onClick={() => setReads((n) => n + 1)}
+          onClick={read.reload}
         />
       </div>
       {state.error ? (
@@ -441,7 +433,7 @@ function TextRow({
     setError("");
     save(draft.trim())
       .then(() => setDraft(undefined))
-      .catch((reason: unknown) => setError(message(reason)))
+      .catch((reason: unknown) => setError(messageOf(reason)))
       .finally(() => setPending(false));
   };
   return (
@@ -522,7 +514,7 @@ function ServerModelSettings({
     setError("");
     editAgent(agent.relay, agent.pubkey, change, AbortSignal.timeout(120_000))
       .then(saved)
-      .catch((reason: unknown) => setError(message(reason)))
+      .catch((reason: unknown) => setError(messageOf(reason)))
       .finally(() => setPending(false));
   };
   return (

@@ -1,6 +1,7 @@
 // What a server harness offers, asked live on the server each time (never
 // kept), so a harness update with new models shows at once: the New agent
 // dialog's Provider, Model, Effort and Mode rows, and the Runtime tab's.
+import { useRead } from "../shared/server-call";
 import {
   type ComponentProps,
   useEffect,
@@ -19,13 +20,7 @@ import { PreferenceRow } from "../../src/shared/design-system/ui/PreferenceRow";
 import { Select } from "../../src/shared/design-system/ui/Select";
 import { SettingsGroup } from "../../src/shared/design-system/ui/SettingsGroup";
 import { communityOrigin } from "../../web/app/community";
-import {
-  type Choice,
-  type Harness,
-  type Offer,
-  listHarnesses,
-  offer,
-} from "./client";
+import { type Choice, type Harness, listHarnesses, offer } from "./client";
 
 export type ServerConfig = Readonly<{
   /** An agent already on the server (Settings → Server agents). */
@@ -36,9 +31,6 @@ export type ServerConfig = Readonly<{
   effort?: string;
   mode?: string;
 }>;
-
-const message = (reason: unknown) =>
-  reason instanceof Error ? reason.message : String(reason);
 
 /** A failed ask that says the login no longer works. */
 const AUTH =
@@ -54,21 +46,8 @@ const STATE_TEXT: Record<Exclude<Shown, "ready">, string> = {
 
 /** The server's harnesses in `community`. */
 function useHarnesses(community = communityOrigin()) {
-  const [state, setState] = useState<{
-    harnesses?: readonly Harness[];
-    error?: string;
-  }>({});
-  useEffect(() => {
-    const controller = new AbortController();
-    listHarnesses(community, controller.signal).then(
-      (harnesses) => setState({ harnesses }),
-      (error: unknown) => {
-        if (!controller.signal.aborted) setState({ error: message(error) });
-      },
-    );
-    return () => controller.abort();
-  }, [community]);
-  return state;
+  const read = useRead((signal) => listHarnesses(community, signal), community);
+  return { harnesses: read.value, error: read.error };
 }
 
 /** A harness that offers no models (mage, imagine, gpt-image) shows its one
@@ -96,32 +75,16 @@ export function useOffer(
   model: string | undefined,
   skip = false,
 ) {
-  const [state, setState] = useState<{
-    offer?: Offer;
-    error?: string;
-    key?: string;
-  }>({});
-  const [asks, setAsks] = useState(0);
-  const key = `${harness}\n${model ?? ""}\n${asks}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` holds them.
-  useEffect(() => {
-    if (!harness || skip) return;
-    const controller = new AbortController();
-    setState({});
-    offer(community, harness, model, controller.signal).then(
-      (found) => setState({ offer: found, key }),
-      (error: unknown) => {
-        if (!controller.signal.aborted)
-          setState({ error: message(error), key });
-      },
-    );
-    return () => controller.abort();
-  }, [community, key, skip]);
-  const settled = state.key === key;
+  const read = useRead(
+    (signal) => offer(community, harness ?? "", model, signal),
+    `${community}\n${harness}\n${model ?? ""}`,
+    { fresh: true, skip: !harness || skip },
+  );
+  const error = read.settled ? read.error : undefined;
   return {
-    ...(settled ? state : {}),
-    expired: settled && !!state.error && AUTH.test(state.error),
-    retry: () => setAsks((count) => count + 1),
+    ...(read.settled ? { offer: read.value, error } : {}),
+    expired: !!error && AUTH.test(error),
+    retry: read.reload,
   };
 }
 

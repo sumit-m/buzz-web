@@ -5,7 +5,7 @@ import "./shims/globals.ts";
 import { generateSecretKey, getPublicKey, nip19 } from "nostr-tools";
 import { hexToBytes } from "nostr-tools/utils";
 import { relayBrokerPlugin } from "../../browser-host/relay-broker.mjs";
-import { serve, type BrokerRequest } from "./bridge.ts";
+import { serve, type BrokerRequest, type BrokerResponse } from "./bridge.ts";
 import {
   FOLDER_ROUTES,
   folderFiles,
@@ -16,10 +16,10 @@ import { reminderRoute, reminders } from "./reminders.ts";
 import { CHANNEL_ROUTES, channelAdmin } from "./channel-admin.ts";
 import { AGENT_ROUTES, serverAgents } from "./server-agents.ts";
 import { ADMIN_ROUTES, serverAdmin } from "./server-admin.ts";
-import { communityOf } from "./community.ts";
+import { type Community, communityOf } from "./community.ts";
 import { configureRelaySocket } from "./relay-socket.ts";
 import { forgetRepositoryTokens } from "./replacements/project-git.ts";
-import { forgetKey, sealKey, storedPubkey, unsealKey } from "./vault.ts";
+import { sealKey, storedPubkey, unsealKey } from "./vault.ts";
 import {
   type Attach,
   type BrokerState,
@@ -31,6 +31,32 @@ import {
 declare const self: SharedWorkerGlobalScope;
 
 type Middleware = Parameters<typeof serve>[0];
+
+/** The web client's own routes, by prefix, tried in this order; any other
+ * request is upstream's relay route. */
+const OWN_ROUTES: readonly (readonly [
+  string,
+  (
+    community: Community,
+    key: Uint8Array,
+    request: BrokerRequest,
+  ) => Promise<BrokerResponse>,
+])[] = [
+  [
+    REPO_ROUTES,
+    (community, key, request) => repoFiles({ community, key }, request),
+  ],
+  [
+    FOLDER_ROUTES,
+    (community, key, request) => folderFiles({ community, key }, request),
+  ],
+  [
+    CHANNEL_ROUTES,
+    (community, _key, request) => channelAdmin(community, request),
+  ],
+  [AGENT_ROUTES, serverAgents],
+  [ADMIN_ROUTES, serverAdmin],
+];
 
 let middleware: Middleware | undefined;
 let viewer: string | undefined;
@@ -279,26 +305,14 @@ async function handle(
     case "unlock":
       await unlockWith(await unsealKey(call.passphrase));
       return { value: await state() };
-    case "lock":
-      stop();
-      return { value: await state() };
-    case "forget":
-      stop();
-      await forgetKey();
-      return { value: await state() };
     case "diagnostics":
       return { value: [...recent] };
     case "fetch": {
       const { url } = call.request;
-      const ours =
-        url.startsWith(REPO_ROUTES) ||
-        url.startsWith(FOLDER_ROUTES) ||
-        url.startsWith(CHANNEL_ROUTES) ||
-        url.startsWith(AGENT_ROUTES) ||
-        url.startsWith(ADMIN_ROUTES);
-      let community: ReturnType<typeof communityOf> | undefined;
+      const own = OWN_ROUTES.find(([prefix]) => url.startsWith(prefix));
+      let community: Community | undefined;
       try {
-        community = ours
+        community = own
           ? communityOf(url, `https://${self.location.host}`)
           : undefined;
       } catch {
@@ -306,19 +320,11 @@ async function handle(
       }
       const response = !middleware
         ? locked(call.request)
-        : ours && !community
+        : own && !community
           ? badCommunity()
-          : community && ownKey && url.startsWith(REPO_ROUTES)
-            ? await repoFiles({ community, key: ownKey }, call.request)
-            : community && ownKey && url.startsWith(FOLDER_ROUTES)
-              ? await folderFiles({ community, key: ownKey }, call.request)
-              : community && ownKey && url.startsWith(CHANNEL_ROUTES)
-                ? await channelAdmin(community, call.request)
-                : community && ownKey && url.startsWith(AGENT_ROUTES)
-                  ? await serverAgents(community, ownKey, call.request)
-                  : community && ownKey && url.startsWith(ADMIN_ROUTES)
-                    ? await serverAdmin(community, ownKey, call.request)
-                    : await relayRoute(middleware, call.request);
+          : own && community && ownKey
+            ? await own[1](community, ownKey, call.request)
+            : await relayRoute(middleware, call.request);
       return {
         value: response,
         transfer: response.body ? [response.body] : [],

@@ -551,12 +551,6 @@
 .commitText strong {
   font-weight: 600;
 }
-.commitActions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-inline-start: auto;
-}
 .hash {
   flex: none;
   font-family: var(--font-mono, ui-monospace, monospace);

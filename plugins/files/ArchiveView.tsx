@@ -11,23 +11,24 @@ import { FileToolbar, ToolbarSlot } from "../viewer/DocumentView";
 import { useArchive } from "./archives";
 import { FileContent } from "./FileContent";
 import {
-  existingFolder,
+  type Crumb,
+  Crumbs,
+  FolderItems,
+  ItemCount,
+  useFolderView,
+  useViewPrefs,
+} from "./listing";
+import {
   fileFormat,
   fileName,
-  folderEntries,
   folderOf,
   folderTrail,
   imageMimeForPath,
   type RepoFile,
-  readViewMode,
   relativePath,
   videoMimeForPath,
-  withoutSidecars,
-  writeViewMode,
 } from "./paths";
 import { SectionHeader } from "./RepoParts";
-import { entryChanges, readSort, sortEntries, writeSort } from "./sort";
-import { FolderDetails, FolderTiles, SortMenu, ViewModeToggle } from "./Tiles";
 import styles from "./Files.module.css";
 
 /** A file inside the archive, as `type`. */
@@ -120,27 +121,42 @@ export function ArchiveView({
   rootLabel: string;
 }) {
   const state = useArchive(listUrl);
-  const [mode, setMode] = useState(readViewMode);
-  const [sort, setSort] = useState(readSort);
+  const { mode, sort, controls } = useViewPrefs();
   const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
   const ready = state.status === "ready";
   const files = ready ? state.files : [];
-  const file = files.find((candidate) => candidate.path === path) ?? null;
-  const asked = file
-    ? folderOf(path)
-    : path && !path.endsWith("/")
-      ? `${path}/`
-      : path;
-  const folder = ready ? existingFolder(files, asked) : asked;
-  const dates = ready ? state.dates : null;
-  const entries = sortEntries(folderEntries(files, folder), files, dates, sort);
-  const changes =
-    ready && mode === "details"
-      ? entryChanges(entries, files, state.dates, state.last)
-      : undefined;
-  const counted = mode === "tiles" ? withoutSidecars(entries) : entries;
+  const { file, folder, entries, changes, counted } = useFolderView({
+    dates: ready ? state.dates : null,
+    files,
+    last: ready ? state.last : null,
+    mode,
+    path,
+    ready,
+    sort,
+  });
   const name = fileName(archive);
   const open = (entry: { path: string }) => go(entry.path);
+  const crumbs: Crumb[] = [
+    { key: "", label: rootLabel, onClick: () => atOutside("") },
+    ...folderTrail(folderOf(archive)).map((crumb) => ({
+      key: crumb.path,
+      label: crumb.name,
+      onClick: () => atOutside(crumb.path),
+    })),
+    {
+      key: archive,
+      label: name,
+      onClick: folder || file ? () => go("") : undefined,
+    },
+    ...folderTrail(folder).map((crumb) => ({
+      key: `in:${crumb.path}`,
+      label: crumb.name,
+      onClick: () => go(crumb.path),
+    })),
+    ...(file
+      ? [{ key: file.path, label: file.path.slice(folder.length) }]
+      : []),
+  ];
 
   return (
     <>
@@ -150,91 +166,16 @@ export function ArchiveView({
         trailing={
           file ? null : (
             <>
-              {ready ? (
-                <>
-                  <SortMenu
-                    sort={sort}
-                    onChange={(next) => {
-                      setSort(next);
-                      writeSort(next);
-                    }}
-                  />
-                  <ViewModeToggle
-                    mode={mode}
-                    onChange={(next) => {
-                      setMode(next);
-                      writeViewMode(next);
-                    }}
-                  />
-                </>
-              ) : null}
+              {ready ? controls : null}
               <FileToolbar download={archiveDownload} name={name} />
             </>
           )
         }
         trailingRef={setToolbarSlot}
       >
-        <nav aria-label="Folder" className={styles.crumbs}>
-          <button
-            className={styles.crumbLink}
-            onClick={() => atOutside("")}
-            type="button"
-          >
-            {rootLabel}
-          </button>
-          {folderTrail(folderOf(archive)).map((crumb) => (
-            <span className={styles.crumb} key={crumb.path}>
-              <span className={styles.subtle}>/</span>
-              <button
-                className={styles.crumbLink}
-                onClick={() => atOutside(crumb.path)}
-                type="button"
-              >
-                {crumb.name}
-              </button>
-            </span>
-          ))}
-          <span className={styles.crumb}>
-            <span className={styles.subtle}>/</span>
-            {folder || file ? (
-              <button
-                className={styles.crumbLink}
-                onClick={() => go("")}
-                type="button"
-              >
-                {name}
-              </button>
-            ) : (
-              <span className={styles.sectionTitle}>{name}</span>
-            )}
-          </span>
-          {folderTrail(folder).map((crumb) => (
-            <span className={styles.crumb} key={`in:${crumb.path}`}>
-              <span className={styles.subtle}>/</span>
-              <button
-                className={styles.crumbLink}
-                onClick={() => go(crumb.path)}
-                type="button"
-              >
-                {crumb.name}
-              </button>
-            </span>
-          ))}
-          {file ? (
-            <span className={styles.crumb}>
-              <span className={styles.subtle}>/</span>
-              <span className={styles.sectionTitle}>
-                {file.path.slice(folder.length)}
-              </span>
-            </span>
-          ) : null}
-        </nav>
+        <Crumbs items={crumbs} />
       </SectionHeader>
-      {ready && !file ? (
-        <p className={styles.countRow}>
-          {counted.length} {counted.length === 1 ? "item" : "items"}
-        </p>
-      ) : null}
+      {ready && !file ? <ItemCount count={counted.length} /> : null}
       <ToolbarSlot value={toolbarSlot}>
         <div className={styles.filesBody}>
           {state.status === "loading" ? (
@@ -255,20 +196,19 @@ export function ArchiveView({
               files={files}
               key={file.path}
             />
-          ) : !entries.length ? (
-            <p className="text-body" role="status">
-              {files.length
-                ? "This folder is empty."
-                : "This archive is empty."}
-            </p>
-          ) : mode === "tiles" ? (
-            <FolderTiles
+          ) : (
+            <FolderItems
+              changes={changes}
+              empty={
+                files.length
+                  ? "This folder is empty."
+                  : "This archive is empty."
+              }
               entries={entries}
+              mode={mode}
               onOpen={open}
               thumbnailUrl={(item, type) => entryUrl(item.path, type)}
             />
-          ) : (
-            <FolderDetails changes={changes} entries={entries} onOpen={open} />
           )}
         </div>
       </ToolbarSlot>

@@ -25,6 +25,7 @@ import { Checkbox } from "../../src/shared/design-system/ui/Checkbox";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { Input } from "../../src/shared/design-system/ui/Input";
+import { messageOf } from "../shared/server-call";
 import { refreshAttention } from "./attention";
 import {
   downloadLink,
@@ -42,9 +43,6 @@ import styles from "./Dashboard.module.css";
 
 const WRONG_PASSWORD = "That password does not match. Try again.";
 const POLL_MS = 2000;
-
-export const messageOf = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
 
 /** The job the server reports now, or null when it can't be read. */
 export const currentJob = (community: string) =>
