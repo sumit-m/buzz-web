@@ -17,6 +17,7 @@ import {
   EyeIcon,
 } from "../../src/shared/design-system/icons/index";
 import { useColorMode } from "../../src/shared/color-mode";
+import { saveFile } from "../shared/save-file";
 import { CodeFile } from "./CodeFile";
 import {
   type DocumentKind,
@@ -180,6 +181,10 @@ export function FileToolbar({
           className={styles.download}
           download={name}
           href={download}
+          onClick={(event) => {
+            event.preventDefault();
+            void saveFile(download, name);
+          }}
           title={`Download ${name}`}
         >
           <DownloadIcon size={16} aria-hidden="true" />
