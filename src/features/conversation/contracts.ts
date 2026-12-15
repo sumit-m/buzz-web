@@ -89,6 +89,12 @@ export type ComposerToolProps = Readonly<{
    * files. False when the draft can't be edited. Used by the agent panel
    * plugin's Edit and handle tiles. */
   clearText?(): boolean;
+  /** LOCAL DIVERGENCE (buzz-web): replaces the draft's text from `start` to
+   * `end` (offsets into the text annotators observe) with `text`, as one
+   * undoable edit that leaves the rest of the draft, its formatting, links and
+   * mentions, as it was. False when the draft can't be edited. Used by the
+   * agent panel plugin to take a handle out of the prompt. */
+  replaceText?(start: number, end: number, text: string): boolean;
   capture?(
     component: ComponentType<ComposerCaptureProps>,
   ): (() => void) | false;
