@@ -16,8 +16,9 @@ let serial = 0;
 const replies = new Map<number, (reply: Reply) => void>();
 const portWaiters = new Set<(port: MessagePort) => void>();
 
+// The previous port stays open: requests already sent on it still get their
+// replies there. Another tab booting hands over a new port at any time.
 function adopt(next: MessagePort) {
-  port?.close();
   port = next;
   next.onmessage = ({ data }: MessageEvent<Reply>) => {
     replies.get(data.id)?.(data);
