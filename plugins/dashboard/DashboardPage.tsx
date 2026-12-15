@@ -58,8 +58,13 @@ export function createDashboardPage(deps: {
     const [restore, setRestore] = useState<JobStatus>();
     const request = useRef(0);
     const seenJob = useRef(false);
+    const current = useRef(origin);
+    current.current = origin;
 
     const load = useCallback(async () => {
+      // A callback from before a community switch must not load the old
+      // community, or cancel the new one's load.
+      if (origin !== current.current) return;
       const id = ++request.current;
       setLoading(true);
       try {
