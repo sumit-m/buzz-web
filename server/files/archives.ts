@@ -38,6 +38,7 @@ import { pipeline } from "node:stream/promises";
 import { createGunzip, createInflateRaw } from "node:zlib";
 import { openFolders, openPath, via } from "./anchored";
 import { byteRange } from "./range";
+import { failure } from "./reply";
 
 const env = process.env;
 const GB = 1024 * 1024 * 1024;
@@ -64,8 +65,6 @@ const MAX_PATH = 4096;
 const LIST_MS = 2 * 60_000;
 const CHUNK = 256 * 1024;
 
-const failure = (message: string, status: number) =>
-  Object.assign(new Error(message), { status });
 const tooSlow = () => failure("This archive takes too long to read", 413);
 const unreadable = (detail?: string) =>
   Object.assign(failure("The archive could not be read", 422), {
@@ -983,7 +982,7 @@ export async function sendEntry(
     type: string;
     download: boolean;
     cache: string;
-    modified?: Date;
+    modified?: Date | undefined;
   },
 ) {
   const range =
@@ -1031,7 +1030,7 @@ async function sendBody(
     type: string;
     download: boolean;
     cache: string;
-    modified?: Date;
+    modified?: Date | undefined;
   },
 ) {
   const ready = await primed(
@@ -1103,7 +1102,7 @@ export async function clashes(file: string, name: string, into: string) {
   let count = 0;
   const files: string[] = [];
   // Archives list a folder's files together: its handle is kept for them.
-  let held: { path: string; dir: FileHandle | null } | null = null;
+  let held = null as { path: string; dir: FileHandle | null } | null;
   try {
     for (const item of items.values()) {
       if (item.type !== "file") continue;

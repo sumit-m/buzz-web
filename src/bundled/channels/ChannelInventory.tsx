@@ -104,6 +104,7 @@ import {
   sidebarSortNeedsActivity,
   type SidebarSortMode,
 } from "../../features/relay/sidebar-sort";
+import type { UnreadSnapshot } from "../../features/relay/unread";
 import type { SidebarFrame } from "../../features/channel-navigation/SidebarFrame";
 import { Button } from "../../shared/design-system/ui/Button";
 import {
@@ -204,6 +205,10 @@ import {
 import { useBestieConversation } from "../../app/shell/bestie-context";
 
 // Opening a DM quiets its row before read dwell; messages remain unread.
+function conversationUnread(snapshot: UnreadSnapshot) {
+  return snapshot.manual !== "none" || (snapshot.observedCount ?? 0) > 0;
+}
+
 /** LOCAL DIVERGENCE: a row menu in 0.X's groups (copy and move, read state,
  * preferences and plugin actions, lifecycle) with a divider between groups;
  * the lifecycle items draw their own. */
@@ -214,6 +219,8 @@ const MENU_GROUPS: Readonly<Record<string, number>> = {
   read: 2,
   lifecycle: 4,
 };
+/** LOCAL DIVERGENCE (buzz-web): see `archived` below. */
+const NO_ARCHIVES: readonly string[] = [];
 function dividedMenu(actions: readonly ReactNode[]): ReactNode[] {
   const group = (action: ReactNode) =>
     isValidElement(action) ? (MENU_GROUPS[String(action.key)] ?? 3) : 3;
@@ -934,6 +941,25 @@ export function ChannelInventory({
     },
     [queries, regions.managed],
   );
+  // LOCAL DIVERGENCE (buzz-web): a DM with an archived identity (a disabled
+  // server agent) stays, so its conversation can be read; its row shows the
+  // avatar grey (ChannelSidebarItem). The sidebar reads no archives for it.
+  const archived = NO_ARCHIVES;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: LOCAL DIVERGENCE (buzz-web): `archived` is a constant here
+  const archivedKeys = useMemo(() => new Set(archived), [archived]);
+  const archivedDmUnread = useSidebarRowUnread(
+    queries.unread,
+    JSON.stringify(
+      channels
+        .filter(
+          (channel) =>
+            channel.channelType === "dm" &&
+            channel.participants?.length === 1 &&
+            archivedKeys.has(channel.participants[0] ?? ""),
+        )
+        .map((channel) => channel.id),
+    ),
+  );
   const sidebarChannels = useMemo(
     () =>
       channels.filter(
@@ -941,9 +967,20 @@ export function ChannelInventory({
           channel.id !== promotedDm &&
           !channel.huddle &&
           !channel.metadataPending &&
-          // LOCAL DIVERGENCE (buzz-web): a DM with an archived identity (a
-          // disabled server agent) stays, so its conversation can be read;
-          // its row shows the avatar grey (ChannelSidebarItem).
+          // Identity archival changes discovery, never the conversation itself.
+          !(
+            channel.channelType === "dm" &&
+            channel.participants?.length === 1 &&
+            channel.participants[0] !== viewer &&
+            archivedKeys.has(channel.participants[0] ?? "") &&
+            !conversationUnread(
+              archivedDmUnread.get(channel.id) ??
+                queries.unread.snapshot({
+                  kind: "channel",
+                  channelId: channel.id,
+                }),
+            )
+          ) &&
           (channel.channelType !== "solo" ||
             (eligibleSolo(channel, viewer) &&
               !regions.excluded.has(channel.id))) &&
@@ -961,6 +998,9 @@ export function ChannelInventory({
       promotedDm,
       regions.excluded,
       viewer,
+      archivedKeys,
+      archivedDmUnread,
+      queries.unread,
     ],
   );
   const currentDraft =

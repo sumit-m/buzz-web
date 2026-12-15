@@ -15,7 +15,7 @@ import {
   MenuTrigger,
 } from "../../src/shared/design-system/ui/Menu";
 import styles from "./Files.module.css";
-import { ShieldCheckIcon } from "./icons";
+import { ShieldCheckIcon } from "../shared/icons";
 import { moveRepository, useAccessChannels } from "./manage";
 
 /** The shield's menu: the channels the viewer has joined, the current one

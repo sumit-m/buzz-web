@@ -21,14 +21,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  ArrowsLeftRightIcon,
   CircleNotchIcon,
-  GlobeIcon,
-  LinkIcon,
-  PlusIcon,
-  SignOutIcon,
-  SlidersHorizontalIcon,
-  TrashIcon,
   SmileyIcon,
   CheckIcon,
   GearIcon,
@@ -66,11 +59,8 @@ import type {
 import type { Communities } from "../../features/communities/service";
 import type { EventData } from "../../features/relay/events";
 import { communityName } from "../../features/communities/names";
-// LOCAL DIVERGENCE: the Switch community submenu's community icons.
-import { communityIcon } from "../../features/communities/community-icon";
-import { communityDestination } from "../../features/communities/destination";
-import { writeClipboardText } from "../../shared/clipboard";
-import { useToastNotification } from "../../shared/design-system/ui/Toast";
+// LOCAL DIVERGENCE: the community submenu.
+import { CommunityMenu } from "../../../web/app/community-menu";
 import styles from "./ProfileButton.module.css";
 import * as communityApi from "../../features/communities/api";
 import {
@@ -133,11 +123,6 @@ export function ProfileButton({
   const communityLabel = activeCommunity
     ? communityName(activeCommunity)
     : "Personal space";
-  const notify = useToastNotification();
-  const community = (action: "switch" | "leave" | "remove" | "join") => {
-    setMenuOpen(false);
-    onCommunity?.(action);
-  };
   const presence = useSyncExternalStore(
     communities.presence.subscribe,
     communities.presence.snapshot,
@@ -619,141 +604,26 @@ export function ProfileButton({
               Status updates are unavailable in this community.
             </p>
           )}
+          {/* LOCAL DIVERGENCE: the community submenu (web/app/community-menu.tsx). */}
           {onCommunity && (
-            <>
-              <MenuSeparator />
-              <MenuSubmenu>
-                <MenuSubmenuTrigger>
-                  <MenuIcon>
-                    <GlobeIcon size={16} aria-hidden="true" />
-                  </MenuIcon>
-                  {communityLabel}
-                </MenuSubmenuTrigger>
-                <MenuSubmenuPopup aria-label={communityLabel}>
-                  {activeCommunity && (
-                    <>
-                      <MenuItem
-                        onClick={() =>
-                          void writeClipboardText(
-                            communityDestination(activeCommunity.id).url,
-                          ).then(
-                            () => notify("Community URL copied.", "success"),
-                            () =>
-                              notify(
-                                "Couldn’t copy the community URL.",
-                                "error",
-                              ),
-                          )
-                        }
-                      >
-                        <MenuIcon>
-                          <LinkIcon size={16} aria-hidden="true" />
-                        </MenuIcon>
-                        Copy community URL
-                      </MenuItem>
-                      <MenuItem
-                        onClick={() => {
-                          handoff.current = true;
-                          onSettings("local-settings");
-                        }}
-                      >
-                        <MenuIcon>
-                          <SlidersHorizontalIcon size={16} aria-hidden="true" />
-                        </MenuIcon>
-                        Community settings
-                      </MenuItem>
-                    </>
-                  )}
-                  <MenuItem onClick={() => community("join")}>
-                    <MenuIcon>
-                      <PlusIcon size={16} aria-hidden="true" />
-                    </MenuIcon>
-                    Add a community
-                  </MenuItem>
-                  {onSwitchCommunity ? (
-                    // LOCAL DIVERGENCE: a submenu of the communities, as
-                    // 0.X's, not the dock's switcher popup.
-                    <MenuSubmenu>
-                      <MenuSubmenuTrigger>
-                        <MenuIcon>
-                          <ArrowsLeftRightIcon size={16} aria-hidden="true" />
-                        </MenuIcon>
-                        Switch community
-                      </MenuSubmenuTrigger>
-                      <MenuSubmenuPopup aria-label="Switch community">
-                        <MenuRadioGroup
-                          value={selected ?? ""}
-                          onValueChange={(value) => {
-                            setMenuOpen(false);
-                            onSwitchCommunity(
-                              typeof value === "string" && value ? value : null,
-                            );
-                          }}
-                        >
-                          <MenuRadioItem value="">
-                            <MenuIcon>
-                              <GlobeIcon size={16} aria-hidden="true" />
-                            </MenuIcon>
-                            Personal space
-                          </MenuRadioItem>
-                          {(memberships ?? []).map((membership) => (
-                            <MenuRadioItem
-                              key={membership.id}
-                              value={membership.id}
-                            >
-                              <MenuIcon>
-                                <Avatar
-                                  size="tiny"
-                                  shape="squircle"
-                                  alt=""
-                                  fallback={communityName(membership)}
-                                  src={communityIcon(
-                                    membership.publishedIcon ?? membership.icon,
-                                  )}
-                                />
-                              </MenuIcon>
-                              {communityName(membership)}
-                            </MenuRadioItem>
-                          ))}
-                        </MenuRadioGroup>
-                      </MenuSubmenuPopup>
-                    </MenuSubmenu>
-                  ) : (
-                    <MenuItem onClick={() => community("switch")}>
-                      <MenuIcon>
-                        <ArrowsLeftRightIcon size={16} aria-hidden="true" />
-                      </MenuIcon>
-                      Switch community
-                    </MenuItem>
-                  )}
-                  {/* LOCAL DIVERGENCE: the destructive actions last, below a
-                      divider. */}
-                  {activeCommunity && (
-                    <>
-                      <MenuSeparator />
-                      <MenuItem
-                        tone="danger"
-                        onClick={() => community("leave")}
-                      >
-                        <MenuIcon>
-                          <SignOutIcon size={16} aria-hidden="true" />
-                        </MenuIcon>
-                        Leave community
-                      </MenuItem>
-                      <MenuItem
-                        tone="danger"
-                        onClick={() => community("remove")}
-                      >
-                        <MenuIcon>
-                          <TrashIcon size={16} aria-hidden="true" />
-                        </MenuIcon>
-                        Remove from this device
-                      </MenuItem>
-                    </>
-                  )}
-                </MenuSubmenuPopup>
-              </MenuSubmenu>
-            </>
+            <CommunityMenu
+              communities={communities}
+              onCommunity={(action) => {
+                setMenuOpen(false);
+                onCommunity(action);
+              }}
+              onSwitchCommunity={
+                onSwitchCommunity &&
+                ((id) => {
+                  setMenuOpen(false);
+                  onSwitchCommunity(id);
+                })
+              }
+              onSettings={() => {
+                handoff.current = true;
+                onSettings("local-settings");
+              }}
+            />
           )}
           <MenuSeparator />
           <MenuSubmenu>

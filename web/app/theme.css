@@ -679,15 +679,6 @@ aside[aria-label="Sidebar"]
   translate: 0 1px;
 }
 
-/* Starred's name lines up with Channels; its star follows the name. */
-.buzz-sidebar-navigation
-  summary[aria-label="Starred"]
-  [data-sidebar-group-icon] {
-  order: 1;
-  width: auto;
-  margin-inline: var(--space-1) 0;
-}
-
 /* Jump to latest (0.X UnreadPill): a 28px outlined pill, 11px medium text
    in the muted foreground at 70%, on the background at 95% with a blur. */
 .buzz-button[data-jump-to-latest] {

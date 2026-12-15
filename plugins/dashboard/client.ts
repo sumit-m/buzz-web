@@ -2,7 +2,8 @@
 // (`/server-admin/`), through the broker, which signs each request as the
 // viewer (web/broker/server-admin.ts). The API answers only the community's
 // owner; backups only the owner of every community on the server.
-import { relayOrigin } from "../../src/features/communities/destination";
+import { buzzWeb } from "../../web/broker/buzz-web";
+import { callServer, ServerError, serverRoute } from "../shared/server-call";
 
 const ROUTES = "/api/web/server-admin/";
 
@@ -202,75 +203,31 @@ export type Packages = Readonly<{
   checked: number | null;
 }>;
 
-/** A route for `community` (its wss:// or https:// URL). */
-function route(community: string, path: string) {
-  const origin = relayOrigin(community);
-  const query =
-    origin !== location.origin
-      ? `?${new URLSearchParams({ community: origin })}`
-      : "";
-  return `${ROUTES}${path}${query}`;
-}
-
-/** The server's refusal, with its status. */
-export class DashboardError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-}
-
-async function call<T>(
-  url: string,
-  signal: AbortSignal | undefined,
-  body?: unknown,
-): Promise<T | undefined> {
-  const response = await fetch(url, {
-    method: body === undefined ? "GET" : "POST",
-    signal: signal ?? null,
-    ...(body === undefined
-      ? {}
-      : {
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }),
-  });
-  if (!response.ok) {
-    const reason = await response
-      .json()
-      .then((value: { error?: unknown }) => value.error)
-      .catch(() => undefined);
-    throw new DashboardError(
-      typeof reason === "string" && reason
-        ? reason
-        : `The server answered ${response.status}`,
-      response.status,
-    );
-  }
-  return response.status === 204 ? undefined : ((await response.json()) as T);
-}
+const route = (community: string, path: string) =>
+  serverRoute(ROUTES, community, path);
 
 export const readDashboard = (community: string, signal?: AbortSignal) =>
-  call<Dashboard>(route(community, "dashboard"), signal) as Promise<Dashboard>;
+  callServer<Dashboard>(
+    route(community, "dashboard"),
+    signal,
+  ) as Promise<Dashboard>;
 
 export const readAttention = (community: string, signal?: AbortSignal) =>
-  call<{ reasons: string[] }>(route(community, "attention"), signal).then(
+  callServer<{ reasons: string[] }>(route(community, "attention"), signal).then(
     (value) => value?.reasons ?? [],
   );
 
 export const readJob = (community: string, signal?: AbortSignal) =>
-  call<JobStatus | null>(route(community, "job"), signal).then(
+  callServer<JobStatus | null>(route(community, "job"), signal).then(
     (value) => value ?? null,
   );
 
 export const switchBackups = (community: string, enabled: boolean) =>
-  call<void>(route(community, "backup"), undefined, { enabled });
+  callServer<void>(route(community, "backup"), undefined, { enabled });
 
 /** A link to the snapshot as a tar archive, for the browser to fetch once. */
 export const downloadLink = (community: string, snapshot: string) =>
-  call<{ url: string }>(
+  callServer<{ url: string }>(
     route(community, `backups/${snapshot}/download`),
     undefined,
     {},
@@ -282,15 +239,15 @@ export const restoreSnapshot = (
   snapshot: string,
   safety: boolean,
 ) =>
-  call<void>(route(community, `backups/${snapshot}/restore`), undefined, {
+  callServer<void>(route(community, `backups/${snapshot}/restore`), undefined, {
     safety,
   });
 
 /** A link to send a backup file of `size` bytes to, once, within an hour. */
 export const uploadLink = (community: string, size: number) =>
-  call<{ url: string }>(route(community, "upload"), undefined, { size }).then(
-    (value) => value?.url ?? "",
-  );
+  callServer<{ url: string }>(route(community, "upload"), undefined, {
+    size,
+  }).then((value) => value?.url ?? "");
 
 /** Sends `file` to an upload link, reporting the bytes sent so far. */
 export function uploadBackup(
@@ -313,15 +270,15 @@ export function uploadBackup(
           (JSON.parse(request.responseText) as { error?: string }).error ?? "";
       } catch {}
       reject(
-        new DashboardError(
+        new ServerError(
           reason || `The server answered ${request.status}`,
           request.status,
         ),
       );
     };
     request.onerror = () =>
-      reject(new DashboardError("The upload stopped; check the connection", 0));
-    request.onabort = () => reject(new DashboardError("Upload cancelled", 0));
+      reject(new ServerError("The upload stopped; check the connection", 0));
+    request.onabort = () => reject(new ServerError("Upload cancelled", 0));
     signal?.addEventListener("abort", () => request.abort(), { once: true });
     request.send(file);
   });
@@ -330,22 +287,17 @@ export function uploadBackup(
 /** Asks GitHub for the latest releases now; the figures show it within a
  * few seconds, once the collector has run. */
 export const checkPackages = (community: string) =>
-  call<void>(route(community, "check"), undefined, {});
+  callServer<void>(route(community, "check"), undefined, {});
 
 /** Installs every newer release (buzz-server update) as a job. */
 export const updatePackages = (community: string) =>
-  call<void>(route(community, "update"), undefined, {});
+  callServer<void>(route(community, "update"), undefined, {});
 
 export const restoreFile = (community: string, safety: boolean) =>
-  call<void>(route(community, "restore-file"), undefined, { safety });
+  callServer<void>(route(community, "restore-file"), undefined, { safety });
 
 /** Whether `password` is the one that locks the key in this browser; the
  * broker checks it and nothing leaves the browser. */
 export async function verifyPassword(password: string) {
-  const web = (
-    globalThis as {
-      __BUZZ_WEB__?: { verifyPassword?: (p: string) => Promise<boolean> };
-    }
-  ).__BUZZ_WEB__;
-  return (await web?.verifyPassword?.(password)) ?? false;
+  return (await buzzWeb()?.verifyPassword(password)) ?? false;
 }

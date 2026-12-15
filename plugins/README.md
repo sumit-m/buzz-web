@@ -396,9 +396,6 @@ upstream change that breaks them breaks there:
   send gates see a follow-up before it queues, so a panel request carries
   its tag. A gate that takes it sends it at once, ahead of the queue; media
   agents queue their jobs themselves.
-- **Open in Files** (LOCAL DIVERGENCE in `src/bundled/repos/RepoPage.tsx`):
-  the repository page's header imports `files/OpenInFiles.tsx` beside Copy
-  link.
 - **Clear channel in unread counts** (LOCAL DIVERGENCE in
   `src/features/relay/unread.ts`): `channelOwnership` gives a relay-signed
   kind 9005 its one `h` channel, so badges and Activity rows go when a

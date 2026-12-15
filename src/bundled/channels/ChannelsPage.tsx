@@ -3934,6 +3934,7 @@ function ChannelWorkspace({
       )}
       <Panel
         as="article"
+        flat
         ref={conversation}
         aria-label="Conversation"
         data-overlay-boundary=""
@@ -4201,39 +4202,41 @@ function ChannelWorkspace({
                 className={styles.retainedPanel}
                 hidden={!!companion && !showingChannelPanel}
               >
-                <PaneShownScope shown={!companion || !!showingChannelPanel}>
-                  <PanelWorkspace
-                    key={currentId}
-                    tabMenu={tabMenu}
-                    drag={secondary.drag.side}
-                    value={selectedTab}
-                    focusOnMount={
-                      !membersOpen &&
-                      // A thread opened behind the person's choice leaves
-                      // focus where they put it.
-                      !(
-                        routedThread &&
-                        supersededThread.current === routedThread.navigation
-                      ) &&
-                      (continuingVisit || !!routedThread)
-                    }
-                    select={selectPanelTab}
-                    items={[
-                      ...(settings
-                        ? [
-                            {
-                              id: "settings",
-                              label: "Channel settings",
-                              icon: <GearIcon size="1rem" />,
-                              close: closeSettings,
-                              content: settingsContent,
-                            },
-                          ]
-                        : []),
-                      ...secondary.items,
-                    ]}
-                  />
-                </PaneShownScope>
+                <Panel as="div" flat joined>
+                  <PaneShownScope shown={!companion || !!showingChannelPanel}>
+                    <PanelWorkspace
+                      key={currentId}
+                      tabMenu={tabMenu}
+                      drag={secondary.drag.side}
+                      value={selectedTab}
+                      focusOnMount={
+                        !membersOpen &&
+                        // A thread opened behind the person's choice leaves
+                        // focus where they put it.
+                        !(
+                          routedThread &&
+                          supersededThread.current === routedThread.navigation
+                        ) &&
+                        (continuingVisit || !!routedThread)
+                      }
+                      select={selectPanelTab}
+                      items={[
+                        ...(settings
+                          ? [
+                              {
+                                id: "settings",
+                                label: "Channel settings",
+                                icon: <GearIcon size="1rem" />,
+                                close: closeSettings,
+                                content: settingsContent,
+                              },
+                            ]
+                          : []),
+                        ...secondary.items,
+                      ]}
+                    />
+                  </PaneShownScope>
+                </Panel>
               </div>
             )}
             {hasChannelPanel && drawer.side && (
