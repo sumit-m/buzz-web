@@ -59,6 +59,10 @@ const EMPTY: Draft = {
 
 const drafts = new Map<string, Draft>();
 const listeners = new Map<string, Set<() => void>>();
+/** Unsent panel picks of closed composers, back when the conversation's
+ * composer opens again (a channel switch closes it). In memory only; a send
+ * already drops the picks it used. */
+const keptStates = new Map<string, Draft["states"]>();
 
 export const draftKey = (channelId: string, threadRootId?: string) =>
   `${channelId}|${threadRootId ?? ""}`;
@@ -102,13 +106,18 @@ function subscribe(key: string, listener: () => void) {
   if (!set) {
     set = new Set();
     listeners.set(key, set);
+    const kept = keptStates.get(key);
+    keptStates.delete(key);
+    if (kept && !drafts.has(key)) drafts.set(key, { ...EMPTY, states: kept });
   }
   set.add(listener);
   return () => {
     set.delete(listener);
     if (set.size) return;
     listeners.delete(key);
-    // A closed composer leaves nothing behind but its saved request.
+    // A closed composer leaves behind its saved request and unsent picks.
+    const states = drafts.get(key)?.states;
+    if (states?.size) keptStates.set(key, states);
     drafts.delete(key);
   };
 }
