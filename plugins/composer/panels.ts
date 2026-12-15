@@ -6,7 +6,12 @@
  */
 import { useCallback, useSyncExternalStore } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
-import type { AgentPanel, ComposerSpec } from "./state";
+import type {
+  AgentPanel,
+  ComposerControl,
+  ComposerMode,
+  ComposerOption,
+} from "./state";
 
 export const PANEL_KIND = 30078;
 export const PANEL_D_TAG = "buzz-composer";
@@ -19,45 +24,149 @@ type PanelEvent = Readonly<{
   tags: readonly (readonly string[])[];
 }>;
 
+// Anyone can publish a panel, so each piece is checked against the shape the
+// composer reads: a piece that doesn't fit is dropped, never the whole panel.
+type Json = Record<string, unknown>;
+const isObject = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isString = (value: unknown): value is string => typeof value === "string";
+const isNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+const isStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(isString);
+const isStringMap = (value: unknown): value is Record<string, string> =>
+  isObject(value) && Object.values(value).every(isString);
+const isStringsMap = (value: unknown): value is Record<string, string[]> =>
+  isObject(value) && Object.values(value).every(isStrings);
+const isSize = (value: unknown): value is [number, number] =>
+  Array.isArray(value) && value.length === 2 && value.every(isNumber);
+
+/** The fields of `source` that pass their check. */
+function pick<T>(
+  source: Json,
+  checks: Record<string, (value: unknown) => boolean>,
+): Partial<T> {
+  const out: Json = {};
+  for (const [key, check] of Object.entries(checks))
+    if (key in source && check(source[key])) out[key] = source[key];
+  return out as Partial<T>;
+}
+
+const OPTION_FIELDS = {
+  size: isSize,
+  scale: isNumber,
+  sets: isStringMap,
+  modes: isStrings,
+  image: isString,
+  hint: isString,
+  group: isString,
+  when: isStringsMap,
+  sizes: (value: unknown) =>
+    Array.isArray(value) &&
+    value.every(
+      (variant) =>
+        isObject(variant) &&
+        isSize(variant.size) &&
+        (variant.when === undefined || isStringsMap(variant.when)),
+    ),
+  defaults: isStringMap,
+  maxImages: isNumber,
+  imageRefs: (value: unknown) => typeof value === "boolean",
+  minVideoSeconds: isNumber,
+};
+
+const CONTROL_FIELDS = {
+  icon: isString,
+  default: isString,
+  defaultByMode: isStringMap,
+  defaultWithImages: isString,
+  when: isStringsMap,
+  modes: isStrings,
+  min: isNumber,
+  max: isNumber,
+  unit: isString,
+  defaultFolder: isString,
+  sidecarKey: isString,
+  title: isString,
+  refresh: isStrings,
+};
+
+const MODE_FIELDS = {
+  requiresImage: (value: unknown) => typeof value === "boolean",
+  autoOnImage: (value: unknown) => typeof value === "boolean",
+};
+
+function option(value: unknown): ComposerOption | null {
+  if (!isObject(value) || !isString(value.value) || !isString(value.label))
+    return null;
+  return {
+    value: value.value,
+    label: value.label,
+    ...pick<ComposerOption>(value, OPTION_FIELDS),
+  };
+}
+
+function control(value: unknown): ComposerControl | null {
+  if (
+    !isObject(value) ||
+    !isString(value.id) ||
+    !isString(value.kind) ||
+    !isString(value.label)
+  )
+    return null;
+  return {
+    id: value.id,
+    kind: value.kind,
+    label: value.label,
+    ...pick<ComposerControl>(value, CONTROL_FIELDS),
+    options: Array.isArray(value.options)
+      ? value.options.map(option).filter((o) => o !== null)
+      : [],
+  };
+}
+
+function mode(value: unknown): ComposerMode | null {
+  if (!isObject(value) || !isString(value.id) || !isString(value.label))
+    return null;
+  return {
+    id: value.id,
+    label: value.label,
+    ...pick<ComposerMode>(value, MODE_FIELDS),
+  };
+}
+
 export function parsePanel(event: PanelEvent): AgentPanel | null {
   if (
     event.kind !== PANEL_KIND ||
     !event.tags.some(([name, value]) => name === "d" && value === PANEL_D_TAG)
   )
     return null;
+  let body: unknown;
   try {
-    const body = JSON.parse(event.content) as {
-      v?: unknown;
-      harness?: unknown;
-      label?: unknown;
-      composer?: Partial<ComposerSpec>;
-    };
-    const composer = body.composer;
-    if (
-      body.v !== 1 ||
-      typeof body.harness !== "string" ||
-      !body.harness ||
-      !composer ||
-      !Array.isArray(composer.modes) ||
-      !Array.isArray(composer.controls)
-    )
-      return null;
-    return {
-      pubkey: event.pubkey,
-      harnessId: body.harness,
-      label: typeof body.label === "string" ? body.label : body.harness,
-      composer: {
-        modes: composer.modes,
-        controls: composer.controls.map((control) => ({
-          ...control,
-          options: Array.isArray(control.options) ? control.options : [],
-        })),
-      },
-      createdAt: event.created_at,
-    };
+    body = JSON.parse(event.content);
   } catch {
     return null;
   }
+  if (
+    !isObject(body) ||
+    body.v !== 1 ||
+    !isString(body.harness) ||
+    !body.harness ||
+    !isObject(body.composer) ||
+    !Array.isArray(body.composer.modes) ||
+    !Array.isArray(body.composer.controls)
+  )
+    return null;
+  return {
+    pubkey: event.pubkey,
+    harnessId: body.harness,
+    label: isString(body.label) ? body.label : body.harness,
+    composer: {
+      modes: body.composer.modes.map(mode).filter((m) => m !== null),
+      controls: body.composer.controls.map(control).filter((c) => c !== null),
+    },
+    createdAt: event.created_at,
+  };
 }
 
 type Panels = ReadonlyMap<string, AgentPanel>;
