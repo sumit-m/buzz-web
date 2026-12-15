@@ -255,7 +255,10 @@ function ItemView({
   scope,
   session,
   viewer,
+  changed,
 }: {
+  /** After a change here, so the list behind it reads again. */
+  changed(): void;
   go(route: FilesRoute): void;
   kind: Kind;
   open: Navigation["open"];
@@ -298,6 +301,7 @@ function ItemView({
     try {
       await work();
       setRefresh((n) => n + 1);
+      changed();
       return true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -537,6 +541,7 @@ export function WorkItems({
       <>
         {header}
         <ItemView
+          changed={() => setRefresh((n) => n + 1)}
           go={go}
           kind={kind}
           open={open}
