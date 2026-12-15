@@ -3532,6 +3532,11 @@ function Composer({
     input.current?.reset(empty);
     return true;
   }
+  // LOCAL DIVERGENCE (buzz-web): a tool's `replaceText` (contracts.ts).
+  function replaceToolText(start: number, end: number, text: string) {
+    if (editing.target) return false;
+    return insert(text, undefined, { start, end, query: "" }, undefined, false);
+  }
   function replaceRecipientsIfEmpty(recipients: readonly MentionRecipient[]) {
     const current = valueRef.current;
     const prose = withoutSpans(current.text, current.recipients);
@@ -5639,6 +5644,7 @@ function Composer({
     replaceRecipientsIfEmpty,
     insertResource,
     clearText: clearToolText,
+    replaceText: replaceToolText,
     focus: () => input.current?.focus(),
   });
   const voiceCommands = useLatestCallbacks({ capture: voice.begin });

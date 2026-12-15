@@ -25,6 +25,9 @@ export type Commands = Pick<
   attach(files: readonly UploadedAttachment[]): void;
   /** Empties the text and its mentions (the web host's `clearText`). */
   clearText(): boolean;
+  /** Replaces a range of the text, leaving the rest as it was (the web
+   * host's `replaceText`). */
+  replaceText(start: number, end: number, text: string): boolean;
   /** Removes every attached file. */
   detach(): void;
 };
