@@ -616,7 +616,14 @@ export function FolderPage({
       : undefined;
   const channelName = useChannelName(session);
   const dir = route.path ?? "";
-  const [items, setItems] = useState<readonly FolderItem[] | null>(null);
+  // Keyed by where it was read, so a subfolder never shows (or renames and
+  // deletes in) its parent's items while its own listing loads.
+  const [listing, setListing] = useState<{
+    place: string;
+    items: readonly FolderItem[];
+  } | null>(null);
+  const place = JSON.stringify([route.folder, dir]);
+  const items = listing?.place === place ? listing.items : null;
   const [failed, setFailed] = useState<string>();
   const [mode, setMode] = useState(readViewMode);
   const [sort, setSort] = useState(readSort);
@@ -651,7 +658,8 @@ export function FolderPage({
     const controller = new AbortController();
     setFailed(undefined);
     listItems(route.folder, dir, controller.signal).then(
-      (read) => setItems(read),
+      (read) =>
+        setListing({ place: JSON.stringify([route.folder, dir]), items: read }),
       (failure) => {
         if (!controller.signal.aborted) setFailed(message(failure));
       },
@@ -660,6 +668,9 @@ export function FolderPage({
   }, [route.folder, dir, route.file, route.archive, reload]);
 
   const writable = meta?.writable === true;
+  // Uploads wait for the listing: it is what a clashing name is checked
+  // against before asking Replace or Keep both.
+  const canUpload = writable && items !== null;
   const shown = items ?? [];
   const byName = new Map(shown.map((item) => [item.name, item]));
   const taken = new Set(shown.map((item) => item.name));
@@ -735,7 +746,7 @@ export function FolderPage({
     if (started) void next();
   };
   const dropFiles = (event: DragEvent) => {
-    if (!writable || !event.dataTransfer.types.includes("Files")) return;
+    if (!canUpload || !event.dataTransfer.types.includes("Files")) return;
     event.preventDefault();
     setDropping(false);
     upload([...event.dataTransfer.files]);
@@ -932,6 +943,7 @@ export function FolderPage({
                         <Button
                           variant="outline-subtle"
                           size="sm"
+                          disabled={!canUpload}
                           onClick={() => picker.current?.click()}
                         >
                           <CloudUploadIcon size={14} aria-hidden="true" />{" "}
@@ -1043,7 +1055,7 @@ export function FolderPage({
                     data-dropping={dropping || undefined}
                     onDragOver={(event) => {
                       if (
-                        !writable ||
+                        !canUpload ||
                         !event.dataTransfer.types.includes("Files")
                       )
                         return;
