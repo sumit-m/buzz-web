@@ -1,6 +1,7 @@
 // The server's own archive readers and the unpacking guards, on archives
 // built here byte by byte.
 import {
+  createReadStream,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -11,6 +12,7 @@ import {
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Writable } from "node:stream";
 import { deflateRawSync, gzipSync } from "node:zlib";
 import { expect, it } from "vitest";
 import {
@@ -122,15 +124,35 @@ function tarHeader(name: string, size: number, flag: string) {
 const padded = (data: Buffer) =>
   Buffer.concat([data, Buffer.alloc((512 - (data.length % 512)) % 512)]);
 
-function tar(files: { name: string; data?: Buffer; dir?: boolean }[]) {
+function paxRecord(key: string, value: string) {
+  const body = ` ${key}=${value}\n`;
+  const size = Buffer.byteLength(body);
+  let length = size + 1;
+  while (String(length).length + size !== length)
+    length = String(length).length + size;
+  return `${length}${body}`;
+}
+
+function tar(
+  files: {
+    name: string;
+    data?: Buffer;
+    dir?: boolean;
+    pax?: Record<string, string>;
+  }[],
+) {
   const blocks: Buffer[] = [];
   for (const file of files) {
-    if (Buffer.byteLength(file.name) > 100) {
-      const body = ` path=${file.name}\n`;
-      let length = body.length + 2;
-      if (String(length).length + body.length !== length)
-        length = String(length + 1).length + body.length;
-      const record = Buffer.from(`${length}${body}`);
+    const pax = {
+      ...(Buffer.byteLength(file.name) > 100 ? { path: file.name } : {}),
+      ...file.pax,
+    };
+    if (Object.keys(pax).length) {
+      const record = Buffer.from(
+        Object.entries(pax)
+          .map(([key, value]) => paxRecord(key, value))
+          .join(""),
+      );
       blocks.push(tarHeader("PaxHeader", record.length, "x"), padded(record));
     }
     const data = file.data ?? Buffer.alloc(0);
@@ -151,6 +173,15 @@ async function text(file: string, name: string, path: string) {
 
 const paths = async (file: string, name: string) =>
   (await listArchive(file, name)).entries.map((e) => `${e.type} ${e.path}`);
+
+const hasBsdtar = (() => {
+  try {
+    execFileSync("bsdtar", ["--version"]);
+    return true;
+  } catch {
+    return false;
+  }
+})();
 
 const LONG = `${"deep/".repeat(30)}note.md`;
 const BIG = Buffer.from("x".repeat(50_000));
@@ -223,6 +254,75 @@ it("reads tar, tgz and gz, long pax names included", async () => {
   expect(await text(gz, "notes.txt.gz", "notes.txt")).toBe("hello");
 });
 
+it.skipIf(!hasBsdtar)(
+  "lists a long owner name quickly and leaves out an over-long path",
+  async () => {
+    const owner = { uname: " ".repeat(60_000), gname: "g  h" };
+    const bytes = tar([
+      { name: "a b.txt", data: Buffer.from("a"), pax: owner },
+      { name: `${"d/".repeat(2100)}x`, data: Buffer.from("x"), pax: owner },
+      { name: "c.txt", data: Buffer.from("c"), pax: owner },
+    ]);
+    const plain = write("t.tar", bytes);
+    const xz = join(mkdtempSync(join(tmpdir(), "buzz-xz-")), "t.tar.xz");
+    execFileSync("bsdtar", ["-cJf", xz, `@${plain}`]);
+    for (const [file, name] of [
+      [plain, "t.tar"],
+      [xz, "t.tar.xz"],
+    ] as const) {
+      const started = Date.now();
+      expect(await paths(file, name)).toEqual(["file a b.txt", "file c.txt"]);
+      expect(Date.now() - started).toBeLessThan(2000);
+    }
+  },
+);
+
+it("sends a range from where a seekable body starts, never a short body", async () => {
+  const file = write("digits.txt", Buffer.from("0123456789"));
+  const seekable = (start: number) =>
+    (async function* () {
+      yield* createReadStream(file, { start }) as AsyncIterable<Buffer>;
+    })();
+  const send = async (range: string | undefined, size: number) => {
+    const chunks: Buffer[] = [];
+    const sink = Object.assign(
+      new Writable({
+        write(chunk, _encoding, done) {
+          chunks.push(chunk);
+          done();
+        },
+      }),
+      {
+        status: 0,
+        headers: {} as Record<string, unknown>,
+        writeHead(status: number, headers: Record<string, unknown>) {
+          sink.status = status;
+          sink.headers = headers;
+        },
+      },
+    );
+    await sendEntry({ headers: { range } } as never, sink as never, {
+      body: seekable,
+      size,
+      name: "digits.txt",
+      type: "text/plain",
+      download: false,
+      cache: "no-store",
+    });
+    return { ...sink, text: Buffer.concat(chunks).toString() };
+  };
+  expect(await send("bytes=3-5", 10)).toMatchObject({
+    status: 206,
+    headers: { "content-range": "bytes 3-5/10", "content-length": 3 },
+    text: "345",
+  });
+  expect(await send(undefined, 10)).toMatchObject({
+    status: 200,
+    text: "0123456789",
+  });
+  await expect(send(undefined, 20)).rejects.toThrow("ends early");
+});
+
 it("unpacks only inside the folder, through no link, asking about clashes", async () => {
   const outside = mkdtempSync(join(tmpdir(), "buzz-outside-"));
   const into = mkdtempSync(join(tmpdir(), "buzz-into-"));
@@ -270,15 +370,6 @@ it("stops when cancelled, keeping what it wrote", async () => {
     extractArchive(file, "c.tar", into, "keep", controller.signal, () => {}),
   ).rejects.toThrow("Cancelled");
 });
-
-const hasBsdtar = (() => {
-  try {
-    execFileSync("bsdtar", ["--version"]);
-    return true;
-  } catch {
-    return false;
-  }
-})();
 
 it.skipIf(!hasBsdtar)(
   "unpacks a bsdtar format in read mode and never reads host files",

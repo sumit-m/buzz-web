@@ -47,7 +47,7 @@ import {
 import styles from "./Panel.module.css";
 
 /** The addressed agent's own name never counts as a handle. */
-export const skipNames = (draft: Draft) => [
+export const skipNames = (draft: Pick<Draft, "recipients" | "active">) => [
   ...draft.recipients.map((recipient) => recipient.name),
   ...(draft.active ? [draft.active.name] : []),
 ];
@@ -238,6 +238,11 @@ export function PanelAccessory({
 
   // The prompt's asset handles as tiles beside the files (attached images
   // are there already), and Insert on images while the model takes them.
+  // Rebuilt only when the handles, the picks or the files change, not on
+  // every keystroke.
+  const handles = uniqueHandles(findHandles(draft.text, skipNames(draft))).join(
+    "\n",
+  );
   useEffect(() => {
     const strip = stripKey(channelId, threadRootId);
     if (!spec || !state) {
@@ -245,9 +250,7 @@ export function PanelAccessory({
       return;
     }
     const index = shownIndex(spec, state, media);
-    const tiles = uniqueHandles(
-      findHandles(draft.text, skipNames(draft)),
-    ).flatMap((handle) => {
+    const tiles = (handles ? handles.split("\n") : []).flatMap((handle) => {
       const entry = index.get(handle.toLowerCase());
       if (entry?.control === IMAGES_CONTROL) return [];
       return [
@@ -274,7 +277,7 @@ export function PanelAccessory({
           }
         : undefined,
     });
-  });
+  }, [channelId, threadRootId, key, spec, state, media, handles]);
   useEffect(
     () => () => setComposerStrip(stripKey(channelId, threadRootId), null),
     [channelId, threadRootId],

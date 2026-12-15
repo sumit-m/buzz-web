@@ -3,7 +3,7 @@
  * repository's folders as tiles or details, and its files. The browser
  * counterpart of 0.X's repository Files tab with its tiles view.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type {
   JsonValue,
@@ -205,14 +205,37 @@ export type SnapshotState =
   | { status: "ready"; snapshot: GitSnapshot; stale?: string }
   | { status: "error"; message: string };
 
+const KEPT_SNAPSHOTS = 20;
+/** The last files read per repository, in memory for this session only, so
+ * opening one again shows them while it is read again. */
+const snapshots = new WeakMap<RelaySession, Map<string, GitSnapshot>>();
+
+function keepSnapshot(
+  session: RelaySession,
+  key: string,
+  snapshot: GitSnapshot,
+) {
+  const kept = snapshots.get(session) ?? new Map<string, GitSnapshot>();
+  snapshots.set(session, kept);
+  kept.delete(key);
+  kept.set(key, snapshot);
+  for (const oldest of kept.keys()) {
+    if (kept.size <= KEPT_SNAPSHOTS) break;
+    kept.delete(oldest);
+  }
+}
+
 function useSnapshot(
   session: RelaySession,
   route: FilesRoute,
   refresh: number,
 ) {
-  const [state, setState] = useState<SnapshotState>({
-    status: "loading",
-    attempt: 0,
+  const key = `${route.owner}/${route.dtag}`;
+  const [state, setState] = useState<SnapshotState>(() => {
+    const kept = snapshots.get(session)?.get(key);
+    return kept
+      ? { status: "ready", snapshot: kept }
+      : { status: "loading", attempt: 0 };
   });
   // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` reads again
   useEffect(() => {
@@ -228,8 +251,9 @@ function useSnapshot(
             route,
             controller.signal,
           );
-          if (!controller.signal.aborted)
-            setState({ status: "ready", snapshot });
+          if (controller.signal.aborted) return;
+          keepSnapshot(session, key, snapshot);
+          setState({ status: "ready", snapshot });
           return;
         } catch (error) {
           if (controller.signal.aborted) return;
@@ -376,11 +400,18 @@ export function FilesTab({
     needsDates(sort) || mode === "details",
   );
   const dates = history?.dates ?? null;
-  const entries = sortEntries(folderEntries(files, folder), files, dates, sort);
-  const changes =
-    mode === "details"
-      ? entryChanges(entries, files, dates, history?.last ?? null)
-      : undefined;
+  const last = history?.last ?? null;
+  const entries = useMemo(
+    () => sortEntries(folderEntries(files, folder), files, dates, sort),
+    [files, folder, dates, sort],
+  );
+  const changes = useMemo(
+    () =>
+      mode === "details"
+        ? entryChanges(entries, files, dates, last)
+        : undefined,
+    [mode, entries, files, dates, last],
+  );
   const openEntry = (entry: Entry) =>
     go({
       owner: route.owner,
@@ -393,7 +424,10 @@ export function FilesTab({
     go({ owner: route.owner, dtag: route.dtag, ...(path ? { path } : {}) });
   const latest = ready ? state.snapshot.commits[0] : undefined;
   // Tiles hide image and video sidecars; the list shows them.
-  const counted = mode === "tiles" ? withoutSidecars(entries) : entries;
+  const counted = useMemo(
+    () => (mode === "tiles" ? withoutSidecars(entries) : entries),
+    [mode, entries],
+  );
   const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
   const archive = route.archive
     ? files.find((candidate) => candidate.path === route.archive)

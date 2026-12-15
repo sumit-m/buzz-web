@@ -38,7 +38,7 @@ import styles from "./Files.module.css";
 import { AuthorAvatar, EmptyState, SectionHeader, timeAgo } from "./RepoParts";
 import type { Repository } from "./relocate";
 import { useBranches } from "./RepositoryList";
-import { useRepositories } from "./repositories";
+import { useRepository } from "./repositories";
 import { WorkItems } from "./WorkItems";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 
@@ -471,10 +471,7 @@ export function RepositoryPage({
 }) {
   const tab = route.tab ?? "files";
   const { state, reload } = useLiveSnapshot(session, route);
-  const known = useRepositories(session).find(
-    (candidate) =>
-      candidate.owner === route.owner && candidate.dtag === route.dtag,
-  );
+  const known = useRepository(session, route.owner, route.dtag);
   const repository: Repository = known ?? {
     owner: route.owner,
     dtag: route.dtag,
