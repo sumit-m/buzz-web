@@ -171,7 +171,12 @@ export function PageNavigation({
         label={label}
         // LOCAL DIVERGENCE: no tooltip repeating the row's visible label.
         variant="row"
-        trailing={badge}
+        trailing={
+          <>
+            {badge}
+            <BestieUnreadBadge pageKey={page.key} />
+          </>
+        }
         icon={<span className="shell-page-icon">{pageIcon}</span>}
       />
     );
