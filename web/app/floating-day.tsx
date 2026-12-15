@@ -15,6 +15,20 @@ function rowDay(row: Element): string | null {
   return Number.isNaN(ms) ? null : formatDayGroupLabel(ms / 1000);
 }
 
+/** The index of the first row whose bottom is below `line` (rows run top
+ * to bottom), or the row count when none is. */
+function firstBelow(rows: NodeListOf<Element>, line: number): number {
+  let low = 0;
+  let high = rows.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((rows[middle] as Element).getBoundingClientRect().bottom > line)
+      high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
 /** The pill of an in-flow divider: the label round the dated span. */
 function pillOf(day: Element): HTMLElement | null {
   return day.parentElement;
@@ -34,12 +48,13 @@ export function FloatingDay({
     let frame = 0;
     const update = () => {
       frame = 0;
+      // Every position is read before anything is written, so one scroll
+      // frame lays the page out once.
       const line = feed.getBoundingClientRect().top + INSET;
       const height = pill.current?.offsetHeight ?? 0;
-      const rows = [...feed.querySelectorAll("[data-message-id]")];
-      const index = rows.findIndex(
-        (row) => row.getBoundingClientRect().bottom > line + height,
-      );
+      const offsetTop = feed.offsetTop;
+      const rows = feed.querySelectorAll("[data-message-id]");
+      const index = firstBelow(rows, line + height);
       const row = rows[index];
       const own = row?.querySelector(PILL);
       // A day whose own divider is still below the line keeps the day before.
@@ -51,31 +66,26 @@ export function FloatingDay({
           : row
             ? rowDay(row)
             : null;
+      const days = [...feed.querySelectorAll(PILL)].flatMap((day) => {
+        const own = pillOf(day);
+        return own ? [{ day, own, box: own.getBoundingClientRect() }] : [];
+      });
+      const next = days.find(({ box }) => box.top > line);
+      const shift = next
+        ? Math.max(-height - INSET, Math.min(0, next.box.top - line - height))
+        : 0;
       // At the top of the history it goes, as Jump to latest does at the end.
       setLabel(feed.scrollTop > 1 ? shown : null);
-      setTop(feed.offsetTop + INSET);
-      const next = [...feed.querySelectorAll(PILL)]
-        .map(pillOf)
-        .find((p) => p && p.getBoundingClientRect().top > line);
-      const shift = next
-        ? Math.max(
-            -height - INSET,
-            Math.min(0, next.getBoundingClientRect().top - line - height),
-          )
-        : 0;
+      setTop(offsetTop + INSET);
       if (pill.current) pill.current.style.translate = `0 ${shift}px`;
       // The in-flow pill under the floating one would show twice.
-      for (const day of feed.querySelectorAll(PILL)) {
-        const own = pillOf(day);
-        if (!own) continue;
-        const box = own.getBoundingClientRect();
+      for (const { day, own, box } of days)
         own.toggleAttribute(
           "data-under-floating-day",
           day.textContent === shown &&
             box.bottom > line &&
             box.top < line + height,
         );
-      }
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
