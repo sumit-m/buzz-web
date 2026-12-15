@@ -239,11 +239,7 @@ function Info({
             setNotice("Open the message box to edit this");
             return;
           }
-          setBusy(true);
-          setNotice(null);
-          saved()
-            .then((repo) => setNotice(edit(key, request, repo)))
-            .finally(() => setBusy(false));
+          setNotice(edit(key, request, saved()));
         },
         regenerate: () => {
           setBusy(true);
