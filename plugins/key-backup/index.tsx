@@ -4,6 +4,7 @@
 // Show, Copy and Download, as the sign-up's Save your key screen does.
 import { type FormEvent, useEffect, useState } from "react";
 import type { PluginModule } from "../../src/plugins/api";
+import { writeClipboardSecret } from "../../src/shared/clipboard";
 import {
   CopyIcon,
   DownloadIcon,
@@ -18,6 +19,9 @@ import styles from "./KeyBackup.module.css";
 export const inject = ["settingsCards"];
 
 type Reveal = (passphrase: string) => Promise<string>;
+
+/** A shown key is masked again after this. */
+const SHOWN_MS = 60_000;
 
 function KeyBackup({ reveal }: { reveal: Reveal }) {
   const [password, setPassword] = useState("");
@@ -37,6 +41,26 @@ function KeyBackup({ reveal }: { reveal: Reveal }) {
     document.addEventListener("visibilitychange", hide);
     return () => document.removeEventListener("visibilitychange", hide);
   }, []);
+
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(() => setShown(false), SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [shown]);
+
+  function copy() {
+    setError("");
+    writeClipboardSecret(key).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      },
+      () =>
+        setError(
+          "The browser did not allow the copy. Show the key and copy it yourself, or download it.",
+        ),
+    );
+  }
 
   async function unlock(event: FormEvent) {
     event.preventDefault();
@@ -86,15 +110,7 @@ function KeyBackup({ reveal }: { reveal: Reveal }) {
               )}
               {shown ? "Hide" : "Show"}
             </Button>
-            <Button
-              size="sm"
-              onClick={() =>
-                void navigator.clipboard.writeText(key).then(() => {
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
-                })
-              }
-            >
+            <Button size="sm" onClick={copy}>
               <CopyIcon aria-hidden="true" />
               {copied ? "Copied" : "Copy"}
             </Button>
