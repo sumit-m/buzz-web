@@ -198,10 +198,11 @@ const READ_ATTEMPTS = 3;
 
 /** The repository's files; a first read of a large repository can outlast
  * the read deadline while its clone goes on, so a timed-out read is tried
- * again. */
+ * again. A refresh that fails keeps the files already shown, `stale` saying
+ * why. */
 export type SnapshotState =
   | { status: "loading"; attempt: number }
-  | { status: "ready"; snapshot: GitSnapshot }
+  | { status: "ready"; snapshot: GitSnapshot; stale?: string }
   | { status: "error"; message: string };
 
 function useSnapshot(
@@ -232,14 +233,19 @@ function useSnapshot(
           return;
         } catch (error) {
           if (controller.signal.aborted) return;
-          if (attempt + 1 === READ_ATTEMPTS) {
-            setState({
-              status: "error",
-              message: error instanceof Error ? error.message : String(error),
-            });
-            return;
-          }
-          setState({ status: "loading", attempt: attempt + 1 });
+          const message =
+            error instanceof Error ? error.message : String(error);
+          const last = attempt + 1 === READ_ATTEMPTS;
+          setState((current) =>
+            current.status === "ready"
+              ? last
+                ? { ...current, stale: message }
+                : current
+              : last
+                ? { status: "error", message }
+                : { status: "loading", attempt: attempt + 1 },
+          );
+          if (last) return;
         }
       }
     })();
