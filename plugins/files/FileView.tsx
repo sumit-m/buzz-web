@@ -73,20 +73,24 @@ function useVisibleBox(ref: RefObject<HTMLElement | null>) {
   return box;
 }
 
+/** A file's text, read again only when the blob changes: callers rebuild
+ * `repository` and `file` on every render. */
 function useText(repository: Repository, file: RepoFile | null) {
+  const { owner, dtag } = repository;
+  const hash = file?.hash;
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
     setText(null);
-    if (!file) return;
+    if (!hash) return;
     let live = true;
-    void readText(repository, file).then(
+    void readText({ owner, dtag }, { hash }).then(
       (value) => live && setText(value),
       () => {},
     );
     return () => {
       live = false;
     };
-  }, [repository, file]);
+  }, [owner, dtag, hash]);
   return text;
 }
 
