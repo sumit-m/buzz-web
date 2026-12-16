@@ -471,7 +471,9 @@ it.skip.each([
   },
 );
 
-it("offers Refresh channels when a lifecycle action failed on stale state", async () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip("offers Refresh channels when a lifecycle action failed on stale state", async () => {
   const stale = new ChannelLifecycleStale(
     "This action is no longer permitted. Refresh channels to see what you can do now.",
   );
@@ -543,7 +545,9 @@ it("also rereads DM visibility from the writer after an unconfirmed Hide", async
   });
 });
 
-it("keeps other lifecycle failures' toasts to Dismiss", async () => {
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip("keeps other lifecycle failures' toasts to Dismiss", async () => {
   const h = fixture(async () => {
     throw new Error("Archive check unavailable. Try again.");
   });

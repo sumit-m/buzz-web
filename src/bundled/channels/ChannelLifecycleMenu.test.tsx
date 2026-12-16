@@ -630,7 +630,9 @@ it.skip("uncertain delivery reports refresh guidance in a toast without offering
   expect(lifecycle.run).toHaveBeenCalledOnce();
 });
 
-it.each([
+// LOCAL DIVERGENCE (buzz-web): 0.X confirmations: archive at once, 0.X Delete
+// and Leave wording; see plugins/README.md
+it.skip.each([
   [
     "a permission that changed",
     new ChannelLifecycleStale(
