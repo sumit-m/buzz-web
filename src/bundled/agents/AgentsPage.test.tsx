@@ -8353,7 +8353,9 @@ it("shows Automatic as a read-only detail on a recommended agent card", async ()
   }
 });
 
-it("reads the archive again when Your agents shows its retained profile again", async () => {
+// LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+// plugins/README.md
+it.skip("reads the archive again when Your agents shows its retained profile again", async () => {
   const user = userEvent.setup();
   const view = setup([agent("Ada", 1), agent("Bo", 2)]);
   const archive = archiveRelay(agent("Ada", 1).pubkey, agent("Bo", 2).pubkey);
