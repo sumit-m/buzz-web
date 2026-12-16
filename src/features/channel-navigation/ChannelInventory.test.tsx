@@ -225,6 +225,8 @@ function fixture(
   } satisfies RelayData;
   const navigator = {
     open: vi.fn().mockResolvedValue({ status: "opened" }),
+    // LOCAL DIVERGENCE (buzz-web): closing the open DM dismisses its visits.
+    dismiss: vi.fn(),
     subscribe: () => () => {},
     snapshot: () => ({
       entry: { target: { version: 1, kind: "home" } },
@@ -1415,6 +1417,29 @@ it("closes a removed DM's menu and focuses its neighbor before the exit ends", a
   await act(async () => {});
   expect(alice).toBeInTheDocument();
   expect(bob).toHaveFocus();
+  // LOCAL DIVERGENCE (buzz-web): closing the open DM dismisses its visits;
+  // with no visit before it, the empty Channels state takes its place.
+  const call = vi.mocked(h.navigator.dismiss).mock.calls[0];
+  assert(call);
+  const [dismissed, fallback] = call;
+  assert(typeof dismissed === "function");
+  expect(
+    dismissed(
+      { version: 1, kind: "conversation", channelId: "alice" } as never,
+      "v",
+    ),
+  ).toBe(true);
+  expect(
+    dismissed(
+      { version: 1, kind: "conversation", channelId: "bob" } as never,
+      "v",
+    ),
+  ).toBe(false);
+  expect(fallback).toMatchObject({
+    kind: "page",
+    pluginId: "buzz.channels",
+    route: { params: "empty" },
+  });
 });
 
 it("opens an Activity mention at its message, with no thread root", async () => {

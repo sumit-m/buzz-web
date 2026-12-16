@@ -77,7 +77,11 @@ import type { RelayData } from "../../features/relay/service";
 import type { Agents } from "../../features/agents/service";
 import type { RelaySession } from "../../features/relay/session";
 import { useChannelRoster } from "../../features/relay/react";
-import type { Navigation } from "../../features/navigation/controller";
+import {
+  type Navigation,
+  // LOCAL DIVERGENCE (buzz-web): closing the open DM goes back to the view before.
+  visitBeneath,
+} from "../../features/navigation/controller";
 import type { OpenTarget } from "../../features/navigation/targets";
 import {
   soloRegionCardToken,
@@ -115,6 +119,8 @@ import {
   MenuItem,
   MenuPopup,
   MenuRoot,
+  // LOCAL DIVERGENCE (buzz-web): dividers between the row menu's groups.
+  MenuSeparator,
   MenuSubmenu,
   MenuSubmenuPopup,
   MenuSubmenuTrigger,
@@ -1896,6 +1902,43 @@ export function ChannelInventory({
       )
       .catch(() => {});
   };
+  // LOCAL DIVERGENCE (buzz-web): closing the open DM dismisses its visits and
+  // goes back to the view before it, as closing a tab does. With none, or
+  // when that is a chat no longer in the sidebar or the bare Channels page
+  // (which reopens its remembered chat, this one), it lands on the empty
+  // Channels state. Upstream only hides the row and keeps the chat open.
+  const leaveClosedDm = (channelId: string) => {
+    if (current?.id !== channelId) return;
+    const shown = activeChannelRows(sidebar.list.current).map(
+      (row) => row.dataset.channelId,
+    );
+    const closes = (visit: OpenTarget) =>
+      visit.kind === "conversation" && visit.channelId === channelId;
+    const before = visitBeneath(navigator, closes)?.target;
+    const usable =
+      before?.kind === "conversation"
+        ? shown.includes(before.channelId)
+        : !!before &&
+          !(
+            before.kind === "page" &&
+            before.pluginId === "buzz.channels" &&
+            before.pageId === "channels" &&
+            !before.route
+          );
+    if (before && usable) {
+      navigator.dismiss(closes, before);
+      return;
+    }
+    writeView(scope, "selected-channel", undefined);
+    navigator.dismiss(closes, {
+      version: 1,
+      kind: "page",
+      pluginId: "buzz.channels",
+      pageId: "channels",
+      route: { version: 1, params: "empty" },
+    });
+  };
+
   // Compose actual items here; menu availability is their count, not the policy
   // of any one action. Sibling actions keep their own eligibility checks.
   const rowActions = (
@@ -2123,6 +2166,7 @@ export function ChannelInventory({
         <MenuItem
           key="remove-message"
           onClick={() => {
+            leaveClosedDm(channel.id);
             if (surface) {
               hiddenDms.hide(channel.id);
               surface.close();
