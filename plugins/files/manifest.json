@@ -2,5 +2,9 @@
   "id": "buzz-web.files",
   "name": "Files",
   "apiVersion": 1,
-  "description": "Browse repository folders as tiles, view images and videos beside their prompt and settings, open text, code, Markdown, CSV, PDF and audio files, browse and unpack archives, and move generated files between repositories."
+  "description": "Browse repository folders as tiles, view images and videos beside their prompt and settings, open text, code, Markdown, CSV, PDF and audio files, browse and unpack archives, and move generated files between repositories.",
+  "discovery": {
+    "category": "web",
+    "tags": []
+  }
 }

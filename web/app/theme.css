@@ -1013,47 +1013,11 @@ form[data-message-composer] [data-agent-picker] {
   transform: translateX(-50%);
 }
 
-/* The Plugins page goes from its title row to the All and Installed tabs, as
-   the Agents page does: no intro between them. */
-[data-manage-plugins-page] header:has(> h1):has(+ div [role="tablist"]) {
+/* The Plugins page goes from its title row to the All and Installed tabs, or
+   to Back on a category's page, as the Agents page does: no large intro. The
+   list below names the category. */
+[data-manage-plugins-page] header:has(> h1) {
   display: none;
-}
-/* A category's page: Back and the category's name on one line, in the type of
-   the All tab's section titles, in place of a large centred title and
-   description above Back. */
-[data-manage-plugins-page]
-section:has(> header > h1):not(:has([role="tablist"])) {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-4);
-
-  > * {
-    grid-column: 1 / -1;
-  }
-  > header {
-    grid-area: 1 / 2;
-    align-self: center;
-    margin-bottom: var(--space-5);
-    padding: 0;
-    text-align: start;
-  }
-  > header + div {
-    grid-area: 1 / 1;
-  }
-  > header > h1 {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    max-width: none;
-    margin: 0;
-    font-size: var(--text-body-lg);
-    font-weight: var(--type-weight-medium);
-    line-height: var(--text-body-lg--line-height);
-    letter-spacing: var(--text-body-lg--letter-spacing);
-  }
-  > header > p {
-    display: none;
-  }
 }
 /* A section title's icon, level with the title and as near as on its page. */
 [data-manage-plugins-page]
@@ -1075,4 +1039,61 @@ section:has(> header > h1):not(:has([role="tablist"])) {
   button
   > span:has(img) {
   display: none;
+}
+/* Claude's mark is an orange picture; in the plugin lists and details it takes
+   the line icons' colour. */
+:is([data-manage-plugins-page] [data-plugin-id], [data-plugin-product] h2)
+svg:has(> image) {
+  background: currentcolor;
+  mask:
+    url("../../src/shared/design-system/icons/claude.png") center / contain
+    no-repeat;
+
+  > image {
+    display: none;
+  }
+}
+/* Pi's mark there is white on black; in the line icons' colour on grey. */
+:is([data-manage-plugins-page] [data-plugin-id], [data-plugin-product] h2)
+svg[viewBox="0 0 800 800"] {
+  > rect {
+    fill: color-mix(in srgb, currentcolor 28%, transparent);
+  }
+  > path {
+    fill: currentcolor;
+  }
+}
+/* Our own category's card, in the one tint upstream's cards leave free. */
+[data-manage-plugins-page] button[data-category="web"] {
+  --plugin-category-tint: var(--art-plugin-agent-tools-start);
+}
+/* A plugin's details show its category's icon plain, as the lists do. */
+span[data-category-glyph][data-category] {
+  background-image: none;
+  color: var(--text-secondary);
+}
+/* A plugin's details: no text in the title bar, and the plugin's icon and name
+   in the page header's type, level with the screenshot beside them. */
+[role="dialog"]:has([data-plugin-product]) {
+  .buzz-dialog-heading {
+    position: absolute;
+    visibility: hidden;
+  }
+  /* Copy link at the left, in the text's place; Close stays at the right. */
+  .buzz-dialog-header-actions {
+    flex: 1;
+
+    > :last-child {
+      margin-inline-start: auto;
+    }
+  }
+}
+[data-plugin-product] h2[tabindex="-1"] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  letter-spacing: -0.025em;
 }

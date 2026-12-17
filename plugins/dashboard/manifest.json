@@ -2,5 +2,9 @@
   "id": "buzz-web.dashboard",
   "name": "Dashboard",
   "apiVersion": 1,
-  "description": "For the community's owner: how the server is doing, what the community does, where the disk goes, and the backups."
+  "description": "For the community's owner: how the server is doing, what the community does, where the disk goes, and the backups.",
+  "discovery": {
+    "category": "web",
+    "tags": []
+  }
 }
