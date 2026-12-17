@@ -1578,6 +1578,9 @@ export function Settings({
   const [localPluginFilter, setLocalPluginFilter] = useState<
     (typeof pluginTabs)[number]["value"]
   >(marketplaceVisit ? "marketplace" : "installed");
+  const BrowseIcon = publisherCategory
+    ? pluginCategoryIcon(publisherCategory)
+    : undefined;
   const pluginFilter = pluginsPage ? activePluginTab : localPluginFilter;
   const exploringPlugins = pluginsPage && activePluginTab !== "installed";
   const browseActive = pluginFilter === "all" || pluginFilter === "marketplace";
@@ -2668,9 +2671,13 @@ export function Settings({
             id={heading}
             actions={updates && updateControls}
             icon={
-              sortingCore ||
-              installedView ||
-              group.id === "core" ? undefined : (
+              // LOCAL DIVERGENCE (buzz-web): the Plugins page's section titles
+              // carry their category card's icon.
+              openCategory ? (
+                <CategoryIcon size={20} aria-hidden="true" />
+              ) : sortingCore ||
+                installedView ||
+                group.id === "core" ? undefined : (
                 <CategoryIcon size={18} />
               )
             }
@@ -3110,6 +3117,8 @@ export function Settings({
               {catalog && intro && (
                 <header className={styles.pluginIntro}>
                   <h1 id="plugin-view-title" className={styles.pluginHeadline}>
+                    {/* LOCAL DIVERGENCE (buzz-web): its card's icon. */}
+                    {BrowseIcon && <BrowseIcon size={20} aria-hidden="true" />}
                     {coreView ? (
                       <span className={shelfStyles.coreTitle}>
                         {intro.title}
