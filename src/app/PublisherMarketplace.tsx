@@ -228,6 +228,7 @@ export function PluginOverview({
   action,
   provenance,
   icon,
+  titleIcon,
   maintainers = [],
   bundled = false,
   children,
@@ -247,6 +248,7 @@ export function PluginOverview({
   action?: ReactNode;
   provenance: ReactNode;
   icon?: ReactNode;
+  titleIcon?: ReactNode;
   maintainers?: PublisherMarketplaceListing["maintainers"];
   bundled?: boolean;
   children: ReactNode;
@@ -265,12 +267,15 @@ export function PluginOverview({
           item.artwork || item.demo || item.screenshots?.length ? "" : undefined
         }
       >
-        <div className="grid content-start gap-4 self-end">
+        {/* LOCAL DIVERGENCE (buzz-web): the name level with the screenshot's
+            top, the action at the bottom as upstream's. */}
+        <div className="grid content-between gap-4 self-stretch">
           <PluginDetailHeader
             id={titleId}
             name={item.name}
             description={item.tagline}
             icon={icon ?? null}
+            titleIcon={titleIcon}
             provenance={provenance}
           />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

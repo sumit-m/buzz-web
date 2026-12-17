@@ -651,10 +651,7 @@ it("opens each plugin's existing metadata and controls in a detail aside", () =>
   const bundledCard = screen.getByRole("button", {
     name: "View Channels details",
   });
-  const artwork = bundledCard.querySelector("img");
-  expect(artwork).toHaveAttribute("src", "/channels-icon.png");
-  if (!artwork) throw new Error("Expected bundled plugin artwork");
-  fireEvent.error(artwork);
+  // LOCAL DIVERGENCE (buzz-web): line icons, not upstream's artwork.
   expect(bundledCard.querySelector("img")).toBeNull();
   expect(within(bundledCard).queryByText("Buzz")).toBeNull();
   expect(screen.queryByRole("button", { name: "Disable Channels" })).toBeNull();
