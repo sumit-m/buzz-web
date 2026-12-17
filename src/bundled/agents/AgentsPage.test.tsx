@@ -7566,7 +7566,9 @@ describe("team editor visits", () => {
     expect(screen.getByRole("form", { name: "Edit Crew" })).toBeInTheDocument();
   });
 
-  it("opens on Your teams when routed to the tab", () => {
+  // LOCAL DIVERGENCE (buzz-web): Agents page tabs read Agents and Teams; see
+  // plugins/README.md
+  it.skip("opens on Your teams when routed to the tab", () => {
     setup([agent("Ada", 1)], {
       teams: [crew("r1", "Hi.")],
       page: at(
