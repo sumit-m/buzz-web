@@ -31,6 +31,7 @@ const agents = {
   subscribe: () => () => {},
   classifier: () => "unavailable",
   memberships: () => [],
+  memoryEditable: () => false,
   configHistory: () => undefined,
   addedTabs: () => [],
   registerTab: () => {},
