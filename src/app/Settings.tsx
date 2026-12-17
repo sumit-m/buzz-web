@@ -132,6 +132,8 @@ import {
 import { bundledReadmes, bundledPluginLinks } from "../bundled/readmes";
 import { bundledIcons } from "../bundled/icons";
 import { bundledPluginScreenshots } from "../bundled/screenshots";
+// LOCAL DIVERGENCE (buzz-web): the Plugins page's line icons.
+import { bundledPluginIcon } from "../../web/app/plugin-icons";
 import type { Identity } from "../features/identity/service";
 import { ProfileSettings } from "./ProfileSettings";
 import { IdentitySettings } from "./IdentitySettings";
@@ -311,6 +313,15 @@ function PluginIcon({
       ? bundledIcons.get(plugin.manifest.id)
       : undefined;
   const [failedUrl, setFailedUrl] = useState<string>();
+  // LOCAL DIVERGENCE (buzz-web): a line icon on a plain tile, not artwork.
+  if (plugin.source === "bundled") {
+    const LineIcon = bundledPluginIcon(plugin.manifest.id, category);
+    return (
+      <span className={styles.pluginIcon} aria-hidden="true">
+        <LineIcon size={size} />
+      </span>
+    );
+  }
   if (plugin.source === "external") {
     return (
       <span className={styles.pluginIcon}>
@@ -564,6 +575,10 @@ function PluginDetails({
     (tag) => !isEssentialsTag(tag),
   );
   const core = inDialog && plugin.source === "bundled";
+  const TitleIcon = bundledPluginIcon(
+    plugin.manifest.id,
+    plugin.manifest.discovery?.category,
+  );
   const coreBadge = (
     <span className={styles.pluginInstallBadge}>
       <span className={shelfStyles.coreTitle}>Core</span>
@@ -816,7 +831,10 @@ function PluginDetails({
 
             ...bundledPluginLinks.get(plugin.manifest.id),
           }}
-          provenance={coreBadge}
+          // LOCAL DIVERGENCE (buzz-web): the plugin's icon before its name, and
+          // no Core badge, as every one here is Core.
+          titleIcon={<TitleIcon size={16} aria-hidden="true" />}
+          provenance={null}
           action={actions}
         >
           {settingsLinks}
@@ -1311,7 +1329,6 @@ export function Settings({
     "category" in routeParams
       ? pluginCategoryDefinitions.find((c) => c.id === routeParams.category)
       : undefined;
-  const BrowseIcon = browseCategory && pluginCategoryIcon(browseCategory.id);
   const [localPluginFilter, setLocalPluginFilter] =
     useState<(typeof pluginTabs)[number]["value"]>("installed");
   const pluginFilter = pluginsPage ? activePluginTab : localPluginFilter;
@@ -1340,16 +1357,13 @@ export function Settings({
   }, [busy, catalog, pluginFilter, selected]);
   const [pluginQuery, setPluginQuery] = useState("");
   const [browseQuery, setBrowseQuery] = useState("");
-  const [coreOrder, setCoreOrder] = useState<"category" | "alphabetical">(
+  const coreView = pluginsPage && pluginFilter === "all";
+  const installedView = pluginsPage && pluginFilter === "installed";
+  // LOCAL DIVERGENCE (buzz-web): one order for both tabs, not one each, so
+  // switching tab keeps it.
+  const [pluginOrder, setPluginOrder] = useState<"category" | "alphabetical">(
     "category",
   );
-  const coreView = pluginsPage && pluginFilter === "all";
-  const [installedOrder, setInstalledOrder] = useState<
-    "category" | "alphabetical"
-  >("alphabetical");
-  const installedView = pluginsPage && pluginFilter === "installed";
-
-  const pluginOrder = coreView ? coreOrder : installedOrder;
   const alphabetical =
     (coreView || installedView) && pluginOrder === "alphabetical";
   const intro =
@@ -1408,7 +1422,7 @@ export function Settings({
       groups={pluginOrders}
       onValueChange={(value) => {
         if (value === "category" || value === "alphabetical")
-          (coreView ? setCoreOrder : setInstalledOrder)(value);
+          setPluginOrder(value);
       }}
     />
   );
@@ -1506,9 +1520,8 @@ export function Settings({
       const category = coreCategories.find(
         (group) => group.id === browseCategory.id,
       );
-      return category
-        ? [{ id: "core", label: "Core", plugins: category.plugins }]
-        : EMPTY_PLUGIN_GROUPS;
+      // LOCAL DIVERGENCE (buzz-web): named for the category, not "Core".
+      return category ? [category] : EMPTY_PLUGIN_GROUPS;
     }
     const query = currentPluginQuery.trim().toLowerCase();
     if (coreView && !alphabetical && !query) return coreCategories;
@@ -1543,13 +1556,30 @@ export function Settings({
     }
     const groups: PluginGroup[] = [
       { id: "installed", label: "Added by you", plugins: installed },
-      { id: "core", label: installedView ? "Core" : "", plugins: core },
+      {
+        id: "core",
+        // LOCAL DIVERGENCE (buzz-web): "Core" only beside "Added by you"; alone
+        // its categories are the sections, titled as on the All tab.
+        label: installedView && installed.length ? "Core" : "",
+        plugins: core,
+      },
     ];
+    const coreSizes = new Map(
+      groupPlugins(pluginInventory.core, {}).map(({ id, plugins }) => [
+        id,
+        plugins.length,
+      ]),
+    );
     for (const group of groups) {
       if (!alphabetical)
+        // LOCAL DIVERGENCE (buzz-web): in the All tab's order, updates first.
         group.categories = groupPlugins(group.plugins, {
           updateIds: installedUpdateIds,
-        });
+        }).sort(
+          (a, b) =>
+            Number(b.id === "updates") - Number(a.id === "updates") ||
+            (coreSizes.get(b.id) ?? 0) - (coreSizes.get(a.id) ?? 0),
+        );
       else
         group.plugins.sort(
           (a, b) =>
@@ -1914,6 +1944,8 @@ export function Settings({
     const key = parent ? `${parent}-${group.id}` : group.id;
     const heading = `plugin-category-${key}`;
     const updates = group.id === "installed" ? installedUpdates : undefined;
+    const coreSection =
+      parent === "core" && !pluginGroups.find(({ id }) => id === "core")?.label;
     const openCategory =
       coreView && !browseCategory && !alphabetical && onPluginCategory
         ? () => onPluginCategory(group.id)
@@ -1940,7 +1972,7 @@ export function Settings({
       </span>
     );
     const header =
-      parent && group.label ? (
+      parent && group.label && !coreSection ? (
         <InlineHeader
           flush={pluginsPage}
           level={4}
@@ -1957,7 +1989,7 @@ export function Settings({
             icon={
               // LOCAL DIVERGENCE (buzz-web): the Plugins page's section titles
               // carry their category card's icon.
-              openCategory ? (
+              openCategory || browseCategory || coreSection ? (
                 <CategoryIcon size={20} aria-hidden="true" />
               ) : coreView ||
                 installedView ||
@@ -1984,10 +2016,10 @@ export function Settings({
     if (group.categories) {
       return (
         <PluginListEntry {...listMotion} key={key}>
-          <section aria-labelledby={heading}>
+          <section aria-labelledby={group.label ? heading : undefined}>
             {header}
             {updates?.status}
-            <div className="grid gap-6">
+            <div className={group.label ? "grid gap-6" : "grid gap-13"}>
               {group.categories.map((category) =>
                 renderPluginGroup(category, group.id),
               )}
@@ -2560,11 +2592,7 @@ export function Settings({
                 )}
               {catalog && intro && (
                 <header className={styles.pluginIntro}>
-                  <h1 className={styles.pluginHeadline}>
-                    {/* LOCAL DIVERGENCE (buzz-web): its card's icon. */}
-                    {BrowseIcon && <BrowseIcon size={20} aria-hidden="true" />}
-                    {intro.label}
-                  </h1>
+                  <h1 className={styles.pluginHeadline}>{intro.label}</h1>
                   <p className="m-0 text-pretty text-body text-secondary">
                     {intro.description}
                   </p>

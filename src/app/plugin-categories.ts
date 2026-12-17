@@ -3,6 +3,7 @@ import {
   ChatsCircleIcon,
   CodeIcon,
   FileTextIcon,
+  GlobeIcon,
   ListChecksIcon,
   MagnifyingGlassIcon,
   PaletteIcon,
@@ -82,6 +83,13 @@ export const pluginCategoryDefinitions = [
     label: "Just for fun",
     description: "Add playful touches to your chats and the rest of Buzz.",
     icon: SmileyIcon,
+  },
+  // LOCAL DIVERGENCE (buzz-web): the web client's own plugins, together.
+  {
+    id: "web",
+    label: "Web",
+    description: "The plugins made for this web client and its server.",
+    icon: GlobeIcon,
   },
   otherPluginCategory,
 ] as const;

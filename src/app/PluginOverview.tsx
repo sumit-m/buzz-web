@@ -36,6 +36,7 @@ export function PluginOverview({
   action,
   provenance,
   icon,
+  titleIcon,
   children,
 }: {
   listing: {
@@ -49,6 +50,7 @@ export function PluginOverview({
   action?: ReactNode;
   provenance: ReactNode;
   icon?: ReactNode;
+  titleIcon?: ReactNode;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -60,12 +62,15 @@ export function PluginOverview({
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-4">
       <div className={settingsStyles.publisherProductHero}>
-        <div className="grid content-start gap-4 self-end">
+        {/* LOCAL DIVERGENCE (buzz-web): the name level with the screenshot's
+            top, the action at the bottom as upstream's. */}
+        <div className="grid content-between gap-4 self-stretch">
           <PluginDetailHeader
             id={titleId}
             name={item.name}
             description={item.tagline}
             icon={icon ?? null}
+            titleIcon={titleIcon}
             provenance={provenance}
           />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -75,7 +80,9 @@ export function PluginOverview({
         <MarketplaceMediaCarousel key={item.name} listing={item} />
       </div>
       {(category || item.docsUrl || item.sourceUrl) && (
-        <div className="flex flex-wrap items-start gap-x-6 gap-y-3 border-t border-standard pt-3">
+        // LOCAL DIVERGENCE (buzz-web): the category's icon adds no height to its
+        // line (-my-0.5, made up below by pb-1), so it is level with the links.
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-3 border-t border-standard pt-3 pb-1">
           {category && (
             <dl className="m-0 flex min-w-0 flex-wrap gap-x-5 gap-y-2 text-body-sm">
               <div className="flex flex-wrap items-center gap-x-2">
@@ -83,7 +90,7 @@ export function PluginOverview({
                 <dd className="m-0 flex items-center gap-1">
                   {!icon && (
                     <span
-                      className={`${settingsStyles.publisherPluginIcon} size-6 shrink-0`}
+                      className={`${settingsStyles.publisherPluginIcon} -my-0.5 size-6 shrink-0`}
                     >
                       <PluginCategoryIcon category={item.category} size={14} />
                     </span>

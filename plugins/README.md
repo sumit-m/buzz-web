@@ -419,9 +419,19 @@ upstream change that breaks them breaks there:
   as its overlap with the row.
 - **Plugins page** (`theme.css`): the title row is followed by the All
   and Installed tabs, without upstream's large intro; a category's page has
-  Back and its name on one line; category cards show no screenshots. Section
-  and category titles carry their card's icon (LOCAL DIVERGENCE in
-  `src/app/Settings.tsx`). The rules match `[data-manage-plugins-page]` and its markup, so look at the page
+  Back, then its name, icon and count where upstream says "Core"; category
+  cards show no screenshots. Section titles carry their card's icon, on
+  Installed too, which says "Core" only beside "Added by you" (LOCAL
+  DIVERGENCEs in `src/app/Settings.tsx`). Bundled plugins show a line icon on a plain tile
+  instead of upstream's artwork (`web/app/plugin-icons.ts`, LOCAL DIVERGENCE
+  in `Settings.tsx`); one missing from that list shows its category's icon.
+  A plugin's details have no title bar text or Core badge; its icon and name
+  sit level with the screenshot (`theme.css`, LOCAL DIVERGENCEs in
+  `PluginOverview.tsx`, `PluginDetailHeader.tsx` and `Settings.tsx`).
+  Our plugins share a Web category (LOCAL DIVERGENCE in
+  `src/app/plugin-categories.ts`): give a new one
+  `"discovery": { "category": "web", "tags": [] }` in its manifest.
+  The rules match `[data-manage-plugins-page]` and its markup, so look at the page
   after a rebase.
 - **Upstream's card sidebar, our chat layout** (one LOCAL DIVERGENCE commit,
   "revert the floating chat layout of #3972"): the sidebar is upstream's
