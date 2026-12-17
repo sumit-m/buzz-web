@@ -10,12 +10,15 @@ export function PluginDetailHeader({
       <PuzzleIcon size={20} />
     </span>
   ),
+  titleIcon,
   provenance,
   description,
 }: {
   id?: string;
   name: string;
   icon?: ReactNode;
+  /** LOCAL DIVERGENCE (buzz-web): a glyph before the name, on its line. */
+  titleIcon?: ReactNode;
   provenance?: ReactNode;
   description?: string | undefined;
 }) {
@@ -23,6 +26,7 @@ export function PluginDetailHeader({
     <div className={styles.pluginAsideIdentity}>
       {icon}
       <h2 id={id} tabIndex={-1}>
+        {titleIcon}
         {name}
       </h2>
       {provenance && <div className={styles.pluginBadges}>{provenance}</div>}

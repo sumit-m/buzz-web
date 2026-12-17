@@ -2,5 +2,9 @@
   "id": "buzz-web.media",
   "name": "Generated media",
   "apiVersion": 1,
-  "description": "Generated images and videos beside their prompt and settings, with Copy Prompt, Edit and Regenerate."
+  "description": "Generated images and videos beside their prompt and settings, with Copy Prompt, Edit and Regenerate.",
+  "discovery": {
+    "category": "web",
+    "tags": []
+  }
 }

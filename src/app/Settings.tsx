@@ -171,6 +171,8 @@ import {
 import { bundledReadmes, bundledPluginLinks } from "../bundled/readmes";
 import { bundledIcons } from "../bundled/icons";
 import { bundledPluginScreenshots } from "../bundled/screenshots";
+// LOCAL DIVERGENCE (buzz-web): the Plugins page's line icons.
+import { bundledPluginIcon } from "../../web/app/plugin-icons";
 import type { Identity } from "../features/identity/service";
 import { ProfileSettings } from "./ProfileSettings";
 import { IdentitySettings } from "./IdentitySettings";
@@ -402,6 +404,15 @@ function PluginIcon({
       ? bundledIcons.get(plugin.manifest.id)
       : undefined;
   const [failedUrl, setFailedUrl] = useState<string>();
+  // LOCAL DIVERGENCE (buzz-web): a line icon on a plain tile, not artwork.
+  if (plugin.source === "bundled") {
+    const LineIcon = bundledPluginIcon(plugin.manifest.id, category);
+    return (
+      <span className={styles.pluginIcon} aria-hidden="true">
+        <LineIcon size={size} />
+      </span>
+    );
+  }
   if (plugin.source === "external") {
     return (
       <span className={styles.pluginIcon}>
@@ -736,6 +747,18 @@ function PluginDetails({
       )}
     </>
   );
+  const TitleIcon = bundledPluginIcon(
+    plugin.manifest.id,
+    plugin.manifest.discovery?.category,
+  );
+  // LOCAL DIVERGENCE (buzz-web): no Core badge on the details card, as every
+  // plugin here is Core.
+  const essentialsBadge = isEssential(plugin) && (
+    <span className={styles.pluginInstallBadge}>
+      <SparklesIcon size={14} aria-hidden="true" />
+      Essentials
+    </span>
+  );
   const localCategory =
     !core && !listing && inDialog && plugin.manifest.discovery?.category;
   const metadata = (
@@ -1007,7 +1030,9 @@ function PluginDetails({
             ...bundledPluginLinks.get(plugin.manifest.id),
           }}
           link={`buzz://settings?section=plugins&pluginId=${encodeURIComponent(plugin.manifest.id)}`}
-          provenance={coreBadges}
+          // LOCAL DIVERGENCE (buzz-web): the plugin's icon before its name.
+          titleIcon={<TitleIcon size={16} aria-hidden="true" />}
+          provenance={essentialsBadge}
           action={actions}
         >
           {settingsLinks}
@@ -1612,20 +1637,18 @@ export function Settings({
   const installedSearch = useState("");
   const marketplaceSearch = useState("");
   const [browseOrder, setBrowseOrder] = useState<PublisherSort>("popularity");
-  const [coreOrder, setCoreOrder] = useState<"category" | "alphabetical">(
+  // LOCAL DIVERGENCE (buzz-web): one order for both tabs, not one each, so
+  // switching tab keeps it.
+  const [pluginOrder, setPluginOrder] = useState<"category" | "alphabetical">(
     "category",
   );
   const flatAll =
     pluginsPage && pluginFilter === "all" && !publisherCatalogEnabled;
   const coreView = pluginsPage && pluginFilter === "core";
-  const [installedOrder, setInstalledOrder] = useState<
-    "category" | "alphabetical"
-  >("alphabetical");
   const installedView = pluginsPage && pluginFilter === "installed";
   const marketplaceView = pluginsPage && pluginFilter === "marketplace";
   const openMarketplace = () => onPluginTabChange?.("marketplace");
   const sortingCore = coreView || flatAll;
-  const pluginOrder = sortingCore ? coreOrder : installedOrder;
   const alphabetical =
     (sortingCore || installedView) && pluginOrder === "alphabetical";
   const intro = publisherCategory
@@ -1700,7 +1723,7 @@ export function Settings({
       groups={pluginOrders}
       onValueChange={(value) => {
         if (value === "category" || value === "alphabetical")
-          (sortingCore ? setCoreOrder : setInstalledOrder)(value);
+          setPluginOrder(value);
       }}
     />
   );
@@ -1902,14 +1925,31 @@ export function Settings({
     }
     const groups: PluginGroup[] = [
       { id: "installed", label: "Added by you", plugins: installed },
-      { id: "core", label: installedView ? "Core" : "", plugins: core },
+      {
+        id: "core",
+        // LOCAL DIVERGENCE (buzz-web): "Core" only beside "Added by you"; alone
+        // its categories are the sections, titled as on the All tab.
+        label: installedView && installed.length ? "Core" : "",
+        plugins: core,
+      },
     ];
+    const coreSizes = new Map(
+      groupPlugins(pluginInventory.core, {}).map(({ id, plugins }) => [
+        id,
+        plugins.length,
+      ]),
+    );
     for (const group of groups) {
       if (!alphabetical)
+        // LOCAL DIVERGENCE (buzz-web): in the All tab's order, updates first.
         group.categories = groupPlugins(group.plugins, {
           core: group.id === "core",
           updateIds: installedUpdateIds,
-        });
+        }).sort(
+          (a, b) =>
+            Number(b.id === "updates") - Number(a.id === "updates") ||
+            (coreSizes.get(b.id) ?? 0) - (coreSizes.get(a.id) ?? 0),
+        );
       else
         group.plugins.sort(
           (a, b) =>
@@ -2630,6 +2670,8 @@ export function Settings({
     const key = parent ? `${parent}-${group.id}` : group.id;
     const heading = `plugin-category-${key}`;
     const updates = group.id === "installed" ? installedUpdates : undefined;
+    const coreSection =
+      parent === "core" && !pluginGroups.find(({ id }) => id === "core")?.label;
     const openCategory =
       flatAll && !publisherCategory && !alphabetical && onMarketplaceCategory
         ? () => onMarketplaceCategory(group.id)
@@ -2656,7 +2698,7 @@ export function Settings({
       </span>
     );
     const header =
-      parent && group.label ? (
+      parent && group.label && !coreSection ? (
         <InlineHeader
           flush={pluginsPage}
           level={4}
@@ -2673,7 +2715,7 @@ export function Settings({
             icon={
               // LOCAL DIVERGENCE (buzz-web): the Plugins page's section titles
               // carry their category card's icon.
-              openCategory ? (
+              openCategory || publisherCategory || coreSection ? (
                 <CategoryIcon size={20} aria-hidden="true" />
               ) : sortingCore ||
                 installedView ||
@@ -2700,10 +2742,10 @@ export function Settings({
     if (group.categories) {
       return (
         <PluginListEntry {...listMotion} key={key}>
-          <section aria-labelledby={heading}>
+          <section aria-labelledby={group.label ? heading : undefined}>
             {header}
             {updates?.status}
-            <div className="grid gap-6">
+            <div className={group.label ? "grid gap-6" : "grid gap-13"}>
               {group.categories.map((category) =>
                 renderPluginGroup(category, group.id),
               )}
@@ -3427,9 +3469,11 @@ export function Settings({
                             catalogTab &&
                             publisherCategory &&
                             categoryCore &&
+                            // LOCAL DIVERGENCE (buzz-web): named for the
+                            // category, not "Core".
                             renderPluginGroup({
-                              id: "core",
-                              label: "Core",
+                              id: publisherCategory,
+                              label: pluginCategoryLabel(publisherCategory),
                               plugins: categoryCore,
                             })}
                           {filter === pluginFilter &&
