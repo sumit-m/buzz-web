@@ -1311,6 +1311,7 @@ export function Settings({
     "category" in routeParams
       ? pluginCategoryDefinitions.find((c) => c.id === routeParams.category)
       : undefined;
+  const BrowseIcon = browseCategory && pluginCategoryIcon(browseCategory.id);
   const [localPluginFilter, setLocalPluginFilter] =
     useState<(typeof pluginTabs)[number]["value"]>("installed");
   const pluginFilter = pluginsPage ? activePluginTab : localPluginFilter;
@@ -1954,7 +1955,13 @@ export function Settings({
             id={heading}
             actions={updates && updateControls}
             icon={
-              coreView || installedView || group.id === "core" ? undefined : (
+              // LOCAL DIVERGENCE (buzz-web): the Plugins page's section titles
+              // carry their category card's icon.
+              openCategory ? (
+                <CategoryIcon size={20} aria-hidden="true" />
+              ) : coreView ||
+                installedView ||
+                group.id === "core" ? undefined : (
                 <CategoryIcon size={18} />
               )
             }
@@ -2553,7 +2560,11 @@ export function Settings({
                 )}
               {catalog && intro && (
                 <header className={styles.pluginIntro}>
-                  <h1 className={styles.pluginHeadline}>{intro.label}</h1>
+                  <h1 className={styles.pluginHeadline}>
+                    {/* LOCAL DIVERGENCE (buzz-web): its card's icon. */}
+                    {BrowseIcon && <BrowseIcon size={20} aria-hidden="true" />}
+                    {intro.label}
+                  </h1>
                   <p className="m-0 text-pretty text-body text-secondary">
                     {intro.description}
                   </p>

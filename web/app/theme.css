@@ -1012,3 +1012,67 @@ form[data-message-composer] [data-agent-picker] {
   color: var(--text-standard);
   transform: translateX(-50%);
 }
+
+/* The Plugins page goes from its title row to the All and Installed tabs, as
+   the Agents page does: no intro between them. */
+[data-manage-plugins-page] header:has(> h1):has(+ div [role="tablist"]) {
+  display: none;
+}
+/* A category's page: Back and the category's name on one line, in the type of
+   the All tab's section titles, in place of a large centred title and
+   description above Back. */
+[data-manage-plugins-page]
+section:has(> header > h1):not(:has([role="tablist"])) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-4);
+
+  > * {
+    grid-column: 1 / -1;
+  }
+  > header {
+    grid-area: 1 / 2;
+    align-self: center;
+    margin-bottom: var(--space-5);
+    padding: 0;
+    text-align: start;
+  }
+  > header + div {
+    grid-area: 1 / 1;
+  }
+  > header > h1 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: none;
+    margin: 0;
+    font-size: var(--text-body-lg);
+    font-weight: var(--type-weight-medium);
+    line-height: var(--text-body-lg--line-height);
+    letter-spacing: var(--text-body-lg--letter-spacing);
+  }
+  > header > p {
+    display: none;
+  }
+}
+/* A section title's icon, level with the title and as near as on its page. */
+[data-manage-plugins-page]
+.buzz-content-header:has(> .buzz-content-header-icon) {
+  column-gap: var(--space-2);
+
+  > .buzz-content-header-icon {
+    align-self: center;
+  }
+}
+/* Its category cards: an icon and a name, without the tilted screenshots;
+   60px tall, between a plain row and upstream's 80px. */
+[data-manage-plugins-page] section[aria-label="Categories"] button {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: calc(var(--space-16) - var(--space-1));
+}
+[data-manage-plugins-page]
+  section[aria-label="Categories"]
+  button
+  > span:has(img) {
+  display: none;
+}
