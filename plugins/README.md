@@ -449,6 +449,9 @@ upstream change that breaks them breaks there:
   `"discovery": { "category": "web", "tags": [] }` in its manifest.
   The rules match `[data-manage-plugins-page]` and its markup, so look at the page
   after a rebase.
+  Community Marketplace isn't offered (`web/app/bundled.ts` leaves it out of
+  the list): it finds plugins to install, and a browser can't load an
+  external plugin. Agents' Marketplace tab is hidden for the same reason.
 - **Upstream's card sidebar, our chat layout** (one LOCAL DIVERGENCE commit,
   "revert the floating chat layout of #3972"): the sidebar is upstream's
   cards (Plugins, Solo, Favorites, Channels, DMs), but the conversation keeps
