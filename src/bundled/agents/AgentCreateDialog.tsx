@@ -1174,7 +1174,15 @@ export function AgentCreateDialog({
       >
         <div className={pageStyles.teamHead}>
           <div className="flex items-center justify-between gap-2">
-            <h3 className="m-0 text-heading">{dialogTitle}</h3>
+            {/* LOCAL DIVERGENCE (buzz-web): the agents' robot before the title. */}
+            <h3 className="m-0 flex items-center gap-2 text-heading">
+              <RobotIcon
+                size={20}
+                className="shrink-0 text-secondary"
+                aria-hidden="true"
+              />
+              {dialogTitle}
+            </h3>
             <IconButton
               aria-label="Close"
               size="sm"
