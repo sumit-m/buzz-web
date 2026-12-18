@@ -1,5 +1,5 @@
 /** Agent teams: two of the app's robots (src/shared/design-system/icons/
- * Robot.tsx), a big one in front at the lower left and a smaller one beside
+ * Robot.tsx), a big one at the lower left and a slightly smaller one beside
  * it, higher up at the right, at a 1px stroke. Drawn for the empty Teams
  * tab, at 32px, and before the team form's title. */
 export function TeamRobotsIcon({
@@ -21,10 +21,10 @@ export function TeamRobotsIcon({
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <g transform="translate(11.2 2.3) scale(0.46)" strokeWidth={1 / 0.46}>
+      <g transform="translate(9.6 0.4) scale(0.58)" strokeWidth={1 / 0.58}>
         <Robot />
       </g>
-      <g transform="translate(-1.9 6.3) scale(0.8)" strokeWidth={1 / 0.8}>
+      <g transform="translate(-0.9 7.5) scale(0.74)" strokeWidth={1 / 0.74}>
         <Robot />
       </g>
     </svg>
