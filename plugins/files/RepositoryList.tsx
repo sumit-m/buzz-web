@@ -230,7 +230,10 @@ function CreateRepositoryForm({
       }}
     >
       <div className={styles.createHead}>
-        <h3>Create repository</h3>
+        <h3>
+          <FolderGitIcon size={20} aria-hidden="true" />
+          Create repository
+        </h3>
         <IconButton
           aria-label="Close"
           size="sm"

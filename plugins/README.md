@@ -490,8 +490,8 @@ upstream change that breaks them breaks there:
   instructions in the prompt and is skipped). The team editor shows no Previous
   versions: a team is only a convenience for adding several agents to a
   channel. New agent and New team always sit beside the tabs; an empty Agents
-  or Teams tab shows an empty-state card instead of tiles (Teams with three
-  robots, `web/app/team-robots-icon.tsx`; 5 tests in
+  or Teams tab shows an empty-state card instead of tiles (Teams with a big
+  robot and a smaller one, `web/app/team-robots-icon.tsx`; 5 tests in
   `src/bundled/builderlab/index.test.tsx` look for the old "Create your
   first agent" tile and are skipped). Marketplace is hidden (its tab and the empty page's
   Explore the marketplace tile). The tabs read Agents and Teams, as pills

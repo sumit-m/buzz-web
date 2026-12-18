@@ -3023,7 +3023,9 @@ function TeamEditor({
       <div className={styles.teamHead}>
         <SideHeader
           title={
-            <h3 className="m-0 text-heading">
+            // LOCAL DIVERGENCE (buzz-web): the team icon before the title.
+            <h3 className="m-0 flex items-center gap-2 text-heading">
+              <TeamRobotsIcon size={20} className="shrink-0 text-secondary" />
               {team ? "Edit team" : "Create team"}
             </h3>
           }
