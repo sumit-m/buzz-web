@@ -937,6 +937,12 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
   .buzz-tabs-tab[data-selected] {
   background: color-mix(in srgb, var(--zx-foreground) 14%, transparent);
 }
+/* Panel tabs (a conversation's, its side pane's) take the same grey for the
+   selected one, which the design system's affordance colour all but hides on
+   the panel. */
+.buzz-tabs[data-variant="navigation"] .navigation-item[data-selected] {
+  background: color-mix(in srgb, var(--zx-foreground) 14%, transparent);
+}
 
 /* Editable fields are outlined, as 0.X's are: no inset fill, a standing
    border in the border colour, which focus still takes over (the design
