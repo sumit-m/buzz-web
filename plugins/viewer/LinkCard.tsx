@@ -1,4 +1,4 @@
-/** A card under a message for a link in its text to an HTML or JSON file on
+/** A card under a message for a link in its text to a file the viewer opens, on
  * the selected community's server: the eye opens it in the conversation's side tab, as the
  * attachment card does. */
 import type { LinkPreviewProps } from "../../src/features/conversation/contracts";

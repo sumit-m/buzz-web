@@ -5,7 +5,12 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { AudioAttachment } from "../../src/features/messages/AudioAttachment";
 import { useColorMode } from "../../src/shared/color-mode";
-import { DocumentView, FileToolbar } from "../viewer/DocumentView";
+import {
+  DocumentView,
+  FileTooLarge,
+  FileToolbar,
+  UnsupportedFile,
+} from "../viewer/DocumentView";
 import {
   MAX_TEXT_BYTES,
   readTextFile,
@@ -13,9 +18,10 @@ import {
   textView,
 } from "../viewer/document";
 import type { ImageResolver } from "../viewer/MarkdownFile";
+import { PdfBlob, usePdfBlob } from "../viewer/Pdf";
 import viewerStyles from "../viewer/Viewer.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
-import { audioMimeForPath, fileFormat, formatSize } from "./paths";
+import { audioMimeForPath, fileFormat } from "./paths";
 
 /** A file's bytes, served as `type`. */
 export type FileUrl = (type: string) => string;
@@ -23,12 +29,6 @@ export type FileUrl = (type: string) => string;
 type Shown = { status: "loading" } | { status: "error" } | TextRead;
 
 const UNREADABLE = "The file could not be read.";
-const UNVIEWABLE = "This file format cannot be viewed.";
-
-const tooLarge = (size: number | undefined) =>
-  size === undefined
-    ? "This file is too large to view."
-    : `This file is too large to view (${formatSize(size)}).`;
 
 function Note({ alert, children }: { alert?: boolean; children: ReactNode }) {
   return (
@@ -72,49 +72,18 @@ const STREAMS_PDF =
   typeof navigator === "undefined" || !navigator.userAgent.includes("Firefox/");
 
 /** The PDF read whole into a blob, for Firefox: no size cap, but the file is
- * held in memory. An object, not a frame: Firefox leaves a blob PDF frame
- * blank on a service-worker page. */
+ * held in memory. */
 function BlobPdf({ name, url }: { name: string; url: FileUrl }) {
-  const colorMode = useColorMode();
-  const source = url("application/pdf");
-  const [shown, setShown] = useState<string | "error" | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    let made: string | undefined;
-    setShown(null);
-    fetch(source, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error("unreadable");
-        return response.blob();
-      })
-      .then(
-        (blob) => {
-          made = URL.createObjectURL(
-            new Blob([blob], { type: "application/pdf" }),
-          );
-          setShown(made);
-        },
-        () => !controller.signal.aborted && setShown("error"),
-      );
-    return () => {
-      controller.abort();
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [source]);
+  const shown = usePdfBlob(url("application/pdf"));
   if (shown === "error") return <Note alert>{UNREADABLE}</Note>;
   if (!shown) return <Loading />;
   return (
-    <object
-      aria-label={name}
-      className={viewerStyles.pdf}
-      data={shown}
-      data-testid="files-pdf"
-      // Firefox's viewer takes the app's light or dark.
-      style={{ colorScheme: colorMode }}
-      type="application/pdf"
-    >
-      <Note>This browser cannot view PDFs.</Note>
-    </object>
+    <PdfBlob
+      name={name}
+      testId="files-pdf"
+      url={shown}
+      fallback={<Note>This browser cannot view PDFs.</Note>}
+    />
   );
 }
 
@@ -174,15 +143,15 @@ function Text({
   return (
     <WithToolbar download={download} name={name}>
       {known ? (
-        <Note>{tooLarge(size)}</Note>
+        <FileTooLarge limit={MAX_TEXT_BYTES} />
       ) : shown.status === "loading" ? (
         <Loading />
       ) : shown.status === "error" ? (
         <Note alert>{UNREADABLE}</Note>
       ) : shown.status === "binary" ? (
-        <Note>{UNVIEWABLE}</Note>
+        <UnsupportedFile />
       ) : (
-        <Note>{tooLarge(shown.status === "large" ? shown.size : size)}</Note>
+        <FileTooLarge limit={MAX_TEXT_BYTES} />
       )}
     </WithToolbar>
   );
@@ -227,7 +196,7 @@ export function FileContent({
       ) : format === "pdf" ? (
         <Pdf name={name} url={url} />
       ) : (
-        <Note>{UNVIEWABLE}</Note>
+        <UnsupportedFile />
       )}
     </WithToolbar>
   );

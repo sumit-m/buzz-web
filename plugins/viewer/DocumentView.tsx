@@ -15,12 +15,15 @@ import {
   CodeIcon,
   DownloadIcon,
   EyeIcon,
+  FileUnknownIcon,
 } from "../../src/shared/design-system/icons/index";
+import { EmptyState } from "../../src/shared/design-system/ui/EmptyState";
+import { formatFileSize } from "../../src/features/messages/FileAttachment";
 import { useColorMode } from "../../src/shared/color-mode";
 import { saveFile } from "../shared/save-file";
 import { CodeFile } from "./CodeFile";
 import {
-  type DocumentKind,
+  type ViewKind,
   jsonTokens,
   MAX_DOCUMENT_BYTES,
   readTextFile,
@@ -31,6 +34,7 @@ import {
 import { type ImageResolver, MarkdownFile } from "./MarkdownFile";
 import styles from "./Viewer.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { PdfFromUrl } from "./Pdf";
 import { SegmentedToggle } from "../shared/SegmentedToggle";
 
 const RENDERED_LABEL: Partial<Record<TextView, string>> = {
@@ -159,6 +163,42 @@ function Rendered({
  * right end of its path row. */
 export const ToolbarSlot = createContext<HTMLElement | null>(null);
 
+const DOWNLOAD_INSTEAD =
+  "Download the file to open it with a compatible application on your device.";
+
+function NotShown({ title, reason }: { title: string; reason: string }) {
+  return (
+    <div className={styles.unsupported} role="note">
+      <EmptyState
+        frame="none"
+        icon={<FileUnknownIcon size={24} aria-hidden="true" />}
+        title={title}
+        description={`${reason} ${DOWNLOAD_INSTEAD}`}
+      />
+    </div>
+  );
+}
+
+/** A file in a format the viewers can't show, pointing to its download. */
+export function UnsupportedFile() {
+  return (
+    <NotShown
+      title="Unable to display file"
+      reason="This file is in an unsupported format and cannot be viewed here."
+    />
+  );
+}
+
+/** A text file past the viewers' limit, pointing to its download. */
+export function FileTooLarge({ limit }: { limit: number }) {
+  return (
+    <NotShown
+      title="File too large to view"
+      reason={`Files over ${formatFileSize(limit)} cannot be viewed here.`}
+    />
+  );
+}
+
 /** The row above a file: its view controls, then a download icon at the
  * right; in the page's `ToolbarSlot` when it has one. Nothing when it has
  * neither controls nor a download. */
@@ -265,7 +305,41 @@ export function DocumentFromUrl({
   name,
   source,
 }: {
-  kind: DocumentKind;
+  kind: ViewKind;
+  name: string;
+  source: string;
+}) {
+  return kind === "pdf" ? (
+    <PdfFromUrl name={name} source={source} />
+  ) : (
+    <TextFromUrl kind={kind} name={name} source={source} />
+  );
+}
+
+/** An SVG's text as an image URL, for its picture beside the code: shown in
+ * an image, where its scripts never run. */
+function useSvgImage(kind: TextView, text: string | undefined) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (kind !== "svg" || text === undefined) return;
+    const made = URL.createObjectURL(
+      new Blob([text], { type: "image/svg+xml" }),
+    );
+    setUrl(made);
+    return () => {
+      URL.revokeObjectURL(made);
+      setUrl(undefined);
+    };
+  }, [kind, text]);
+  return url;
+}
+
+function TextFromUrl({
+  kind,
+  name,
+  source,
+}: {
+  kind: TextView;
   name: string;
   source: string;
 }) {
@@ -273,17 +347,17 @@ export function DocumentFromUrl({
     | { status: "loading" }
     | { status: "ready"; text: string }
     | { status: "error"; message: string }
+    | { status: "unsupported" }
+    | { status: "large" }
   >({ status: "loading" });
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: "loading" });
     readTextFile(source, controller.signal, MAX_DOCUMENT_BYTES)
       .then((read) => {
-        if (read.status === "large")
-          throw new Error("This file is too large to view.");
-        if (read.status === "binary")
-          throw new Error("This file is not text, so it cannot be shown.");
-        setState({ status: "ready", text: read.text });
+        if (read.status === "large") setState({ status: "large" });
+        else if (read.status === "binary") setState({ status: "unsupported" });
+        else setState({ status: "ready", text: read.text });
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted)
@@ -294,28 +368,39 @@ export function DocumentFromUrl({
       });
     return () => controller.abort();
   }, [source]);
+  const image = useSvgImage(
+    kind,
+    state.status === "ready" ? state.text : undefined,
+  );
   if (state.status === "ready")
     return (
       <DocumentView
         download={source}
+        image={image}
         kind={kind}
         name={name}
         text={state.text}
       />
     );
+  if (state.status !== "loading")
+    return (
+      <div className={styles.document}>
+        <FileToolbar download={source} name={name} />
+        {state.status === "unsupported" ? (
+          <UnsupportedFile />
+        ) : state.status === "large" ? (
+          <FileTooLarge limit={MAX_DOCUMENT_BYTES} />
+        ) : (
+          <p className="text-body" role="alert">
+            {state.message}
+          </p>
+        )}
+      </div>
+    );
   return (
-    <p
-      className="text-body"
-      role={state.status === "error" ? "alert" : "status"}
-    >
-      {state.status === "error" ? (
-        state.message
-      ) : (
-        <>
-          <LoadingSpinner />
-          Loading…
-        </>
-      )}
+    <p className="text-body" role="status">
+      <LoadingSpinner />
+      Loading…
     </p>
   );
 }
