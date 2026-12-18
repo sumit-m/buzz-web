@@ -3,8 +3,9 @@
 //
 // Started by systemd on the first request (socket activation) and gone after
 // IDLE minutes without one, taking its clones with it. Clones are bare and
-// shallow (101 commits, as upstream's reader), kept in a cache folder while in
-// use: at most MAX_CLONES the relay has accepted a token for, each removed
+// shallow (101 commits, as upstream's reader; a commit outside them, or at
+// their cut-off, is fetched with its parents so its changes show), kept in a
+// cache folder while in use: at most MAX_CLONES the relay has accepted a token for, each removed
 // IDLE minutes after its last request, and all of them at start and exit.
 //
 // Access stays the relay's decision: every request carries the user's NIP-98
@@ -47,6 +48,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { readGitSnapshot } from "../../browser-host/project-git.mjs";
+import { hasParents } from "./commits";
 import {
   archiveExtensions,
   listArchive,
@@ -383,10 +385,14 @@ async function snapshot(
     }
     let head = entry.head as string;
     if (read.commit) {
-      if (!(await hasObject(entry, read.commit)))
+      if (
+        !(await hasParents(entry.dir, read.commit, (oid) =>
+          hasObject(entry, oid),
+        ))
+      )
         await git(
           entry.dir,
-          ["fetch", "--no-tags", "--depth=1", "--", entry.url, read.commit],
+          ["fetch", "--no-tags", "--depth=2", "--", entry.url, read.commit],
           { token, timeout: 0 },
         ).catch(() => {
           throw failure("Repository revision or file not found", 404);
