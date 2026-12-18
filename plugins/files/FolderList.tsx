@@ -196,7 +196,10 @@ function CreateFolderForm({
       }}
     >
       <div className={styles.createHead}>
-        <h3>Create folder</h3>
+        <h3>
+          <FolderSimpleIcon size={20} aria-hidden="true" />
+          Create folder
+        </h3>
         <IconButton
           aria-label="Close"
           size="sm"
