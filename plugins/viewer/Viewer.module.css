@@ -198,31 +198,42 @@
   color: var(--text-metadata);
   font-size: 0.75rem;
 }
+/* The toolbar at the end of the tab row (DocumentPanel). */
+header > .toolbar {
+  margin-inline-start: auto;
+  padding-inline-end: var(--space-2);
+}
 /* In the side tab the file runs edge to edge under the tab row, where its
    toolbar sits: square, no border, filling the tab's height. */
 .panel .toolbar {
   padding: var(--space-2) var(--space-3);
 }
-/* The toolbar at the end of the tab row (DocumentPanel). */
-:global(header) > .toolbar {
-  margin-inline-start: auto;
-  padding-inline-end: var(--space-2);
-}
-.panel :is(.frame, .code, .codeFile, .markdown, .picture, .table) {
+.panel :is(.frame, .code, .codeFile, .markdown, .picture, .table, .pdf) {
   border: 0;
   border-radius: 0;
 }
-.panel .frame {
+.panel :is(.frame, .pdf) {
   min-height: 0;
+}
+.unsupported {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+.panel :is(p[role="alert"], p[role="status"]) {
+  margin: 0;
+  padding: var(--space-3);
 }
 /* Dark: the side tab is the conversation's colour throughout, as a thread
    is; light keeps the inset grey behind code. */
-:global(:root[data-color-mode="dark"]) .panel {
+:root[data-color-mode="dark"] .panel {
   --viewer-surface: var(--surface-panel);
   --viewer-code-surface: var(--surface-panel);
   background: var(--surface-panel);
 }
-:global(:root[data-color-mode="dark"]) .panel .code {
+:root[data-color-mode="dark"] .panel .code {
   background: var(--surface-panel);
 }
 .panel .table {

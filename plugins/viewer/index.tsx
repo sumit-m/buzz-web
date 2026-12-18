@@ -1,6 +1,8 @@
-/** HTML and JSON attachments opened in a side tab of the conversation: HTML
- * running only its own inline scripts, with no network; JSON highlighted. The browser
- * counterpart of 0.X's in-app HTML viewer docked in the channel panel. */
+/** Attachments opened in a side tab of the conversation, shown as Files
+ * shows them: HTML running only its own inline scripts, with no network;
+ * JSON and code highlighted; Markdown, CSV and SVG rendered; PDF in the
+ * browser's viewer. The browser counterpart of 0.X's in-app HTML viewer
+ * docked in the channel panel. */
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { AttachmentRendererProps } from "../../src/features/conversation/contracts";
 import { usePanelTabTitle } from "../../src/features/panels/PanelWorkspace";
@@ -12,9 +14,9 @@ import { communityOrigin, followCommunities } from "../../web/app/community";
 import { useRelaySession } from "../shared/relay";
 import { DocumentCard } from "./DocumentCard";
 import {
-  documentKind,
   linkedDocument,
   parseViewTarget,
+  viewKind,
   viewTarget,
 } from "./document";
 import { DocumentFromUrl, ToolbarSlot } from "./DocumentView";
@@ -23,9 +25,9 @@ import styles from "./Viewer.module.css";
 
 function Attachment(props: AttachmentRendererProps) {
   const { attachment, source } = props;
-  const kind = documentKind(attachment.name, attachment.mime);
+  const kind = viewKind(attachment.name, attachment.mime);
   if (!kind) return null;
-  const name = attachment.name ?? (kind === "html" ? "Page" : "JSON");
+  const name = attachment.name ?? "File";
   const target = viewTarget({ source, name, kind });
   return (
     <DocumentCard
@@ -90,7 +92,7 @@ function DocumentPanel({
   );
 }
 
-/** A link to this server's HTML or JSON file, opened in the side tab: the
+/** A link to a file on this server, opened in the side tab: the
  * file itself needs the signed-in session, so a browser tab can't open it. */
 function LinkedDocument({ url, relay }: { url: string; relay: RelayData }) {
   const session = useRelaySession(relay);
@@ -112,16 +114,16 @@ export const apply: PluginModule["apply"] = (ctx) => {
   followCommunities(ctx.communityReader);
   ctx.conversation.registerAttachment({
     id: "document",
-    title: "HTML and JSON files",
+    title: "Files the viewer opens",
     matches: (attachment) =>
       attachment.kind === "file" &&
-      documentKind(attachment.name, attachment.mime) !== null,
+      viewKind(attachment.name, attachment.mime) !== null,
     component: Attachment,
   });
   const { relay } = ctx;
   ctx.conversation.registerLinkPreview({
     id: "document-link",
-    title: "HTML and JSON links",
+    title: "Links to files the viewer opens",
     // Ahead of the host's web card for this server's own files.
     order: -1,
     matches: (url) => linkedDocument(url, communityOrigin()) !== null,

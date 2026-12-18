@@ -117,6 +117,63 @@ export function documentKind(
   return null;
 }
 
+/** How a file opens in the side tab: as Files shows it, or as a PDF. */
+export type ViewKind = TextView | "pdf";
+
+const VIEW_KINDS: ReadonlySet<string> = new Set<ViewKind>([
+  "html",
+  "json",
+  "markdown",
+  "csv",
+  "tsv",
+  "svg",
+  "code",
+  "pdf",
+]);
+
+const isViewKind = (kind: string): kind is ViewKind => VIEW_KINDS.has(kind);
+
+/** Text that opens as code: a known extension or a name without one, since
+ * "anything not binary" can't be told from a name alone. */
+const CODE_EXTENSIONS = new Set(
+  "adoc bash bat c cc cfg cjs clj conf cpp cs css cts dart diff env erl ex exs fish go gql gradle graphql h hpp hs ini ipynb java jl js json5 jsonl jsx kt kts less lock log lua m mjs mts ndjson nim php pl properties proto ps1 py r rb rs rst sass scala scss sh sql srt svelte swift tex tf toml ts tsx txt vb vtt vue xml yaml yml zig zsh".split(
+    " ",
+  ),
+);
+const CODE_NAMES = new Set(
+  "dockerfile makefile gemfile procfile rakefile justfile license readme changelog".split(
+    " ",
+  ),
+);
+const CODE_MIME =
+  /^(text\/|application\/(xml|javascript|x-javascript|ecmascript|x-yaml|yaml|toml|x-sh|x-shellscript|sql|x-ndjson|x-tex)$)/;
+
+/** Which view a file opens in, from its name and type, or null when the
+ * side tab can't show it. */
+export function viewKind(
+  name: string | undefined,
+  mime: string | undefined,
+): ViewKind | null {
+  const document = documentKind(name, mime);
+  if (document) return document;
+  const base = (name ?? "").toLowerCase().split("/").pop() ?? "";
+  const extension = base.includes(".") ? (base.split(".").pop() ?? "") : "";
+  if (mime === "application/pdf" || extension === "pdf") return "pdf";
+  if (["md", "markdown", "csv", "tsv", "svg"].includes(extension))
+    return textView(base);
+  if (mime === "text/markdown") return "markdown";
+  if (mime === "text/csv") return "csv";
+  if (mime === "text/tab-separated-values") return "tsv";
+  if (mime === "image/svg+xml") return "svg";
+  if (
+    CODE_EXTENSIONS.has(extension) ||
+    (!extension && CODE_NAMES.has(base)) ||
+    (mime !== undefined && CODE_MIME.test(mime))
+  )
+    return "code";
+  return null;
+}
+
 /** No network: scripts, images, fonts and styles only from inside the
  * document. A script `src` matches no source, so no outside code loads. */
 const POLICY =
@@ -195,7 +252,7 @@ const TARGET = "buzz-web-view:";
 export type ViewTarget = Readonly<{
   source: string;
   name: string;
-  kind: DocumentKind;
+  kind: ViewKind;
 }>;
 
 /** The side tab's target for a file: the panel opens whatever it names. */
@@ -224,18 +281,17 @@ export function parseViewTarget(
   } catch {
     return null;
   }
-  if (url.origin !== origin || (kind !== "html" && kind !== "json"))
-    return null;
+  if (url.origin !== origin || !kind || !isViewKind(kind)) return null;
   return { source: url.href, name: name || "Document", kind };
 }
 
-/** A link in message text to an HTML or JSON file on this server (where the
- * relay keeps its media): its name and kind, or null. Other servers' files
- * can't be read from here. */
+/** A link in message text to a file on this server (where the relay keeps
+ * its media) that the side tab shows: its name and kind, or null. Other
+ * servers' files can't be read from here. */
 export function linkedDocument(
   url: string,
   origin: string,
-): { name: string; kind: DocumentKind } | null {
+): { name: string; kind: ViewKind } | null {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -244,6 +300,6 @@ export function linkedDocument(
   }
   if (parsed.origin !== origin) return null;
   const name = decodeURIComponent(parsed.pathname.split("/").pop() ?? "");
-  const kind = documentKind(name, undefined);
+  const kind = viewKind(name, undefined);
   return kind && name ? { name, kind } : null;
 }
