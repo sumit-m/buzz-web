@@ -8,6 +8,7 @@ import {
   readTextFile,
   sandboxedHtml,
   viewerPage,
+  viewKind,
   viewTarget,
 } from "./document";
 
@@ -16,6 +17,18 @@ test("which files open in the viewer", () => {
   expect(documentKind("x.bin", "text/html")).toBe("html");
   expect(documentKind("data.json", "application/octet-stream")).toBe("json");
   expect(documentKind("a.png", "image/png")).toBe(null);
+  expect(viewKind("data.json", "application/octet-stream")).toBe("json");
+  expect(viewKind("notes.MD", undefined)).toBe("markdown");
+  expect(viewKind("rows.csv", "application/octet-stream")).toBe("csv");
+  expect(viewKind("logo.svg", undefined)).toBe("svg");
+  expect(viewKind("report.pdf", "application/octet-stream")).toBe("pdf");
+  expect(viewKind("x.bin", "application/pdf")).toBe("pdf");
+  expect(viewKind("main.py", undefined)).toBe("code");
+  expect(viewKind("Dockerfile", undefined)).toBe("code");
+  expect(viewKind("upload", "text/plain")).toBe("code");
+  expect(viewKind("archive.zip", "application/zip")).toBe(null);
+  expect(viewKind("app.db", "application/octet-stream")).toBe(null);
+  expect(viewKind("song.mp3", "audio/mpeg")).toBe(null);
 });
 
 test("the policy goes first, after the doctype", () => {
@@ -87,9 +100,14 @@ test("view targets stay on the page's origin", () => {
     ),
   ).toBe(null);
   expect(parseViewTarget("https://buzz.test/a.html", origin)).toBe(null);
+  const pdf = viewTarget({ source: "/m?u=2", name: "r.pdf", kind: "pdf" });
+  expect(parseViewTarget(pdf, origin)?.kind).toBe("pdf");
+  expect(parseViewTarget(pdf.replace("kind=pdf", "kind=zip"), origin)).toBe(
+    null,
+  );
 });
 
-test("links to this server's HTML and JSON files open in the viewer", () => {
+test("links to this server's files open in the viewer", () => {
   const origin = "https://buzz.example";
   expect(linkedDocument(`${origin}/media/report%20one.html`, origin)).toEqual({
     name: "report one.html",
@@ -100,6 +118,10 @@ test("links to this server's HTML and JSON files open in the viewer", () => {
     kind: "json",
   });
   expect(linkedDocument("https://elsewhere.example/a.html", origin)).toBeNull();
+  expect(linkedDocument(`${origin}/media/notes.md`, origin)).toEqual({
+    name: "notes.md",
+    kind: "markdown",
+  });
   expect(linkedDocument(`${origin}/media/photo.png`, origin)).toBeNull();
   expect(linkedDocument("not a url", origin)).toBeNull();
 });
