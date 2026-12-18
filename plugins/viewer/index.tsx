@@ -1,7 +1,10 @@
 /** HTML and JSON attachments opened in a side tab of the conversation: HTML
  * running only its own inline scripts, with no network; JSON highlighted. The browser
  * counterpart of 0.X's in-app HTML viewer docked in the channel panel. */
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { AttachmentRendererProps } from "../../src/features/conversation/contracts";
+import { usePanelTabTitle } from "../../src/features/panels/PanelWorkspace";
+import { FileTextIcon } from "../../src/shared/design-system/icons";
 import { formatFileSize } from "../../src/features/messages/FileAttachment";
 import type { RelayData } from "../../src/features/relay/service";
 import type { PluginModule } from "../../src/plugins/api";
@@ -14,7 +17,7 @@ import {
   parseViewTarget,
   viewTarget,
 } from "./document";
-import { DocumentFromUrl } from "./DocumentView";
+import { DocumentFromUrl, ToolbarSlot } from "./DocumentView";
 import { LinkCard } from "./LinkCard";
 import styles from "./Viewer.module.css";
 
@@ -39,6 +42,54 @@ function Attachment(props: AttachmentRendererProps) {
   );
 }
 
+/** The header of the pane showing `panel`'s tab, while that tab is the
+ * selected one; null otherwise, or outside a tabbed pane. */
+function useSelectedTabHeader(panel: HTMLElement | null) {
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const tabId = panel
+      ?.closest('[role="tabpanel"]')
+      ?.getAttribute("aria-labelledby");
+    const tab = tabId ? document.getElementById(tabId) : null;
+    const owner = tab?.closest<HTMLElement>("header");
+    if (!tab || !owner) return;
+    const update = () =>
+      setHeader(tab.getAttribute("aria-selected") === "true" ? owner : null);
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(tab, { attributeFilter: ["aria-selected"] });
+    return () => {
+      observer.disconnect();
+      setHeader(null);
+    };
+  }, [panel]);
+  return header;
+}
+
+const TAB_ICON = <FileTextIcon size="1rem" aria-hidden="true" />;
+
+/** The side tab: the file's name is the tab's title and its toolbar sits at
+ * the end of the tab row, so the file starts right under the tabs, edge to
+ * edge. */
+function DocumentPanel({
+  name,
+  children,
+}: {
+  name: string;
+  children: ReactNode;
+}) {
+  usePanelTabTitle(name, TAB_ICON);
+  const ref = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setPanel(ref.current), []);
+  const header = useSelectedTabHeader(panel);
+  return (
+    <div className={styles.panel} data-testid="viewer-panel" ref={ref}>
+      <ToolbarSlot value={header}>{children}</ToolbarSlot>
+    </div>
+  );
+}
+
 /** A link to this server's HTML or JSON file, opened in the side tab: the
  * file itself needs the signed-in session, so a browser tab can't open it. */
 function LinkedDocument({ url, relay }: { url: string; relay: RelayData }) {
@@ -46,14 +97,13 @@ function LinkedDocument({ url, relay }: { url: string; relay: RelayData }) {
   const document = linkedDocument(url, communityOrigin());
   if (!document) return null;
   return (
-    <div className={styles.panel} data-testid="viewer-panel">
-      <p className="text-heading">{document.name}</p>
+    <DocumentPanel name={document.name}>
       <DocumentFromUrl
         kind={document.kind}
         name={document.name}
         source={session?.media(url) ?? url}
       />
-    </div>
+    </DocumentPanel>
   );
 }
 
@@ -89,14 +139,13 @@ export const apply: PluginModule["apply"] = (ctx) => {
       const view = parseViewTarget(target, location.origin);
       if (!view) return <LinkedDocument url={target} relay={relay} />;
       return (
-        <div className={styles.panel} data-testid="viewer-panel">
-          <p className="text-heading">{view.name}</p>
+        <DocumentPanel name={view.name}>
           <DocumentFromUrl
             kind={view.kind}
             name={view.name}
             source={view.source}
           />
-        </div>
+        </DocumentPanel>
       );
     },
   });
