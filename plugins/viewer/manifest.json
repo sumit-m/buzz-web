@@ -2,7 +2,7 @@
   "id": "buzz-web.viewer",
   "name": "Document viewer",
   "apiVersion": 1,
-  "description": "Open HTML and JSON attachments beside the conversation: pages run their own inline scripts with no network, JSON highlighted.",
+  "description": "Open attachments beside the conversation as Files shows them: HTML (its own inline scripts, no network), JSON, Markdown, CSV, SVG, code, text and PDF.",
   "discovery": {
     "category": "web",
     "tags": []
