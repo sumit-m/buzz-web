@@ -1,4 +1,4 @@
-/** An HTML or JSON file as 0.X's chat shows one: its icon, name and size,
+/** A file the viewer opens, as 0.X's chat shows one: its icon, name and size,
  * and an eye that opens it in the conversation's side tab. */
 import { EyeIcon, FileTextIcon } from "../../src/shared/design-system/icons";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";

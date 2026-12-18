@@ -11,7 +11,7 @@ step with.
 | `composer/` (`buzz-web.composer`) | The image and video panel above the composer for agents that publish one (mage, imagine) |
 | `media/` (`buzz-web.media`) | Generated images and videos boxed beside their info sidebar |
 | `files/` (`buzz-web.files`) | The Files page: repository folders as tiles, files beside their sidebar, moving generated files |
-| `viewer/` (`buzz-web.viewer`) | HTML and JSON attachments opened beside the conversation |
+| `viewer/` (`buzz-web.viewer`) | Attachments opened beside the conversation, as Files shows them |
 | `channel-admin/` (`buzz-web.channel-admin`) | Clear channel, for a channel's owners and admins; Clear conversation, for a DM's people |
 | `agent-colours/` (`buzz-web.agent-colours`) | Your agents' avatars in different colours until all seven are used |
 | `key-backup/` (`buzz-web.key-backup`) | Settings → Private key: after the password, the key with Show, Copy and Download |
@@ -281,12 +281,16 @@ repository server next to the relay (`server/files`); the browser
 keeps no copy of a repository.
 See [web/README.md](../web/README.md) and [deploy/README.md](../deploy/README.md).
 
-## HTML and JSON files (`viewer/`)
+## Document viewer (`viewer/`)
 
-An `.html` or `.json` attachment (by name or type: the agents post JSON as
-`application/octet-stream`) shows as 0.X's file card (icon, name, size and
-an eye), and the eye opens it beside the conversation, as a dialog or a side
-tab:
+An attachment the viewer opens (by name or type, `viewKind` in
+`viewer/document.ts`: the agents post JSON as `application/octet-stream`)
+shows as 0.X's file card (icon, name, size and an eye), and the eye opens it
+beside the conversation, as a dialog or a side tab. The tab is titled with
+the file's name and a document icon; its toolbar sits at the end of the tab
+row (found through the tab's `aria-labelledby`, while that tab is selected)
+and the file runs edge to edge below, in the chat's colour in dark. It shows
+what Files shows in the browser, with the same views:
 
 - HTML in a sandboxed frame (`allow-scripts` only, so an opaque origin with
   no forms, popups, dialogs or navigation) that runs the page's own inline
@@ -295,9 +299,21 @@ tab:
   2026-12-13: interactive HTML files are worth it; a slow script costs only
   speed. With a Source toggle;
 - JSON pretty-printed and highlighted;
-- a download button. Files over 5 MB only download.
+- Markdown rendered, CSV and TSV as a table, SVG as its picture (an image
+  made from its text, where its scripts don't run) beside the code, each
+  with a Source toggle;
+- code and plain text highlighted: a list of extensions and names
+  (`Dockerfile`, `Makefile`…) and `text/*` types, since "not binary" can't be
+  told from a name; a file that reads as binary says so;
+- PDF in the browser's own viewer, read whole into a blob first (the relay's
+  media route doesn't say it is a PDF; Files' Firefox path shares
+  `viewer/Pdf.tsx`);
+- a download button. Text files over 5 MB only download.
 
-A link in message text to an `.html` or `.json` file on this server (where
+Zip and other archives and SQLite open only in Files, which reads them on
+the file server; attachments live with the relay.
+
+A link in message text to such a file on this server (where
 the relay keeps media) gets the same card under the message, and clicking
 the link opens the file there too: the document panel claims the link, as
 the file needs the signed-in session a plain browser tab lacks.
