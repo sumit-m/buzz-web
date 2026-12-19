@@ -5,6 +5,8 @@ export type { DefinedIcon } from "./createDecorativeIcon";
 import { CircleCheckBigArtwork } from "./CircleCheckBig";
 import { GitHubIssueArtwork } from "./GitHubIssue";
 import { GitPullRequestApprovedArtwork } from "./GitPullRequestApproved";
+// LOCAL DIVERGENCE (buzz-web): archive Extract glyph (plugins/files).
+import { FileZipExportArtwork } from "./FileZipExport";
 import { OneDriveLogoArtwork } from "./OneDriveLogo";
 import {
   BuilderlabLogoArtwork,
@@ -608,6 +610,14 @@ export const FileCodeIcon = defineIcon("tabler", TablerFileCodeIcon);
 
 import TablerFileZipIcon from "@tabler/icons-react/dist/esm/icons/IconFileZip.mjs";
 export const FileZipIcon = defineIcon("tabler", TablerFileZipIcon);
+// LOCAL DIVERGENCE (buzz-web): archive Extract glyph (plugins/files).
+export const FileZipExportIcon = defineIcon("custom", FileZipExportArtwork, {
+  meaning: "Extract an archive",
+  category: "Action",
+  provenance:
+    "Buzz-owned artwork: Tabler File Zip with Tabler File Export's arrow, the file's right edge shortened to make room.",
+  intendedSizes: [{ width: 16, height: 16 }],
+});
 
 import TablerFileSpreadsheetIcon from "@tabler/icons-react/dist/esm/icons/IconFileSpreadsheet.mjs";
 export const FileSpreadsheetIcon = defineIcon(
