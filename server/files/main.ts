@@ -55,7 +55,8 @@ import {
   readEntry,
   sendEntry,
 } from "./archives";
-import { folders, TYPES } from "./folders";
+import { folders, member, TYPES } from "./folders";
+import { previewRoute } from "./preview";
 import { parseGitRead } from "../../src/features/repos/git.ts";
 import {
   entityDtag,
@@ -685,7 +686,7 @@ const server = createServer(async (request, response) => {
     response.setHeader("access-control-allow-origin", origin);
     response.setHeader(
       "access-control-expose-headers",
-      "content-length, content-range, accept-ranges",
+      "content-length, content-range, accept-ranges, x-preview-status, x-preview-location",
     );
   }
   response.setHeader("vary", "origin");
@@ -740,6 +741,12 @@ const server = createServer(async (request, response) => {
         ),
       );
     else if (
+      !(await previewRoute(
+        route,
+        () => member(relayFor(request), request.headers.authorization),
+        request,
+        response,
+      )) &&
       !(await folders(
         route,
         relayFor(request),

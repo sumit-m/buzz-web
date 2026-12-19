@@ -20,6 +20,11 @@ activation) and installed with `deploy/files/install.sh`; see
   `BUZZ_ARCHIVE_MAX_FILES`, `BUZZ_ARCHIVE_MAX_DIRS`,
   `BUZZ_ARCHIVE_MAX_MINUTES`, `BUZZ_ARCHIVE_MAX_JOBS`,
   `BUZZ_ARCHIVE_MIN_FREE_GB`).
+- `preview.ts`: link previews (`/buzz-files/preview/page` and `/image`). For
+  a signed-in community member it reads a public HTTPS page's head or a
+  picture, so this server, not the reader, contacts the linked site: port 443
+  only, every resolved address public and pinned, no redirect followed, a
+  page answered with its preview fields only, 60 reads a minute per member.
 - `range.ts`: byte ranges for media seeking.
 - `build.mjs`: bundles it into one file with Vite, so a host needs only
   Node and `git`.

@@ -4,6 +4,7 @@
 // plugins/.
 import { bundledPlugins as upstream } from "../../src/bundled/index";
 import { webPlugins } from "../../plugins";
+import * as linkPreviews from "../../plugins/link-previews";
 import "./theme.css";
 
 /** Community Marketplace finds plugins to install, and a browser can't
@@ -14,7 +15,15 @@ const DESKTOP_ONLY = new Set([
   "buzz.relay-staff",
 ]);
 
+/** Upstream plugins a browser runs with a module of our own, by id. */
+const IN_BROWSER = new Map([["buzz.web-previews", linkPreviews]]);
+
 export const bundledPlugins = [
-  ...upstream.filter(({ manifest }) => !DESKTOP_ONLY.has(manifest.id)),
+  ...upstream
+    .filter(({ manifest }) => !DESKTOP_ONLY.has(manifest.id))
+    .map((entry) => {
+      const module = IN_BROWSER.get(entry.manifest.id);
+      return module ? { ...entry, module } : entry;
+    }),
   ...webPlugins,
 ];

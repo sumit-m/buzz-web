@@ -120,6 +120,9 @@ const ROUTES: Record<string, "GET" | "POST"> = {
   "archive/clashes": "GET",
   "archive/extract": "POST",
   "archive/cancel": "POST",
+  // Link previews: the folder server reads a public page or image for a member.
+  "preview/page": "POST",
+  "preview/image": "POST",
 };
 
 const json = (status: number, value: unknown): BrokerResponse => ({
@@ -142,6 +145,8 @@ function passOn(response: Response): BrokerResponse {
     "cache-control",
     "last-modified",
     "x-content-type-options",
+    "x-preview-status",
+    "x-preview-location",
   ];
   return {
     status: response.status,
@@ -163,7 +168,7 @@ export async function folderFiles(
     return json(404, { error: "Unknown folder route" });
   const query = new URLSearchParams(search);
   query.delete("community");
-  const target = `${context.community.origin}/buzz-files/${route.startsWith("folders") ? route : `folder/${route}`}?${query}`;
+  const target = `${context.community.origin}/buzz-files/${/^(folders|preview)/.test(route) ? route : `folder/${route}`}?${query}`;
   const range = Object.entries(request.headers).find(
     ([name]) => name.toLowerCase() === "range",
   )?.[1];

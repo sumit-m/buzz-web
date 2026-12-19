@@ -175,8 +175,12 @@ function useRendererStates(
 function linkSlot(
   renderer: Contribution<LinkPreviewRenderer>,
   url: string,
+  draft = false,
 ): NonNullable<RailItem["slot"]> {
-  const choice = cardChoice(renderer, url, url);
+  // LOCAL DIVERGENCE (buzz-web): a draft's card is sized apart from sent
+  // ones, so a renderer that learns more about a link while it is drafted
+  // (the web client's link previews) can size the sent card anew.
+  const choice = cardChoice(renderer, url, draft ? `draft ${url}` : url);
   return cardSize(choice) === "large" && choice.large !== undefined
     ? { large: choice.large }
     : "small";
@@ -252,7 +256,7 @@ function cardItem(
   > & { reader: ContributionReader<LinkPreviewRenderer> },
 ): RailItem {
   const key = contributionKey(renderer);
-  const slot = linkSlot(renderer, url);
+  const slot = linkSlot(renderer, url, card.messageId === undefined);
   return {
     key: `${key}:${url}`,
     kind: "link",
