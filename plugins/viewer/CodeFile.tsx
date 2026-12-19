@@ -18,13 +18,9 @@ const theme = { light: "pierre-light", dark: "pierre-dark" } as const;
 
 /** The colour behind the code, in place of the theme's own black or white,
  * which an ancestor in the shadow root computes for the code to inherit:
- * `--viewer-code-surface` when a container sets it, else the panel's own in
- * dark and the inset grey in light. */
-const BACKGROUND = {
-  dark: "pre { --diffs-bg: var(--viewer-code-surface, var(--surface-panel)) !important; }",
-  light:
-    "pre { --diffs-bg: var(--viewer-code-surface, var(--surface-inset)) !important; }",
-} as const;
+ * `--viewer-code-surface` when a container sets it, else the inset colour. */
+const BACKGROUND =
+  "pre { --diffs-bg: var(--viewer-code-surface, var(--surface-inset)) !important; }";
 
 /** Bigger files show as plain text: every line is drawn at once, and
  * highlighting grows with size. */
@@ -97,7 +93,7 @@ export function CodeFile({ name, text }: { name: string; text: string }) {
             disableFileHeader: true,
             overflow: lang === "text" ? "wrap" : "scroll",
             tokenizeMaxLineLength: 2_000,
-            unsafeCSS: BACKGROUND[themeType],
+            unsafeCSS: BACKGROUND,
           }}
         />
       </WorkerPoolContext.Provider>
