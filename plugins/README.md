@@ -452,6 +452,9 @@ upstream change that breaks them breaks there:
   Community Marketplace isn't offered (`web/app/bundled.ts` leaves it out of
   the list): it finds plugins to install, and a browser can't load an
   external plugin. Agents' Marketplace tab is hidden for the same reason.
+  Moderation (`buzz.relay-staff`) is left out the same way: its relay admin
+  calls exist only in the desktop app, so a browser could only show it as
+  Unavailable.
 - **Upstream's card sidebar, our chat layout** (one LOCAL DIVERGENCE commit,
   "revert the floating chat layout of #3972"): the sidebar is upstream's
   cards (Plugins, Solo, Favorites, Channels, DMs), but the conversation keeps
