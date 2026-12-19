@@ -61,9 +61,11 @@ function brokerModules(): Plugin {
 const APP_HOOKS: Record<string, Record<string, string>> = {
   // Our plugins (plugins/) join upstream's bundled list.
   [at("../src/app/services.ts")]: { "../bundled": at("./app/bundled.ts") },
-  // Plugins can add tags to an outgoing chat message.
+  // Plugins can add tags to an outgoing chat message; a new message also
+  // carries its link preview snapshots (plugins/link-previews).
   [at("../src/features/relay/messages.ts")]: {
     "../messages/message-tokens": at("./app/message-tokens.ts"),
+    "./attachments": at("./app/message-attachments.ts"),
   },
   // Channel messages are cached in the tab's memory, not on disk.
   [at("../src/features/relay/service.ts")]: {
@@ -83,6 +85,15 @@ const APP_HOOKS: Record<string, Record<string, string>> = {
   // A repository opens in the Files page's repository view (0.X's).
   [at("../src/bundled/repos/index.tsx")]: {
     "./RepoPage": at("./app/repo-page.tsx"),
+  },
+  // Link previews' README says how the web client reads pages.
+  [at("../src/app/Settings.tsx")]: {
+    "../bundled/readmes": at("./app/readmes.ts"),
+  },
+  // The fold notes the link preview snapshots a message carries
+  // (plugins/link-previews).
+  [at("../src/features/relay/fold.ts")]: {
+    "./plugin-request": at("./app/fold-hooks.ts"),
   },
   [at("../src/bundled/workflows/useWorkflowAgentMentions.ts")]: {
     "../../features/relay/native": at("./app/relay-native.ts"),

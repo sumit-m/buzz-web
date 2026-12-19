@@ -33,6 +33,7 @@ ProtectKernelLogs=yes
 PrivateDevices=yes
 RestrictNamespaces=yes
 CapabilityBoundingSet=
+# Link previews read public HTTPS sites for members (server/files/preview.ts).
 # Node, git over https to the relay, prlimit and bsdtar need nothing more;
 # /opt stays visible (Node and the server live there), and SUID/SGID stays
 # allowed: Folders are setgid (2770).
