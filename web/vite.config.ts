@@ -86,6 +86,7 @@ const APP_HOOKS: Record<string, Record<string, string>> = {
   },
   [at("../src/bundled/workflows/useWorkflowAgentMentions.ts")]: {
     "../../features/relay/native": at("./app/relay-native.ts"),
+    "../../features/identity/service": at("./app/workflow-identity.ts"),
   },
 };
 
