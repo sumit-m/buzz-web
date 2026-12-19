@@ -180,7 +180,10 @@ function linkSlot(
   url: string,
   draft: boolean,
 ): NonNullable<RailItem["slot"]> | undefined {
-  const choice = cardChoice(renderer, url, url);
+  // LOCAL DIVERGENCE (buzz-web): a draft's card is sized apart from sent
+  // ones, so a renderer that learns more about a link while it is drafted
+  // (the web client's link previews) can size the sent card anew.
+  const choice = cardChoice(renderer, url, draft ? `draft ${url}` : url);
   if (draft) return choice.small ? "small" : undefined;
   return cardSize(choice) === "large" && choice.large !== undefined
     ? { large: choice.large }

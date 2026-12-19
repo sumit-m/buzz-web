@@ -855,6 +855,12 @@ async function extract(
   }
 }
 
+/** The signed-in community member a Folders token names, as the relay
+ * confirms it. */
+export async function member(relay: string, header: string | undefined) {
+  return (await access(relay, header)).viewer;
+}
+
 /** Answers a Folders route, or returns false for any other. */
 export async function folders(
   route: string,

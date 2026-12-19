@@ -455,6 +455,15 @@ upstream change that breaks them breaks there:
   Moderation (`buzz.relay-staff`) is left out the same way: its relay admin
   calls exist only in the desktop app, so a browser could only show it as
   Unavailable.
+- **Link previews** (`plugins/link-previews`, in place of upstream's
+  `buzz.web-previews` module; `web/app/bundled.ts`): a browser can't read
+  other sites, so the folder server reads a linked page once while it is in
+  the composer (`server/files/preview.ts`), the thumbnail goes up as relay
+  media, and the message carries the card as a `link-preview` snapshot tag
+  (`web/app/message-attachments.ts`). Readers draw it from the tag, noted as
+  the fold reads each event (`web/app/fold-hooks.ts`); messages without one
+  show no card. Thumbnails go up as PNG: the relay refuses Chromium's canvas
+  WebP and JPEG for their metadata chunks.
 - **Upstream's card sidebar, our chat layout** (one LOCAL DIVERGENCE commit,
   "revert the floating chat layout of #3972"): the sidebar is upstream's
   cards (Plugins, Solo, Favorites, Channels, DMs), but the conversation keeps
