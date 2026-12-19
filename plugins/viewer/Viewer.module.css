@@ -226,3 +226,10 @@ header > .toolbar {
 .panel .table {
   max-width: none;
 }
+/* Without its own border in the side tab, the cells close the table. */
+.panel .table :where(th, td):last-child {
+  border-right: 1px solid var(--border-standard);
+}
+.panel .table tr:last-child td {
+  border-bottom: 1px solid var(--border-standard);
+}

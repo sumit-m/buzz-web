@@ -16,7 +16,7 @@ import {
 } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
-  ArchiveIcon,
+  FileZipExportIcon,
   ArrowLeftIcon,
   CloudUploadIcon,
   DownloadIcon,
@@ -30,7 +30,10 @@ import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { Input } from "../../src/shared/design-system/ui/Input";
-import { MenuItem } from "../../src/shared/design-system/ui/Menu";
+import {
+  MenuItem,
+  MenuSeparator,
+} from "../../src/shared/design-system/ui/Menu";
 import {
   type ImageSidecar,
   parseImageSidecar,
@@ -815,7 +818,7 @@ export function FolderPage({
       refresh();
     }
   };
-  /** Extract Here asks once, Replace or Keep both, when files are there. */
+  /** Extract here asks once, Replace or Keep both, when files are there. */
   const unpackHere = async (entry: Entry) => {
     setError(undefined);
     try {
@@ -848,13 +851,15 @@ export function FolderPage({
         ) : null}
         {ext ? (
           <>
+            <MenuSeparator />
             <MenuItem onClick={() => void unpack(entry, "new")}>
-              <FolderPlusIcon size={16} aria-hidden="true" /> Extract to "
+              <FileZipExportIcon size={16} aria-hidden="true" /> Extract to "
               {archiveStem(entry.name, ext)}/"
             </MenuItem>
             <MenuItem onClick={() => void unpackHere(entry)}>
-              <ArchiveIcon size={16} aria-hidden="true" /> Extract Here
+              <FileZipExportIcon size={16} aria-hidden="true" /> Extract here
             </MenuItem>
+            {writable ? <MenuSeparator /> : null}
           </>
         ) : null}
         {writable ? (
