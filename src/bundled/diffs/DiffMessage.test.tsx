@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { Context } from "@deepseek-ai/cordis";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 beforeEach(() => {
   vi.stubGlobal(
@@ -74,7 +73,7 @@ function mount(
 }
 it("renders a signed patch, removes its renderer on disable and restores it on re-enable", async () => {
   const h = mount();
-  await screen.findByRole("button", { name: "Expand diff" });
+  await screen.findByRole("region", { name: /^Diff: / });
   await vi.waitFor(() =>
     expect(h.container.querySelector("diffs-container")).not.toBeNull(),
   );
@@ -87,9 +86,9 @@ it("renders a signed patch, removes its renderer on disable and restores it on r
   ).toBe("https://example.com/repo/commit/abcdef0");
   await act(() => h.plugins.change("disable", "buzz.diffs"));
   expect(h.container.querySelector("pre")?.textContent).toBe(content);
-  expect(screen.queryByRole("button", { name: "Expand diff" })).toBeNull();
+  expect(screen.queryByRole("region", { name: /^Diff: / })).toBeNull();
   await act(() => h.plugins.change("enable", "buzz.diffs"));
-  await screen.findByRole("button", { name: "Expand diff" });
+  await screen.findByRole("region", { name: /^Diff: / });
   await vi.waitFor(() =>
     expect(h.container.querySelector("diffs-container")).not.toBeNull(),
   );
@@ -102,7 +101,7 @@ it.each([
   async (_name, oldPath, newPath, range, line, _type) => {
     const patch = `diff --git a/a.ts b/a.ts\n--- ${oldPath}\n+++ ${newPath}\n@@ ${range} @@\n${line}\n`;
     const h = mount(diffs, patch);
-    await screen.findByRole("button", { name: "Expand diff" });
+    await screen.findByRole("region", { name: /^Diff: / });
     await vi.waitFor(() =>
       expect(h.container.querySelector("diffs-container")).not.toBeNull(),
     );
@@ -115,7 +114,7 @@ it.each([
 it("renders every file in a validated multi-file diff", async () => {
   const patch = `${content}diff --git a/b.kt b/b.kt\n--- a/b.kt\n+++ b/b.kt\n@@ -1 +1 @@\n-val n = 1\n+val n = 2\n`;
   const h = mount(diffs, patch);
-  await screen.findByRole("button", { name: "Expand diff" });
+  await screen.findByRole("region", { name: /^Diff: / });
   await vi.waitFor(() =>
     expect(h.container.querySelectorAll("diffs-container")).toHaveLength(2),
   );
@@ -125,7 +124,7 @@ it("renders small patches deep in a file", async () => {
   const patch =
     "diff --git a/a.kt b/a.kt\n--- a/a.kt\n+++ b/a.kt\n@@ -3000 +3000 @@\n-old\n+new\n";
   const h = mount(diffs, patch);
-  await screen.findByRole("button", { name: "Expand diff" });
+  await screen.findByRole("region", { name: /^Diff: / });
   await vi.waitFor(() =>
     expect(
       h.container
@@ -139,7 +138,7 @@ it("keeps binary and metadata-only diffs readable as raw text", async () => {
   const patch =
     "diff --git a/logo.png b/logo.png\nBinary files a/logo.png and b/logo.png differ\n";
   const h = mount(diffs, patch);
-  await screen.findByRole("button", { name: "Expand diff" });
+  await screen.findByRole("region", { name: /^Diff: / });
   expect(h.container.querySelector("pre")?.textContent).toBe(patch);
   expect(h.container.querySelector("diffs-container")).toBeNull();
 });
@@ -147,7 +146,7 @@ it("retains raw malformed content and rejects unsafe repository URLs", async () 
   const patch =
     "<script>alert(1)</script> ![image](https://example.com/no.png)\n";
   const h = mount(diffs, patch, "javascript:alert(1)");
-  await screen.findByRole("button", { name: "Expand diff" });
+  await screen.findByRole("region", { name: /^Diff: / });
   expect(h.container.querySelector("pre")?.textContent).toBe(patch);
   expect(h.container.querySelector("a, img, script")).toBeNull();
   expect(h.container.textContent).toContain("Diff truncated.");
@@ -174,18 +173,12 @@ it("keeps the host raw patch fallback after renderer failure, and removal", asyn
   expect(h.container.querySelector("pre")?.textContent).toBe(content);
 });
 
-it("preserves unparsed trailing content as escaped raw text inline and expanded", async () => {
+it("preserves unparsed trailing content as escaped raw text", async () => {
   const patch = `${content}UNPARSED_TRAILER <img src=x onerror=alert(1)>\n`;
   const h = mount(diffs, patch);
-  const expand = await screen.findByRole("button", { name: "Expand diff" });
+  await screen.findByRole("region", { name: /^Diff: / });
   expect(screen.getByRole("region", { name: "Raw diff" }).textContent).toBe(
     patch,
   );
   expect(h.container.querySelector("table, img, script")).toBeNull();
-  await userEvent.setup().click(expand);
-  const dialog = await screen.findByRole("dialog");
-  expect(
-    within(dialog).getByRole("region", { name: "Raw diff" }).textContent,
-  ).toBe(patch);
-  expect(dialog.querySelector("table, img, script")).toBeNull();
 });

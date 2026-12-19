@@ -1130,3 +1130,10 @@ span[data-category-glyph][data-category] {
       var(--space-half) 0 0 var(--link-hover);
   }
 }
+
+/* Diffs (@pierre/diffs) paint near-black (#0a0a0a) from their theme on their
+   shadow host; ours is the inset grey, as behind code in the viewer. A rule
+   on the host from outside wins over the theme's own :host. */
+:root[data-color-mode="dark"] diffs-container {
+  --diffs-dark-bg: var(--surface-inset);
+}
