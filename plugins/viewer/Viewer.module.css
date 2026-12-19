@@ -164,6 +164,11 @@
   border-radius: var(--radius-container);
   background: var(--surface-panel);
 }
+/* The host gives every rail card a fixed 24rem slot; ours keeps 0.X's
+   compact width, so its slot shrinks to it and cards sit side by side. */
+:global([data-rail-slot]):has(> .card) {
+  width: fit-content;
+}
 .cardIcon {
   display: grid;
   flex: none;
