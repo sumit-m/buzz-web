@@ -71,9 +71,12 @@ function requestPublisherCatalog() {
 export function PublisherCategoryIcon({
   category,
   colorOnly = false,
+  // LOCAL DIVERGENCE (buzz-web): a size, for the details card's category row.
+  size = 20,
 }: {
   category: string;
   colorOnly?: boolean;
+  size?: number;
 }) {
   const Icon = pluginCategoryIcon(category);
   return (
@@ -85,7 +88,7 @@ export function PublisherCategoryIcon({
       }
       data-category={category}
     >
-      {!colorOnly && <Icon size={20} />}
+      {!colorOnly && <Icon size={size} />}
     </span>
   );
 }
@@ -295,13 +298,15 @@ export function PluginOverview({
               {category && (
                 <div className="flex flex-wrap items-center gap-x-2">
                   <dt className="text-metadata">Category</dt>
-                  <dd className="m-0 flex items-center gap-2">
+                  {/* LOCAL DIVERGENCE (buzz-web): the category's icon, not a
+                      colour dot; -my-0.5 keeps the line's height. */}
+                  <dd className="m-0 flex items-center gap-1">
                     <span
-                      className={`${settingsStyles.publisherPluginIcon} size-2 shrink-0`}
+                      className={`${settingsStyles.publisherPluginIcon} -my-0.5 size-6 shrink-0`}
                     >
                       <PublisherCategoryIcon
                         category={item.category}
-                        colorOnly
+                        size={14}
                       />
                     </span>
                     {category}
