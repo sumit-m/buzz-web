@@ -21,6 +21,12 @@
 
   --neutral-navigation-quiet: #2c313a;
   --neutral-raised: #393d44;
+  /* Insets (cards, code, tiles), controls and the Docs preview's paper a
+     grey a step above the panel rather than near-black, so they stay visible
+     on it; light keeps upstream's. */
+  --surface-inset: #30343c;
+  --surface-control: var(--surface-inset);
+  --surface-preview-paper: var(--surface-inset);
   --neutral-quiet-hover: #353940;
   --bubble-neutral: #353940;
   --bubble-received: #2f333d;
@@ -998,6 +1004,10 @@ form[data-message-composer] [data-agent-picker] {
    dividers vanished. One step lighter inside a dialog. */
 :root[data-color-mode="dark"] .buzz-dialog {
   --border-standard: var(--neutral-6);
+  /* Insets and controls a step above the dialog's raised grey, as they sit
+     a step above the panel elsewhere, rather than sunk below it. */
+  --surface-inset: #42464e;
+  --surface-control: var(--surface-inset);
 }
 
 /* After a server update: a newer web app than this tab runs
