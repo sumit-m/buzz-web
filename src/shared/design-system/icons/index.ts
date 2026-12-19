@@ -175,6 +175,12 @@ import TablerCloudOffIcon from "@tabler/icons-react/dist/esm/icons/IconCloudOff.
 export const CloudOffIcon = defineIcon("tabler", TablerCloudOffIcon);
 import TablerCloudIcon from "@tabler/icons-react/dist/esm/icons/IconCloud.mjs";
 export const CloudIcon = defineIcon("tabler", TablerCloudIcon);
+// LOCAL DIVERGENCE (buzz-web): a diff message's Unified and Split layouts
+// (src/bundled/diffs).
+import TablerLayoutRowsIcon from "@tabler/icons-react/dist/esm/icons/IconLayoutRows.mjs";
+export const LayoutRowsIcon = defineIcon("tabler", TablerLayoutRowsIcon);
+import TablerLayoutColumnsIcon from "@tabler/icons-react/dist/esm/icons/IconLayoutColumns.mjs";
+export const LayoutColumnsIcon = defineIcon("tabler", TablerLayoutColumnsIcon);
 // LOCAL DIVERGENCE (buzz-web): the owner's Dashboard (plugins/dashboard).
 import TablerServerIcon from "@tabler/icons-react/dist/esm/icons/IconServer.mjs";
 export const ServerIcon = defineIcon("tabler", TablerServerIcon);
