@@ -32,7 +32,6 @@ import { ToolbarSlot } from "../viewer/DocumentView";
 import { FileView } from "./FileView";
 import { FolderList } from "./FolderList";
 import { FolderPage, type FolderRoute } from "./FolderPage";
-import { FolderGitIcon } from "../shared/icons";
 import {
   Crumbs,
   FolderItems,
@@ -58,9 +57,9 @@ import { type FileCommits, type FileDates, needsDates } from "./sort";
 import { thumbnail } from "./thumbnails";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { PAGE_ID, PLUGIN_ID } from "./page";
 
-export const PLUGIN_ID = "buzz-web.files";
-export const PAGE_ID = "files";
+export { PAGE_ID, PLUGIN_ID };
 
 /** A repository's sections, as 0.X's repository view named them. */
 export const REPOSITORY_TABS = [
@@ -435,18 +434,16 @@ export function FilesTab({
             ...(inner ? { path: inner } : {}),
           })
         }
-        icon={<FolderGitIcon size={16} aria-hidden="true" />}
         key={archive.path}
         listUrl={archiveUrl(repository, archive, "list")}
         path={route.path ?? ""}
-        rootLabel={repository.name}
+        rootLabel="/"
       />
     );
 
   return (
     <>
       <SectionHeader
-        icon={<FolderGitIcon size={16} aria-hidden="true" />}
         plain
         trailing={
           ready && !file ? (
@@ -464,7 +461,7 @@ export function FilesTab({
           items={[
             {
               key: "",
-              label: repository.name,
+              label: "/",
               onClick: folder || file ? () => at("") : undefined,
               heading: true,
             },

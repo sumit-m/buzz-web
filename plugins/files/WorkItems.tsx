@@ -6,6 +6,7 @@
  * rooted on them (kind 1), as 0.X wrote them. The worker signs what the
  * viewer writes (`manage.ts`).
  */
+import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type { NavigationScope } from "../../src/features/navigation/targets";
@@ -32,8 +33,9 @@ import { Input } from "../../src/shared/design-system/ui/Input";
 import { Textarea } from "../../src/shared/design-system/ui/Textarea";
 import type { FilesRoute } from "./Browser";
 import styles from "./Files.module.css";
+import { loadRepository } from "./repositories";
 import { commentOn, createTask, setItemStatus } from "./manage";
-import { AuthorAvatar, EmptyState, SectionHeader, timeAgo } from "./RepoParts";
+import { AuthorAvatar, EmptyState, timeAgo } from "./RepoParts";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 type Profiles = ReturnType<RelaySession["profiles"]["snapshot"]>;
@@ -148,12 +150,14 @@ function useItems(
   // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` reads again
   useEffect(() => {
     const controller = new AbortController();
-    session.repositories
-      .load({ type: "repo", owner, dtag, tab: kind }, controller.signal)
-      .then(
-        (detail) => setState({ status: "ready", detail }),
-        () => !controller.signal.aborted && setState({ status: "error" }),
-      );
+    loadRepository(
+      session,
+      { type: "repo", owner, dtag, tab: kind },
+      controller.signal,
+    ).then(
+      (detail) => setState({ status: "ready", detail }),
+      () => !controller.signal.aborted && setState({ status: "error" }),
+    );
     return () => controller.abort();
   }, [session, owner, dtag, kind, refresh]);
   return state;
@@ -282,15 +286,14 @@ function ItemView({
   // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` reads again
   useEffect(() => {
     const controller = new AbortController();
-    session.repositories
-      .load(
-        { type: kind === "prs" ? "pr" : "issue", owner, dtag, id },
-        controller.signal,
-      )
-      .then(
-        (detail) => setState({ status: "ready", detail }),
-        () => !controller.signal.aborted && setState({ status: "error" }),
-      );
+    loadRepository(
+      session,
+      { type: kind === "prs" ? "pr" : "issue", owner, dtag, id },
+      controller.signal,
+    ).then(
+      (detail) => setState({ status: "ready", detail }),
+      () => !controller.signal.aborted && setState({ status: "error" }),
+    );
     return () => controller.abort();
   }, [session, owner, dtag, id, kind, refresh]);
   const back = () =>
@@ -483,6 +486,8 @@ function ItemView({
 }
 
 export function WorkItems({
+  actions,
+  changed,
   go,
   kind,
   open,
@@ -493,6 +498,10 @@ export function WorkItems({
   session,
   viewer,
 }: {
+  /** The end of the page's tab row, where Create task sits. */
+  actions: HTMLElement | null;
+  /** A task or review was created or changed. */
+  changed(): void;
   go(route: FilesRoute): void;
   kind: Kind;
   open: Navigation["open"];
@@ -508,14 +517,9 @@ export function WorkItems({
   const state = useItems(session, route, kind, refresh);
   const detail = state.status === "ready" ? state.detail : undefined;
   const states = useStates(session, detail, refresh);
-  const title = kind === "prs" ? "Review" : "Tasks";
-  const Icon = kind === "prs" ? GitPullRequestIcon : CircleDotIcon;
-  const header = (
-    <SectionHeader
-      icon={<Icon size={16} aria-hidden="true" />}
-      title={title}
-      trailing={
-        kind === "issues" && viewer && !route.item && !creating ? (
+  const header =
+    actions && kind === "issues" && viewer && !route.item && !creating
+      ? createPortal(
           <IconButton
             variant="ghost"
             size="sm"
@@ -523,11 +527,10 @@ export function WorkItems({
             title="Create task"
             icon={<PlusIcon size={16} aria-hidden="true" />}
             onClick={() => setCreating(true)}
-          />
-        ) : undefined
-      }
-    />
-  );
+          />,
+          actions,
+        )
+      : null;
   const items = detail
     ? [...detail.items].sort((a, b) => b.created_at - a.created_at)
     : [];
@@ -541,7 +544,10 @@ export function WorkItems({
       <>
         {header}
         <ItemView
-          changed={() => setRefresh((n) => n + 1)}
+          changed={() => {
+            setRefresh((n) => n + 1);
+            changed();
+          }}
           go={go}
           kind={kind}
           open={open}
@@ -563,6 +569,7 @@ export function WorkItems({
           onCreated={(id) => {
             setCreating(false);
             setRefresh((n) => n + 1);
+            changed();
             go({
               owner: route.owner,
               dtag: route.dtag,

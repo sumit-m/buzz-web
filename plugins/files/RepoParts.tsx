@@ -13,7 +13,7 @@ export function SectionHeader({
   trailing,
   trailingRef,
 }: {
-  icon: ReactNode;
+  icon?: ReactNode;
   title?: string;
   children?: ReactNode;
   /** No fill: a path row whose toolbar sits on its right. */
@@ -24,7 +24,7 @@ export function SectionHeader({
 }) {
   return (
     <header className={styles.section} data-plain={plain || undefined}>
-      <span className={styles.sectionIcon}>{icon}</span>
+      {icon ? <span className={styles.sectionIcon}>{icon}</span> : null}
       {title ? <h2 className={styles.sectionTitle}>{title}</h2> : children}
       {trailing || trailingRef ? (
         <span className={styles.sectionTrailing} ref={trailingRef}>

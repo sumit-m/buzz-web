@@ -2,6 +2,7 @@
  * channel's repositories (`repositories.home`). */
 import { useEffect, useState } from "react";
 import type { ChannelQueries } from "../../src/features/relay/contracts";
+import { readErrorKind } from "../../src/features/relay/errors";
 import { value } from "../../src/features/repos/destinations";
 import { useChannelList } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
@@ -134,20 +135,48 @@ export function useRepository(
   useEffect(() => {
     if (found) return;
     const controller = new AbortController();
-    session.repositories
-      .load({ type: "repo", owner, dtag }, controller.signal)
-      .then(
-        ({ entity }) =>
-          setLoaded({
-            owner,
-            dtag,
-            name: entity.name || dtag,
-            channelId: value(entity.event, "buzz-channel") ?? null,
-          }),
-        () => {},
-      );
+    loadRepository(
+      session,
+      { type: "repo", owner, dtag },
+      controller.signal,
+    ).then(
+      ({ entity }) =>
+        setLoaded({
+          owner,
+          dtag,
+          name: entity.name || dtag,
+          channelId: value(entity.event, "buzz-channel") ?? null,
+        }),
+      () => {},
+    );
     return () => controller.abort();
   }, [session, owner, dtag, found]);
   if (known) return known;
   return loaded?.owner === owner && loaded.dtag === dtag ? loaded : undefined;
+}
+
+const LOAD_ATTEMPTS = 5;
+
+/** A repository, task or review, read again when the session retires the
+ * read: a change of access, such as unlocking after a reload, cancels the
+ * reads in flight, which is no failure of this one. */
+export async function loadRepository(
+  session: RelaySession,
+  route: Parameters<RelaySession["repositories"]["load"]>[0],
+  signal: AbortSignal,
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await session.repositories.load(route, signal);
+    } catch (error) {
+      if (
+        signal.aborted ||
+        readErrorKind(error) !== "cancelled" ||
+        attempt >= LOAD_ATTEMPTS
+      )
+        throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+    signal.throwIfAborted();
+  }
 }

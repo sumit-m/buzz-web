@@ -415,8 +415,7 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
-.back,
-.tab {
+.back {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -442,28 +441,30 @@
 .filesBody {
   padding-inline: 1rem;
 }
-.tab {
-  padding-inline: 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.25rem;
-  letter-spacing: -0.025em;
-}
-/* As Files' Repositories/Folders tabs (theme.css): plain until hovered, the
-   selected one filled. */
-.back:hover,
-.tab:hover:not([aria-selected="true"]) {
+.back:hover {
   background: var(--interaction-hover);
   color: var(--text-standard);
 }
-.tab[aria-selected="true"] {
-  background: color-mix(in srgb, var(--zx-foreground) 14%, transparent);
-  color: var(--text-standard);
-}
-.back:focus-visible,
-.tab:focus-visible {
+.back:focus-visible {
   outline: 2px solid var(--focus-ring, var(--cobalt-9-dark));
   outline-offset: 1px;
+}
+/* A repository's sections as Activity's tabs: underlined, each with its
+   count, and the section's actions at the end of the row. */
+.repoTabs {
+  flex: none;
+  padding-inline: 1rem;
+  border-bottom: 1px solid var(--border-standard);
+}
+.tabCount {
+  margin-inline-start: var(--space-1);
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.tabActions {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
 }
 .tabBody {
   flex: 1;
@@ -566,9 +567,9 @@
   padding-inline: 1rem;
   color: var(--zx-muted-foreground);
 }
+/* At the left like the other sections, at a reading width. */
 .readme {
   max-width: 48rem;
-  margin: 0 auto;
   padding: 0.5rem 1.5rem;
 }
 .diff {
@@ -637,8 +638,12 @@ button.row {
 button.row:hover {
   background: color-mix(in srgb, var(--zx-muted) 50%, transparent);
 }
+/* Centred on the row as a flex box, then 1px lower: the title's lowercase
+   letters sit 1.5px below its line's centre, so a centred icon looks high. */
 .rowIcon {
+  display: inline-flex;
   flex: none;
+  translate: 0 1px;
   color: var(--zx-muted-foreground);
 }
 .rowTitle {
@@ -784,23 +789,24 @@ button.row:hover {
 
 /* Tasks and reviews (WorkItems.tsx), as 0.X's: state icons in git's
    colours, one item's head, description and discussion. */
+/* A task's or review's state, in the theme's icon roles: open success
+   green, done categorical purple, closed subtle. */
 .stateOpen {
-  color: #3fb950;
+  color: var(--icon-success);
 }
 .stateDone {
-  color: #a371f7;
+  color: var(--icon-categorical-purple);
 }
 .stateClosed {
-  color: var(--zx-muted-foreground);
+  color: var(--icon-subtle);
 }
 .itemForm {
   margin: 0 1rem;
 }
+/* A task's or review's page starts at the left, as a commit's does. */
 .item {
   display: grid;
   gap: var(--space-4);
-  max-width: 48rem;
-  margin: 0 auto;
   padding: 0 1.5rem;
 }
 .itemHead {
@@ -874,9 +880,11 @@ button.row:hover {
   margin: 0 0 var(--space-1);
   font-size: 0.8125rem;
 }
+/* As wide as it was in the page's former 48rem column, less its padding. */
 .commentBox {
   display: grid;
   gap: var(--space-2);
+  max-width: 45rem;
 }
 .commentActions {
   display: flex;

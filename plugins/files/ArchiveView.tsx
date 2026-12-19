@@ -113,7 +113,7 @@ export function ArchiveView({
   entryUrl: EntryUrl;
   /** Opens a path inside: `""`, a folder (`a/`) or a file. */
   go(path: string): void;
-  icon: ReactNode;
+  icon?: ReactNode;
   listUrl: string;
   /** The path inside it. */
   path: string;
