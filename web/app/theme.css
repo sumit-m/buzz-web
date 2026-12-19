@@ -1103,3 +1103,20 @@ span[data-category-glyph][data-category] {
   line-height: 1.5rem;
   letter-spacing: -0.025em;
 }
+
+/* Firefox sizes a message bubble to its text less a link's negative inline
+   margins (upstream's hover overhang, InlineReference.module.css .link), then
+   lays the link out without them, so the bubble came out a few pixels short
+   and a link alone in a message broke at its last break point. In Firefox the
+   overhang is drawn with shadows instead, which take no room. */
+@supports (-moz-appearance: none) {
+  a[data-link-renderer]:not([data-mention-kind]) {
+    padding-inline: 0;
+    margin-inline: 0;
+  }
+  a[data-link-renderer]:not([data-mention-kind]):hover {
+    box-shadow:
+      calc(-1 * var(--space-half)) 0 0 var(--link-hover),
+      var(--space-half) 0 0 var(--link-hover);
+  }
+}
