@@ -132,12 +132,16 @@ export function Crumbs({ items }: { items: readonly Crumb[] }) {
       <span className={styles.sectionTitle}>{crumb.label}</span>
     );
   const [top, ...rest] = items;
+  // A root shown as "/" is the first separator itself.
+  const slashRoot = top?.label === "/";
   return (
     <nav aria-label="Folder" className={styles.crumbs}>
       {top ? step(top) : null}
-      {rest.map((crumb) => (
+      {rest.map((crumb, at) => (
         <span className={styles.crumb} key={crumb.key}>
-          <span className={styles.subtle}>/</span>
+          {slashRoot && at === 0 ? null : (
+            <span className={styles.subtle}>/</span>
+          )}
           {step(crumb)}
         </span>
       ))}
