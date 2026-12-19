@@ -1018,7 +1018,8 @@ function PluginDetails({
       {core ? (
         <PluginOverview
           bundled
-          icon={<PluginIcon plugin={plugin} size={40} />}
+          // LOCAL DIVERGENCE (buzz-web): no large icon; titleIcon puts the
+          // plugin's icon before its name.
           listing={{
             name: plugin.manifest.name,
             tagline: plugin.manifest.description ?? "",
