@@ -21,10 +21,10 @@ import {
   GitCommitIcon,
   GitPullRequestIcon,
   HashIcon,
-  UsersIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
+import { Tabs } from "../../src/shared/design-system/ui/Tabs";
 import { formatPublicKey } from "../../src/shared/identity/public-key";
 import {
   FilesTab,
@@ -35,11 +35,12 @@ import {
   useLiveSnapshot,
 } from "./Browser";
 import styles from "./Files.module.css";
-import { AuthorAvatar, EmptyState, SectionHeader, timeAgo } from "./RepoParts";
+import { AuthorAvatar, EmptyState, timeAgo } from "./RepoParts";
 import type { Repository } from "./relocate";
 import { useBranches } from "./RepositoryList";
-import { useRepository } from "./repositories";
+import { loadRepository, useRepository } from "./repositories";
 import { WorkItems } from "./WorkItems";
+import { FolderGitIcon } from "../shared/icons";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 const LABELS: Record<RepositoryTab, string> = {
@@ -86,6 +87,7 @@ function useDetail(
   session: RelaySession,
   route: FilesRoute,
   tab?: "issues" | "prs",
+  refresh = 0,
 ) {
   const [state, setState] = useState<
     | { status: "loading" }
@@ -93,22 +95,24 @@ function useDetail(
     | { status: "error" }
   >({ status: "loading" });
   const { owner, dtag } = route;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` reads again
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: "loading" });
-    session.repositories
-      .load(
-        { type: "repo", owner, dtag, ...(tab ? { tab } : {}) },
-        controller.signal,
-      )
-      .then(
-        (detail) => setState({ status: "ready", detail }),
-        () => !controller.signal.aborted && setState({ status: "error" }),
-      );
+    loadRepository(
+      session,
+      { type: "repo", owner, dtag, ...(tab ? { tab } : {}) },
+      controller.signal,
+    ).then(
+      (detail) => setState({ status: "ready", detail }),
+      () => !controller.signal.aborted && setState({ status: "error" }),
+    );
     return () => controller.abort();
-  }, [session, owner, dtag, tab]);
+  }, [session, owner, dtag, tab, refresh]);
   return state;
 }
+
+type Detail = ReturnType<typeof useDetail>;
 
 function Loading({ state }: { state: SnapshotState }) {
   if (state.status === "loading")
@@ -302,16 +306,15 @@ function Commits({
 
 function Channels({
   open,
-  route,
   scope,
   session,
+  state,
 }: {
   open: Navigation["open"];
-  route: FilesRoute;
   scope: NavigationScope | undefined;
   session: RelaySession;
+  state: Detail;
 }) {
-  const state = useDetail(session, route);
   useChannelList(session.channels);
   const ids = state.status === "ready" ? state.detail.channels : [];
   const key = ids.join(",");
@@ -365,27 +368,17 @@ function Channels({
   );
 }
 
-function Contributors({
-  owner,
-  profiles,
-  route,
-  session,
-  state,
-}: {
-  owner: string;
-  profiles: Profiles;
-  route: FilesRoute;
-  session: RelaySession;
-  state: SnapshotState;
-}) {
-  const issues = useDetail(session, route, "issues");
-  const prs = useDetail(session, route, "prs");
-  if (state.status !== "ready") return <Loading state={state} />;
+/** Everyone who committed, plus the owner, most commits first. */
+function contributorList(
+  commits: readonly { author: string }[],
+  owner: string,
+  profiles: Profiles,
+) {
   const people = new Map<
     string,
     { name: string; pubkey?: string; commits: number }
   >();
-  for (const c of state.snapshot.commits) {
+  for (const c of commits) {
     const pubkey = authorKey(profiles, c.author);
     const id = pubkey ?? c.author;
     const entry = people.get(id) ?? {
@@ -402,55 +395,109 @@ function Contributors({
       pubkey: owner,
       commits: 0,
     });
-  const count = (detail: typeof issues, pubkey?: string) =>
+  return [...people.values()].sort((a, b) => b.commits - a.commits);
+}
+
+function Contributors({
+  issues,
+  owner,
+  profiles,
+  prs,
+  state,
+}: {
+  issues: Detail;
+  owner: string;
+  profiles: Profiles;
+  prs: Detail;
+  state: SnapshotState;
+}) {
+  if (state.status !== "ready") return <Loading state={state} />;
+  const people = contributorList(state.snapshot.commits, owner, profiles);
+  const count = (detail: Detail, pubkey?: string) =>
     pubkey && detail.status === "ready"
       ? detail.detail.items.filter((item) => item.pubkey === pubkey).length
       : 0;
   return (
     <ul className={styles.rows}>
-      {[...people.values()]
-        .sort((a, b) => b.commits - a.commits)
-        .map((person) => (
-          <li key={person.pubkey ?? person.name}>
-            <div className={styles.row}>
-              <AuthorAvatar
-                name={person.name}
-                picture={
-                  person.pubkey
-                    ? profiles.get(person.pubkey)?.picture
-                    : undefined
-                }
-              />
-              <span className={`${styles.personName} ${styles.truncate}`}>
-                {person.name}
-              </span>
-              <span className={`${styles.personKey} ${styles.truncate}`}>
-                {person.pubkey ?? "Buzz contributor"}
-              </span>
-              <span className={styles.stat} title="Commits">
-                <GitCommitIcon size={14} aria-hidden="true" />
-                {person.commits}
-              </span>
-              <span className={styles.stat} title="Reviews">
-                <GitPullRequestIcon size={14} aria-hidden="true" />
-                {count(prs, person.pubkey)}
-              </span>
-              <span className={styles.stat} title="Tasks">
-                <CircleDotIcon size={14} aria-hidden="true" />
-                {count(issues, person.pubkey)}
-              </span>
-            </div>
-          </li>
-        ))}
+      {people.map((person) => (
+        <li key={person.pubkey ?? person.name}>
+          <div className={styles.row}>
+            <AuthorAvatar
+              name={person.name}
+              picture={
+                person.pubkey ? profiles.get(person.pubkey)?.picture : undefined
+              }
+            />
+            <span className={`${styles.personName} ${styles.truncate}`}>
+              {person.name}
+            </span>
+            <span className={`${styles.personKey} ${styles.truncate}`}>
+              {person.pubkey ?? "Buzz contributor"}
+            </span>
+            <span className={styles.stat} title="Commits">
+              <GitCommitIcon size={14} aria-hidden="true" />
+              {person.commits}
+            </span>
+            <span className={styles.stat} title="Reviews">
+              <GitPullRequestIcon size={14} aria-hidden="true" />
+              {count(prs, person.pubkey)}
+            </span>
+            <span className={styles.stat} title="Tasks">
+              <CircleDotIcon size={14} aria-hidden="true" />
+              {count(issues, person.pubkey)}
+            </span>
+          </div>
+        </li>
+      ))}
     </ul>
   );
 }
 
-const SECTION_ICONS = {
-  commits: GitCommitIcon,
-  channels: HashIcon,
-  contributors: UsersIcon,
-};
+/** Every file and folder in the repository. */
+function entryCount(files: readonly { path: string }[]) {
+  const folders = new Set<string>();
+  for (const { path } of files)
+    for (let at = path.indexOf("/"); at > 0; at = path.indexOf("/", at + 1))
+      folders.add(path.slice(0, at));
+  return files.length + folders.size;
+}
+
+/** The number after each tab's name, once it is known: every file and
+ * folder in the repository, its commits (the latest 100 are read), tasks, reviews,
+ * channels and contributors. */
+function tabCounts(
+  state: SnapshotState,
+  detail: Detail,
+  issues: Detail,
+  prs: Detail,
+  owner: string,
+  profiles: Profiles,
+): Partial<Record<RepositoryTab, string>> {
+  const items = (tab: "tasks" | "review", loaded: Detail) =>
+    loaded.status === "ready"
+      ? { [tab]: String(loaded.detail.items.length) }
+      : {};
+  const snapshot = state.status === "ready" ? state.snapshot : undefined;
+  return {
+    ...(snapshot
+      ? {
+          files: String(entryCount(snapshot.files)),
+          commits:
+            snapshot.commits.length >= 100
+              ? "100+"
+              : String(snapshot.commits.length),
+          contributors: String(
+            contributorList(snapshot.commits, owner, profiles).length,
+          ),
+        }
+      : {}),
+    ...(detail.status === "ready"
+      ? { channels: String(detail.detail.channels.length) }
+      : {}),
+    ...items("tasks", issues),
+    ...items("review", prs),
+  };
+}
 
 export function RepositoryPage({
   back,
@@ -482,19 +529,22 @@ export function RepositoryPage({
     `${route.owner}/${route.dtag}`,
   );
   const profiles = useProfiles(session, [route.owner]);
+  const [changes, setChanges] = useState(0);
+  const detail = useDetail(session, route);
+  const issues = useDetail(session, route, "issues", changes);
+  const prs = useDetail(session, route, "prs", changes);
+  const [actions, setActions] = useState<HTMLSpanElement | null>(null);
+  const counts = tabCounts(state, detail, issues, prs, route.owner, profiles);
+  // Files always opens at the repository's top, even from Files itself.
   const select = (next: RepositoryTab) =>
     go({
       owner: route.owner,
       dtag: route.dtag,
       ...(next === "files" ? {} : { tab: next }),
     });
-  const Icon =
-    tab in SECTION_ICONS
-      ? SECTION_ICONS[tab as keyof typeof SECTION_ICONS]
-      : null;
   return (
     <div className={styles.repository}>
-      <div className={styles.tabs} role="tablist" aria-label="Repository">
+      <header className={styles.tabs}>
         <button
           aria-label="Back"
           className={styles.back}
@@ -504,26 +554,30 @@ export function RepositoryPage({
         >
           <ArrowLeftIcon size={16} aria-hidden="true" />
         </button>
-        {REPOSITORY_TABS.map((value) => (
-          <button
-            aria-selected={tab === value}
-            className={styles.tab}
-            key={value}
-            onClick={() => select(value)}
-            role="tab"
-            type="button"
-          >
-            {LABELS[value]}
-          </button>
-        ))}
+        <FolderGitIcon size={16} aria-hidden="true" />
+        <h2 className={styles.folderTitle}>{repository.name}</h2>
+      </header>
+      <div className={styles.repoTabs}>
+        <Tabs
+          label="Repository"
+          variant="panel"
+          size="sm"
+          value={tab}
+          items={REPOSITORY_TABS.map((value) => ({
+            value,
+            label: LABELS[value],
+            trailing:
+              counts[value] === undefined ? undefined : (
+                <span className={styles.tabCount}>{counts[value]}</span>
+              ),
+          }))}
+          onValueChange={select}
+          trailingAction={
+            <span className={styles.tabActions} ref={setActions} />
+          }
+        />
       </div>
       <div className={styles.tabBody}>
-        {Icon ? (
-          <SectionHeader
-            icon={<Icon size={16} aria-hidden="true" />}
-            title={LABELS[tab]}
-          />
-        ) : null}
         {state.status === "ready" && state.stale ? (
           <div className={styles.note} role="status">
             <p className="text-body-sm">Could not refresh the repository.</p>
@@ -558,6 +612,8 @@ export function RepositoryPage({
         ) : tab === "tasks" || tab === "review" ? (
           <WorkItems
             key={tab}
+            actions={actions}
+            changed={() => setChanges((n) => n + 1)}
             go={go}
             kind={tab === "tasks" ? "issues" : "prs"}
             open={open}
@@ -569,13 +625,18 @@ export function RepositoryPage({
             viewer={viewer}
           />
         ) : tab === "channels" ? (
-          <Channels open={open} route={route} scope={scope} session={session} />
+          <Channels
+            open={open}
+            scope={scope}
+            session={session}
+            state={detail}
+          />
         ) : (
           <Contributors
+            issues={issues}
             owner={route.owner}
             profiles={profiles}
-            route={route}
-            session={session}
+            prs={prs}
             state={state}
           />
         )}

@@ -15,6 +15,7 @@ import {
   MenuTrigger,
 } from "../../src/shared/design-system/ui/Menu";
 import styles from "./Files.module.css";
+import { loadRepository } from "./repositories";
 import { ShieldCheckIcon } from "../shared/icons";
 import { moveRepository, useAccessChannels } from "./manage";
 
@@ -108,7 +109,8 @@ export function AccessMenu({
       title="Repository access channel"
       session={session}
       onPick={async (channelId) => {
-        const detail = await session.repositories.load(
+        const detail = await loadRepository(
+          session,
           { type: "repo", owner, dtag },
           AbortSignal.timeout(30_000),
         );
