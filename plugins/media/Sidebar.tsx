@@ -1,7 +1,7 @@
 /**
  * A generated image's or video's info: the prompt (assets it names above it,
- * `@handles` highlighted) with Copy Prompt, Edit and Regenerate, the
- * sidecar's fields, and the sources an edit started from. Ported from 0.X's
+ * `@handles` highlighted) with Copy Prompt, Edit, Regenerate, Save and
+ * Download, the sidecar's fields, and the sources an edit started from. Ported from 0.X's
  * `ImageInfoSidebar.tsx`.
  */
 import {
@@ -168,6 +168,8 @@ function sourcesLabel(
 }
 
 export type SidebarActions = Readonly<{
+  /** A control that saves a copy, drawn before Download. */
+  save?: ReactNode;
   /** The image or video itself. */
   download?: Readonly<{ url: string; name: string }> | undefined;
   edit?: (() => void) | undefined;
@@ -253,6 +255,7 @@ export function Sidebar({
                 <ArrowClockwiseIcon size={16} aria-hidden="true" />
               </Button>
             ) : null}
+            {actions.save}
             {actions.download ? (
               <Button
                 variant="outline-subtle"
