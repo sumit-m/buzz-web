@@ -1,22 +1,19 @@
 /**
- * The Files page's repositories as 0.X drew them: a card each with the
- * owner, the default branch and, for the viewer's own, a
- * delete button.
+ * The Files page's repositories: a card each, tinted by its channel, with
+ * what it is, its channel, default branch and last push, and for the
+ * viewer's own its access and a menu to delete it.
  */
 import {
   type ReactNode,
   useEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
 import { formatPublicKey } from "../../src/shared/identity/public-key";
 import { useProfileGeneration } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
-import {
-  PlusIcon,
-  TrashIcon,
-  XIcon,
-} from "../../src/shared/design-system/icons/index";
+import { PlusIcon, XIcon } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { EmptyState } from "../../src/shared/design-system/ui/EmptyState";
@@ -33,13 +30,15 @@ import { Select } from "../../src/shared/design-system/ui/Select";
 import { NewAgentTile } from "../../src/bundled/agents/NewAgentTile";
 import type { FilesRoute } from "./Browser";
 import styles from "./Files.module.css";
-import type { Repository } from "./relocate";
+import { ChannelChip, DeleteMenu, ListCard, ListToolbar } from "./ListCards";
+import { type Repository, repositoryId } from "./relocate";
+import { timeAgo } from "./RepoParts";
 import {
   createRepository,
   deleteRepository,
   ownsRepository,
   useAccessChannels,
-  useChannelName,
+  useChannelChip,
 } from "./manage";
 import { AccessMenu } from "./AccessMenu";
 import { FolderGitIcon } from "../shared/icons";
@@ -47,15 +46,16 @@ import { NAME } from "./paths";
 import { useRepositoryList } from "./repositories";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 
-/** Each repository's default branch, from the relay-signed ref state
- * (kind 30618: `d` the repository, `p` its owner, `HEAD` the branch). */
-export function useBranches(
+/** Each repository's default branch and when it was last pushed to, from
+ * the relay-signed ref state (kind 30618: `d` the repository, `p` its
+ * owner, `HEAD` the branch; the relay signs one at every push). */
+export function useRefStates(
   session: RelaySession,
   repositories: readonly Repository[],
 ) {
-  const [branches, setBranches] = useState<ReadonlyMap<string, string>>(
-    new Map(),
-  );
+  const [states, setStates] = useState<
+    ReadonlyMap<string, { branch: string; at: number }>
+  >(new Map());
   const key = repositories.map((r) => `${r.owner}/${r.dtag}`).join(",");
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `repositories`
   useEffect(() => {
@@ -83,15 +83,24 @@ export function useBranches(
           if (branch && event.created_at >= (newest.get(id)?.at ?? 0))
             newest.set(id, { at: event.created_at, branch });
         }
-        setBranches(
-          new Map([...newest].map(([id, { branch }]) => [id, branch])),
-        );
+        setStates(newest);
       },
       () => {},
     );
     return () => controller.abort();
   }, [session, key]);
-  return branches;
+  return states;
+}
+
+export function useBranches(
+  session: RelaySession,
+  repositories: readonly Repository[],
+) {
+  const states = useRefStates(session, repositories);
+  return useMemo(
+    () => new Map([...states].map(([id, { branch }]) => [id, branch])),
+    [states],
+  );
 }
 
 export function useOwnerNames(
@@ -297,27 +306,40 @@ function CreateRepositoryForm({
   );
 }
 
+type Sort = "updated" | "name" | "channel";
+const SORTS = [
+  { value: "updated", label: "Recently updated" },
+  { value: "name", label: "Name" },
+  { value: "channel", label: "Channel" },
+] as const;
+
 function Cards({
   go,
   onDelete,
   onMoved,
+  query,
   repositories,
   session,
+  sort,
+  tint,
   viewer,
 }: {
   go(route: FilesRoute): void;
   onDelete(repository: Repository): void;
   onMoved(): void;
+  query: string;
   repositories: readonly Repository[];
   session: RelaySession;
+  sort: Sort;
+  tint(channel: string | null): number;
   viewer: string | undefined;
 }) {
-  const branches = useBranches(session, repositories);
+  const states = useRefStates(session, repositories);
   const ownerName = useOwnerNames(
     session,
     repositories.map((r) => r.owner),
   );
-  const channelName = useChannelName(session);
+  const channel = useChannelChip(session);
   if (!repositories.length)
     return (
       <EmptyState
@@ -326,59 +348,77 @@ function Cards({
         description="Create a new repository to store and manage your files."
       />
     );
+  const wanted = query.trim().toLowerCase();
+  const pushed = (repository: Repository) =>
+    states.get(repositoryId(repository))?.at ?? 0;
+  const shown = repositories
+    .filter(
+      (repository) =>
+        !wanted ||
+        [
+          repository.name,
+          repository.dtag,
+          repository.description ?? "",
+          channel(repository.channelId).name,
+        ].some((text) => text.toLowerCase().includes(wanted)),
+    )
+    .sort(
+      (a, b) =>
+        (sort === "updated"
+          ? pushed(b) - pushed(a)
+          : sort === "channel"
+            ? channel(a.channelId).name.localeCompare(channel(b.channelId).name)
+            : 0) || a.name.localeCompare(b.name),
+    );
+  if (!shown.length)
+    return (
+      <p className={styles.note} role="status">
+        No repositories match “{query.trim()}”.
+      </p>
+    );
   return (
     <div className={styles.repoGrid} data-testid="files-repositories">
-      {repositories.map((repository) => {
-        const id = `${repository.owner}/${repository.dtag}`;
-        const branch = branches.get(id);
+      {shown.map((repository) => {
+        const id = repositoryId(repository);
+        const state = states.get(id);
+        const path = `${ownerName(repository.owner)}/${repository.dtag}`;
         return (
-          <div className={styles.repoCard} key={id}>
-            <button
-              className={styles.repoOpen}
-              onClick={() =>
-                go({ owner: repository.owner, dtag: repository.dtag })
-              }
-              type="button"
-            >
-              <span className={styles.repoIcon}>
-                <FolderGitIcon size={18} />
-              </span>
-              <span className={styles.repoText}>
-                <span className={`${styles.repoName} ${styles.truncate}`}>
-                  {repository.name}
-                </span>
-                <span className={`${styles.repoMeta} ${styles.truncate}`}>
-                  {ownerName(repository.owner)}/{repository.dtag}
-                  {branch ? ` · ${branch}` : ""}
-                </span>
-                {/* The channel it's bound to: its members have access. */}
-                <span className={`${styles.repoMeta} ${styles.truncate}`}>
-                  {channelName(repository.channelId)}
-                </span>
-              </span>
-            </button>
-            {repository.owner === viewer ? (
-              <span className={styles.repoMenu}>
-                <AccessMenu
-                  current={repository.channelId}
-                  dtag={repository.dtag}
-                  onMoved={onMoved}
-                  owner={repository.owner}
-                  session={session}
-                />
-                <span className={styles.repoDelete}>
-                  <IconButton
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Delete ${repository.name}`}
-                    title="Delete repository"
-                    onClick={() => onDelete(repository)}
-                    icon={<TrashIcon size={16} aria-hidden="true" />}
+          <ListCard
+            actions={
+              repository.owner === viewer ? (
+                <>
+                  <AccessMenu
+                    current={repository.channelId}
+                    dtag={repository.dtag}
+                    onMoved={onMoved}
+                    owner={repository.owner}
+                    session={session}
                   />
-                </span>
-              </span>
-            ) : null}
-          </div>
+                  <DeleteMenu
+                    label="Delete repository"
+                    name={repository.name}
+                    onDelete={() => onDelete(repository)}
+                  />
+                </>
+              ) : undefined
+            }
+            icon={<FolderGitIcon size={18} />}
+            key={id}
+            meta={
+              <>
+                {/* The channel it's bound to: its members have access. */}
+                <ChannelChip {...channel(repository.channelId)} />
+                {state ? <span>{state.branch}</span> : null}
+                {state ? <span>Updated {timeAgo(state.at)}</span> : null}
+              </>
+            }
+            note={repository.description?.trim() || path}
+            onOpen={() =>
+              go({ owner: repository.owner, dtag: repository.dtag })
+            }
+            tint={tint(repository.channelId)}
+            title={repository.name}
+          />
         );
       })}
     </div>
@@ -390,13 +430,19 @@ function Cards({
 export function RepositoryList({
   go,
   heading,
+  onCount,
   session,
+  tint,
   viewer,
 }: {
   go(route: FilesRoute): void;
-  /** The page's tabs, in the title's place. */
-  heading?: ReactNode;
+  /** The page's tabs. */
+  heading: ReactNode;
+  /** How many repositories the list shows, once known. */
+  onCount(count: number): void;
   session: RelaySession;
+  /** The card tint of a channel. */
+  tint(channel: string | null): number;
   viewer: string | undefined;
 }) {
   const [reload, setReload] = useState(0);
@@ -411,6 +457,13 @@ export function RepositoryList({
   );
   const [deleting, setDeleting] = useState<Repository | null>(null);
   const [creating, setCreating] = useState(false);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("updated");
+  const count = status === "ready" ? repositories.length : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `onCount` is the page's setter
+  useEffect(() => {
+    if (count !== undefined) onCount(count);
+  }, [count]);
   const refresh = () => {
     session.repositories.clearHomes();
     setReload((n) => n + 1);
@@ -418,12 +471,7 @@ export function RepositoryList({
   return (
     <div className={styles.listContent}>
       <div className={styles.listHead}>
-        {heading ?? (
-          <h2 className={styles.listTitle}>
-            <FolderGitIcon size={18} />
-            Repositories
-          </h2>
-        )}
+        {heading}
         {!creating && viewer ? (
           <MenuRoot>
             <MenuTrigger
@@ -477,12 +525,25 @@ export function RepositoryList({
               </Button>
             </div>
           ) : null}
+          {repositories.length ? (
+            <ListToolbar<Sort>
+              onQuery={setQuery}
+              onSort={setSort}
+              placeholder="Search repositories"
+              query={query}
+              sort={sort}
+              sorts={SORTS}
+            />
+          ) : null}
           <Cards
             go={go}
             onDelete={setDeleting}
             onMoved={refresh}
+            query={query}
             repositories={repositories}
             session={session}
+            sort={sort}
+            tint={tint}
             viewer={viewer}
           />
         </>

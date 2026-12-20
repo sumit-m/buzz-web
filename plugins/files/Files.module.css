@@ -323,28 +323,48 @@
    owner's menu in the corner. */
 .repoGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   gap: var(--space-3);
 }
-.repoCard {
+/* A repository or a Folder: a tile tinted by its channel, a title and a
+   line, what it holds, then its channel and when it changed. Its actions
+   wait in the corner until the card has the pointer or the keyboard. */
+.card {
+  --tint-surface: var(--surface-categorical-blue);
+  --tint-icon: var(--icon-categorical-blue);
   position: relative;
   display: flex;
-  align-items: center;
   min-width: 0;
   border: 1px solid var(--border-standard);
   border-radius: var(--radius-container);
 }
-.repoCard:hover {
-  background: var(--interaction-fill);
+.card[data-tint="1"] {
+  --tint-surface: var(--surface-categorical-purple);
+  --tint-icon: var(--icon-categorical-purple);
 }
-.repoOpen {
-  display: flex;
+.card[data-tint="2"] {
+  --tint-surface: var(--surface-categorical-green);
+  --tint-icon: var(--icon-categorical-green);
+}
+.card[data-tint="3"] {
+  --tint-surface: var(--surface-categorical-amber);
+  --tint-icon: var(--icon-categorical-amber);
+}
+.card[data-tint="4"] {
+  --tint-surface: var(--surface-categorical-orange);
+  --tint-icon: var(--icon-categorical-orange);
+}
+.card:hover,
+.card:focus-within {
+  background: var(--affordance-row-hover);
+}
+.cardOpen {
+  display: grid;
   flex: 1;
-  align-items: center;
+  align-content: start;
   gap: var(--space-3);
   min-width: 0;
   padding: var(--space-4);
-  padding-inline-end: calc(var(--space-4) + 3.75rem);
   border: 0;
   border-radius: inherit;
   background: none;
@@ -352,48 +372,113 @@
   text-align: start;
   cursor: pointer;
 }
-.repoIcon {
+.cardTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.cardIcon {
   display: grid;
   flex: none;
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
   border-radius: var(--radius-control);
-  background: var(--interaction-fill);
-  color: var(--text-subtle);
+  background: var(--tint-surface);
+  color: var(--tint-icon);
 }
-.repoText {
-  display: flex;
-  flex-direction: column;
+.cardText {
+  display: grid;
   gap: 0.125rem;
   min-width: 0;
 }
-.repoName {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.25rem;
+.cardTitle {
+  color: var(--text-standard);
+  font-size: var(--text-label-sm);
+  line-height: var(--text-label-sm--line-height);
+  font-weight: var(--type-weight-medium);
+}
+.cardTitle[data-actions] {
+  padding-inline-end: 3.75rem;
+}
+.cardNote {
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1875rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-inset);
   color: var(--text-standard);
 }
-.repoMeta {
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
-  color: var(--text-subtle);
+.chip > svg {
+  flex: none;
 }
-.repoMenu {
+.cardActions {
   position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-}
-.repoMenu {
+  top: var(--space-3);
+  right: var(--space-3);
   display: flex;
   align-items: center;
   gap: 0.125rem;
+  opacity: 0;
 }
-/* The delete icon is always red, as 0.X's destructive actions; its hover is
-   the usual one. */
-.repoDelete button,
-.repoDelete button:hover {
-  color: var(--zx-destructive);
+.card:hover .cardActions,
+.cardActions:focus-within,
+.cardActions:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .cardActions {
+    opacity: 1;
+  }
+}
+.cardStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.cardThumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+}
+.cardThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* "Sort" right beside its dropdown, set apart from the search field. */
+.listSort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: var(--space-2);
+  color: var(--text-subtle);
+  font-size: var(--text-body);
+  white-space: nowrap;
 }
 
 /* A repository, as 0.X's repository view (ProjectWorkspaceTabList,
@@ -718,26 +803,13 @@ button.row {
 .listContent {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-4);
   width: 100%;
   max-width: 48rem;
   margin-inline: auto;
-  padding: clamp(var(--space-4), 6vh, calc(var(--space-16) + var(--space-4)))
-    var(--space-6) var(--space-8);
+  padding: var(--space-6) var(--space-6) var(--space-8);
 }
-/* The Agents page's tab label (16px semibold) without its pill, after the
-   repository glyph. */
-.listTitle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.5rem;
-  letter-spacing: -0.025em;
-  color: var(--text-standard);
-}
+/* The page's two lists to choose from, and its create button at the end. */
 .listHead {
   display: flex;
   flex-wrap: wrap;

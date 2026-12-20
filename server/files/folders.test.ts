@@ -242,8 +242,28 @@ it("moves, renames and deletes a generated image with its details file", async (
   const alice = () => as(ALICE);
   const upload = (name: string, body: string) =>
     alice()("POST", `folder/upload?folder=shared&path=&name=${name}`, body);
+  const summary = async () =>
+    (
+      (await (await alice()("GET", "folders?summary=1")).json()) as {
+        folders: {
+          name: string;
+          summary: {
+            files: number;
+            media: number;
+            preview: { path: string }[];
+          };
+        }[];
+      }
+    ).folders.find((folder) => folder.name === "shared")?.summary;
+  const empty = await summary();
   await upload("fox.png", "png");
   await upload("fox.json", "{}");
+  // The list counts the picture, not its details file, and previews it.
+  expect(await summary()).toMatchObject({
+    files: (empty?.files ?? 0) + 1,
+    media: (empty?.media ?? 0) + 1,
+    preview: [{ path: "fox.png" }],
+  });
   const names = async (path: string) =>
     (
       (await (

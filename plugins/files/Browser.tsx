@@ -3,7 +3,7 @@
  * repository's folders as tiles or details, and its files. The browser
  * counterpart of 0.X's repository Files tab with its tiles view.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type {
   JsonValue,
@@ -30,7 +30,9 @@ import {
 } from "./client";
 import { ToolbarSlot } from "../viewer/DocumentView";
 import { FileView } from "./FileView";
-import { FolderList } from "./FolderList";
+import { FolderList, useFolders } from "./FolderList";
+import { channelTints } from "./ListCards";
+import { useRepositoryList } from "./repositories";
 import { FolderPage, type FolderRoute } from "./FolderPage";
 import {
   Crumbs,
@@ -534,6 +536,33 @@ export function FilesPage({
   relay: RelayData;
 }) {
   const { session, viewer, scope } = useRelay(relay);
+  // Each tab's count: what its list last reported, or a first read of the
+  // tab that isn't showing.
+  const [reported, setCounts] = useState<{
+    repositories?: number;
+    folders?: number;
+  }>({});
+  const listed = useRepositoryList(session);
+  const folderList = useFolders(0);
+  // One tint per channel that holds a repository or a Folder, the same in
+  // both lists.
+  const channels = [
+    ...listed.repositories.map((repository) => repository.channelId),
+    ...(folderList.status === "ready"
+      ? folderList.folders.map((folder) => folder.channel)
+      : []),
+  ];
+  const channelKey = channels.join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `channelKey` stands for `channels`
+  const tint = useMemo(() => channelTints(channels), [channelKey]);
+  const counts = {
+    repositories:
+      reported.repositories ??
+      (listed.status === "ready" ? listed.repositories.length : undefined),
+    folders:
+      reported.folders ??
+      (folderList.status === "ready" ? folderList.folders.length : undefined),
+  };
   const target = navigation?.target;
   const route =
     target?.kind === "page" ? parseFilesRoute(target.route?.params) : null;
@@ -547,6 +576,10 @@ export function FilesPage({
     folderRoute || parseFoldersList(params) ? "folders" : "repositories";
   const toFolders = (next: FolderRoute | FoldersListRoute) =>
     void open(filesTarget(next, pageScope));
+  const counted = (count: number | undefined) =>
+    count === undefined ? undefined : (
+      <span className={styles.tabCount}>{count}</span>
+    );
   const heading = (
     <Tabs
       variant="capsule"
@@ -556,8 +589,16 @@ export function FilesPage({
         value === "folders" ? toFolders({ list: "folders" }) : go(null)
       }
       items={[
-        { value: "repositories", label: "Repositories" },
-        { value: "folders", label: "Folders" },
+        {
+          value: "repositories",
+          label: "Repositories",
+          trailing: counted(counts.repositories),
+        },
+        {
+          value: "folders",
+          label: "Folders",
+          trailing: counted(counts.folders),
+        },
       ]}
     />
   );
@@ -608,15 +649,21 @@ export function FilesPage({
             {session && tab === "folders" ? (
               <FolderList
                 heading={heading}
+                onCount={(folders) => setCounts((was) => ({ ...was, folders }))}
                 open={(folder) => toFolders({ folder })}
                 session={session}
+                tint={tint}
                 viewer={viewer}
               />
             ) : session ? (
               <RepositoryList
                 go={go}
                 heading={heading}
+                onCount={(repositories) =>
+                  setCounts((was) => ({ ...was, repositories }))
+                }
                 session={session}
+                tint={tint}
                 viewer={viewer}
               />
             ) : (
