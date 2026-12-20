@@ -169,8 +169,8 @@ agents post them) renders through a message renderer:
   sidebar, 10px apart; the sidebar wraps under it when the message is
   narrow;
 - the sidebar: the prompt (assets it names above it, handles highlighted),
-  Copy Prompt, Edit, Regenerate, the sidecar's fields and the sources an
-  edit started from;
+  Copy Prompt, Edit, Regenerate, Save, Download, the sidecar's fields and
+  the sources an edit started from;
 - the sidecar's file card hidden. The sidecar is matched by its file name:
   on Linux the agents post it as `application/octet-stream`.
 
@@ -180,6 +180,14 @@ panel set from the sidecar. **Regenerate** sends it again, top level in the chan
 the repository folder the file is in when the lookup (`files/Location.tsx`)
 finds it within 3 s, among the channel's own repositories; in a DM they
 save nowhere (a solo channel has its own repositories and Folders).
+**Save** (the folder icon) opens the message box's picker, the channel's
+repositories and Folders and then a folder in one, read when it opens, and
+saves a copy there: the image or video and its sidecar as the message holds
+them, wherever the file was saved before. A repository takes them as one
+commit by the viewer on its branch, pushed with their token, so the relay
+decides whether they may (`/api/web/repo/save`, the files service's
+`save.ts`); a Folder as two uploads. A file of that name already there is
+left alone and said to be there. The outcome shows as a toast.
 **Download** saves the image or video.
 
 ## Files (`files/`)

@@ -181,3 +181,44 @@ it("deletes an owned agent's repository by naming the agent in the deletion", as
     },
   ]);
 });
+
+it("passes a save on as the user, the commit by their npub", async () => {
+  const sent: { url: URL; init: RequestInit }[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    sent.push({ url: new URL(url), init });
+    return Response.json({ path: "art/boat.png" });
+  });
+  const response = await repoFiles(
+    {
+      community: {
+        origin: "https://community.example",
+        socket: "wss://community.example",
+      },
+      key,
+    },
+    {
+      method: "POST",
+      url: `${REPO_ROUTES}save?community=x&owner=${owner}&dtag=art&folder=art%2F&name=boat.png&sidecar=2&author=Asha&email=someone%40example.org`,
+      headers: {},
+      body: new Response("{}image").body,
+    },
+  );
+
+  expect(response.status).toBe(200);
+  const [{ url, init } = { url: new URL("x:"), init: {} }] = sent;
+  expect(url.pathname).toBe("/buzz-files/save");
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({
+    owner,
+    dtag: "art",
+    folder: "art/",
+    name: "boat.png",
+    sidecar: "2",
+    author: "Asha",
+  });
+  expect(url.searchParams.get("email")).toMatch(/^npub1[a-z0-9]+@buzz$/);
+  expect(await new Response(init.body as Blob).text()).toBe("{}image");
+  const signed = JSON.parse(
+    atob((new Headers(init.headers).get("authorization") ?? "").slice(6)),
+  );
+  expect(signed.pubkey).toBe(owner);
+});

@@ -214,3 +214,48 @@ export function watchHeads(
   };
   void follow();
 }
+
+/** Adds `media` and its sidecar to `folder` of the repository's branch as
+ * one commit by the viewer (`author`). Nothing there is replaced: `exists`
+ * is set on the error when a file of that name is already in the folder. */
+export async function saveToRepository(
+  { owner, dtag }: Pick<Repository, "owner" | "dtag">,
+  {
+    folder,
+    name,
+    media,
+    sidecar,
+    author,
+    message,
+  }: {
+    folder: string;
+    name: string;
+    media: Blob;
+    sidecar: Blob;
+    author: string;
+    message?: string | undefined;
+  },
+) {
+  const query = new URLSearchParams({
+    owner,
+    dtag,
+    folder,
+    name,
+    sidecar: String(sidecar.size),
+    author,
+    ...(message ? { message } : {}),
+  });
+  const response = await fetch(inCommunity(`${ROUTES}/save?${query}`), {
+    method: "POST",
+    body: new Blob([sidecar, media]),
+  });
+  const answer = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    exists?: boolean;
+  };
+  if (!response.ok)
+    throw Object.assign(
+      new Error(answer.error ?? `The save failed (${response.status})`),
+      { exists: answer.exists === true },
+    );
+}

@@ -25,6 +25,10 @@
 //   POST /buzz-files/branch {owner, dtag, name[, from]}   starts a branch
 //   POST /buzz-files/branch/delete {owner, dtag, name, commit}
 //                                                     deletes one (refs.ts)
+//   POST /buzz-files/save?owner&dtag&folder&name&sidecar&author&email[&message]
+//        body: the sidecar's bytes, then the file's   a file added to the
+//                                                     branch with its sidecar
+//                                                     (save.ts)
 //   GET  /buzz-files/archive/list?owner&dtag&oid&name  an archive's entries
 //   GET  /buzz-files/archive/entry?owner&dtag&oid&name&entry&type[&download]
 //                                                     one of its files
@@ -88,6 +92,7 @@ import {
   gitHash,
 } from "../../src/features/repos/routes.ts";
 import { failure, send } from "./reply";
+import { addFiles, savedPaths } from "./save";
 
 const env = process.env;
 const RELAY_LIST = (env.BUZZ_RELAY_URLS ?? env.BUZZ_RELAY_URL ?? "")
@@ -99,6 +104,8 @@ const IDLE_MS = Number(env.BUZZ_FILES_IDLE_MINUTES ?? 120) * 60_000;
 const MAX_CLONES = Number(env.BUZZ_FILES_MAX_CLONES ?? 8);
 const TOKEN_MS = 50_000;
 const MAX_BYTES = 1024 * 1024 * 1024;
+/** The largest file saved into a repository; it is held in memory. */
+const MAX_SAVE = Number(env.BUZZ_FILES_MAX_SAVE_MB ?? 256) * 1024 * 1024;
 /** Local git commands and `ls-remote`; a fetch has none (a first clone of a
  * large repository takes as long as it takes), only git's low-speed limit. */
 const LOCAL_MS = 2 * 60_000;
@@ -612,6 +619,91 @@ async function mergeWrite(relay: string, request: IncomingMessage) {
   });
 }
 
+/** The body's bytes, up to `limit`. */
+async function readBytes(request: IncomingMessage, limit: number) {
+  if (Number(request.headers["content-length"] ?? 0) > limit)
+    throw failure("The file is too large", 413);
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const part of request) {
+    size += part.length;
+    if (size > limit) throw failure("The file is too large", 413);
+    parts.push(part);
+  }
+  return Buffer.concat(parts);
+}
+
+/** Adds a file to the repository's branch as the signed-in member, whose
+ * token pushes it: the relay decides whether they may. The body is the
+ * file's `.json` sidecar (`sidecar` bytes of it, none when 0) and then the
+ * file; both land in `folder` in one commit. A file already there by that
+ * name is left alone (409, `exists`). A branch that moves meanwhile is tried
+ * once more on its new head. */
+async function saveWrite(
+  relay: string,
+  query: URLSearchParams,
+  request: IncomingMessage,
+) {
+  const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const name = query.get("name") ?? "";
+  const paths = savedPaths(query.get("folder") ?? "", name);
+  const person = {
+    name: line(query.get("author"), 200),
+    email: line(query.get("email"), 200),
+  };
+  const split = Number(query.get("sidecar") ?? 0);
+  if (
+    !person.name ||
+    !person.email ||
+    !Number.isSafeInteger(split) ||
+    split < 0
+  )
+    throw failure("Invalid save", 400);
+  const message = line(query.get("message"), 500) ?? `Add ${name}`;
+  const token = tokenFor(
+    request.headers.authorization,
+    repoUrl(relay, owner, dtag),
+  );
+  const body = await readBytes(request, MAX_SAVE);
+  if (body.length <= split) throw failure("Invalid save", 400);
+  const files = [
+    { path: paths.path, bytes: body.subarray(split) },
+    ...(split ? [{ path: paths.sidecar, bytes: body.subarray(0, split) }] : []),
+  ];
+  const entry = clone(relay, owner, dtag);
+  return exclusive(entry, async () => {
+    for (let attempt = 0; ; attempt++) {
+      await ready(entry, token, true);
+      const run = reviewGit(entry, token);
+      const head = entry.head ?? null;
+      // An empty repository gets its first commit, on the relay's own branch.
+      const branch = head ? entry.branch : "main";
+      if (!head) {
+        await rm(entry.dir, { recursive: true, force: true });
+        await mkdir(entry.dir, { recursive: true });
+        entry.deep.clear();
+        await git(entry.dir, ["init", "--bare"]);
+      }
+      const commit = await addFiles(run, {
+        head,
+        files,
+        message,
+        person: { name: person.name as string, email: person.email as string },
+      });
+      try {
+        await pushBranch(run, entry.url, commit, branch);
+      } catch (error) {
+        if ((error as { stale?: boolean }).stale && attempt === 0) continue;
+        throw error;
+      }
+      entry.head = commit;
+      entry.branch = branch;
+      await git(entry.dir, ["update-ref", "refs/buzz/head", commit]);
+      return { commit, branch, path: paths.path };
+    }
+  });
+}
+
 /** The repository's branches and tags as the relay lists them now. */
 async function refsRead(
   relay: string,
@@ -1008,6 +1100,12 @@ const server = createServer(async (request, response) => {
       );
     else if (route === "POST /buzz-files/merge")
       send(response, 200, await mergeWrite(relayFor(request), request));
+    else if (route === "POST /buzz-files/save")
+      send(
+        response,
+        200,
+        await saveWrite(relayFor(request), url.searchParams, request),
+      );
     else if (route === "GET /buzz-files/refs")
       send(
         response,
@@ -1072,6 +1170,7 @@ const server = createServer(async (request, response) => {
             ? "The repository could not be read"
             : (error as Error).message,
         ...((error as { stale?: boolean }).stale ? { stale: true } : {}),
+        ...((error as { exists?: boolean }).exists ? { exists: true } : {}),
       });
     else response.destroy();
   } finally {

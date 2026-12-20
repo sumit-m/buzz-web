@@ -19,6 +19,11 @@ activation) and installed with `deploy/files/install.sh`; see
   and starting or deleting a branch (`/buzz-files/branch`,
   `/buzz-files/branch/delete`), each a push with the member's token that
   only lands while the branch is as the page saw it.
+- `save.ts`: a file and its `.json` sidecar added to the branch as one
+  commit by the member, built without a work tree and pushed with their
+  token (`/buzz-files/save`, at most `BUZZ_FILES_MAX_SAVE_MB`, 256 by
+  default); a file of that name already there is left alone, and an empty
+  repository gets its first commit.
 - `folders.ts`: Folders, shared directories each bound to one channel
   (`/buzz-files/folder/…`); `memberships.ts` is the relay query a Folders
   token is signed over.
