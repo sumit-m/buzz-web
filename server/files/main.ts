@@ -48,7 +48,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { readGitSnapshot } from "../../browser-host/project-git.mjs";
-import { hasParents } from "./commits";
+import { hasParents, keepHistory, shallowCommits } from "./commits";
 import {
   archiveExtensions,
   listArchive,
@@ -390,7 +390,8 @@ async function snapshot(
         !(await hasParents(entry.dir, read.commit, (oid) =>
           hasObject(entry, oid),
         ))
-      )
+      ) {
+        const shallow = await shallowCommits(entry.dir);
         await git(
           entry.dir,
           ["fetch", "--no-tags", "--depth=2", "--", entry.url, read.commit],
@@ -398,6 +399,8 @@ async function snapshot(
         ).catch(() => {
           throw failure("Repository revision or file not found", 404);
         });
+        await keepHistory(entry.dir, shallow, (args) => git(entry.dir, args));
+      }
       head = read.commit;
     }
     // Upstream's reader reads the commit FETCH_HEAD names.
