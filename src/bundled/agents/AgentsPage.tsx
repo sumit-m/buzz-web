@@ -877,8 +877,29 @@ export function AgentsPage({
             label="Agent tabs"
             value={tab}
             onValueChange={changeTab}
-            // LOCAL DIVERGENCE (buzz-web): no Marketplace tab.
-            items={TABS.filter((item) => item.value !== "marketplace")}
+            // LOCAL DIVERGENCE (buzz-web): no Marketplace tab, and each
+            // tab shows how many it lists once they are read; the tab keeps
+            // its plain name.
+            items={TABS.filter((item) => item.value !== "marketplace").map(
+              (item) => ({
+                ...item,
+                trailing:
+                  snapshot.status === "ready" ? (
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        marginInlineStart: "var(--space-1)",
+                        color: "var(--text-subtle)",
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {item.value === "teams"
+                        ? teams.length
+                        : snapshot.agents.length}
+                    </span>
+                  ) : undefined,
+              }),
+            )}
           />
           {tab !== "marketplace" &&
             toolbarAction &&
