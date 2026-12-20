@@ -68,18 +68,22 @@ export const createTask = (
     ["t", "issue"],
   ]);
 
-/** A task's or review's status: 1630 open, 1631 done or merged, 1632
- * closed. */
+/** A task's or review's status: 1630 open, 1631 done or merged (naming the
+ * commit a merge made, as NIP-34's `merge-commit`, and where the review had
+ * left the branch, so its changes still show), 1632 closed, 1633 draft. */
 export const setItemStatus = (
   repository: Coordinate,
   item: Readonly<{ id: string; pubkey: string }>,
-  kind: 1630 | 1631 | 1632,
+  kind: 1630 | 1631 | 1632 | 1633,
+  merge?: Readonly<{ commit: string; base: string | null }>,
 ) =>
   postItem(kind, "", [
     ["e", item.id, "", "root"],
     ["a", address(repository)],
     ["p", repository.owner],
     ["p", item.pubkey],
+    ...(merge ? [["merge-commit", merge.commit]] : []),
+    ...(merge?.base ? [["merge-base", merge.base]] : []),
   ]);
 
 /** A comment on a task or review, as 0.X wrote them: a note rooted on it,
