@@ -5,8 +5,17 @@
 // repository is stored in the browser. Each route takes `community` (see
 // community.ts); the repository server answers for that community's relay.
 //   GET  /api/web/repo/blob?owner&dtag&oid&type   a file's bytes (byte ranges)
-//   GET  /api/web/repo/dates?owner&dtag           each file's created and last
+//   GET  /api/web/repo/dates?owner&dtag[&ref]     each file's created and last
 //                                                 changed time
+//   GET  /api/web/repo/snapshot?owner&dtag&ref    the repository at a branch
+//                                                 or tag (the default branch
+//                                                 reads through the host)
+//   GET  /api/web/repo/refs?owner&dtag            its branches and tags
+//   POST /api/web/repo/branch {owner, dtag, name[, from]}
+//   POST /api/web/repo/branch/delete {owner, dtag, name, commit}
+//                                                 starts or deletes a branch
+//                                                 as the user; the relay
+//                                                 decides whether they may
 //   GET  /api/web/repo/watch?owner&dtag           new heads as pushes land
 //   GET  /api/web/repo/archive/list?owner&dtag&oid&name   an archive's entries
 //   GET  /api/web/repo/archive/entry?owner&dtag&oid&name&entry&type[&download]
@@ -26,7 +35,13 @@
 //                                                 its announcement; the relay
 //                                                 erases the rest). Upstream's
 //                                                 broker signs no such kind 5.
-//   POST /api/web/repo/item {kind, content, tags}  a task (1621), its status
+//   POST /api/web/repo/protect {dtag, tags}       swaps the rule that kept
+//                                                 every branch of one of the
+//                                                 user's repositories from
+//                                                 being deleted for the one
+//                                                 new repositories get
+//   POST /api/web/repo/item {kind, content, tags}  a task (1621), a review
+//                                                 (1618), its status
 //                                                 (1630–1633) or a comment (a
 //                                                 kind 1 note rooted on a task
 //                                                 or review, as 0.X wrote
@@ -100,7 +115,14 @@ function passOn(response: Response): BrokerResponse {
 async function read(
   context: Context,
   request: BrokerRequest,
-  route: "blob" | "dates" | "compare" | "archive/list" | "archive/entry",
+  route:
+    | "blob"
+    | "dates"
+    | "compare"
+    | "snapshot"
+    | "refs"
+    | "archive/list"
+    | "archive/entry",
 ) {
   const query = new URL(request.url, "https://web.invalid").searchParams;
   query.delete("community");
@@ -180,9 +202,22 @@ const isTags = (value: unknown): value is string[][] =>
       tag.every((part) => typeof part === "string" && part.length <= 4096),
   );
 
+const EVERY_BRANCH = "refs/heads/**";
+/** What repositories were announced with before: no branch could be
+ * deleted by anyone. */
+const LOCKED = ["buzz-protect", EVERY_BRANCH, "no-force-push", "no-delete"];
+/** Members push; no one rewrites a branch or deletes the default one. Any
+ * other branch falls to the relay's own rule for a delete: channel admins. */
+const protection = (branch: string) => [
+  ["buzz-protect", EVERY_BRANCH, "no-force-push"],
+  ["buzz-protect", `refs/heads/${branch}`, "no-delete"],
+];
+const sameTag = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((part, index) => part === b[index]);
+
 /** The announcement's tags with `channelId` its only binding, where the first
- * was (the relay reads only the first). A new one is protected as agents'
- * are: members may push, no one may rewrite or delete a branch. */
+ * was (the relay reads only the first). A new one is protected by
+ * `protection` for `main`, the branch the relay starts a repository on. */
 function announcementTags(
   dtag: string,
   channelId: string,
@@ -193,12 +228,7 @@ function announcementTags(
   if (tags === undefined) {
     if (typeof name !== "string" || !name.trim() || name.length > 100)
       throw Object.assign(new Error("Invalid name"), { status: 400 });
-    return [
-      ["d", dtag],
-      ["name", name.trim()],
-      binding,
-      ["buzz-protect", "refs/heads/**", "no-force-push", "no-delete"],
-    ];
+    return [["d", dtag], ["name", name.trim()], binding, ...protection("main")];
   }
   if (
     !isTags(tags) ||
@@ -320,12 +350,56 @@ async function announce(context: Context, request: BrokerRequest) {
   }
 }
 
-const ITEM_KINDS = new Set([1621, 1, 1630, 1631, 1632, 1633]);
+const BRANCH_NAME = /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/;
+
+/** Re-announces the user's repository `dtag` with `protection` in place of
+ * the rule that locked every branch; every other tag stays as it was. */
+async function protect(context: Context, request: BrokerRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await new Response(request.body).json();
+  } catch {
+    return json(400, { error: "Invalid request" });
+  }
+  const { dtag } = coordinate(getPublicKey(context.key), body.dtag);
+  const { tags, branch } = body;
+  if (
+    !isTags(tags) ||
+    tags.filter((tag) => tag[0] === "d").length !== 1 ||
+    tags.find((tag) => tag[0] === "d")?.[1] !== dtag ||
+    typeof branch !== "string" ||
+    branch.length > 200 ||
+    !BRANCH_NAME.test(branch)
+  )
+    return json(400, { error: "Invalid announcement" });
+  const at = tags.findIndex((tag) => sameTag(tag, LOCKED));
+  if (at < 0) return json(409, { error: "The rule has already changed" });
+  const next = tags.filter((tag) => !sameTag(tag, LOCKED));
+  next.splice(at, 0, ...protection(branch));
+  try {
+    const id = await publishSigned(context.community.socket, {
+      kind: 30617,
+      created_at: Math.floor(Date.now() / 1000),
+      content: "",
+      tags: next,
+    });
+    return json(200, { id });
+  } catch (error) {
+    return json(409, {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+const ITEM_KINDS = new Set([1621, 1618, 1, 1630, 1631, 1632, 1633]);
 const REPO_ADDRESS = /^30617:[0-9a-f]{64}:[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/;
 const EVENT_ID = /^[0-9a-f]{64}$/;
 
-/** A task, a status or a comment, signed as the user; the relay checks who
- * may set a status. Each must name what it belongs to. */
+const COMMIT = /^[0-9a-f]{40,64}$/;
+
+/** A task, a review, a status or a comment, signed as the user; the relay
+ * checks who may set a status. Each must name what it belongs to, and a
+ * review the commit it proposes. */
 async function item(context: Context, request: BrokerRequest) {
   let body: Record<string, unknown>;
   try {
@@ -346,6 +420,7 @@ async function item(context: Context, request: BrokerRequest) {
   const anchored =
     names("a").some((tag) => REPO_ADDRESS.test(tag[1] ?? "")) &&
     (kind === 1621 ||
+      (kind === 1618 && names("c").some((tag) => COMMIT.test(tag[1] ?? ""))) ||
       names("e").some(
         (tag) => EVENT_ID.test(tag[1] ?? "") && tag[3] === "root",
       ));
@@ -365,8 +440,15 @@ async function item(context: Context, request: BrokerRequest) {
   }
 }
 
-/** A review merged into its repository's branch, by the user. */
-async function merge(context: Context, request: BrokerRequest) {
+/** A write the repository server makes as the user: `fields` of the
+ * request's body, passed on with their token. */
+async function write(
+  context: Context,
+  request: BrokerRequest,
+  route: "merge" | "branch" | "branch/delete",
+  fields: readonly string[],
+  extra: Record<string, string> = {},
+) {
   let body: Record<string, unknown>;
   try {
     body = await new Response(request.body).json();
@@ -375,7 +457,7 @@ async function merge(context: Context, request: BrokerRequest) {
   }
   const { owner, dtag } = coordinate(body.owner, body.dtag);
   return passOn(
-    await fetch(`${context.community.origin}/buzz-files/merge`, {
+    await fetch(`${context.community.origin}/buzz-files/${route}`, {
       method: "POST",
       headers: {
         Authorization: `Nostr ${token(context, owner, dtag)}`,
@@ -384,17 +466,23 @@ async function merge(context: Context, request: BrokerRequest) {
       body: JSON.stringify({
         owner,
         dtag,
-        commit: body.commit,
-        head: body.head,
-        method: body.method,
-        message: body.message,
-        name: body.name,
-        email: `${nip19.npubEncode(getPublicKey(context.key))}@buzz`,
+        ...Object.fromEntries(fields.map((name) => [name, body[name]])),
+        ...extra,
       }),
       redirect: "error",
     }),
   );
 }
+
+/** A review merged into its repository's branch, by the user. */
+const merge = (context: Context, request: BrokerRequest) =>
+  write(
+    context,
+    request,
+    "merge",
+    ["commit", "head", "method", "message", "name"],
+    { email: `${nip19.npubEncode(getPublicKey(context.key))}@buzz` },
+  );
 
 /** Answers a /api/web/repo/ request. */
 export async function repoFiles(
@@ -409,8 +497,18 @@ export async function repoFiles(
       return await read(context, request, "dates");
     if (path === `${REPO_ROUTES}compare` && request.method === "GET")
       return await read(context, request, "compare");
+    if (path === `${REPO_ROUTES}snapshot` && request.method === "GET")
+      return await read(context, request, "snapshot");
+    if (path === `${REPO_ROUTES}refs` && request.method === "GET")
+      return await read(context, request, "refs");
     if (path === `${REPO_ROUTES}merge` && request.method === "POST")
       return await merge(context, request);
+    if (path === `${REPO_ROUTES}branch` && request.method === "POST")
+      return await write(context, request, "branch", ["name", "from"]);
+    if (path === `${REPO_ROUTES}branch/delete` && request.method === "POST")
+      return await write(context, request, "branch/delete", ["name", "commit"]);
+    if (path === `${REPO_ROUTES}protect` && request.method === "POST")
+      return await protect(context, request);
     if (path === `${REPO_ROUTES}archive/list` && request.method === "GET")
       return await read(context, request, "archive/list");
     if (path === `${REPO_ROUTES}archive/entry` && request.method === "GET")

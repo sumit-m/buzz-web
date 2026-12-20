@@ -8,12 +8,17 @@ activation) and installed with `deploy/files/install.sh`; see
 - `main.ts`: the server. Upstream's snapshot reader
   (`browser-host/project-git.mjs`, `readGitSnapshot`) answers
   `/buzz-files/snapshot`; the rest is ours (`blob`, `dates`, `compare`,
-  `merge`).
+  `merge`, `refs`, `branch`).
 - `commits.ts`: what a shallow clone needs to show one commit's changes.
 - `review.ts`: a review against its branch (`/buzz-files/compare`: its
   commits, the whole diff, conflicts) and merging it (`/buzz-files/merge`:
   merge commit, squash or fast-forward, built in the bare clone and pushed
   with the member's token, so the relay decides whether they may).
+- `refs.ts`: the repository's branches and tags as the relay lists them
+  (`/buzz-files/refs`), which `snapshot` and `dates` read at with `ref`,
+  and starting or deleting a branch (`/buzz-files/branch`,
+  `/buzz-files/branch/delete`), each a push with the member's token that
+  only lands while the branch is as the page saw it.
 - `folders.ts`: Folders, shared directories each bound to one channel
   (`/buzz-files/folder/…`); `memberships.ts` is the relay query a Folders
   token is signed over.
