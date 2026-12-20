@@ -58,14 +58,10 @@ type Profiles = ReturnType<RelaySession["profiles"]["snapshot"]>;
 type Kind = "issues" | "prs";
 type State = "open" | "done" | "closed" | "draft";
 
-type Filter = "open" | "closed" | "all";
-const FILTERS: readonly Filter[] = ["open", "closed", "all"];
-const FILTER_LABELS: Record<Filter, string> = {
-  open: "Open",
-  closed: "Closed",
-  all: "All",
-};
-const isOpen = (state: State) => state === "open" || state === "draft";
+type Filter = "open" | "done" | "closed" | "all";
+const FILTERS: readonly Filter[] = ["open", "done", "closed", "all"];
+/** The filter a state is listed under: a draft is still open. */
+const filterOf = (state: State) => (state === "draft" ? "open" : state);
 
 const STATUS_KINDS = [1630, 1631, 1632, 1633];
 const STATE_OF: Record<number, State> = {
@@ -107,6 +103,9 @@ const stateLabel = (kind: Kind, state: State) =>
       : state === "draft"
         ? "Draft"
         : "Open";
+
+const filterLabel = (kind: Kind, filter: Filter) =>
+  filter === "all" ? "All" : stateLabel(kind, filter);
 
 /** Each item's latest state, with who set it and when, from those allowed to set it: its author, the
  * repository's owner or its maintainers (as 1.x reads one item's). */
@@ -875,13 +874,12 @@ export function WorkItems({
     (values(item, "t").some((label) => label.toLowerCase() === "draft")
       ? "draft"
       : "open");
-  const counts = {
-    open: items.filter((item) => isOpen(stateOf(item))).length,
-    closed: items.filter((item) => !isOpen(stateOf(item))).length,
-    all: items.length,
-  };
+  const count = (wanted: Filter) =>
+    items.filter(
+      (item) => wanted === "all" || filterOf(stateOf(item)) === wanted,
+    ).length;
   const shown = items.filter(
-    (item) => filter === "all" || isOpen(stateOf(item)) === (filter === "open"),
+    (item) => filter === "all" || filterOf(stateOf(item)) === filter,
   );
   const authors = items.map((item) => item.pubkey).join(",");
   useEffect(() => {
@@ -958,7 +956,7 @@ export function WorkItems({
               onChange={setFilter}
               options={FILTERS.map((value) => ({
                 value,
-                label: `${FILTER_LABELS[value]} ${counts[value]}`,
+                label: `${filterLabel(kind, value)} ${count(value)}`,
               }))}
               value={filter}
             />
@@ -1027,7 +1025,7 @@ export function WorkItems({
             </ul>
           ) : (
             <p className={styles.note} role="status">
-              No {FILTER_LABELS[filter].toLowerCase()}{" "}
+              No {filterLabel(kind, filter).toLowerCase()}{" "}
               {kind === "prs" ? "reviews" : "tasks"}.
             </p>
           )}

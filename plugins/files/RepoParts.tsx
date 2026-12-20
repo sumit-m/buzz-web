@@ -46,7 +46,7 @@ export function BackLink({
 }) {
   return (
     <button className={styles.backLink} onClick={onClick} type="button">
-      <ArrowLeftIcon size={14} aria-hidden="true" />
+      <ArrowLeftIcon size={16} aria-hidden="true" />
       {label}
     </button>
   );
