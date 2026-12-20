@@ -67,11 +67,13 @@ import { FileToolbar, ToolbarSlot } from "../viewer/DocumentView";
 import { FileContent } from "./FileContent";
 import { useChannelName } from "./manage";
 import { MediaSidebar } from "./MediaSidebar";
+import { type MediaSteps, SteppedMedia } from "./SteppedMedia";
 import {
   type Entry,
   fileFormat,
   fileName,
   folderOf,
+  mediaNeighbours,
   folderTrail,
   formatSize,
   imageMimeForPath,
@@ -189,11 +191,14 @@ function FolderFileView({
   context,
   folder,
   path,
+  steps,
 }: {
   channelId: string | undefined;
   context: FolderMediaContext;
   folder: string;
   path: string;
+  /** To the image or video before and after this one in its folder. */
+  steps: MediaSteps;
 }) {
   const name = fileName(path);
   const format = fileFormat(name);
@@ -209,22 +214,27 @@ function FolderFileView({
         )
       ) : null}
       {image || video ? (
-        <div className={styles.mediaView}>
+        <div
+          className={styles.mediaView}
+          data-beside={Boolean(sidecar) || undefined}
+        >
           <div className={styles.mediaBox}>
-            {image ? (
-              <img
-                alt={name}
-                className={styles.folderMedia}
-                src={itemUrl(folder, path, image)}
-              />
-            ) : (
-              // biome-ignore lint/a11y/useMediaCaption: the folder's own video
-              <video
-                className={styles.folderMedia}
-                controls
-                src={itemUrl(folder, path, video ?? undefined)}
-              />
-            )}
+            <SteppedMedia steps={steps}>
+              {image ? (
+                <img
+                  alt={name}
+                  className={styles.folderMedia}
+                  src={itemUrl(folder, path, image)}
+                />
+              ) : (
+                // biome-ignore lint/a11y/useMediaCaption: the folder's own video
+                <video
+                  className={styles.folderMedia}
+                  controls
+                  src={itemUrl(folder, path, video ?? undefined)}
+                />
+              )}
+            </SteppedMedia>
           </div>
           {sidecar ? (
             <MediaSidebar
@@ -621,7 +631,8 @@ export function FolderPage({
       ? folders.folders.find((f) => f.name === route.folder)
       : undefined;
   const channelName = useChannelName(session);
-  const dir = route.path ?? "";
+  // A file's own folder, so its listing is there to step through.
+  const dir = route.file ? folderOf(route.file) : (route.path ?? "");
   // Keyed by where it was read, so a subfolder never shows (or renames and
   // deletes in) its parent's items while its own listing loads.
   const [listing, setListing] = useState<{
@@ -661,7 +672,7 @@ export function FolderPage({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` reads again
   useEffect(() => {
-    if (route.file || route.archive) return;
+    if (route.archive) return;
     const controller = new AbortController();
     setFailed(undefined);
     listItems(route.folder, dir, controller.signal).then(
@@ -674,7 +685,7 @@ export function FolderPage({
       },
     );
     return () => controller.abort();
-  }, [route.folder, dir, route.file, route.archive, reload]);
+  }, [route.folder, dir, route.archive, reload]);
 
   const writable = meta?.writable === true;
   // Uploads wait for the listing: it is what a clashing name is checked
@@ -704,16 +715,16 @@ export function FolderPage({
   }, [items, route.folder, dir, sort, mode]);
   const at = (path: string) =>
     go({ folder: route.folder, ...(path ? { path } : {}) });
+  const openFile = (file: string) =>
+    go({ folder: route.folder, ...(dir ? { path: dir } : {}), file });
+  const around = mediaNeighbours(entries, route.file ?? "");
+  const stepTo = (file: string | null) => (file ? () => openFile(file) : null);
   const open = (entry: Entry) =>
     entry.type === "directory"
       ? at(entry.path)
       : archiveExtension(entry.name, formats)
         ? go({ folder: route.folder, archive: entry.path })
-        : go({
-            folder: route.folder,
-            ...(dir ? { path: dir } : {}),
-            file: entry.path,
-          });
+        : openFile(entry.path);
 
   const run = async (what: () => Promise<unknown>) => {
     setError(undefined);
@@ -1051,6 +1062,10 @@ export function FolderPage({
                     context={{ session }}
                     folder={route.folder}
                     path={route.file}
+                    steps={{
+                      previous: stepTo(around.previous),
+                      next: stepTo(around.next),
+                    }}
                   />
                 </div>
               ) : (
