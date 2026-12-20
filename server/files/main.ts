@@ -14,10 +14,17 @@
 // in the last TOKEN_MS (checked with a cheap `ls-remote`, which also shows a
 // push). The process holds no key and signs nothing.
 //
-//   GET  /buzz-files/snapshot?owner&dtag[&commit][&path]  upstream's snapshot
+//   GET  /buzz-files/snapshot?owner&dtag[&commit][&path][&ref]
+//                                                     upstream's snapshot, of
+//                                                     branch or tag `ref`
+//                                                     when given
 //   GET  /buzz-files/blob?owner&dtag&oid&type             a file's bytes
-//   GET  /buzz-files/dates?owner&dtag                     each file's dates
+//   GET  /buzz-files/dates?owner&dtag[&ref]               each file's dates
 //                                                         and last commit
+//   GET  /buzz-files/refs?owner&dtag                  branches and tags
+//   POST /buzz-files/branch {owner, dtag, name[, from]}   starts a branch
+//   POST /buzz-files/branch/delete {owner, dtag, name, commit}
+//                                                     deletes one (refs.ts)
 //   GET  /buzz-files/archive/list?owner&dtag&oid&name  an archive's entries
 //   GET  /buzz-files/archive/entry?owner&dtag&oid&name&entry&type[&download]
 //                                                     one of its files
@@ -56,6 +63,15 @@ import {
   sendEntry,
 } from "./archives";
 import { folders, member, TYPES } from "./folders";
+import {
+  branchRef,
+  createBranch,
+  deleteBranch,
+  isRefName,
+  listRefs,
+  parseRefs,
+  type Refs,
+} from "./refs";
 import { previewRoute } from "./preview";
 import {
   buildMerge,
@@ -110,6 +126,10 @@ type Clone = {
   /** The remote branch head this clone last fetched, null for an empty repo. */
   head: string | null | undefined;
   branch: string;
+  /** The relay's branches and tags when it was last asked. */
+  refs: Refs;
+  /** Commits fetched with the branch's own depth of history. */
+  deep: Set<string>;
   used: number;
   /** Tokens the relay accepted for this repository, by when. */
   tokens: Map<string, number>;
@@ -281,6 +301,8 @@ function clone(relay: string, owner: string, dtag: string): Clone {
       queue: Promise.resolve(),
       head: undefined,
       branch: "main",
+      refs: parseRefs(""),
+      deep: new Set(),
       used: Date.now(),
       tokens: new Map(),
       accepted: false,
@@ -326,12 +348,15 @@ async function ready(entry: Clone, token: string, latest: boolean) {
   const cloned = entry.head !== undefined && (await exists(entry.dir));
   if (fresh && cloned && !latest) return;
   await mkdir(ROOT, { recursive: true });
-  const refs = (
-    await git(ROOT, ["ls-remote", "--symref", "--", entry.url], {
-      token,
-      timeout: ASK_MS,
-    })
-  ).toString("utf8");
+  const refs = parseRefs(
+    (
+      await git(ROOT, ["ls-remote", "--symref", "--", entry.url], {
+        token,
+        timeout: ASK_MS,
+      })
+    ).toString("utf8"),
+  );
+  entry.refs = refs;
   entry.tokens.set(token, Date.now());
   if (!entry.accepted) {
     entry.accepted = true;
@@ -339,23 +364,22 @@ async function ready(entry: Clone, token: string, latest: boolean) {
   }
   for (const [key, at] of entry.tokens)
     if (Date.now() - at > TOKEN_MS) entry.tokens.delete(key);
-  if (!refs.trim()) {
+  if (!refs.head) {
     entry.head = null;
     return;
   }
-  const branch = refs.match(/^ref: refs\/heads\/(\S+)\tHEAD$/m)?.[1];
-  const remote = refs.match(/^([0-9a-f]{40,64})\tHEAD$/m)?.[1];
-  if (branch) entry.branch = branch;
+  if (refs.branch) entry.branch = refs.branch;
   if (!cloned) {
     await rm(entry.dir, { recursive: true, force: true });
     await mkdir(entry.dir, { recursive: true });
+    entry.deep.clear();
     await git(entry.dir, [
       "init",
       "--bare",
-      ...(/^[a-f0-9]{64}\t/m.test(refs) ? ["--object-format=sha256"] : []),
+      ...(refs.sha256 ? ["--object-format=sha256"] : []),
     ]);
   }
-  if (!cloned || remote !== entry.head) {
+  if (!cloned || refs.head !== entry.head) {
     await git(
       entry.dir,
       ["fetch", "--no-tags", "--depth=101", "--", entry.url, "HEAD"],
@@ -376,6 +400,31 @@ const hasObject = (entry: Clone, oid: string) =>
     () => false,
   );
 
+/** The commit branch or tag `ref` names at the relay, held with its last
+ * 100 commits. */
+async function tipOf(entry: Clone, token: string, ref: string) {
+  const tip = entry.refs.tips.get(ref);
+  if (!tip) throw failure("Branch or tag not found", 404);
+  if (tip === entry.head || entry.deep.has(tip)) return tip;
+  const shallow = await shallowCommits(entry.dir);
+  await git(
+    entry.dir,
+    ["fetch", "--no-tags", "--depth=101", "--", entry.url, tip],
+    { token, timeout: 0 },
+  ).catch(() => {
+    throw failure("Branch or tag not found", 404);
+  });
+  await keepHistory(entry.dir, shallow, (args) => git(entry.dir, args));
+  entry.deep.add(tip);
+  return tip;
+}
+
+function refOf(value: unknown) {
+  if (value === null || value === undefined || value === "") return null;
+  if (!isRefName(value)) throw failure("Invalid branch or tag", 400);
+  return value;
+}
+
 async function snapshot(
   relay: string,
   query: URLSearchParams,
@@ -387,12 +436,13 @@ async function snapshot(
     ...(query.get("commit") ? { commit: query.get("commit") } : {}),
     ...(query.get("path") ? { path: query.get("path") } : {}),
   });
+  const ref = refOf(query.get("ref"));
   const token = tokenFor(header, repoUrl(relay, read.owner, read.dtag));
   const entry = clone(relay, read.owner, read.dtag);
   return exclusive(entry, async () => {
     await ready(entry, token, true);
     if (entry.head === null) {
-      if (read.commit || read.path)
+      if (read.commit || read.path || ref)
         throw failure("Repository revision or file not found", 404);
       return {
         head: null,
@@ -403,7 +453,7 @@ async function snapshot(
         diff: null,
       };
     }
-    let head = entry.head as string;
+    let head = ref ? await tipOf(entry, token, ref) : (entry.head as string);
     if (read.commit) {
       if (
         !(await hasParents(entry.dir, read.commit, (oid) =>
@@ -562,6 +612,66 @@ async function mergeWrite(relay: string, request: IncomingMessage) {
   });
 }
 
+/** The repository's branches and tags as the relay lists them now. */
+async function refsRead(
+  relay: string,
+  query: URLSearchParams,
+  header: string | undefined,
+) {
+  const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const token = tokenFor(header, repoUrl(relay, owner, dtag));
+  const entry = clone(relay, owner, dtag);
+  return exclusive(entry, async () => {
+    await ready(entry, token, true);
+    return listRefs(entry.refs);
+  });
+}
+
+/** Starts a branch (`from` a branch or tag, else the default branch) or
+ * deletes one still at `commit`, as the signed-in member: the relay decides
+ * whether they may. The default branch is never deleted here. */
+async function branchWrite(
+  relay: string,
+  request: IncomingMessage,
+  action: "create" | "delete",
+) {
+  const body = await readJson(request);
+  const { owner, dtag } = coordinate(body.owner, body.dtag);
+  const ref = branchRef(String(body.name ?? ""));
+  if (!isRefName(ref)) throw failure("Invalid branch name", 400);
+  const from = refOf(body.from);
+  const seen = String(body.commit ?? "").toLowerCase();
+  if (action === "delete" && !gitHash.test(seen))
+    throw failure("Invalid commit", 400);
+  const token = tokenFor(
+    request.headers.authorization,
+    repoUrl(relay, owner, dtag),
+  );
+  const entry = clone(relay, owner, dtag);
+  return exclusive(entry, async () => {
+    await ready(entry, token, true);
+    if (!entry.head) throw failure("The repository is empty", 404);
+    const run = reviewGit(entry, token);
+    const tips = entry.refs.tips;
+    if (action === "create") {
+      if (tips.has(ref)) throw failure("A branch has that name", 409);
+      const commit = from ? await tipOf(entry, token, from) : entry.head;
+      await createBranch(run, entry.url, String(body.name), commit);
+      tips.set(ref, commit);
+      return { name: body.name, commit };
+    }
+    if (ref === branchRef(entry.branch))
+      throw failure("The default branch can't be deleted", 400);
+    if (tips.get(ref) !== seen)
+      throw Object.assign(failure("The branch changed; look again", 409), {
+        stale: true,
+      });
+    await deleteBranch(run, entry.url, String(body.name), seen);
+    tips.delete(ref);
+    return { name: body.name };
+  });
+}
+
 async function blob(
   relay: string,
   query: URLSearchParams,
@@ -717,11 +827,13 @@ async function dates(
   header: string | undefined,
 ) {
   const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const ref = refOf(query.get("ref"));
   const token = tokenFor(header, repoUrl(relay, owner, dtag));
   const entry = clone(relay, owner, dtag);
   return exclusive(entry, async () => {
     await ready(entry, token, true);
-    const head = entry.head;
+    const head =
+      ref && entry.head ? await tipOf(entry, token, ref) : entry.head;
     if (!head) return { head: head ?? null, dates: {}, last: {} };
     if (entry.dates?.head !== head)
       entry.dates = { head, value: await readDates(entry, head) };
@@ -896,6 +1008,28 @@ const server = createServer(async (request, response) => {
       );
     else if (route === "POST /buzz-files/merge")
       send(response, 200, await mergeWrite(relayFor(request), request));
+    else if (route === "GET /buzz-files/refs")
+      send(
+        response,
+        200,
+        await refsRead(
+          relayFor(request),
+          url.searchParams,
+          request.headers.authorization,
+        ),
+      );
+    else if (route === "POST /buzz-files/branch")
+      send(
+        response,
+        200,
+        await branchWrite(relayFor(request), request, "create"),
+      );
+    else if (route === "POST /buzz-files/branch/delete")
+      send(
+        response,
+        200,
+        await branchWrite(relayFor(request), request, "delete"),
+      );
     else if (route === "GET /buzz-files/blob")
       await blob(relayFor(request), url.searchParams, request, response);
     else if (route === "GET /buzz-files/dates")

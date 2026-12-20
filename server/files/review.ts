@@ -2,6 +2,8 @@
 // merge itself. Everything runs in the repository's bare clone through `git`,
 // which answers with the exit code instead of throwing, since a merge that
 // conflicts and a base that doesn't exist are answers here, not failures.
+import { refusal } from "./refs";
+
 export type Git = (
   args: string[],
   options?: {
@@ -227,11 +229,10 @@ export async function pushBranch(
   );
   if (!code) return;
   const detail = `${err}\n${out.toString("utf8")}`;
-  const reason = detail
-    .split("\n")
-    .map((line) => line.replace(/^remote:\s*/, "").trim())
-    .find((line) => /rejected|error|denied|refused|not allowed/i.test(line));
-  throw Object.assign(refused(reason ?? "The server refused the push"), {
-    stale: /fetch first|non-fast-forward|stale/i.test(detail),
-  });
+  throw Object.assign(
+    refused(refusal(detail) ?? "The server refused the push"),
+    {
+      stale: /fetch first|non-fast-forward|stale/i.test(detail),
+    },
+  );
 }
