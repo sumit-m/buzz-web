@@ -168,6 +168,35 @@ export const locksEveryBranch = (tags: readonly (readonly string[])[]) =>
       tag[3] === "no-delete",
   );
 
+type RefStateEvent = Readonly<{
+  created_at: number;
+  tags: readonly (readonly string[])[];
+}>;
+
+/** Each repository's default branch and last push, by `owner/dtag`, from the
+ * relay's ref states (kind 30618). One names its repository by `d` alone,
+ * which is enough: the relay gives a name to one owner per community. Its
+ * `p` is whoever pushed last, not the owner. */
+export function refStates(
+  events: readonly RefStateEvent[],
+  repositories: readonly Coordinate[],
+) {
+  const newest = new Map<string, { at: number; branch: string }>();
+  for (const event of events) {
+    const tag = (name: string) => event.tags.find((t) => t[0] === name)?.[1];
+    const dtag = tag("d");
+    const branch = tag("HEAD")?.match(/^ref: refs\/heads\/(.+)$/)?.[1];
+    if (dtag && branch && event.created_at >= (newest.get(dtag)?.at ?? 0))
+      newest.set(dtag, { at: event.created_at, branch });
+  }
+  const states = new Map<string, { at: number; branch: string }>();
+  for (const { owner, dtag } of repositories) {
+    const state = newest.get(dtag);
+    if (state) states.set(`${owner}/${dtag}`, state);
+  }
+  return states;
+}
+
 export type RefsState =
   | { status: "loading" }
   | { status: "ready"; refs: RepoRefs }

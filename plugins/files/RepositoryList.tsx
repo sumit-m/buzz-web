@@ -1,7 +1,8 @@
 /**
  * The Files page's repositories: a card each, tinted by its channel, with
  * what it is, its channel, default branch and last push, and for the
- * viewer's own its access and a menu to delete it.
+ * viewer's own its access and a menu to delete it; one of an agent they
+ * own has the menu alone.
  */
 import {
   type ReactNode,
@@ -43,12 +44,12 @@ import {
 import { AccessMenu } from "./AccessMenu";
 import { FolderGitIcon } from "../shared/icons";
 import { NAME } from "./paths";
+import { refStates } from "./refs";
 import { useRepositoryList } from "./repositories";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 /** Each repository's default branch and when it was last pushed to, from
- * the relay-signed ref state (kind 30618: `d` the repository, `p` its
- * owner, `HEAD` the branch; the relay signs one at every push). */
+ * the relay-signed ref state (kind 30618, one at every push; `refStates`). */
 export function useRefStates(
   session: RelaySession,
   repositories: readonly Repository[],
@@ -73,18 +74,7 @@ export function useRefStates(
       ],
       { signal: controller.signal },
     ).then(
-      (events) => {
-        const newest = new Map<string, { at: number; branch: string }>();
-        for (const event of events) {
-          const tag = (name: string) =>
-            event.tags.find((t) => t[0] === name)?.[1];
-          const branch = tag("HEAD")?.match(/^ref: refs\/heads\/(.+)$/)?.[1];
-          const id = `${tag("p")}/${tag("d")}`;
-          if (branch && event.created_at >= (newest.get(id)?.at ?? 0))
-            newest.set(id, { at: event.created_at, branch });
-        }
-        setStates(newest);
-      },
+      (events) => setStates(refStates(events, repositories)),
       () => {},
     );
     return () => controller.abort();
@@ -147,7 +137,7 @@ function DeleteRepositoryDialog({
     setPending(true);
     setError(undefined);
     try {
-      await deleteRepository(repository.dtag);
+      await deleteRepository(repository.dtag, repository.owner);
       onDeleted();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -340,6 +330,16 @@ function Cards({
     repositories.map((r) => r.owner),
   );
   const channel = useChannelChip(session);
+  const profiles = useSyncExternalStore(
+    session.profiles.subscribe,
+    session.profiles.snapshot,
+    session.profiles.snapshot,
+  );
+  /** An agent's repository, for the person its profile names as its owner:
+   * the relay lets them delete it, and decides whether they really are. */
+  const ofOwnAgent = (repository: Repository) =>
+    viewer !== undefined &&
+    profiles.get(repository.owner)?.ownerPubkey === viewer;
   if (!repositories.length)
     return (
       <EmptyState
@@ -400,6 +400,12 @@ function Cards({
                     onDelete={() => onDelete(repository)}
                   />
                 </>
+              ) : ofOwnAgent(repository) ? (
+                <DeleteMenu
+                  label="Delete repository"
+                  name={repository.name}
+                  onDelete={() => onDelete(repository)}
+                />
               ) : undefined
             }
             icon={<FolderGitIcon size={18} />}

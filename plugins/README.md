@@ -193,7 +193,9 @@ name, then owner/repository and the default branch (the `HEAD` of the
 relay's kind 30618 ref state). A repository the viewer owns has a shield,
 then a delete button; the shield (`AccessMenu.tsx`) moves it to another
 channel they've joined (not DMs, Solo or archived ones), history and all;
-that channel's members then have access. The worker signs these
+that channel's members then have access. A repository of an agent the
+viewer owns has the delete menu alone: the relay lets an agent's owner
+delete it, not move it. The worker signs these
 (`/api/web/repo/announce` and `/api/web/repo/delete` in
 `web/broker/repo-files.ts`): upstream's broker signs neither a kind 30617
 announcement nor its kind 5 deletion. A new repository is protected so
