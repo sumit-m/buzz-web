@@ -16,6 +16,7 @@ import {
   XCircleIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
+import { Checkbox } from "../../src/shared/design-system/ui/Checkbox";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { Input } from "../../src/shared/design-system/ui/Input";
@@ -193,7 +194,10 @@ export function MergeLine({
   if (state === "done") {
     const made = last?.kind === 1631 ? last : undefined;
     return (
-      <Line icon={<GitMergeIcon {...icon} className={styles.stateDone} />}>
+      <Line
+        icon={<GitMergeIcon {...icon} className={styles.stateDone} />}
+        note={refusal ? <p className={styles.subtle}>{refusal}</p> : undefined}
+      >
         {made
           ? `${profileName(made.pubkey)} merged this into `
           : "Merged into "}
@@ -368,6 +372,7 @@ export function MergeDialog({
   onClose,
   onMerged,
   onRefused,
+  removable,
   route,
   source,
   title,
@@ -377,8 +382,11 @@ export function MergeDialog({
   /** The merging member's name, on the commit. */
   name: string;
   onClose(): void;
-  onMerged(commit: string): void;
+  /** `removeBranch`: the member asked to delete the review's branch too. */
+  onMerged(commit: string, removeBranch: boolean): void;
   onRefused(reason: string, stale: boolean): void;
+  /** The viewer may delete the review's branch, which still ends at it. */
+  removable: boolean;
   route: FilesRoute;
   /** The review's branch, when it names one. */
   source: string | undefined;
@@ -390,6 +398,10 @@ export function MergeDialog({
   const [method, setMethod] = useState<MergeMethod>("merge");
   const [edited, setEdited] = useState<{ subject?: string; body?: string }>({});
   const [pending, setPending] = useState(false);
+  const [remove, setRemove] = useState(false);
+  // A squash leaves the review's commits on its branch alone, so the branch
+  // stays for the review to keep showing them.
+  const offerRemove = removable && method !== "squash";
   const subject =
     edited.subject ??
     (method === "squash"
@@ -406,7 +418,7 @@ export function MergeDialog({
         message: [subject.trim(), body.trim()].filter(Boolean).join("\n\n"),
         name,
       });
-      onMerged(commit);
+      onMerged(commit, offerRemove && remove);
     } catch (failure) {
       onRefused(
         failure instanceof Error ? failure.message : String(failure),
@@ -486,6 +498,14 @@ export function MergeDialog({
               ? `Committed by ${name}; the review's author stays the author when its commits share one.`
               : `Commits as ${name}. The review's commits keep their authors.`}
         </p>
+        {offerRemove ? (
+          <Checkbox
+            label={`Delete branch ${source ?? ""} after merging`}
+            checked={remove}
+            disabled={pending}
+            onCheckedChange={(checked) => setRemove(checked === true)}
+          />
+        ) : null}
       </div>
     </Dialog>
   );
@@ -500,12 +520,16 @@ export function ReviewChanges({
   go,
   route,
   tip,
+  landed,
   tipOnly,
 }: {
   comparison: ComparisonState;
   go(route: FilesRoute): void;
   route: FilesRoute;
   tip: string;
+  /** The commit a merge made, shown when the review's own commits can no
+   * longer be read: its branch is gone and nothing else holds them. */
+  landed?: ReactNode;
   tipOnly: ReactNode;
 }) {
   const { owner, dtag } = route;
@@ -513,6 +537,7 @@ export function ReviewChanges({
   const open = (commit: string) => go({ owner, dtag, tab: "commits", commit });
   const commits = ready?.commits ?? [];
   if (ready?.merged && !commits.length) return tipOnly;
+  if (comparison.status === "error" && landed) return landed;
   const heading = (
     <>
       <span className={styles.sectionLabel}>Changes</span>{" "}

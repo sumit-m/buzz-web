@@ -68,6 +68,29 @@ export const createTask = (
     ["t", "issue"],
   ]);
 
+/** A review (NIP-34 kind 1618) proposing `commit`, the tip of `branch`, for
+ * the default branch, which it left at `base`. */
+export const openReview = (
+  repository: Coordinate,
+  review: Readonly<{
+    title: string;
+    body: string;
+    commit: string;
+    branch: string;
+    base: string | null;
+    clone: string;
+  }>,
+) =>
+  postItem(1618, review.body.trim(), [
+    ["a", address(repository)],
+    ["p", repository.owner],
+    ["subject", review.title.trim()],
+    ["c", review.commit],
+    ["clone", review.clone],
+    ["branch-name", review.branch],
+    ...(review.base ? [["merge-base", review.base]] : []),
+  ]);
+
 /** A task's or review's status: 1630 open, 1631 done or merged (naming the
  * commit a merge made, as NIP-34's `merge-commit`, and where the review had
  * left the branch, so its changes still show), 1632 closed, 1633 draft. */
@@ -162,6 +185,25 @@ export function useChannelChip(session: RelaySession) {
       locked: channel?.visibility !== "public",
     };
   };
+}
+
+/** The viewer's role in channel `id`, as their channel list has it; until
+ * its members are read, "member" for a channel they have joined. */
+export function useChannelRole(
+  session: RelaySession,
+  id: string | null | undefined,
+) {
+  const list = useChannelList(session.channels);
+  const channels = (
+    list.status === "ready" ? list.channels : []
+  ) as readonly (Listed & { viewerRole?: string; readOnly?: true })[];
+  const channel = id ? channels.find((known) => known.id === id) : undefined;
+  return (
+    channel?.viewerRole ??
+    (channel?.viewerMembership?.joined && !channel.readOnly
+      ? "member"
+      : undefined)
+  );
 }
 
 export function useAccessChannels(session: RelaySession) {

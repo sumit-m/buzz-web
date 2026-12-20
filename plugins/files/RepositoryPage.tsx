@@ -1,8 +1,10 @@
 /**
  * A repository as 0.X's repository view showed it: Back and the section
- * pills on top (Overview, Files, Commits, Tasks, Review, Channels,
- * Contributors), each section under its rounded title row. Files is the
- * tiles and details browser (Browser.tsx).
+ * pills on top (Overview, Branches, Files, Commits, Tasks, Reviews,
+ * Channels, Contributors), each section under its rounded title row. Files
+ * is the tiles and details browser (Browser.tsx). The header's picker
+ * chooses the branch or tag that Overview, Files, Commits and Contributors
+ * show (Branches.tsx).
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
@@ -27,26 +29,48 @@ import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { Tabs } from "../../src/shared/design-system/ui/Tabs";
 import { formatPublicKey } from "../../src/shared/identity/public-key";
 import {
+  type BranchAccess,
+  BranchesTab,
+  isLocked,
+  OpenReviewDialog,
+  RefPicker,
+  RefStrip,
+  reviewsByBranch,
+} from "./Branches";
+import {
   FilesTab,
   type FilesRoute,
   REPOSITORY_TABS,
+  type RepoMove,
   type RepositoryTab,
   type SnapshotState,
   useLiveSnapshot,
 } from "./Browser";
 import styles from "./Files.module.css";
 import { parseCommit, useCommit } from "./commit";
+import { useChannelName, useChannelRole } from "./manage";
 import { AuthorAvatar, BackLink, EmptyState, timeAgo } from "./RepoParts";
+import {
+  branchRef,
+  deleteBranch,
+  protectionOf,
+  type RefsState,
+  type RepoRef,
+  shortRef,
+  tipOf,
+  useRefs,
+} from "./refs";
 import type { Repository } from "./relocate";
 import { useBranches } from "./RepositoryList";
 import { loadRepository, useRepository } from "./repositories";
-import { WorkItems } from "./WorkItems";
+import { useStates, WorkItems } from "./WorkItems";
 import { FolderGitIcon } from "../shared/icons";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { CommitPill, PatchView } from "../shared/PatchView";
 
 const LABELS: Record<RepositoryTab, string> = {
   overview: "Overview",
+  branches: "Branches",
   files: "Files",
   commits: "Commits",
   tasks: "Tasks",
@@ -538,10 +562,11 @@ function entryCount(files: readonly { path: string }[]) {
   return files.length + folders.size;
 }
 
-/** The number after each tab's name, once it is known: every file and
- * folder in the repository, its commits (the latest 100 are read), tasks, reviews,
- * channels and contributors. */
+/** The number after each tab's name, once it is known: its branches, every
+ * file and folder in the repository, its commits (the latest 100 are read),
+ * tasks, reviews, channels and contributors. */
 function tabCounts(
+  refs: RefsState,
   state: SnapshotState,
   detail: Detail,
   issues: Detail,
@@ -555,6 +580,9 @@ function tabCounts(
       : {};
   const snapshot = state.status === "ready" ? state.snapshot : undefined;
   return {
+    ...(refs.status === "ready"
+      ? { branches: String(refs.refs.branches.length) }
+      : {}),
     ...(snapshot
       ? {
           files: String(entryCount(snapshot.files)),
@@ -575,9 +603,18 @@ function tabCounts(
   };
 }
 
+/** The tabs that show the picked branch or tag; the rest are the
+ * repository's own. */
+const FOLLOWS_REF: readonly RepositoryTab[] = [
+  "overview",
+  "files",
+  "commits",
+  "contributors",
+];
+
 export function RepositoryPage({
   back,
-  go,
+  go: leave,
   open,
   route,
   scope,
@@ -593,7 +630,20 @@ export function RepositoryPage({
   viewer: string | undefined;
 }) {
   const tab = route.tab ?? "files";
-  const { state, reload } = useLiveSnapshot(session, route);
+  // A move within the repository stays on the branch shown unless it names
+  // one (`ref: undefined` for the default branch).
+  const go = (next: RepoMove | null) => {
+    if (!next) return leave(null);
+    const { ref: named, ...rest } = next;
+    const ref =
+      "ref" in next
+        ? named
+        : next.owner === route.owner && next.dtag === route.dtag
+          ? route.ref
+          : undefined;
+    leave(ref ? { ...rest, ref } : rest);
+  };
+  const { state, reload, pushes } = useLiveSnapshot(session, route);
   const known = useRepository(session, route.owner, route.dtag);
   const repository: Repository = known ?? {
     owner: route.owner,
@@ -601,16 +651,56 @@ export function RepositoryPage({
     name: route.dtag,
     channelId: null,
   };
-  const branch = useBranches(session, [repository]).get(
+  const [refsRead, setRefsRead] = useState(0);
+  const { state: refs, current: refsCurrent } = useRefs(
+    route.owner,
+    route.dtag,
+    refsRead + pushes,
+  );
+  const reloadRefs = () => setRefsRead((n) => n + 1);
+  const listed = refs.status === "ready" ? refs.refs : undefined;
+  const announced = useBranches(session, [repository]).get(
     `${route.owner}/${route.dtag}`,
   );
+  const branch = listed?.branch ?? announced;
   const profiles = useProfiles(session, [route.owner]);
   const [changes, setChanges] = useState(0);
-  const detail = useDetail(session, route);
+  const [rulesRead, setRulesRead] = useState(0);
+  const detail = useDetail(session, route, undefined, rulesRead);
   const issues = useDetail(session, route, "issues", changes);
   const prs = useDetail(session, route, "prs", changes);
+  const reviewStates = useStates(
+    session,
+    prs.status === "ready" ? prs.detail : undefined,
+    changes,
+  );
+  const reviews = useMemo(
+    () =>
+      reviewsByBranch(
+        prs.status === "ready" ? prs.detail.items : [],
+        reviewStates,
+      ),
+    [prs, reviewStates],
+  );
+  const role = useChannelRole(session, repository.channelId);
+  const access: BranchAccess = {
+    canPush: role === "member" || role === "admin" || role === "owner",
+    isAdmin: role === "admin" || role === "owner",
+  };
+  const channel = useChannelName(session)(repository.channelId);
+  const rules =
+    detail.status === "ready" ? detail.detail.entity.event.tags : undefined;
+  const [reviewing, setReviewing] = useState<RepoRef>();
   const [actions, setActions] = useState<HTMLSpanElement | null>(null);
-  const counts = tabCounts(state, detail, issues, prs, route.owner, profiles);
+  const counts = tabCounts(
+    refs,
+    state,
+    detail,
+    issues,
+    prs,
+    route.owner,
+    profiles,
+  );
   // Files always opens at the repository's top, even from Files itself.
   const select = (next: RepositoryTab) =>
     go({
@@ -618,6 +708,12 @@ export function RepositoryPage({
       dtag: route.dtag,
       ...(next === "files" ? {} : { tab: next }),
     });
+  const follows = FOLLOWS_REF.includes(tab);
+  const shown = route.ref ? shortRef(route.ref) : undefined;
+  const gone =
+    route.ref && listed && refsCurrent && !tipOf(listed, route.ref)
+      ? shown
+      : undefined;
   return (
     <div className={styles.repository}>
       <header className={styles.tabs}>
@@ -632,6 +728,17 @@ export function RepositoryPage({
         </button>
         <FolderGitIcon size={16} aria-hidden="true" />
         <h2 className={styles.folderTitle}>{repository.name}</h2>
+        {listed?.branch ? (
+          <RefPicker
+            access={access}
+            go={go}
+            locked={(ref) => isLocked(rules ?? [], ref)}
+            onChanged={reloadRefs}
+            refs={listed}
+            reviews={reviews}
+            route={route}
+          />
+        ) : null}
       </header>
       <div className={styles.repoTabs}>
         <Tabs
@@ -653,8 +760,20 @@ export function RepositoryPage({
           }
         />
       </div>
+      {route.ref && listed && follows && !gone ? (
+        <RefStrip
+          access={access}
+          go={go}
+          onReview={setReviewing}
+          refs={listed}
+          review={
+            shown?.kind === "branch" ? reviews.get(shown.name) : undefined
+          }
+          route={route as FilesRoute & { ref: string }}
+        />
+      ) : null}
       <div className={styles.tabBody}>
-        {state.status === "ready" && state.stale ? (
+        {state.status === "ready" && state.stale && !gone ? (
           <div className={styles.note} role="status">
             <p className="text-body-sm">Could not refresh the repository.</p>
             <Button size="sm" onClick={reload}>
@@ -662,8 +781,33 @@ export function RepositoryPage({
             </Button>
           </div>
         ) : null}
-        {state.status === "error" &&
-        (tab === "overview" || tab === "commits" || tab === "contributors") ? (
+        {tab === "branches" ? (
+          <BranchesTab
+            access={access}
+            channel={channel}
+            go={go}
+            isOwner={viewer === route.owner}
+            onChanged={reloadRefs}
+            onReview={setReviewing}
+            onRulesChanged={() => setRulesRead((n) => n + 1)}
+            refs={refs}
+            reviews={reviews}
+            route={route}
+            tags={rules}
+          />
+        ) : gone && follows ? (
+          <div className={styles.note} role="status">
+            <p className="text-body">
+              The {gone.kind} {gone.name} is no longer in {repository.name}.
+            </p>
+            <Button onClick={() => go({ ...route, ref: undefined })}>
+              Show {branch ?? "the default branch"}
+            </Button>
+          </div>
+        ) : state.status === "error" &&
+          (tab === "overview" ||
+            tab === "commits" ||
+            tab === "contributors") ? (
           <Failed retry={reload} />
         ) : tab === "overview" ? (
           <Overview state={state} open={open} scope={scope} />
@@ -678,7 +822,7 @@ export function RepositoryPage({
           />
         ) : tab === "commits" ? (
           <Commits
-            branch={branch}
+            branch={shown?.name ?? branch}
             go={go}
             profiles={profiles}
             route={route}
@@ -690,6 +834,18 @@ export function RepositoryPage({
             key={tab}
             actions={actions}
             branch={branch}
+            branches={{
+              deletable: (name, commit) =>
+                access.isAdmin &&
+                rules !== undefined &&
+                name !== listed?.branch &&
+                listed?.branches.some(
+                  (known) => known.name === name && known.commit === commit,
+                ) === true &&
+                !protectionOf(rules ?? [], branchRef(name)).noDelete,
+              remove: (name, commit) =>
+                deleteBranch(route, name, commit).then(reloadRefs),
+            }}
             changed={() => setChanges((n) => n + 1)}
             go={go}
             kind={tab === "tasks" ? "issues" : "prs"}
@@ -718,6 +874,25 @@ export function RepositoryPage({
           />
         )}
       </div>
+      {reviewing && viewer ? (
+        <OpenReviewDialog
+          branch={reviewing}
+          main={branch ?? "main"}
+          onClose={() => setReviewing(undefined)}
+          onOpened={(id) => {
+            setReviewing(undefined);
+            setChanges((n) => n + 1);
+            go({
+              owner: route.owner,
+              dtag: route.dtag,
+              tab: "review",
+              item: id,
+            });
+          }}
+          route={route}
+          viewer={viewer}
+        />
+      ) : null}
     </div>
   );
 }

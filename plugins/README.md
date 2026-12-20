@@ -196,14 +196,16 @@ channel they've joined (not DMs, Solo or archived ones), history and all;
 that channel's members then have access. The worker signs these
 (`/api/web/repo/announce` and `/api/web/repo/delete` in
 `web/broker/repo-files.ts`): upstream's broker signs neither a kind 30617
-announcement nor its kind 5 deletion. A new repository is protected as
-agents' are (members push; no force-push or branch deletion). The title's and
+announcement nor its kind 5 deletion. A new repository is protected so
+that members push, no one rewrites a branch, no one deletes `main`, and
+channel admins delete the others (agents' repositories still lock every
+branch against delete). The title's and
 cards' glyph and the shield are 0.X's, Lucide's folder-git-2 and
 shield-check (`icons.tsx`).
 
 A repository opens in 0.X's repository view (`RepositoryPage.tsx`): Back and
-the section pills (Overview, Files, Commits, Tasks, Review, Channels,
-Contributors), each under its rounded title row (glyphs `FilesIcon` and
+the section pills (Overview, Branches, Files, Commits, Tasks, Reviews,
+Channels, Contributors), each under its rounded title row (glyphs `FilesIcon` and
 `CircleDotIcon`, LOCAL DIVERGENCE in `icons/index.ts`). Overview is the
 README; Commits lists the latest 100 with the default branch and opens a
 commit's diff; Tasks and Review list the repository's issues and pull
@@ -213,8 +215,19 @@ owner, a review's commit, and the discussion with a comment box; Tasks has
 0.X's Create task (+ on its title row) in the page. The worker signs tasks
 (1621), states (1630–1632) and comments (kind 1 notes rooted on the task, as
 0.X wrote them; the relay refuses NIP-22 1111) through `/api/web/repo/item`.
-Contributors counts commits by author name (matched to a loaded profile for
-its key), and their reviews and tasks. No right panel: its Remote, Fetch and
+The header's picker (`Branches.tsx`) chooses the branch or tag that
+Overview, Files, Commits and Contributors show (the route's `ref`; the
+default branch without one), and starts a branch from a name that matches
+none. Branches lists every branch and tag as the relay lists them
+(`/api/web/repo/refs`): its commit, whether the announcement's
+`buzz-protect` rules protect it, and its review; a member starts a branch
+or opens a review (kind 1618) from one, against the default branch, and a
+channel admin deletes one that isn't the default, also from the merge
+dialog. Each is a push with the member's own token, so the relay decides
+and its reason is shown. A repository still announced with the earlier rule
+(no branch deleted by anyone) offers its owner the change to the current
+one. Contributors counts commits by author name (matched to a loaded
+profile for its key), and their reviews and tasks. No right panel: its Remote, Fetch and
 Terminal are a local clone's. Upstream's repository page sends a repository,
 task or review here: `web/app/repo-page.tsx` stands in for `RepoPage.tsx`
 where `src/bundled/repos/index.tsx` imports it (APP_HOOKS) and resolves the

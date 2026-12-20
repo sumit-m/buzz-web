@@ -105,3 +105,50 @@ it("binds the repository on the relay's head, then announces it in the new chann
   expect(announcement?.kind).toBe(30617);
   expect(announcement?.tags).toContainEqual(["buzz-channel", to]);
 });
+
+it("swaps only the rule that locked every branch, keeping the other tags", async () => {
+  const tags = [
+    ["d", "art"],
+    ["name", "Art"],
+    ["buzz-channel", from],
+    ["buzz-protect", "refs/heads/**", "no-force-push", "no-delete"],
+    ["buzz-protect", "refs/tags/*", "no-delete"],
+  ];
+  const protect = (sent: string[][]) =>
+    repoFiles(
+      {
+        community: {
+          origin: "https://community.example",
+          socket: "wss://community.example",
+        },
+        key,
+      },
+      {
+        method: "POST",
+        url: `${REPO_ROUTES}protect`,
+        headers: {},
+        body: new Response(
+          JSON.stringify({ dtag: "art", tags: sent, branch: "main" }),
+        ).body,
+      },
+    );
+  expect((await protect(tags)).status).toBe(200);
+  expect(published).toEqual([
+    {
+      kind: 30617,
+      created_at: expect.any(Number),
+      content: "",
+      tags: [
+        ["d", "art"],
+        ["name", "Art"],
+        ["buzz-channel", from],
+        ["buzz-protect", "refs/heads/**", "no-force-push"],
+        ["buzz-protect", "refs/heads/main", "no-delete"],
+        ["buzz-protect", "refs/tags/*", "no-delete"],
+      ],
+    },
+  ]);
+  published.length = 0;
+  expect((await protect(tags.slice(0, 3))).status).toBe(409);
+  expect(published).toEqual([]);
+});

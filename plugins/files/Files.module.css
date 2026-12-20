@@ -1203,3 +1203,183 @@ button.row {
 .moveRow[aria-selected="true"] {
   background: var(--zx-muted);
 }
+
+/* The branch or tag shown, in the repository's header: a quiet pill that
+   opens the list, tinted while it isn't the default branch. */
+.refButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 16rem;
+  height: 1.75rem;
+  margin-inline-start: var(--space-2);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-standard);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  cursor: pointer;
+}
+.refButton:hover,
+.refButton[aria-expanded="true"] {
+  background: var(--affordance-row-hover);
+}
+.refButton[data-other] {
+  border-color: transparent;
+  background: var(--surface-categorical-blue);
+}
+.refPicker {
+  display: grid;
+  gap: var(--space-2);
+  width: 20rem;
+  max-width: 100%;
+  padding: var(--space-2);
+}
+.refList {
+  max-height: 16rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.refOption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2rem;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-standard);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  text-align: start;
+  cursor: pointer;
+}
+.refOption:hover,
+.refOption:focus-visible,
+.refOption[aria-current] {
+  background: var(--affordance-row-hover);
+}
+.refName {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--text-body--line-height);
+}
+.refOption > .refName {
+  flex: 1;
+}
+.refOption > .chip {
+  flex: none;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.refOption[data-foot] {
+  color: var(--text-subtle);
+}
+.refLock,
+.refIcon {
+  flex: none;
+  color: var(--icon-subtle);
+}
+.refIcon[data-hidden] {
+  visibility: hidden;
+}
+.refEmpty {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.chip[data-tone="open"] {
+  background: var(--surface-categorical-green);
+}
+/* Under the tabs while another branch or a tag is shown. */
+.refStrip {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 1.5rem;
+  border-bottom: 1px solid var(--border-standard);
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+/* The Branches tab: search and New branch, then rows whose actions sit at
+   the end. */
+.refBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 1rem var(--space-2);
+  padding-inline: 0.5rem;
+}
+.refBar > :first-child {
+  flex: 1;
+  max-width: 24rem;
+}
+.refBar > :last-child:not(:first-child) {
+  margin-inline-start: auto;
+}
+.refNotice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 1rem var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-control);
+}
+.refTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.refTitle > .chip {
+  flex: none;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.refOpen {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-standard);
+  font-weight: var(--type-weight-medium);
+  text-align: start;
+  cursor: pointer;
+}
+.refOpen:hover {
+  text-decoration: underline;
+}
+.refActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.refFoot {
+  margin-top: var(--space-4);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+/* A review's branches before it is opened: from, an arrow, into. */
+.reviewRefs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}

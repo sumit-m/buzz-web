@@ -59,11 +59,26 @@ export async function readText(
   return response.text();
 }
 
-export function readRepository(
+/** The repository at its default branch, or at branch or tag `ref` (its
+ * full name), which the worker's own route reads. */
+export async function readRepository(
   session: RelaySession,
   repository: Pick<Repository, "owner" | "dtag">,
   signal: AbortSignal,
+  ref?: string,
 ): Promise<GitSnapshot> {
+  if (ref) {
+    const query = new URLSearchParams({
+      owner: repository.owner,
+      dtag: repository.dtag,
+      ref,
+    });
+    const response = await fetch(inCommunity(`${ROUTES}/snapshot?${query}`), {
+      signal,
+    });
+    if (!response.ok) throw new Error("The branch could not be read");
+    return response.json();
+  }
   if (!session.projectGit) throw new Error("Repository reads are unavailable");
   return session.projectGit.read(
     { owner: repository.owner, dtag: repository.dtag },
@@ -137,10 +152,12 @@ export async function findLocation(
 export async function readDates(
   repository: Pick<Repository, "owner" | "dtag">,
   signal: AbortSignal,
+  ref?: string,
 ): Promise<{ head: string | null; dates: FileDates; last: FileCommits }> {
   const query = new URLSearchParams({
     owner: repository.owner,
     dtag: repository.dtag,
+    ...(ref ? { ref } : {}),
   });
   const response = await fetch(inCommunity(`${ROUTES}/dates?${query}`), {
     signal,

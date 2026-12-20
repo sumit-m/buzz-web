@@ -63,6 +63,12 @@ const FILTERS: readonly Filter[] = ["open", "done", "closed", "all"];
 /** The filter a state is listed under: a draft is still open. */
 const filterOf = (state: State) => (state === "draft" ? "open" : state);
 
+/** Deleting a review's branch once it is merged, where the viewer may. */
+export type BranchRemoval = Readonly<{
+  deletable(name: string, commit: string): boolean;
+  remove(name: string, commit: string): Promise<void>;
+}>;
+
 const STATUS_KINDS = [1630, 1631, 1632, 1633];
 const STATE_OF: Record<number, State> = {
   1630: "open",
@@ -109,7 +115,7 @@ const filterLabel = (kind: Kind, filter: Filter) =>
 
 /** Each item's latest state, with who set it and when, from those allowed to set it: its author, the
  * repository's owner or its maintainers (as 1.x reads one item's). */
-function useStates(
+export function useStates(
   session: RelaySession,
   detail: EntityDetail | undefined,
   refresh: number,
@@ -337,6 +343,7 @@ function TipChanges({
 
 function ItemView({
   branch,
+  branches,
   go,
   kind,
   open,
@@ -350,6 +357,7 @@ function ItemView({
 }: {
   /** The repository's branch, which a review merges into. */
   branch: string | undefined;
+  branches: BranchRemoval | undefined;
   /** After a change here, so the list behind it reads again. */
   changed(): void;
   go(route: FilesRoute): void;
@@ -404,6 +412,7 @@ function ItemView({
     <ItemPage
       back={back}
       branch={branch}
+      branches={branches}
       detail={state.detail}
       go={go}
       item={state.detail.item}
@@ -437,6 +446,7 @@ function eventText(kind: Kind, event: ReviewEvent, before: number | undefined) {
 function ItemPage({
   back,
   branch,
+  branches,
   detail,
   go,
   item,
@@ -453,6 +463,7 @@ function ItemPage({
 }: {
   back(): void;
   branch: string | undefined;
+  branches: BranchRemoval | undefined;
   detail: EntityDetail;
   go(route: FilesRoute): void;
   item: EventData;
@@ -688,6 +699,18 @@ function ItemPage({
           go={go}
           route={route}
           tip={detail.commit}
+          {...(current === "done" && last?.kind === 1631 && last.commit
+            ? {
+                landed: (
+                  <TipChanges
+                    commit={last.commit}
+                    go={go}
+                    route={route}
+                    session={session}
+                  />
+                ),
+              }
+            : {})}
           tipOnly={
             <TipChanges
               commit={detail.commit}
@@ -797,11 +820,23 @@ function ItemPage({
           description={item.content}
           name={profileName(viewer)}
           onClose={() => setMerging(false)}
-          onMerged={(commit) => {
+          onMerged={(commit, removeBranch) => {
             setMerging(false);
             setRefusal(undefined);
             markMerged({ commit, base: compared.base });
+            if (removeBranch && source)
+              branches
+                ?.remove(source, compared.tip)
+                .catch((failure) =>
+                  setRefusal(
+                    `Merged, but ${source} could not be deleted. ${failure instanceof Error ? failure.message : String(failure)}`,
+                  ),
+                );
           }}
+          removable={
+            source !== undefined &&
+            branches?.deletable(source, compared.tip) === true
+          }
           onRefused={(reason, stale) => {
             setMerging(false);
             setRefusal(reason);
@@ -819,6 +854,7 @@ function ItemPage({
 export function WorkItems({
   actions,
   branch,
+  branches,
   changed,
   go,
   kind,
@@ -834,6 +870,7 @@ export function WorkItems({
   actions: HTMLElement | null;
   /** The repository's branch, which a review merges into. */
   branch: string | undefined;
+  branches?: BranchRemoval | undefined;
   /** A task or review was created or changed. */
   changed(): void;
   go(route: FilesRoute): void;
@@ -892,6 +929,7 @@ export function WorkItems({
         {header}
         <ItemView
           branch={branch}
+          branches={branches}
           changed={() => {
             setRefresh((n) => n + 1);
             changed();

@@ -60,12 +60,14 @@ import { thumbnail } from "./thumbnails";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { PAGE_ID, PLUGIN_ID } from "./page";
+import { REF } from "./refs";
 
 export { PAGE_ID, PLUGIN_ID };
 
 /** A repository's sections, as 0.X's repository view named them. */
 export const REPOSITORY_TABS = [
   "overview",
+  "branches",
   "files",
   "commits",
   "tasks",
@@ -87,17 +89,22 @@ export type FilesRoute = {
   item?: string;
   /** An archive opened like a folder; `path` is then the path inside it. */
   archive?: string;
+  /** The branch or tag shown, by its full name; the default branch when
+   * absent. */
+  ref?: string;
 };
+
+/** A move inside a repository: without `ref` it stays on the branch shown,
+ * with `ref: undefined` it goes to the default branch. */
+export type RepoMove = Omit<FilesRoute, "ref"> & { ref?: string | undefined };
 
 export function parseFilesRoute(
   params: JsonValue | undefined,
 ): FilesRoute | null {
   if (!params || typeof params !== "object" || Array.isArray(params))
     return null;
-  const { owner, dtag, tab, path, commit, item, archive } = params as Record<
-    string,
-    unknown
-  >;
+  const { owner, dtag, tab, path, commit, item, archive, ref } =
+    params as Record<string, unknown>;
   if (
     typeof owner !== "string" ||
     !/^[0-9a-f]{64}$/.test(owner) ||
@@ -109,7 +116,9 @@ export function parseFilesRoute(
       (typeof commit !== "string" || !/^[0-9a-f]{40,64}$/.test(commit))) ||
     (item !== undefined &&
       (typeof item !== "string" || !/^[0-9a-f]{64}$/.test(item))) ||
-    (archive !== undefined && !ARCHIVE_PATH(archive))
+    (archive !== undefined && !ARCHIVE_PATH(archive)) ||
+    (ref !== undefined &&
+      (typeof ref !== "string" || ref.length > 250 || !REF.test(ref)))
   )
     return null;
   return {
@@ -120,6 +129,7 @@ export function parseFilesRoute(
     ...(commit ? { commit: commit as string } : {}),
     ...(item ? { item: item as string } : {}),
     ...(archive ? { archive: archive as string } : {}),
+    ...(ref ? { ref: ref as string } : {}),
   };
 }
 
@@ -224,19 +234,26 @@ function useSnapshot(
   route: FilesRoute,
   refresh: number,
 ) {
-  const key = `${route.owner}/${route.dtag}`;
-  const [state, setState] = useState<SnapshotState>(() => {
+  const key = `${route.owner}/${route.dtag}@${route.ref ?? ""}`;
+  const first = (): SnapshotState => {
     const kept = snapshots.get(session)?.get(key);
     return kept
       ? { status: "ready", snapshot: kept }
       : { status: "loading", attempt: 0 };
-  });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` reads again
+  };
+  // Held with the branch it is of, so another branch never shows these files.
+  const [held, setHeld] = useState(() => ({ key, state: first() }));
+  const state = held.key === key ? held.state : first();
+  const setState = (
+    next: SnapshotState | ((current: SnapshotState) => SnapshotState),
+  ) =>
+    setHeld((was) => {
+      const current = was.key === key ? was.state : first();
+      return { key, state: typeof next === "function" ? next(current) : next };
+    });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` reads again; `key` stands for the repository and branch
   useEffect(() => {
     const controller = new AbortController();
-    setState((current) =>
-      current.status === "ready" ? current : { status: "loading", attempt: 0 },
-    );
     void (async () => {
       for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
         try {
@@ -244,6 +261,7 @@ function useSnapshot(
             session,
             route,
             controller.signal,
+            route.ref,
           );
           if (controller.signal.aborted) return;
           keepSnapshot(session, key, snapshot);
@@ -268,7 +286,7 @@ function useSnapshot(
       }
     })();
     return () => controller.abort();
-  }, [session, route.owner, route.dtag, refresh]);
+  }, [session, key, refresh]);
   return state;
 }
 
@@ -283,6 +301,7 @@ const isMediaPath = (path: string) =>
  */
 export function useLiveSnapshot(session: RelaySession, route: FilesRoute) {
   const [refresh, setRefresh] = useState(0);
+  const [pushes, setPushes] = useState(0);
   const state = useSnapshot(session, route, refresh);
   const head = state.status === "ready" ? state.snapshot.head : undefined;
   const shown = useRef(head);
@@ -293,6 +312,7 @@ export function useLiveSnapshot(session: RelaySession, route: FilesRoute) {
     watchHeads(
       { owner, dtag },
       (next) => {
+        setPushes((n) => n + 1);
         if (next === null || next !== shown.current) setRefresh((n) => n + 1);
       },
       controller.signal,
@@ -323,7 +343,8 @@ export function useLiveSnapshot(session: RelaySession, route: FilesRoute) {
       );
     }
   }, [state]);
-  return { state, reload: () => setRefresh((n) => n + 1) };
+  /** `pushes` counts every push the watch reported, to any branch. */
+  return { state, reload: () => setRefresh((n) => n + 1), pushes };
 }
 
 /** Each file's dates for sorting by them, and its latest commit for the
@@ -338,16 +359,16 @@ function useDates(
     dates: FileDates;
     last: FileCommits;
   } | null>(null);
-  const { owner, dtag } = route;
+  const { owner, dtag, ref } = route;
   useEffect(() => {
     if (!wanted || head === undefined || dates?.head === head) return;
     const controller = new AbortController();
-    readDates({ owner, dtag }, controller.signal).then(
+    readDates({ owner, dtag }, controller.signal, ref).then(
       (read) => setDates(read),
       () => {},
     );
     return () => controller.abort();
-  }, [owner, dtag, head, wanted, dates?.head]);
+  }, [owner, dtag, ref, head, wanted, dates?.head]);
   return dates;
 }
 
