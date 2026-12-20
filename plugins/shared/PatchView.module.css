@@ -1,0 +1,93 @@
+/* A whole patch in the page, without a card or a height cap: a heading line
+   with the layout toggle and a download, then the files. As wide as the
+   widest line, up to the space around it. Columns are in the diff's
+   monospace; the gutter covers the line numbers' padding and the +/- marker. */
+.patch {
+  --diff-gutter: 9;
+  display: grid;
+  gap: var(--space-2);
+  width: calc(
+    (
+      var(--diff-text-columns, 80) +
+      var(--diff-number-columns, 3) +
+      var(--diff-gutter)
+    ) *
+    1ch
+  );
+  min-width: min(100%, 20rem);
+  max-width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  color: var(--text-standard);
+}
+.patch[data-layout="split"] {
+  width: calc(
+    2 *
+    (
+      var(--diff-text-columns, 80) +
+      var(--diff-number-columns, 3) +
+      var(--diff-gutter)
+    ) *
+    1ch
+  );
+}
+/* Room for the counts beside the heading and the tools. */
+.patch[data-stats] {
+  min-width: min(100%, 26rem);
+}
+/* A patch too large or too broken to lay out is its text, at full width. */
+.patch[data-unparsed] {
+  width: 100%;
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.heading {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  overflow-wrap: anywhere;
+}
+.stats {
+  display: inline-flex;
+  white-space: nowrap;
+  gap: var(--space-2);
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.added {
+  color: var(--icon-success);
+}
+.removed {
+  color: var(--text-danger);
+}
+.commit {
+  padding: 0.0625rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-inset);
+  color: var(--text-standard);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  white-space: nowrap;
+}
+.commit a,
+.commit button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}

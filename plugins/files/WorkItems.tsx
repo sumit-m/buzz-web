@@ -7,7 +7,7 @@
  * viewer writes (`manage.ts`).
  */
 import { createPortal } from "react-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type { NavigationScope } from "../../src/features/navigation/targets";
 import type { EventData } from "../../src/features/relay/events";
@@ -35,12 +35,24 @@ import type { FilesRoute } from "./Browser";
 import styles from "./Files.module.css";
 import { loadRepository } from "./repositories";
 import { commentOn, createTask, setItemStatus } from "./manage";
-import { AuthorAvatar, EmptyState, timeAgo } from "./RepoParts";
+import { parseCommit, useCommit } from "./commit";
+import { AuthorAvatar, BackLink, EmptyState, timeAgo } from "./RepoParts";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { CommitPill, PatchView } from "../shared/PatchView";
+import { SegmentedToggle } from "../shared/SegmentedToggle";
 
 type Profiles = ReturnType<RelaySession["profiles"]["snapshot"]>;
 type Kind = "issues" | "prs";
 type State = "open" | "done" | "closed" | "draft";
+
+type Filter = "open" | "closed" | "all";
+const FILTERS: readonly Filter[] = ["open", "closed", "all"];
+const FILTER_LABELS: Record<Filter, string> = {
+  open: "Open",
+  closed: "Closed",
+  all: "All",
+};
+const isOpen = (state: State) => state === "open" || state === "draft";
 
 const STATUS_KINDS = [1630, 1631, 1632, 1633];
 const STATE_OF: Record<number, State> = {
@@ -249,6 +261,60 @@ function CreateTask({
 }
 
 /** One task or review: its description, state and discussion. */
+/** What a review's commit changes, under its description. */
+function Changes({
+  commit,
+  go,
+  route,
+  session,
+}: {
+  commit: string;
+  go(route: FilesRoute): void;
+  route: FilesRoute;
+  session: RelaySession;
+}) {
+  const { owner, dtag } = route;
+  const state = useCommit(session, owner, dtag, commit);
+  const patch = useMemo(
+    () =>
+      state.status === "ready" && state.snapshot.diff
+        ? parseCommit(state.snapshot.diff).patch
+        : "",
+    [state],
+  );
+  const heading = (
+    <>
+      <span className={styles.sectionLabel}>Changes</span>{" "}
+      <CommitPill
+        hash={commit}
+        onOpen={() => go({ owner, dtag, tab: "commits", commit })}
+      />
+    </>
+  );
+  if (state.status === "ready" && patch)
+    return (
+      <PatchView
+        heading={heading}
+        label={`Changes in ${commit.slice(0, 7)}`}
+        name={commit.slice(0, 7)}
+        patch={patch}
+        stats
+      />
+    );
+  return (
+    <div className={styles.itemColumn}>
+      <p className={styles.changesHead}>{heading}</p>
+      <p className={styles.subtle} role="status">
+        {state.status === "loading"
+          ? "Loading changes…"
+          : state.status === "error"
+            ? "The changes could not be read."
+            : "No changes."}
+      </p>
+    </div>
+  );
+}
+
 function ItemView({
   go,
   kind,
@@ -345,10 +411,8 @@ function ItemView({
     void act(() => setItemStatus(route, item, next));
   return (
     <div className={styles.item}>
-      <div className={styles.itemHead}>
-        <Button variant="link" size="text" onClick={back}>
-          {kind === "prs" ? "All reviews" : "All tasks"}
-        </Button>
+      <div className={`${styles.itemHead} ${styles.itemColumn}`}>
+        <BackLink label={kind === "prs" ? "Reviews" : "Tasks"} onClick={back} />
         <h2 className={styles.itemTitle}>{subject(item)}</h2>
         <div className={styles.itemMeta}>
           <span className={styles.itemState} data-state={current}>
@@ -359,9 +423,8 @@ function ItemView({
             name={profileName(item.pubkey)}
             picture={profiles.get(item.pubkey)?.picture}
           />
-          <span>
-            {profileName(item.pubkey)} opened {timeAgo(item.created_at)}
-          </span>
+          <span className={styles.metaName}>{profileName(item.pubkey)}</span>
+          <span>opened {timeAgo(item.created_at)}</span>
           {canSet && kind === "issues" ? (
             <span className={styles.itemActions}>
               {current === "open" || current === "draft" ? (
@@ -395,7 +458,7 @@ function ItemView({
           ) : null}
         </div>
       </div>
-      <div className={styles.itemBody}>
+      <div className={styles.itemColumn}>
         {item.content.trim() ? (
           scope ? (
             <Body text={item.content} open={open} scope={scope} />
@@ -405,80 +468,71 @@ function ItemView({
         ) : (
           <p className={styles.subtle}>No description.</p>
         )}
-        {kind === "prs" && detail.commit ? (
-          <p className={styles.subtle}>
-            Commit{" "}
+      </div>
+      {kind === "prs" && detail.commit ? (
+        <Changes
+          commit={detail.commit}
+          go={go}
+          route={route}
+          session={session}
+        />
+      ) : null}
+      <div className={`${styles.discussion} ${styles.itemColumn}`}>
+        <h3 className={styles.itemSection}>
+          Discussion
+          <span className={styles.subtle}>{detail.activity.length}</span>
+        </h3>
+        <ul className={styles.comments}>
+          {detail.activity.map((event) => (
+            <li className={styles.comment} key={event.id}>
+              <AuthorAvatar
+                name={profileName(event.pubkey)}
+                picture={profiles.get(event.pubkey)?.picture}
+              />
+              <div className={styles.commentMain}>
+                <p className={styles.commentHead}>
+                  <strong>{profileName(event.pubkey)}</strong>
+                  <span className={styles.subtle}>
+                    {timeAgo(event.created_at)}
+                  </span>
+                </p>
+                {scope ? (
+                  <Body text={event.content} open={open} scope={scope} />
+                ) : (
+                  <div className="repo-plain">{event.content}</div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className={styles.commentBox}>
+          <Textarea
+            aria-label="Comment"
+            rows={3}
+            placeholder="Leave a comment"
+            value={comment}
+            disabled={pending}
+            onChange={(event) => setComment(event.target.value)}
+          />
+          {error ? (
+            <p className={`text-body ${styles.error}`} role="alert">
+              {error}
+            </p>
+          ) : null}
+          <div className={styles.commentActions}>
             <Button
-              variant="link"
-              size="text"
+              variant="prominent"
+              loading={pending}
+              disabled={pending || !comment.trim()}
               onClick={() =>
-                go({
-                  owner,
-                  dtag,
-                  tab: "commits",
-                  commit: detail.commit as string,
-                })
+                void act(() => commentOn(route, item, comment)).then(
+                  (done) => done && setComment(""),
+                )
               }
             >
-              <code>{detail.commit.slice(0, 7)}</code>
+              Comment
             </Button>
-          </p>
-        ) : null}
-      </div>
-      <h3 className={styles.itemSection}>
-        Discussion
-        <span className={styles.subtle}>{detail.activity.length}</span>
-      </h3>
-      <ul className={styles.comments}>
-        {detail.activity.map((event) => (
-          <li className={styles.comment} key={event.id}>
-            <AuthorAvatar
-              name={profileName(event.pubkey)}
-              picture={profiles.get(event.pubkey)?.picture}
-            />
-            <div className={styles.commentMain}>
-              <p className={styles.commentHead}>
-                <strong>{profileName(event.pubkey)}</strong>
-                <span className={styles.subtle}>
-                  {timeAgo(event.created_at)}
-                </span>
-              </p>
-              {scope ? (
-                <Body text={event.content} open={open} scope={scope} />
-              ) : (
-                <div className="repo-plain">{event.content}</div>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className={styles.commentBox}>
-        <Textarea
-          aria-label="Comment"
-          rows={3}
-          placeholder="Leave a comment"
-          value={comment}
-          disabled={pending}
-          onChange={(event) => setComment(event.target.value)}
-        />
-        {error ? (
-          <p className={`text-body ${styles.error}`} role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className={styles.commentActions}>
-          <Button
-            variant="prominent"
-            loading={pending}
-            disabled={pending || !comment.trim()}
-            onClick={() =>
-              void act(() => commentOn(route, item, comment)).then(
-                (done) => done && setComment(""),
-              )
-            }
-          >
-            Comment
-          </Button>
+          </div>
         </div>
       </div>
     </div>
@@ -514,6 +568,7 @@ export function WorkItems({
 }) {
   const [refresh, setRefresh] = useState(0);
   const [creating, setCreating] = useState(false);
+  const [filter, setFilter] = useState<Filter>("open");
   const state = useItems(session, route, kind, refresh);
   const detail = state.status === "ready" ? state.detail : undefined;
   const states = useStates(session, detail, refresh);
@@ -534,6 +589,17 @@ export function WorkItems({
   const items = detail
     ? [...detail.items].sort((a, b) => b.created_at - a.created_at)
     : [];
+  const counts = {
+    open: items.filter((item) => isOpen(states.get(item.id) ?? "open")).length,
+    closed: items.filter((item) => !isOpen(states.get(item.id) ?? "open"))
+      .length,
+    all: items.length,
+  };
+  const shown = items.filter(
+    (item) =>
+      filter === "all" ||
+      isOpen(states.get(item.id) ?? "open") === (filter === "open"),
+  );
   const authors = items.map((item) => item.pubkey).join(",");
   useEffect(() => {
     if (authors)
@@ -601,46 +667,80 @@ export function WorkItems({
           />
         )
       ) : (
-        <ul className={styles.rows}>
-          {items.map((item) => {
-            const itemState = states.get(item.id) ?? "open";
-            return (
-              <li key={item.id}>
-                <button
-                  className={styles.row}
-                  onClick={() =>
-                    go({
-                      owner: route.owner,
-                      dtag: route.dtag,
-                      tab: kind === "prs" ? "review" : "tasks",
-                      item: item.id,
-                    })
-                  }
-                  type="button"
-                >
-                  <span
-                    className={styles.rowIcon}
-                    title={stateLabel(kind, itemState)}
-                  >
-                    <StateIcon kind={kind} state={itemState} />
-                  </span>
-                  <span className={`${styles.rowTitle} ${styles.truncate}`}>
-                    {subject(item)}
-                  </span>
-                  <span title={profileName(item.pubkey)}>
-                    <AuthorAvatar
-                      name={profileName(item.pubkey)}
-                      picture={profiles.get(item.pubkey)?.picture}
-                    />
-                  </span>
-                  <span className={styles.rowTime}>
-                    {timeAgo(item.created_at)}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <div className={styles.listBar}>
+            <SegmentedToggle<Filter>
+              label={kind === "prs" ? "Reviews shown" : "Tasks shown"}
+              onChange={setFilter}
+              options={FILTERS.map((value) => ({
+                value,
+                label: `${FILTER_LABELS[value]} ${counts[value]}`,
+              }))}
+              value={filter}
+            />
+          </div>
+          {shown.length ? (
+            <ul className={styles.rows}>
+              {shown.map((item) => {
+                const itemState = states.get(item.id) ?? "open";
+                const commit = kind === "prs" ? value(item, "c") : undefined;
+                return (
+                  <li key={item.id}>
+                    <button
+                      className={styles.row}
+                      onClick={() =>
+                        go({
+                          owner: route.owner,
+                          dtag: route.dtag,
+                          tab: kind === "prs" ? "review" : "tasks",
+                          item: item.id,
+                        })
+                      }
+                      type="button"
+                    >
+                      <span
+                        className={styles.rowIcon}
+                        title={stateLabel(kind, itemState)}
+                      >
+                        <StateIcon kind={kind} state={itemState} />
+                      </span>
+                      <span className={styles.rowMain}>
+                        <span
+                          className={`${styles.rowTitle} ${styles.truncate}`}
+                        >
+                          {subject(item)}
+                        </span>
+                        <span
+                          className={`${styles.rowNote} ${styles.truncate}`}
+                        >
+                          {profileName(item.pubkey)} opened{" "}
+                          {timeAgo(item.created_at)}
+                          {isOpen(itemState)
+                            ? null
+                            : ` · ${stateLabel(kind, itemState).toLowerCase()}`}
+                        </span>
+                      </span>
+                      {commit && /^[0-9a-f]{7,64}$/i.test(commit) ? (
+                        <CommitPill hash={commit} />
+                      ) : null}
+                      <span title={profileName(item.pubkey)}>
+                        <AuthorAvatar
+                          name={profileName(item.pubkey)}
+                          picture={profiles.get(item.pubkey)?.picture}
+                        />
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className={styles.note} role="status">
+              No {FILTER_LABELS[filter].toLowerCase()}{" "}
+              {kind === "prs" ? "reviews" : "tasks"}.
+            </p>
+          )}
+        </>
       )}
     </>
   );

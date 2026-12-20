@@ -1,5 +1,6 @@
 /** Pieces 0.X's repository view repeats on every tab. */
 import type { ReactNode, Ref } from "react";
+import { ArrowLeftIcon } from "../../src/shared/design-system/icons/index";
 import { relativeTimestamp } from "../../src/shared/relative-timestamp";
 import { Avatar } from "../../src/shared/design-system/ui/Avatar";
 import styles from "./Files.module.css";
@@ -32,6 +33,22 @@ export function SectionHeader({
         </span>
       ) : null}
     </header>
+  );
+}
+
+/** Back to a section's list, above one of its pages. */
+export function BackLink({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick(): void;
+}) {
+  return (
+    <button className={styles.backLink} onClick={onClick} type="button">
+      <ArrowLeftIcon size={14} aria-hidden="true" />
+      {label}
+    </button>
   );
 }
 

@@ -4,13 +4,13 @@
  * Contributors), each section under its rounded title row. Files is the
  * tiles and details browser (Browser.tsx).
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type { NavigationScope } from "../../src/features/navigation/targets";
 import { useChannelList } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
 import type { EntityDetail } from "../../src/features/repos/destinations";
-import type { GitSnapshot } from "../../src/features/repos/git";
+import type { GitCommit } from "../../src/features/repos/git";
 import { Body } from "../../src/bundled/repos/RepoPage";
 import { writeClipboardText } from "../../src/shared/clipboard";
 import {
@@ -35,20 +35,22 @@ import {
   useLiveSnapshot,
 } from "./Browser";
 import styles from "./Files.module.css";
-import { AuthorAvatar, EmptyState, timeAgo } from "./RepoParts";
+import { parseCommit, useCommit } from "./commit";
+import { AuthorAvatar, BackLink, EmptyState, timeAgo } from "./RepoParts";
 import type { Repository } from "./relocate";
 import { useBranches } from "./RepositoryList";
 import { loadRepository, useRepository } from "./repositories";
 import { WorkItems } from "./WorkItems";
 import { FolderGitIcon } from "../shared/icons";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { CommitPill, PatchView } from "../shared/PatchView";
 
 const LABELS: Record<RepositoryTab, string> = {
   overview: "Overview",
   files: "Files",
   commits: "Commits",
   tasks: "Tasks",
-  review: "Review",
+  review: "Reviews",
   channels: "Channels",
   contributors: "Contributors",
 };
@@ -181,24 +183,99 @@ function CopyHash({ hash }: { hash: string }) {
   );
 }
 
-function useCommit(session: RelaySession, route: FilesRoute) {
-  const [state, setState] = useState<
-    | { status: "loading" }
-    | { status: "ready"; snapshot: GitSnapshot }
-    | { status: "error" }
-  >({ status: "loading" });
-  const { owner, dtag, commit } = route;
-  useEffect(() => {
-    if (!commit || !session.projectGit) return;
-    const controller = new AbortController();
-    setState({ status: "loading" });
-    session.projectGit.read({ owner, dtag, commit }, controller.signal).then(
-      (snapshot) => setState({ status: "ready", snapshot }),
-      () => !controller.signal.aborted && setState({ status: "error" }),
-    );
-    return () => controller.abort();
-  }, [session, owner, dtag, commit]);
-  return state;
+const DAY = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const MOMENT = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+/** The commits under the day each was made, newest day first as listed. */
+function byDay(commits: readonly GitCommit[]) {
+  const days: { day: string; commits: GitCommit[] }[] = [];
+  for (const commit of commits) {
+    const day = DAY.format(commit.date * 1000);
+    const last = days.at(-1);
+    if (last?.day === day) last.commits.push(commit);
+    else days.push({ day, commits: [commit] });
+  }
+  return days;
+}
+
+function CommitPage({
+  go,
+  listed,
+  profiles,
+  route,
+  session,
+}: {
+  go(route: FilesRoute): void;
+  listed: GitCommit | undefined;
+  profiles: Profiles;
+  route: FilesRoute & { commit: string };
+  session: RelaySession;
+}) {
+  const state = useCommit(session, route.owner, route.dtag, route.commit);
+  const shown = useMemo(
+    () =>
+      state.status === "ready" && state.snapshot.diff
+        ? parseCommit(state.snapshot.diff)
+        : undefined,
+    [state],
+  );
+  const author = shown?.author || listed?.author;
+  const date = shown?.date ?? listed?.date;
+  const pubkey = author ? authorKey(profiles, author) : undefined;
+  return (
+    <div className={styles.item}>
+      <div className={styles.itemHead}>
+        <BackLink
+          label="Commits"
+          onClick={() =>
+            go({ owner: route.owner, dtag: route.dtag, tab: "commits" })
+          }
+        />
+        <h2 className={styles.itemTitle}>
+          {shown?.subject || listed?.subject || route.commit.slice(0, 7)}
+        </h2>
+        {shown?.body ? <p className={styles.commitBody}>{shown.body}</p> : null}
+        <div className={styles.itemMeta}>
+          {author ? (
+            <>
+              <AuthorAvatar
+                name={author}
+                picture={pubkey ? profiles.get(pubkey)?.picture : undefined}
+              />
+              <span className={styles.metaName}>{author}</span>
+            </>
+          ) : null}
+          {date ? <span>committed {MOMENT.format(date * 1000)}</span> : null}
+          <CommitPill hash={route.commit} />
+          <CopyHash hash={route.commit} />
+        </div>
+      </div>
+      {state.status === "error" ? (
+        <Failed />
+      ) : state.status === "loading" ? (
+        <p className={styles.note} role="status">
+          <LoadingSpinner />
+          Loading commit…
+        </p>
+      ) : shown?.patch ? (
+        <PatchView
+          label={`Changes in ${route.commit.slice(0, 7)}`}
+          name={route.commit.slice(0, 7)}
+          patch={shown.patch}
+          stats
+        />
+      ) : (
+        <p className={styles.subtle}>No changes.</p>
+      )}
+    </div>
+  );
 }
 
 function Commits({
@@ -216,91 +293,90 @@ function Commits({
   session: RelaySession;
   state: SnapshotState;
 }) {
-  const commit = useCommit(session, route);
-  if (state.status !== "ready") return <Loading state={state} />;
-  if (route.commit) {
-    const listed = state.snapshot.commits.find((c) => c.hash === route.commit);
+  if (route.commit)
     return (
-      <>
-        <div className={styles.commitRow}>
-          <Button
-            variant="link"
-            size="text"
-            onClick={() =>
-              go({ owner: route.owner, dtag: route.dtag, tab: "commits" })
-            }
-          >
-            All commits
-          </Button>
-          <span className={`${styles.commitText} ${styles.truncate}`}>
-            {listed?.subject}
-          </span>
-          <code className={styles.hash}>{route.commit.slice(0, 7)}</code>
-          <CopyHash hash={route.commit} />
-        </div>
-        {commit.status === "ready" ? (
-          <pre className={styles.diff}>
-            {commit.snapshot.diff ?? "No changes."}
-          </pre>
-        ) : commit.status === "error" ? (
-          <Failed />
-        ) : (
-          <p className={styles.note} role="status">
-            <LoadingSpinner />
-            Loading commit…
-          </p>
-        )}
-      </>
+      <CommitPage
+        go={go}
+        listed={
+          state.status === "ready"
+            ? state.snapshot.commits.find((c) => c.hash === route.commit)
+            : undefined
+        }
+        profiles={profiles}
+        route={route as FilesRoute & { commit: string }}
+        session={session}
+      />
     );
-  }
+  if (state.status !== "ready") return <Loading state={state} />;
+  const commits = state.snapshot.commits;
+  if (!commits.length)
+    return (
+      <EmptyState
+        title="No commits yet"
+        text="Commits pushed to this repository will appear here."
+      />
+    );
   return (
-    <ul className={styles.rows}>
-      {state.snapshot.commits.map((c) => {
-        const pubkey = authorKey(profiles, c.author);
-        return (
-          <li key={c.hash}>
-            <button
-              className={styles.row}
-              onClick={() =>
-                go({
-                  owner: route.owner,
-                  dtag: route.dtag,
-                  tab: "commits",
-                  commit: c.hash,
-                })
-              }
-              type="button"
-            >
-              <GitCommitIcon
-                className={styles.rowIcon}
-                size={16}
-                aria-hidden="true"
-              />
-              <span className={`${styles.rowTitle} ${styles.truncate}`}>
-                {c.subject}
-              </span>
-              <code className={styles.hash}>{c.hash.slice(0, 7)}</code>
-              {branch ? (
-                <span className={styles.branch}>
-                  <GitBranchIcon size={14} aria-hidden="true" />
-                  {branch}
-                </span>
-              ) : null}
-              <span title={c.author}>
-                <AuthorAvatar
-                  name={c.author}
-                  picture={pubkey ? profiles.get(pubkey)?.picture : undefined}
-                />
-              </span>
-              <span className={styles.rowTime}>{timeAgo(c.date)}</span>
-            </button>
-            <span className={styles.rowCopy}>
-              <CopyHash hash={c.hash} />
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <div className={styles.listBar}>
+        {branch ? (
+          <span className={styles.branch}>
+            <GitBranchIcon size={14} aria-hidden="true" />
+            {branch}
+          </span>
+        ) : null}
+        <span className={styles.subtle}>
+          {commits.length >= 100
+            ? "Latest 100 commits"
+            : `${commits.length} ${commits.length === 1 ? "commit" : "commits"}`}
+        </span>
+      </div>
+      {byDay(commits).map(({ day, commits: made }) => (
+        <section key={day}>
+          <h3 className={styles.rowGroup}>{day}</h3>
+          <ul className={styles.rows}>
+            {made.map((c) => {
+              const pubkey = authorKey(profiles, c.author);
+              return (
+                <li key={c.hash}>
+                  <button
+                    className={styles.row}
+                    onClick={() =>
+                      go({
+                        owner: route.owner,
+                        dtag: route.dtag,
+                        tab: "commits",
+                        commit: c.hash,
+                      })
+                    }
+                    type="button"
+                  >
+                    <AuthorAvatar
+                      name={c.author}
+                      picture={
+                        pubkey ? profiles.get(pubkey)?.picture : undefined
+                      }
+                    />
+                    <span className={styles.rowMain}>
+                      <span className={`${styles.rowTitle} ${styles.truncate}`}>
+                        {c.subject}
+                      </span>
+                      <span className={`${styles.rowNote} ${styles.truncate}`}>
+                        {c.author} committed {timeAgo(c.date)}
+                      </span>
+                    </span>
+                    <CommitPill hash={c.hash} />
+                  </button>
+                  <span className={styles.rowCopy}>
+                    <CopyHash hash={c.hash} />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </>
   );
 }
 
