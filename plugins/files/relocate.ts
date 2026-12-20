@@ -12,6 +12,8 @@ export type Repository = Readonly<{
   name: string;
   /** The channel the repository is bound to (`buzz-channel`). */
   channelId: string | null;
+  /** What its announcement says it is. */
+  description?: string;
 }>;
 
 export const repositoryId = (repository: Pick<Repository, "owner" | "dtag">) =>

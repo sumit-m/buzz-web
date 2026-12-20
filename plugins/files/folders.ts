@@ -16,6 +16,22 @@ export type Folder = Readonly<{
   owner: string | null;
   /** The viewer may change what's inside. */
   writable: boolean;
+  /** What it holds, when the server could read it. */
+  summary?: FolderSummary;
+}>;
+
+export type FolderSummary = Readonly<{
+  /** Files at every level, hidden ones and media sidecars left out. */
+  files: number;
+  bytes: number;
+  /** The server stopped counting: there is more than `files`. */
+  more: boolean;
+  /** When a file last changed, as an ISO date; null for an empty Folder. */
+  modified: string | null;
+  /** How many of the files are pictures or videos. */
+  media: number;
+  /** The newest pictures and videos, newest first. */
+  preview: readonly Readonly<{ path: string; modified: string }>[];
 }>;
 
 export type FolderItem = Readonly<{
@@ -66,11 +82,13 @@ async function call<T>(
   return value as T;
 }
 
-export const listFolders = (signal?: AbortSignal) =>
+/** The viewer's Folders; with `summary`, what each holds, which has the
+ * server walk them all. */
+export const listFolders = (signal?: AbortSignal, summary = false) =>
   call<{ folders: Folder[] }>(
     "GET",
     "folders",
-    {},
+    summary ? { summary: "1" } : {},
     signal ? { signal } : {},
   ).then((r) => r.folders);
 

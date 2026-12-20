@@ -21,7 +21,10 @@
 // channel and writable by those who aren't guests, unless the channel is
 // archived.
 //
-//   GET  /buzz-files/folders[?channel]               the user's Folders
+//   GET  /buzz-files/folders[?channel][&summary=1]   the user's Folders; with
+//                                                    `summary`, each one's
+//                                                    files, bytes, last
+//                                                    change, newest pictures
 //   POST /buzz-files/folders/create?name&channel     a new Folder, yours
 //   POST /buzz-files/folders/bind?folder&channel     yours, to another channel
 //   POST /buzz-files/folders/delete?folder           yours, with its files
@@ -544,6 +547,62 @@ async function dirs(dir: string) {
   return { dirs: found };
 }
 
+const SUMMARY_ENTRIES = 5000;
+const SUMMARY_PREVIEWS = 3;
+
+/** A Folder at a glance, for the list of Folders: its files (hidden ones and
+ * sidecars left out) and their bytes, when one last changed, and its newest
+ * pictures and videos. Stops after SUMMARY_ENTRIES entries, saying `more`. */
+async function summarize(dir: string) {
+  let files = 0;
+  let bytes = 0;
+  let changed = 0;
+  let seen = 0;
+  let more = false;
+  const media: { path: string; changed: number }[] = [];
+  const walk = async (where: FileHandle, prefix: string) => {
+    const entries = (await readdir(via(where), { withFileTypes: true })).filter(
+      (item) => !item.name.startsWith("."),
+    );
+    const shown = new Set(withoutSidecars(entries.map((item) => item.name)));
+    for (const item of entries) {
+      if (more) return;
+      if (++seen > SUMMARY_ENTRIES) {
+        more = true;
+        return;
+      }
+      const path = prefix ? `${prefix}/${item.name}` : item.name;
+      if (item.isDirectory()) {
+        const sub = await openChild(where, item.name, true);
+        if (sub) await closing(sub, () => walk(sub, path));
+      } else if (item.isFile() && shown.has(item.name)) {
+        const info = await lstat(via(where, item.name)).catch(() => null);
+        if (!info?.isFile()) continue;
+        files++;
+        bytes += info.size;
+        changed = Math.max(changed, info.mtimeMs);
+        if (MEDIA.test(item.name)) media.push({ path, changed: info.mtimeMs });
+      }
+    }
+  };
+  const root = await openFolderIn(dir, "");
+  await closing(root.handle, () => walk(root.handle, ""));
+  return {
+    files,
+    bytes,
+    more,
+    modified: changed ? new Date(changed).toISOString() : null,
+    media: media.length,
+    preview: media
+      .sort((a, b) => b.changed - a.changed)
+      .slice(0, SUMMARY_PREVIEWS)
+      .map((item) => ({
+        path: item.path,
+        modified: new Date(item.changed).toISOString(),
+      })),
+  };
+}
+
 async function count(dir: string, path: string | null) {
   const { parent, name } = await leafIn(dir, path);
   let files = 0;
@@ -891,7 +950,23 @@ export async function folders(
           : [];
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-    send(response, 200, { folders: list });
+    // Walking every Folder is for the list that shows it. One missing on
+    // the server is listed without its summary.
+    const summaries = await Promise.all(
+      list.map((f) =>
+        query.get("summary") === "1"
+          ? realpath(join(ROOT, community, f.name))
+              .then(summarize)
+              .catch(() => undefined)
+          : undefined,
+      ),
+    );
+    send(response, 200, {
+      folders: list.map((f, index) => ({
+        ...f,
+        ...(summaries[index] ? { summary: summaries[index] } : {}),
+      })),
+    });
     return true;
   }
   if (route === "POST /buzz-files/folders/create") {
