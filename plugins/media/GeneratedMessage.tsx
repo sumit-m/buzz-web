@@ -27,7 +27,10 @@ import {
   parseImageSidecar,
 } from "./sidecar";
 import { Sidebar } from "./Sidebar";
+import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { useRelay } from "../shared/relay";
+import { SaveMenu } from "./SaveMenu";
+import { type SaveTarget, saveCopy } from "./save";
 import styles from "./Media.module.css";
 
 export const BOX = { width: 512, height: 720 } as const;
@@ -165,12 +168,14 @@ function Info({
   pair,
   session,
   sidecar,
+  viewer,
 }: {
   conversation: Conversation;
   message: ChannelMessage;
   pair: MediaPair;
   session: RelaySession;
   sidecar: ImageSidecar;
+  viewer: string | undefined;
 }) {
   const media = (url: string) =>
     session.media(url, undefined, message.channelId);
@@ -211,8 +216,53 @@ function Info({
           (pair.media.url.split(/[?#]/)[0]?.split("/").pop() ?? "media"),
       }
     : undefined;
+  const [saving, setSaving] = useState(false);
+  const notify = useToastNotification();
+  const sidecarUrl = media(pair.sidecar.url);
+  const saveTo = (target: SaveTarget, place: string) => {
+    if (!download || !sidecarUrl) return;
+    setSaving(true);
+    const read = (url: string) =>
+      fetch(url).then((response) => {
+        if (!response.ok) throw new Error("The file could not be read");
+        return response.blob();
+      });
+    Promise.all([read(download.url), read(sidecarUrl)])
+      .then(([file, details]) =>
+        saveCopy(target, {
+          name: download.name,
+          media: file,
+          sidecar: details,
+          author:
+            (viewer && session.profiles.snapshot().get(viewer)?.name) || "Buzz",
+          message: sidecar.prompt?.replace(/\s+/g, " ").trim().slice(0, 200),
+        }),
+      )
+      // The picker closed on the choice, so a toast reports the outcome.
+      .then((saved) =>
+        saved
+          ? notify(`Saved to ${place}`, "success")
+          : notify(`Already in ${place}`, "info"),
+      )
+      .catch((error: unknown) =>
+        notify(
+          `Couldn't save: ${error instanceof Error ? error.message : String(error)}`,
+          "error",
+        ),
+      )
+      .finally(() => setSaving(false));
+  };
+  const save = download ? (
+    <SaveMenu
+      busy={saving}
+      channelId={message.channelId}
+      onPick={saveTo}
+      session={session}
+    />
+  ) : undefined;
   const actions = request
     ? {
+        save,
         download,
         busy,
         notice,
@@ -246,7 +296,7 @@ function Info({
             .finally(() => setBusy(false));
         },
       }
-    : { download, busy, notice };
+    : { save, download, busy, notice };
   return (
     <Sidebar
       actions={actions}
@@ -263,11 +313,13 @@ function Generated({
   message,
   pair,
   session,
+  viewer,
 }: {
   conversation: Conversation;
   message: ChannelMessage;
   pair: MediaPair;
   session: RelaySession;
+  viewer: string | undefined;
 }) {
   const media = (url: string) =>
     session.media(url, undefined, message.channelId);
@@ -316,6 +368,7 @@ function Generated({
           pair={pair}
           session={session}
           sidecar={sidecar}
+          viewer={viewer}
         />
       ) : null}
       {viewing ? (
@@ -340,7 +393,7 @@ export function GeneratedMessage({
   message: ChannelMessage;
   relay: RelayData;
 }) {
-  const { session } = useRelay(relay);
+  const { session, viewer } = useRelay(relay);
   const pairs = mediaPairs(message.attachments);
   const profiles = session?.profiles.snapshot();
   const text = bodyText(
@@ -373,6 +426,7 @@ export function GeneratedMessage({
               message={message}
               pair={pair}
               session={session}
+              viewer={viewer}
             />
           ))
         : null}

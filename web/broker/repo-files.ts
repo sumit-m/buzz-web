@@ -30,6 +30,11 @@
 //                                                 as the user, whose token
 //                                                 pushes it; the commit is by
 //                                                 `name` and `<npub>@buzz`
+//   POST /api/web/repo/save?owner&dtag&folder&name&sidecar&author[&message]
+//        body: the sidecar's bytes, then the file's   adds a file and its
+//                                                 `.json` sidecar to the
+//                                                 branch as the user, whose
+//                                                 token pushes it
 //   POST /api/web/repo/delete {dtag[, owner]}     deletes one of the user's
 //                                                 repositories, or one of
 //                                                 `owner`, an agent the relay
@@ -488,6 +493,33 @@ const merge = (context: Context, request: BrokerRequest) =>
     { email: `${nip19.npubEncode(getPublicKey(context.key))}@buzz` },
   );
 
+/** A file added to the repository's branch with its sidecar, by the user:
+ * the body goes on as it came, the commit is by `author` and `<npub>@buzz`. */
+async function save(context: Context, request: BrokerRequest) {
+  const asked = new URLSearchParams(request.url.split("?")[1] ?? "");
+  const { owner, dtag } = coordinate(asked.get("owner"), asked.get("dtag"));
+  const query = new URLSearchParams({
+    owner,
+    dtag,
+    email: `${nip19.npubEncode(getPublicKey(context.key))}@buzz`,
+  });
+  for (const name of ["folder", "name", "sidecar", "author", "message"]) {
+    const value = asked.get(name);
+    if (value !== null) query.set(name, value);
+  }
+  return passOn(
+    await fetch(`${context.community.origin}/buzz-files/save?${query}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Nostr ${token(context, owner, dtag)}`,
+        "content-type": "application/octet-stream",
+      },
+      body: await new Response(request.body).blob(),
+      redirect: "error",
+    }),
+  );
+}
+
 /** Answers a /api/web/repo/ request. */
 export async function repoFiles(
   context: Context,
@@ -511,6 +543,8 @@ export async function repoFiles(
       return await write(context, request, "branch", ["name", "from"]);
     if (path === `${REPO_ROUTES}branch/delete` && request.method === "POST")
       return await write(context, request, "branch/delete", ["name", "commit"]);
+    if (path === `${REPO_ROUTES}save` && request.method === "POST")
+      return await save(context, request);
     if (path === `${REPO_ROUTES}protect` && request.method === "POST")
       return await protect(context, request);
     if (path === `${REPO_ROUTES}archive/list` && request.method === "GET")
