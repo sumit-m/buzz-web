@@ -1,8 +1,9 @@
 /**
  * One repository file: an image or video as wide as the free space, or as
  * tall as the visible pane when that is smaller, beside its info sidebar
- * when the folder holds its `.json` sidecar; any other file as
- * `FileContent` shows it. Ported from 0.X's `RepositoryImageView.tsx`.
+ * when the folder holds its `.json` sidecar, with Previous and Next to the
+ * folder's other images and videos; any other file as `FileContent` shows
+ * it. Ported from 0.X's `RepositoryImageView.tsx`.
  */
 import {
   type RefObject,
@@ -26,6 +27,7 @@ import {
   videoMimeForPath,
 } from "./paths";
 import type { FileLocation, Repository } from "./relocate";
+import { type MediaSteps, SteppedMedia } from "./SteppedMedia";
 import styles from "./Files.module.css";
 
 /** Below the media, matching the page's padding. */
@@ -123,11 +125,14 @@ export function FileView({
   files,
   repository,
   session,
+  steps,
 }: {
   file: RepoFile;
   files: readonly RepoFile[];
   repository: Repository;
   session: RelaySession;
+  /** To the image or video before and after this one in its folder. */
+  steps: MediaSteps;
 }) {
   const name = fileName(file.path);
   const format = fileFormat(file.path);
@@ -155,9 +160,16 @@ export function FileView({
     file,
     video ?? image ?? "application/octet-stream",
   );
+  const beside = Boolean(sidecarText);
   const fitted = (ratio: number | null) =>
     box && ratio
-      ? { width: Math.round(Math.min(box.width, box.height * ratio)) }
+      ? {
+          width: Math.round(
+            beside
+              ? box.height * ratio
+              : Math.min(box.width, box.height * ratio),
+          ),
+        }
       : undefined;
 
   if (!image && !video)
@@ -180,44 +192,50 @@ export function FileView({
   return (
     <div className={styles.fileColumn}>
       {sidecarFile ? null : <FileToolbar download={url} name={name} />}
-      <div className={styles.mediaView} data-testid="files-media">
+      <div
+        className={styles.mediaView}
+        data-beside={beside || undefined}
+        data-testid="files-media"
+      >
         <div className={styles.mediaBox} ref={mediaRef}>
-          {video ? (
-            // biome-ignore lint/a11y/useMediaCaption: generated videos carry no captions
-            <video
-              className={styles.viewed}
-              controls
-              data-testid="files-video"
-              onLoadedMetadata={(event) => {
-                const { videoWidth, videoHeight } = event.currentTarget;
-                if (videoWidth > 0 && videoHeight > 0)
-                  setAspect({
-                    path: file.path,
-                    value: videoWidth / videoHeight,
-                  });
-              }}
-              playsInline
-              preload="metadata"
-              src={url}
-              style={fitted(imageAspect) ?? { width: box?.width }}
-            />
-          ) : (
-            <img
-              alt={name}
-              className={styles.viewed}
-              data-testid="files-image"
-              onLoad={(event) => {
-                const { naturalHeight, naturalWidth } = event.currentTarget;
-                if (naturalWidth > 0 && naturalHeight > 0)
-                  setAspect({
-                    path: file.path,
-                    value: naturalWidth / naturalHeight,
-                  });
-              }}
-              src={url}
-              style={fitted(imageAspect) ?? { visibility: "hidden" }}
-            />
-          )}
+          <SteppedMedia steps={steps}>
+            {video ? (
+              // biome-ignore lint/a11y/useMediaCaption: generated videos carry no captions
+              <video
+                className={styles.viewed}
+                controls
+                data-testid="files-video"
+                onLoadedMetadata={(event) => {
+                  const { videoWidth, videoHeight } = event.currentTarget;
+                  if (videoWidth > 0 && videoHeight > 0)
+                    setAspect({
+                      path: file.path,
+                      value: videoWidth / videoHeight,
+                    });
+                }}
+                playsInline
+                preload="metadata"
+                src={url}
+                style={fitted(imageAspect) ?? { width: box?.width }}
+              />
+            ) : (
+              <img
+                alt={name}
+                className={styles.viewed}
+                data-testid="files-image"
+                onLoad={(event) => {
+                  const { naturalHeight, naturalWidth } = event.currentTarget;
+                  if (naturalWidth > 0 && naturalHeight > 0)
+                    setAspect({
+                      path: file.path,
+                      value: naturalWidth / naturalHeight,
+                    });
+                }}
+                src={url}
+                style={fitted(imageAspect) ?? { visibility: "hidden" }}
+              />
+            )}
+          </SteppedMedia>
         </div>
         {sidecarText ? (
           <MediaInfo

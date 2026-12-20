@@ -241,6 +241,44 @@
   justify-content: center;
   min-width: 0;
 }
+/* With a sidecar the box shrinks to its media, so the sidebar sits beside it
+   as in a conversation, the pair centred; the media still shrinks to fit
+   before it wraps. */
+.mediaView[data-beside] {
+  justify-content: center;
+}
+.mediaView[data-beside] .mediaBox {
+  justify-content: flex-start;
+  max-width: fit-content;
+}
+/* The media's own box, for Previous and Next over its edges. */
+.mediaFrame {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+.mediaStep {
+  position: absolute;
+  top: 50%;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 150ms;
+}
+.mediaStep[data-side="previous"] {
+  left: var(--space-3);
+}
+.mediaStep[data-side="next"] {
+  right: var(--space-3);
+}
+.mediaFrame:hover .mediaStep,
+.mediaStep:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .mediaStep {
+    opacity: 1;
+  }
+}
 .viewed {
   display: block;
   max-width: 100%;

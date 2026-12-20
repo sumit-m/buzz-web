@@ -4,6 +4,7 @@ import {
   folderEntries,
   folderTrail,
   formatSize,
+  mediaNeighbours,
   splitTileEntries,
 } from "./paths";
 
@@ -67,4 +68,22 @@ test("Markdown image paths stay inside the repository or Folder", () => {
   expect(relativePath("docs/guide.md", "../logo.svg?raw=1")).toBe("logo.svg");
   expect(relativePath("docs/guide.md", "/assets/x.png")).toBe("assets/x.png");
   expect(relativePath("docs/guide.md", "../../secret.png")).toBe(null);
+});
+
+test("stepping from an image reaches the next image or video, past other files", () => {
+  const entries = ["art/", "a.png", "a.json", "notes.md", "b.mp4", "c.jpg"].map(
+    (name) => ({
+      name,
+      path: `art/${name}`,
+      type: name.endsWith("/") ? ("directory" as const) : ("file" as const),
+    }),
+  );
+  expect(mediaNeighbours(entries, "art/a.png")).toEqual({
+    previous: null,
+    next: "art/b.mp4",
+  });
+  expect(mediaNeighbours(entries, "art/c.jpg")).toEqual({
+    previous: "art/b.mp4",
+    next: null,
+  });
 });

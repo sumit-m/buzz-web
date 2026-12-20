@@ -248,7 +248,10 @@ with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default):
   view, and kept in memory by blob id (the latest 500), never on disk;
 - a file: an image or video as wide as the free space, capped at the visible
   height, beside the info sidebar (as in messages) when its `.json` is
-  there; audio in a player; a PDF in the browser's own viewer, with no size
+  there, the pair centred; Previous and Next over its edges on hover (always
+  on touch) and the arrow keys step through the folder's other images and
+  videos in the list's order, the keys left to a focused video player; audio
+  in a player; a PDF in the browser's own viewer, with no size
   cap: streamed into a frame (a frame's load goes through the service
   worker, an `<object>`'s doesn't), except in Firefox, whose viewer won't open
   a service-worker PDF, so it reads the file into a blob shown in an

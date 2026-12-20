@@ -211,6 +211,23 @@ function isSidecar(name: string, mediaStems: ReadonlySet<string>) {
   return name.toLowerCase().endsWith(".json") && mediaStems.has(stem(name));
 }
 
+/** The image or video before and after the one at `path`, in the entries'
+ * order; other files are stepped over. */
+export function mediaNeighbours(
+  entries: readonly Pick<Entry, "name" | "path" | "type">[],
+  path: string,
+): { previous: string | null; next: string | null } {
+  const media = entries.filter((entry) => {
+    const format = entry.type === "file" ? fileFormat(entry.name) : null;
+    return format === "image" || format === "video";
+  });
+  const at = media.findIndex((entry) => entry.path === path);
+  return {
+    previous: (at > 0 && media[at - 1]?.path) || null,
+    next: (at >= 0 && media[at + 1]?.path) || null,
+  };
+}
+
 /** The entries tiles show: image and video sidecars left out. */
 export function withoutSidecars<T extends Pick<Entry, "name" | "type">>(
   entries: readonly T[],
