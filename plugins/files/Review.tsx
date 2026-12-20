@@ -1,0 +1,574 @@
+/** What makes a review more than a task: its commits against the branch,
+ * whether it merges, the merge itself, and what happened to it over time. */
+import { type ReactNode, useEffect, useState } from "react";
+import type { EventData } from "../../src/features/relay/events";
+import type { RelaySession } from "../../src/features/relay/session";
+import {
+  type EntityDetail,
+  value,
+} from "../../src/features/repos/destinations";
+import {
+  CheckCircleIcon,
+  CircleDashedIcon,
+  GitMergeIcon,
+  LockIcon,
+  WarningCircleIcon,
+  XCircleIcon,
+} from "../../src/shared/design-system/icons/index";
+import { Button } from "../../src/shared/design-system/ui/Button";
+import { Dialog } from "../../src/shared/design-system/ui/Dialog";
+import { Field } from "../../src/shared/design-system/ui/Field";
+import { Input } from "../../src/shared/design-system/ui/Input";
+import { Select } from "../../src/shared/design-system/ui/Select";
+import { Textarea } from "../../src/shared/design-system/ui/Textarea";
+import type { FilesRoute } from "./Browser";
+import styles from "./Files.module.css";
+import { timeAgo } from "./RepoParts";
+import {
+  type Comparison,
+  type MergeMethod,
+  mergeReview,
+  readComparison,
+} from "./review";
+import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { CommitPill, PatchView } from "../shared/PatchView";
+
+export type ComparisonState =
+  | { status: "none" }
+  | { status: "loading" }
+  | { status: "ready"; value: Comparison }
+  | { status: "error" };
+
+export function useComparison(
+  owner: string,
+  dtag: string,
+  commit: string | undefined,
+  /** Where a merged review had left the branch. */
+  base: string | undefined,
+  refresh: number,
+): ComparisonState {
+  const [state, setState] = useState<ComparisonState>({ status: "loading" });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` reads again
+  useEffect(() => {
+    if (!commit) return;
+    const controller = new AbortController();
+    readComparison({ owner, dtag }, commit, base, controller.signal).then(
+      (comparison) => setState({ status: "ready", value: comparison }),
+      () => !controller.signal.aborted && setState({ status: "error" }),
+    );
+    return () => controller.abort();
+  }, [owner, dtag, commit, base, refresh]);
+  return commit ? state : { status: "none" };
+}
+
+/** A status set on the review (1630–1633) or a new commit pushed to it
+ * (1619), by someone whose word counts for it. */
+export type ReviewEvent = Readonly<{
+  id: string;
+  kind: number;
+  pubkey: string;
+  at: number;
+  /** The commit an update pushed, or the one a merge made. */
+  commit: string | undefined;
+  /** Where a merged review had left the branch. */
+  base: string | undefined;
+}>;
+
+const HASH = /^[0-9a-f]{40,64}$/i;
+
+/** The review's statuses and updates, oldest first: statuses from its
+ * author, the repository's owner or its maintainers, updates from its
+ * author, as the page's reader accepts them. */
+export function useReviewEvents(
+  session: RelaySession,
+  detail: EntityDetail,
+  refresh: number,
+): readonly ReviewEvent[] {
+  const [events, setEvents] = useState<readonly ReviewEvent[]>([]);
+  const item = detail.item;
+  const entity = detail.entity;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the item and repository stand for `detail`; `refresh` reads again
+  useEffect(() => {
+    const read = session.snapshotRead;
+    if (!read || !item) return;
+    const controller = new AbortController();
+    const allowed = new Set([
+      item.pubkey,
+      entity.owner,
+      ...entity.event.tags
+        .filter((tag) => tag[0] === "maintainers")
+        .flatMap((tag) => tag.slice(1)),
+    ]);
+    read(
+      [
+        { kinds: [1630, 1631, 1632, 1633], "#e": [item.id], limit: 200 },
+        { kinds: [1619], "#E": [item.id], limit: 100 },
+      ],
+      { signal: controller.signal },
+    ).then(
+      (found: readonly EventData[]) =>
+        setEvents(
+          [...new Map(found.map((event) => [event.id, event])).values()]
+            .filter((event) =>
+              event.kind === 1619
+                ? event.pubkey === item.pubkey &&
+                  HASH.test(value(event, "c") ?? "")
+                : allowed.has(event.pubkey) &&
+                  event.tags.some(
+                    (tag) =>
+                      tag[0] === "e" && tag[1] === item.id && tag[3] === "root",
+                  ),
+            )
+            .sort((a, b) => a.created_at - b.created_at)
+            .map((event) => ({
+              id: event.id,
+              kind: event.kind,
+              pubkey: event.pubkey,
+              at: event.created_at,
+              commit:
+                event.kind === 1619
+                  ? value(event, "c")
+                  : value(event, "merge-commit"),
+              base: value(event, "merge-base"),
+            })),
+        ),
+      () => {},
+    );
+    return () => controller.abort();
+  }, [session, item?.id, entity.address, refresh]);
+  return events;
+}
+
+function Line({
+  children,
+  icon,
+  note,
+}: {
+  children: ReactNode;
+  icon: ReactNode;
+  note?: ReactNode;
+}) {
+  return (
+    <div className={styles.mergeLine} role="status">
+      {icon}
+      <div className={styles.mergeText}>
+        <p>{children}</p>
+        {note}
+      </div>
+    </div>
+  );
+}
+
+const plural = (count: number, one: string) =>
+  `${count} ${one}${count === 1 ? "" : "s"}`;
+
+/** One line on whether and how the review reaches its branch, and why not
+ * when it can't. */
+export function MergeLine({
+  branch,
+  canMerge,
+  comparison,
+  go,
+  last,
+  profileName,
+  refusal,
+  route,
+  state,
+}: {
+  branch: string;
+  canMerge: boolean;
+  comparison: ComparisonState;
+  go(route: FilesRoute): void;
+  /** The status the review's state comes from, when one was set. */
+  last: ReviewEvent | undefined;
+  profileName(pubkey: string): string;
+  /** Why the last merge here did not happen. */
+  refusal: string | undefined;
+  route: FilesRoute;
+  state: "open" | "done" | "closed" | "draft";
+}) {
+  const icon = { size: 16, "aria-hidden": true as const };
+  const target = <span className={styles.branch}>{branch}</span>;
+  const ready = comparison.status === "ready" ? comparison.value : undefined;
+  if (state === "done") {
+    const made = last?.kind === 1631 ? last : undefined;
+    return (
+      <Line icon={<GitMergeIcon {...icon} className={styles.stateDone} />}>
+        {made
+          ? `${profileName(made.pubkey)} merged this into `
+          : "Merged into "}
+        {target}
+        {made?.commit && HASH.test(made.commit) ? (
+          <>
+            {" as "}
+            <CommitPill
+              hash={made.commit}
+              onOpen={() =>
+                go({
+                  owner: route.owner,
+                  dtag: route.dtag,
+                  tab: "commits",
+                  commit: made.commit as string,
+                })
+              }
+            />
+          </>
+        ) : null}
+        {made ? ` · ${timeAgo(made.at)}` : null}
+      </Line>
+    );
+  }
+  if (ready?.merged)
+    return (
+      <Line
+        icon={<GitMergeIcon {...icon} className={styles.stateDone} />}
+        note={
+          <p className={styles.subtle}>
+            Its changes reached {branch} without being marked merged here.
+          </p>
+        }
+      >
+        Already in {target}
+      </Line>
+    );
+  if (state === "closed")
+    return (
+      <Line icon={<XCircleIcon {...icon} className={styles.stateClosed} />}>
+        {last?.kind === 1632
+          ? `${profileName(last.pubkey)} closed this without merging · ${timeAgo(last.at)}`
+          : "Closed without merging"}
+      </Line>
+    );
+  if (state === "draft")
+    return (
+      <Line
+        icon={<CircleDashedIcon {...icon} className={styles.stateClosed} />}
+      >
+        Draft. Not ready to merge yet.
+      </Line>
+    );
+  if (refusal)
+    return (
+      <Line
+        icon={<XCircleIcon {...icon} className={styles.error} />}
+        note={<p className={styles.subtle}>{refusal}</p>}
+      >
+        The merge was refused. Nothing changed.
+      </Line>
+    );
+  if (comparison.status === "none")
+    return (
+      <Line
+        icon={<WarningCircleIcon {...icon} className={styles.stateClosed} />}
+      >
+        This review names no commit, so there is nothing to merge.
+      </Line>
+    );
+  if (comparison.status === "loading")
+    return (
+      <Line icon={<LoadingSpinner />}>
+        <span className={styles.subtle}>
+          Checking whether this merges into {branch}…
+        </span>
+      </Line>
+    );
+  if (!ready)
+    return (
+      <Line
+        icon={<WarningCircleIcon {...icon} className={styles.stateClosed} />}
+      >
+        Could not check whether this merges into {target}
+      </Line>
+    );
+  if (!ready.base)
+    return (
+      <Line
+        icon={<WarningCircleIcon {...icon} className={styles.stateClosed} />}
+        note={
+          <p className={styles.subtle}>
+            It left {branch} too long ago to compare here. Merge it with git.
+          </p>
+        }
+      >
+        Shares no recent history with {target}
+      </Line>
+    );
+  if (ready.conflicts.length)
+    return (
+      <Line
+        icon={<WarningCircleIcon {...icon} className={styles.stateWarning} />}
+        note={
+          <>
+            <p className={`${styles.subtle} ${styles.conflicts}`}>
+              {ready.conflicts.slice(0, 8).join(" · ")}
+              {ready.conflicts.length > 8
+                ? ` · ${ready.conflicts.length - 8} more`
+                : null}
+            </p>
+            <p className={styles.subtle}>
+              Push an update to the review's branch that resolves them.
+            </p>
+          </>
+        }
+      >
+        Conflicts with {target} in {plural(ready.conflicts.length, "file")}
+      </Line>
+    );
+  return (
+    <Line
+      icon={
+        canMerge ? (
+          <CheckCircleIcon {...icon} className={styles.stateOpen} />
+        ) : (
+          <LockIcon {...icon} className={styles.stateClosed} />
+        )
+      }
+      note={
+        <>
+          {ready.behind ? (
+            <p className={styles.subtle}>
+              {branch} has {plural(ready.behind, "newer commit")}, so
+              fast-forward isn't offered.
+            </p>
+          ) : null}
+          {canMerge ? null : (
+            <p className={styles.subtle}>
+              Its author, the repository's owner and its maintainers can merge
+              it.
+            </p>
+          )}
+        </>
+      }
+    >
+      Merges cleanly into {target}
+    </Line>
+  );
+}
+
+const METHODS: Record<MergeMethod, { label: string; description: string }> = {
+  merge: {
+    label: "Merge commit",
+    description: "Keeps every commit and adds one that joins them.",
+  },
+  squash: {
+    label: "Squash",
+    description: "One new commit with all the changes.",
+  },
+  ff: {
+    label: "Fast-forward",
+    description: "Moves the branch to the last commit. No new commit.",
+  },
+};
+
+/** Confirms a merge: how, the new commit's message, and whose it is. */
+export function MergeDialog({
+  comparison,
+  description,
+  name,
+  onClose,
+  onMerged,
+  onRefused,
+  route,
+  source,
+  title,
+}: {
+  comparison: Comparison;
+  description: string;
+  /** The merging member's name, on the commit. */
+  name: string;
+  onClose(): void;
+  onMerged(commit: string): void;
+  onRefused(reason: string, stale: boolean): void;
+  route: FilesRoute;
+  /** The review's branch, when it names one. */
+  source: string | undefined;
+  title: string;
+}) {
+  const methods = (["merge", "squash", "ff"] as const).filter(
+    (method) => method !== "ff" || !comparison.behind,
+  );
+  const [method, setMethod] = useState<MergeMethod>("merge");
+  const [edited, setEdited] = useState<{ subject?: string; body?: string }>({});
+  const [pending, setPending] = useState(false);
+  const subject =
+    edited.subject ??
+    (method === "squash"
+      ? title
+      : `Merge ${source ?? comparison.tip.slice(0, 7)}: ${title}`);
+  const body = edited.body ?? description.trim();
+  const merge = async () => {
+    setPending(true);
+    try {
+      const { commit } = await mergeReview(route, {
+        commit: comparison.tip,
+        head: comparison.head,
+        method,
+        message: [subject.trim(), body.trim()].filter(Boolean).join("\n\n"),
+        name,
+      });
+      onMerged(commit);
+    } catch (failure) {
+      onRefused(
+        failure instanceof Error ? failure.message : String(failure),
+        (failure as { stale?: boolean }).stale === true,
+      );
+    }
+  };
+  return (
+    <Dialog
+      size="compact"
+      open
+      dismissOnOutsideClick
+      onOpenChange={(open) => {
+        if (!open && !pending) onClose();
+      }}
+      title={`Merge into ${comparison.branch}`}
+      actions={
+        <>
+          <Button type="button" disabled={pending} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="prominent"
+            loading={pending}
+            disabled={pending || (method !== "ff" && !subject.trim())}
+            onClick={() => void merge()}
+          >
+            Merge
+          </Button>
+        </>
+      }
+    >
+      <div className={styles.mergeForm}>
+        <Select
+          label="Method"
+          value={method}
+          disabled={pending}
+          groups={[
+            {
+              label: "",
+              options: methods.map((known) => ({
+                value: known,
+                ...METHODS[known],
+              })),
+            },
+          ]}
+          onValueChange={(next) => setMethod(next as MergeMethod)}
+        />
+        {method === "ff" ? null : (
+          <>
+            <Field label="Commit message">
+              <Input
+                value={subject}
+                disabled={pending}
+                onChange={(event) =>
+                  setEdited((was) => ({ ...was, subject: event.target.value }))
+                }
+              />
+            </Field>
+            <Field label="Description" optional>
+              <Textarea
+                rows={3}
+                value={body}
+                disabled={pending}
+                onChange={(event) =>
+                  setEdited((was) => ({ ...was, body: event.target.value }))
+                }
+              />
+            </Field>
+          </>
+        )}
+        <p className={styles.subtle}>
+          {method === "ff"
+            ? `${comparison.branch} moves to the review's last commit as it is.`
+            : method === "squash"
+              ? `Committed by ${name}; the review's author stays the author when its commits share one.`
+              : `Commits as ${name}. The review's commits keep their authors.`}
+        </p>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Everything the review changes against its branch: its commits when
+ * there are several, then one diff of the whole range. `tipOnly` stands in
+ * when the range is gone: a review merged without a record of where it
+ * started. */
+export function ReviewChanges({
+  comparison,
+  go,
+  route,
+  tip,
+  tipOnly,
+}: {
+  comparison: ComparisonState;
+  go(route: FilesRoute): void;
+  route: FilesRoute;
+  tip: string;
+  tipOnly: ReactNode;
+}) {
+  const { owner, dtag } = route;
+  const ready = comparison.status === "ready" ? comparison.value : undefined;
+  const open = (commit: string) => go({ owner, dtag, tab: "commits", commit });
+  const commits = ready?.commits ?? [];
+  if (ready?.merged && !commits.length) return tipOnly;
+  const heading = (
+    <>
+      <span className={styles.sectionLabel}>Changes</span>{" "}
+      {commits.length > 1 ? null : (
+        <CommitPill hash={tip} onOpen={() => open(tip)} />
+      )}
+    </>
+  );
+  return (
+    <>
+      {commits.length > 1 ? (
+        <div className={`${styles.itemColumn} ${styles.reviewCommits}`}>
+          <h3 className={styles.itemSection}>
+            Commits
+            <span className={styles.subtle}>{commits.length}</span>
+          </h3>
+          <ul>
+            {commits.map((commit) => (
+              <li key={commit.hash}>
+                <CommitPill
+                  hash={commit.hash}
+                  onOpen={() => open(commit.hash)}
+                />
+                <span className={styles.truncate}>{commit.subject}</span>
+                <span className={styles.subtle}>
+                  {commit.author} · {timeAgo(commit.date)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {ready?.diff ? (
+        <PatchView
+          heading={heading}
+          label={`Changes in ${tip.slice(0, 7)}`}
+          name={tip.slice(0, 7)}
+          patch={ready.diff}
+          stats
+        />
+      ) : (
+        <div className={styles.itemColumn}>
+          <p className={styles.changesHead}>{heading}</p>
+          <p className={styles.subtle} role="status">
+            {comparison.status === "loading"
+              ? "Loading changes…"
+              : comparison.status === "error"
+                ? "The changes could not be read."
+                : ready && !ready.base
+                  ? "The changes can't be shown without shared history."
+                  : ready && ready.diff === null
+                    ? "The changes are too large to show here."
+                    : "No changes."}
+          </p>
+        </div>
+      )}
+    </>
+  );
+}

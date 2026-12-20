@@ -15,11 +15,16 @@ import type { RelaySession } from "../../src/features/relay/session";
 import {
   type EntityDetail,
   value,
+  values,
 } from "../../src/features/repos/destinations";
 import { Body } from "../../src/bundled/repos/RepoPage";
 import {
+  ArrowRightIcon,
   CheckCircleIcon,
+  CircleDashedIcon,
   CircleDotIcon,
+  GitBranchIcon,
+  GitCommitIcon,
   GitMergeIcon,
   GitPullRequestIcon,
   PlusIcon,
@@ -36,6 +41,14 @@ import styles from "./Files.module.css";
 import { loadRepository } from "./repositories";
 import { commentOn, createTask, setItemStatus } from "./manage";
 import { parseCommit, useCommit } from "./commit";
+import {
+  MergeDialog,
+  MergeLine,
+  type ReviewEvent,
+  ReviewChanges,
+  useComparison,
+  useReviewEvents,
+} from "./Review";
 import { AuthorAvatar, BackLink, EmptyState, timeAgo } from "./RepoParts";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { CommitPill, PatchView } from "../shared/PatchView";
@@ -75,6 +88,8 @@ function StateIcon({ kind, state }: { kind: Kind; state: State }) {
     );
   if (state === "closed")
     return <XCircleIcon {...props} className={styles.stateClosed} />;
+  if (state === "draft")
+    return <CircleDashedIcon {...props} className={styles.stateClosed} />;
   return kind === "prs" ? (
     <GitPullRequestIcon {...props} className={styles.stateOpen} />
   ) : (
@@ -93,14 +108,16 @@ const stateLabel = (kind: Kind, state: State) =>
         ? "Draft"
         : "Open";
 
-/** Each item's latest state from those allowed to set it: its author, the
+/** Each item's latest state, with who set it and when, from those allowed to set it: its author, the
  * repository's owner or its maintainers (as 1.x reads one item's). */
 function useStates(
   session: RelaySession,
   detail: EntityDetail | undefined,
   refresh: number,
 ) {
-  const [states, setStates] = useState<ReadonlyMap<string, State>>(new Map());
+  const [states, setStates] = useState<
+    ReadonlyMap<string, { state: State; by: string; at: number }>
+  >(new Map());
   const ids = detail?.items.map((item) => item.id).join(",") ?? "";
   // biome-ignore lint/correctness/useExhaustiveDependencies: `ids` stands for `detail.items`; `refresh` reads again
   useEffect(() => {
@@ -135,7 +152,11 @@ function useStates(
           new Map(
             [...newest].map(([id, event]) => [
               id,
-              STATE_OF[event.kind] ?? "open",
+              {
+                state: STATE_OF[event.kind] ?? "open",
+                by: event.pubkey,
+                at: event.created_at,
+              },
             ]),
           ),
         );
@@ -261,8 +282,8 @@ function CreateTask({
 }
 
 /** One task or review: its description, state and discussion. */
-/** What a review's commit changes, under its description. */
-function Changes({
+/** A review's last commit alone, when its range against the branch is gone. */
+function TipChanges({
   commit,
   go,
   route,
@@ -316,6 +337,7 @@ function Changes({
 }
 
 function ItemView({
+  branch,
   go,
   kind,
   open,
@@ -327,6 +349,8 @@ function ItemView({
   viewer,
   changed,
 }: {
+  /** The repository's branch, which a review merges into. */
+  branch: string | undefined;
   /** After a change here, so the list behind it reads again. */
   changed(): void;
   go(route: FilesRoute): void;
@@ -345,9 +369,6 @@ function ItemView({
     | { status: "ready"; detail: EntityDetail }
     | { status: "error" }
   >({ status: "loading" });
-  const [comment, setComment] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
   const { owner, dtag, item: id } = route;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` reads again
   useEffect(() => {
@@ -364,21 +385,6 @@ function ItemView({
   }, [session, owner, dtag, id, kind, refresh]);
   const back = () =>
     go({ owner, dtag, tab: kind === "prs" ? "review" : "tasks" });
-  const act = async (work: () => Promise<unknown>) => {
-    setPending(true);
-    setError(undefined);
-    try {
-      await work();
-      setRefresh((n) => n + 1);
-      changed();
-      return true;
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
-      return false;
-    } finally {
-      setPending(false);
-    }
-  };
   if (state.status === "loading")
     return (
       <p className={styles.note} role="status">
@@ -395,8 +401,88 @@ function ItemView({
         <Button onClick={back}>Back</Button>
       </div>
     );
-  const detail = state.detail;
-  const item = detail.item as EventData;
+  return (
+    <ItemPage
+      back={back}
+      branch={branch}
+      detail={state.detail}
+      go={go}
+      item={state.detail.item}
+      kind={kind}
+      open={open}
+      profileName={profileName}
+      profiles={profiles}
+      refresh={refresh}
+      reload={() => {
+        setRefresh((n) => n + 1);
+        changed();
+      }}
+      route={route}
+      scope={scope}
+      session={session}
+      viewer={viewer}
+    />
+  );
+}
+
+/** What a status or an update did, in a discussion's own words. */
+function eventText(kind: Kind, event: ReviewEvent, before: number | undefined) {
+  if (event.kind === 1619) return "pushed an update";
+  if (event.kind === 1631)
+    return kind === "prs" ? "merged this" : "marked this done";
+  if (event.kind === 1632) return "closed this";
+  if (event.kind === 1633) return "marked this as a draft";
+  return before === 1633 ? "marked this ready for review" : "reopened this";
+}
+
+function ItemPage({
+  back,
+  branch,
+  detail,
+  go,
+  item,
+  kind,
+  open,
+  profileName,
+  profiles,
+  refresh,
+  reload,
+  route,
+  scope,
+  session,
+  viewer,
+}: {
+  back(): void;
+  branch: string | undefined;
+  detail: EntityDetail;
+  go(route: FilesRoute): void;
+  item: EventData;
+  kind: Kind;
+  open: Navigation["open"];
+  profileName(pubkey: string): string;
+  profiles: Profiles;
+  refresh: number;
+  /** After a change here: the item and the list behind it read again. */
+  reload(): void;
+  route: FilesRoute & { item: string };
+  scope: NavigationScope | undefined;
+  session: RelaySession;
+  viewer: string | undefined;
+}) {
+  const { owner, dtag } = route;
+  const review = kind === "prs";
+  const [comment, setComment] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+  const [merging, setMerging] = useState(false);
+  const [refusal, setRefusal] = useState<string>();
+  const [unmarked, setUnmarked] = useState<{
+    commit: string;
+    base: string | null;
+  }>();
+  const events = useReviewEvents(session, detail, refresh);
+  const statuses = events.filter((event) => event.kind !== 1619);
+  const last = statuses.at(-1);
   const current = (
     {
       Open: "open",
@@ -406,18 +492,132 @@ function ItemView({
       Draft: "draft",
     } as Record<string, State>
   )[detail.status ?? "Open"] as State;
-  const canSet = viewer === item.pubkey || viewer === owner;
-  const status = (next: 1630 | 1631 | 1632) =>
+  const comparison = useComparison(
+    owner,
+    dtag,
+    review ? detail.commit : undefined,
+    current === "done" && last?.kind === 1631 ? last.base : undefined,
+    refresh,
+  );
+  const compared = comparison.status === "ready" ? comparison.value : undefined;
+  const landed = review && current !== "done" && compared?.merged === true;
+  const shown: State = landed ? "done" : current;
+  const target = compared?.branch ?? branch ?? "main";
+  const source = value(item, "branch-name");
+  const canSet =
+    !!viewer &&
+    [
+      item.pubkey,
+      owner,
+      ...detail.entity.event.tags
+        .filter((tag) => tag[0] === "maintainers")
+        .flatMap((tag) => tag.slice(1)),
+    ].includes(viewer);
+  const mergeable =
+    review &&
+    current === "open" &&
+    !!compared?.base &&
+    !compared.merged &&
+    !compared.conflicts.length;
+  const act = async (work: () => Promise<unknown>) => {
+    setPending(true);
+    setError(undefined);
+    try {
+      await work();
+      reload();
+      return true;
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+      return false;
+    } finally {
+      setPending(false);
+    }
+  };
+  const status = (next: 1630 | 1631 | 1632 | 1633) =>
     void act(() => setItemStatus(route, item, next));
+  const markMerged = (merge: { commit: string; base: string | null }) =>
+    void act(() => setItemStatus(route, item, 1631, merge)).then((done) =>
+      setUnmarked(done ? undefined : merge),
+    );
+  const actions = !canSet ? null : shown === "done" ? (
+    landed ? (
+      <Button
+        size="sm"
+        variant="prominent"
+        disabled={pending}
+        onClick={() => status(1631)}
+      >
+        Mark as merged
+      </Button>
+    ) : null
+  ) : shown === "closed" ? (
+    <Button size="sm" disabled={pending} onClick={() => status(1630)}>
+      Reopen
+    </Button>
+  ) : (
+    <>
+      <Button size="sm" disabled={pending} onClick={() => status(1632)}>
+        Close
+      </Button>
+      {!review ? (
+        <Button
+          size="sm"
+          variant="prominent"
+          disabled={pending}
+          onClick={() => status(1631)}
+        >
+          Mark done
+        </Button>
+      ) : shown === "draft" ? (
+        <Button
+          size="sm"
+          variant="prominent"
+          disabled={pending}
+          onClick={() => status(1630)}
+        >
+          Ready for review
+        </Button>
+      ) : unmarked ? (
+        <Button
+          size="sm"
+          variant="prominent"
+          disabled={pending}
+          onClick={() => markMerged(unmarked)}
+        >
+          Mark as merged
+        </Button>
+      ) : mergeable ? (
+        <Button
+          size="sm"
+          variant="prominent"
+          disabled={pending}
+          onClick={() => setMerging(true)}
+        >
+          {refusal ? "Try again" : "Merge"}
+        </Button>
+      ) : null}
+    </>
+  );
+  const timeline = [
+    ...detail.activity.map((event) => ({ at: event.created_at, event })),
+    ...events.map((mark, index) => ({
+      at: mark.at,
+      mark,
+      before: events
+        .slice(0, index)
+        .filter((earlier) => earlier.kind !== 1619)
+        .at(-1)?.kind,
+    })),
+  ].sort((a, b) => a.at - b.at);
   return (
     <div className={styles.item}>
       <div className={`${styles.itemHead} ${styles.itemColumn}`}>
-        <BackLink label={kind === "prs" ? "Reviews" : "Tasks"} onClick={back} />
+        <BackLink label={review ? "Reviews" : "Tasks"} onClick={back} />
         <h2 className={styles.itemTitle}>{subject(item)}</h2>
         <div className={styles.itemMeta}>
-          <span className={styles.itemState} data-state={current}>
-            <StateIcon kind={kind} state={current} />
-            {stateLabel(kind, current)}
+          <span className={styles.itemState} data-state={shown}>
+            <StateIcon kind={kind} state={shown} />
+            {stateLabel(kind, shown)}
           </span>
           <AuthorAvatar
             name={profileName(item.pubkey)}
@@ -425,38 +625,33 @@ function ItemView({
           />
           <span className={styles.metaName}>{profileName(item.pubkey)}</span>
           <span>opened {timeAgo(item.created_at)}</span>
-          {canSet && kind === "issues" ? (
-            <span className={styles.itemActions}>
-              {current === "open" || current === "draft" ? (
-                <>
-                  <Button
-                    size="sm"
-                    disabled={pending}
-                    onClick={() => status(1632)}
-                  >
-                    Close
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="prominent"
-                    disabled={pending}
-                    onClick={() => status(1631)}
-                  >
-                    Mark done
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => status(1630)}
-                >
-                  Reopen
-                </Button>
-              )}
-            </span>
+          {actions ? (
+            <span className={styles.itemActions}>{actions}</span>
           ) : null}
         </div>
+        {review ? (
+          <div className={styles.itemMeta}>
+            {source ? (
+              <>
+                <span className={styles.branch}>
+                  <GitBranchIcon size={14} aria-hidden="true" />
+                  {source}
+                </span>
+                <ArrowRightIcon size={14} aria-hidden="true" />
+              </>
+            ) : null}
+            <span className={styles.branch}>
+              <GitBranchIcon size={14} aria-hidden="true" />
+              {target}
+            </span>
+            {compared?.commits.length ? (
+              <span>
+                {compared.commits.length}{" "}
+                {compared.commits.length === 1 ? "commit" : "commits"}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       <div className={styles.itemColumn}>
         {item.content.trim() ? (
@@ -469,12 +664,39 @@ function ItemView({
           <p className={styles.subtle}>No description.</p>
         )}
       </div>
-      {kind === "prs" && detail.commit ? (
-        <Changes
-          commit={detail.commit}
+      {review ? (
+        <div className={styles.itemColumn}>
+          <MergeLine
+            branch={target}
+            canMerge={canSet}
+            comparison={comparison}
+            go={go}
+            last={last}
+            profileName={profileName}
+            refusal={
+              unmarked
+                ? `It is in ${target} as ${unmarked.commit.slice(0, 7)}, but marking it merged failed.`
+                : refusal
+            }
+            route={route}
+            state={current}
+          />
+        </div>
+      ) : null}
+      {review && detail.commit ? (
+        <ReviewChanges
+          comparison={comparison}
           go={go}
           route={route}
-          session={session}
+          tip={detail.commit}
+          tipOnly={
+            <TipChanges
+              commit={detail.commit}
+              go={go}
+              route={route}
+              session={session}
+            />
+          }
         />
       ) : null}
       <div className={`${styles.discussion} ${styles.itemColumn}`}>
@@ -483,27 +705,62 @@ function ItemView({
           <span className={styles.subtle}>{detail.activity.length}</span>
         </h3>
         <ul className={styles.comments}>
-          {detail.activity.map((event) => (
-            <li className={styles.comment} key={event.id}>
-              <AuthorAvatar
-                name={profileName(event.pubkey)}
-                picture={profiles.get(event.pubkey)?.picture}
-              />
-              <div className={styles.commentMain}>
-                <p className={styles.commentHead}>
-                  <strong>{profileName(event.pubkey)}</strong>
-                  <span className={styles.subtle}>
-                    {timeAgo(event.created_at)}
-                  </span>
-                </p>
-                {scope ? (
-                  <Body text={event.content} open={open} scope={scope} />
+          {timeline.map((entry) =>
+            "mark" in entry ? (
+              <li className={styles.timelineEvent} key={entry.mark.id}>
+                {entry.mark.kind === 1619 ? (
+                  <GitCommitIcon size={14} aria-hidden="true" />
                 ) : (
-                  <div className="repo-plain">{event.content}</div>
+                  <StateIcon
+                    kind={kind}
+                    state={STATE_OF[entry.mark.kind] ?? "open"}
+                  />
                 )}
-              </div>
-            </li>
-          ))}
+                <span>
+                  {profileName(entry.mark.pubkey)}{" "}
+                  {eventText(kind, entry.mark, entry.before)}
+                </span>
+                {entry.mark.commit ? (
+                  <CommitPill
+                    hash={entry.mark.commit}
+                    onOpen={() =>
+                      go({
+                        owner,
+                        dtag,
+                        tab: "commits",
+                        commit: entry.mark.commit as string,
+                      })
+                    }
+                  />
+                ) : null}
+                <span>{timeAgo(entry.mark.at)}</span>
+              </li>
+            ) : (
+              <li className={styles.comment} key={entry.event.id}>
+                <AuthorAvatar
+                  name={profileName(entry.event.pubkey)}
+                  picture={profiles.get(entry.event.pubkey)?.picture}
+                />
+                <div className={styles.commentMain}>
+                  <p className={styles.commentHead}>
+                    <strong>{profileName(entry.event.pubkey)}</strong>
+                    <span className={styles.subtle}>
+                      {timeAgo(entry.event.created_at)}
+                    </span>
+                  </p>
+                  {scope ? (
+                    <Body
+                      text={entry.event.content}
+                      open={open}
+                      scope={scope}
+                    />
+                  ) : (
+                    <div className="repo-plain">{entry.event.content}</div>
+                  )}
+                </div>
+              </li>
+            ),
+          )}
         </ul>
         <div className={styles.commentBox}>
           <Textarea
@@ -521,7 +778,7 @@ function ItemView({
           ) : null}
           <div className={styles.commentActions}>
             <Button
-              variant="prominent"
+              {...(review ? {} : { variant: "prominent" as const })}
               loading={pending}
               disabled={pending || !comment.trim()}
               onClick={() =>
@@ -535,12 +792,34 @@ function ItemView({
           </div>
         </div>
       </div>
+      {merging && compared && viewer ? (
+        <MergeDialog
+          comparison={compared}
+          description={item.content}
+          name={profileName(viewer)}
+          onClose={() => setMerging(false)}
+          onMerged={(commit) => {
+            setMerging(false);
+            setRefusal(undefined);
+            markMerged({ commit, base: compared.base });
+          }}
+          onRefused={(reason, stale) => {
+            setMerging(false);
+            setRefusal(reason);
+            if (stale) reload();
+          }}
+          route={route}
+          source={source}
+          title={subject(item)}
+        />
+      ) : null}
     </div>
   );
 }
 
 export function WorkItems({
   actions,
+  branch,
   changed,
   go,
   kind,
@@ -554,6 +833,8 @@ export function WorkItems({
 }: {
   /** The end of the page's tab row, where Create task sits. */
   actions: HTMLElement | null;
+  /** The repository's branch, which a review merges into. */
+  branch: string | undefined;
   /** A task or review was created or changed. */
   changed(): void;
   go(route: FilesRoute): void;
@@ -589,16 +870,18 @@ export function WorkItems({
   const items = detail
     ? [...detail.items].sort((a, b) => b.created_at - a.created_at)
     : [];
+  const stateOf = (item: EventData): State =>
+    states.get(item.id)?.state ??
+    (values(item, "t").some((label) => label.toLowerCase() === "draft")
+      ? "draft"
+      : "open");
   const counts = {
-    open: items.filter((item) => isOpen(states.get(item.id) ?? "open")).length,
-    closed: items.filter((item) => !isOpen(states.get(item.id) ?? "open"))
-      .length,
+    open: items.filter((item) => isOpen(stateOf(item))).length,
+    closed: items.filter((item) => !isOpen(stateOf(item))).length,
     all: items.length,
   };
   const shown = items.filter(
-    (item) =>
-      filter === "all" ||
-      isOpen(states.get(item.id) ?? "open") === (filter === "open"),
+    (item) => filter === "all" || isOpen(stateOf(item)) === (filter === "open"),
   );
   const authors = items.map((item) => item.pubkey).join(",");
   useEffect(() => {
@@ -610,6 +893,7 @@ export function WorkItems({
       <>
         {header}
         <ItemView
+          branch={branch}
           changed={() => {
             setRefresh((n) => n + 1);
             changed();
@@ -682,8 +966,11 @@ export function WorkItems({
           {shown.length ? (
             <ul className={styles.rows}>
               {shown.map((item) => {
-                const itemState = states.get(item.id) ?? "open";
+                const itemState = stateOf(item);
+                const set = states.get(item.id);
                 const commit = kind === "prs" ? value(item, "c") : undefined;
+                const source =
+                  kind === "prs" ? value(item, "branch-name") : undefined;
                 return (
                   <li key={item.id}>
                     <button
@@ -715,9 +1002,13 @@ export function WorkItems({
                         >
                           {profileName(item.pubkey)} opened{" "}
                           {timeAgo(item.created_at)}
-                          {isOpen(itemState)
-                            ? null
-                            : ` · ${stateLabel(kind, itemState).toLowerCase()}`}
+                          {itemState === "open"
+                            ? source
+                              ? ` · ${source} → ${branch ?? "main"}`
+                              : null
+                            : set && itemState !== "draft"
+                              ? ` · ${stateLabel(kind, itemState).toLowerCase()} by ${profileName(set.by)} ${timeAgo(set.at)}`
+                              : ` · ${stateLabel(kind, itemState).toLowerCase()}`}
                         </span>
                       </span>
                       {commit && /^[0-9a-f]{7,64}$/i.test(commit) ? (

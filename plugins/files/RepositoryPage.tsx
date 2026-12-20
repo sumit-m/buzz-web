@@ -689,6 +689,7 @@ export function RepositoryPage({
           <WorkItems
             key={tab}
             actions={actions}
+            branch={branch}
             changed={() => setChanges((n) => n + 1)}
             go={go}
             kind={tab === "tasks" ? "issues" : "prs"}
