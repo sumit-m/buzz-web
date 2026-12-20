@@ -144,6 +144,26 @@ export function useChannelName(session: RelaySession) {
   };
 }
 
+/** A channel as a card names it: its name, and whether only its members
+ * can see it. One the viewer can't see is private by definition. */
+export function useChannelChip(session: RelaySession) {
+  const list = useChannelList(session.channels);
+  const channels = new Map(
+    (
+      (list.status === "ready" ? list.channels : []) as readonly (Listed & {
+        visibility?: string;
+      })[]
+    ).map((channel) => [channel.id, channel]),
+  );
+  return (id: string | null | undefined) => {
+    const channel = id ? channels.get(id) : undefined;
+    return {
+      name: channel?.name ?? "Private channel",
+      locked: channel?.visibility !== "public",
+    };
+  };
+}
+
 export function useAccessChannels(session: RelaySession) {
   const list = useChannelList(session.channels);
   const channels = (

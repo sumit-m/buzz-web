@@ -25,6 +25,7 @@ export function fromHome(
     dtag: entity.dtag,
     name: entity.name || entity.dtag,
     channelId: value(entity.event, "buzz-channel") ?? channelId,
+    ...(entity.description ? { description: entity.description } : {}),
   }));
 }
 

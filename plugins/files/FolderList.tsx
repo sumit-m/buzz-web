@@ -7,9 +7,9 @@
 import { type ReactNode, useEffect, useState } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
+  EyeIcon,
   FolderSimpleIcon,
   PlusIcon,
-  TrashIcon,
   XIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
@@ -36,14 +36,23 @@ import {
   listFolders,
   validFolderName,
 } from "./folders";
-import { useAccessChannels, useChannelName } from "./manage";
+import {
+  ChannelChip,
+  DeleteMenu,
+  FolderPreview,
+  ListCard,
+  ListToolbar,
+} from "./ListCards";
+import { useAccessChannels, useChannelChip, useChannelName } from "./manage";
+import { timeAgo } from "./RepoParts";
 import { formatSize } from "./paths";
 import { useOwnerNames } from "./RepositoryList";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 
-/** The Folders the viewer's channels have, read again on `reload`. */
-export function useFolders(reload: number) {
+/** The Folders the viewer's channels have, read again on `reload`; with
+ * `summary`, what each holds. */
+export function useFolders(reload: number, summary = false) {
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "ready"; folders: readonly Folder[] }
@@ -52,7 +61,7 @@ export function useFolders(reload: number) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` reads again
   useEffect(() => {
     const controller = new AbortController();
-    listFolders(controller.signal).then(
+    listFolders(controller.signal, summary).then(
       (folders) => setState({ status: "ready", folders }),
       (error) => {
         if (!controller.signal.aborted)
@@ -63,7 +72,7 @@ export function useFolders(reload: number) {
       },
     );
     return () => controller.abort();
-  }, [reload]);
+  }, [reload, summary]);
   return state;
 }
 
@@ -263,29 +272,79 @@ function CreateFolderForm({
   );
 }
 
+type Sort = "changed" | "name" | "channel";
+const SORTS = [
+  { value: "changed", label: "Recently changed" },
+  { value: "name", label: "Name" },
+  { value: "channel", label: "Channel" },
+] as const;
+
+const changedAt = (folder: Folder) =>
+  folder.summary?.modified ? Date.parse(folder.summary.modified) : 0;
+
+/** "41 items · 312 MB", or that it is empty. */
+function contents(summary: Folder["summary"]) {
+  if (!summary) return null;
+  if (!summary.files) return "Empty";
+  return `${summary.files.toLocaleString()}${summary.more ? "+" : ""} ${
+    summary.files === 1 ? "item" : "items"
+  } · ${formatSize(summary.bytes)}`;
+}
+
 export function FolderList({
   heading,
+  onCount,
   open,
   session,
+  tint,
   viewer,
 }: {
-  /** The page's tabs, in the title's place. */
+  /** The page's tabs. */
   heading: ReactNode;
+  /** How many Folders the list shows, once known. */
+  onCount(count: number): void;
   open(folder: string): void;
   session: RelaySession;
+  /** The card tint of a channel. */
+  tint(channel: string | null): number;
   viewer: string | undefined;
 }) {
   const [reload, setReload] = useState(0);
-  const state = useFolders(reload);
+  const state = useFolders(reload, true);
   const folders = state.status === "ready" ? state.folders : [];
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Folder | null>(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("changed");
   const channelName = useChannelName(session);
+  const channel = useChannelChip(session);
   const ownerName = useOwnerNames(
     session,
     folders.flatMap((f) => (f.owner ? [f.owner] : [])),
   );
+  const count = state.status === "ready" ? folders.length : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `onCount` is the page's setter
+  useEffect(() => {
+    if (count !== undefined) onCount(count);
+  }, [count]);
   const refresh = () => setReload((n) => n + 1);
+  const wanted = query.trim().toLowerCase();
+  const shown = folders
+    .filter(
+      (folder) =>
+        !wanted ||
+        [folder.name, channel(folder.channel).name].some((text) =>
+          text.toLowerCase().includes(wanted),
+        ),
+    )
+    .sort(
+      (a, b) =>
+        (sort === "changed"
+          ? changedAt(b) - changedAt(a)
+          : sort === "channel"
+            ? channel(a.channel).name.localeCompare(channel(b.channel).name)
+            : 0) || a.name.localeCompare(b.name),
+    );
   return (
     <div className={styles.listContent}>
       <div className={styles.listHead}>
@@ -329,56 +388,89 @@ export function FolderList({
           description="Create a new folder to store and manage your files."
         />
       ) : (
-        <div className={styles.repoGrid} data-testid="files-folders">
-          {folders.map((folder) => (
-            <div className={styles.repoCard} key={folder.name}>
-              <button
-                className={styles.repoOpen}
-                onClick={() => open(folder.name)}
-                type="button"
-              >
-                <span className={styles.repoIcon}>
-                  <FolderSimpleIcon size={18} />
-                </span>
-                <span className={styles.repoText}>
-                  <span className={`${styles.repoName} ${styles.truncate}`}>
-                    {folder.name}
-                  </span>
-                  <span className={`${styles.repoMeta} ${styles.truncate}`}>
-                    {folder.owner ? ownerName(folder.owner) : "Server"}
-                  </span>
-                  <span className={`${styles.repoMeta} ${styles.truncate}`}>
-                    {channelName(folder.channel)}
-                  </span>
-                </span>
-              </button>
-              {folder.owner && folder.owner === viewer ? (
-                <span className={styles.repoMenu}>
-                  <ChannelMenu
-                    current={folder.channel}
-                    label="Manage folder access"
-                    title="Folder access channel"
-                    session={session}
-                    onPick={async (channelId) => {
-                      await bindFolder(folder.name, channelId);
-                      refresh();
-                    }}
-                  />
-                  <span className={styles.repoDelete}>
-                    <IconButton
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Delete ${folder.name}`}
-                      title="Delete folder"
-                      onClick={() => setDeleting(folder)}
-                      icon={<TrashIcon size={16} aria-hidden="true" />}
-                    />
-                  </span>
-                </span>
-              ) : null}
+        <>
+          <ListToolbar<Sort>
+            onQuery={setQuery}
+            onSort={setSort}
+            placeholder="Search folders"
+            query={query}
+            sort={sort}
+            sorts={SORTS}
+          />
+          {shown.length ? (
+            <div className={styles.repoGrid} data-testid="files-folders">
+              {shown.map((folder) => {
+                const held = contents(folder.summary);
+                return (
+                  <ListCard
+                    actions={
+                      folder.owner && folder.owner === viewer ? (
+                        <>
+                          <ChannelMenu
+                            current={folder.channel}
+                            label="Manage folder access"
+                            title="Folder access channel"
+                            session={session}
+                            onPick={async (channelId) => {
+                              await bindFolder(folder.name, channelId);
+                              refresh();
+                            }}
+                          />
+                          <DeleteMenu
+                            label="Delete folder"
+                            name={folder.name}
+                            onDelete={() => setDeleting(folder)}
+                          />
+                        </>
+                      ) : undefined
+                    }
+                    icon={<FolderSimpleIcon size={18} />}
+                    key={folder.name}
+                    meta={
+                      <>
+                        <ChannelChip {...channel(folder.channel)} />
+                        {folder.writable ? null : (
+                          <span className={styles.chip}>
+                            <EyeIcon size={12} aria-hidden="true" />
+                            Read only
+                          </span>
+                        )}
+                        {held ? <span>{held}</span> : null}
+                        {folder.summary?.modified ? (
+                          <span>
+                            Changed{" "}
+                            {timeAgo(
+                              Date.parse(folder.summary.modified) / 1000,
+                            )}
+                          </span>
+                        ) : null}
+                      </>
+                    }
+                    note={
+                      folder.owner
+                        ? `Made by ${ownerName(folder.owner)}`
+                        : "Made on the server"
+                    }
+                    onOpen={() => open(folder.name)}
+                    tint={tint(folder.channel)}
+                    title={folder.name}
+                  >
+                    {folder.summary ? (
+                      <FolderPreview
+                        folder={folder.name}
+                        summary={folder.summary}
+                      />
+                    ) : null}
+                  </ListCard>
+                );
+              })}
             </div>
-          ))}
-        </div>
+          ) : (
+            <p className={styles.note} role="status">
+              No folders match “{query.trim()}”.
+            </p>
+          )}
+        </>
       )}
       <DeleteFolderDialog
         channelName={channelName}
