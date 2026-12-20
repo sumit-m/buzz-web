@@ -152,3 +152,32 @@ it("swaps only the rule that locked every branch, keeping the other tags", async
   expect((await protect(tags.slice(0, 3))).status).toBe(409);
   expect(published).toEqual([]);
 });
+
+it("deletes an owned agent's repository by naming the agent in the deletion", async () => {
+  const agent = "c".repeat(64);
+  const answer = await repoFiles(
+    {
+      community: {
+        origin: "https://community.example",
+        socket: "wss://community.example",
+      },
+      key,
+    },
+    {
+      method: "POST",
+      url: `${REPO_ROUTES}delete`,
+      headers: {},
+      body: new Response(JSON.stringify({ dtag: "art", owner: agent })).body,
+    },
+  );
+  expect(answer.status).toBe(200);
+  expect(published.map(({ kind, tags }) => ({ kind, tags }))).toEqual([
+    {
+      kind: 5,
+      tags: [
+        ["a", `30617:${agent}:art`],
+        ["k", "30617"],
+      ],
+    },
+  ]);
+});

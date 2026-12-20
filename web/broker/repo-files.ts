@@ -30,9 +30,12 @@
 //                                                 as the user, whose token
 //                                                 pushes it; the commit is by
 //                                                 `name` and `<npub>@buzz`
-//   POST /api/web/repo/delete {dtag}              deletes one of the user's
-//                                                 repositories (kind 5 naming
-//                                                 its announcement; the relay
+//   POST /api/web/repo/delete {dtag[, owner]}     deletes one of the user's
+//                                                 repositories, or one of
+//                                                 `owner`, an agent the relay
+//                                                 has them as the owner of
+//                                                 (kind 5 naming its
+//                                                 announcement; the relay
 //                                                 erases the rest). Upstream's
 //                                                 broker signs no such kind 5.
 //   POST /api/web/repo/protect {dtag, tags}       swaps the rule that kept
@@ -166,12 +169,13 @@ function watch(context: Context, request: BrokerRequest): BrokerResponse {
 
 async function remove(context: Context, request: BrokerRequest) {
   let dtag: unknown;
+  let owner: unknown;
   try {
-    ({ dtag } = await new Response(request.body).json());
+    ({ dtag, owner } = await new Response(request.body).json());
   } catch {
     return json(400, { error: "Invalid request" });
   }
-  const repository = coordinate(getPublicKey(context.key), dtag);
+  const repository = coordinate(owner ?? getPublicKey(context.key), dtag);
   try {
     const id = await publishSigned(context.community.socket, {
       kind: 5,

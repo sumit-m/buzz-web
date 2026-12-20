@@ -123,9 +123,10 @@ export const commentOn = (
   ]);
 
 /** A kind 5 naming the announcement; the relay then erases the repository
- * (buzz-relay `handlers/repo_delete.rs`). */
-export const deleteRepository = (dtag: string) =>
-  post("delete", { dtag }, "Deleting failed");
+ * (buzz-relay `handlers/repo_delete.rs`). `owner` for a repository of an
+ * agent the viewer owns, which the relay lets its owner delete. */
+export const deleteRepository = (dtag: string, owner?: string) =>
+  post("delete", { dtag, ...(owner ? { owner } : {}) }, "Deleting failed");
 
 /** Whether the viewer already announced a repository `dtag`; announcing it
  * again would move that one rather than start a new one. */
