@@ -13,13 +13,21 @@
 //                                                 one of its files
 //   GET  /api/web/repo/capabilities               the archive formats the
 //                                                 server opens
+//   GET  /api/web/repo/compare?owner&dtag&commit  a review's commit against
+//                                                 the branch: its commits,
+//                                                 the whole diff, conflicts
+//   POST /api/web/repo/merge {owner, dtag, commit, head, method, message, name}
+//                                                 merges it into the branch
+//                                                 as the user, whose token
+//                                                 pushes it; the commit is by
+//                                                 `name` and `<npub>@buzz`
 //   POST /api/web/repo/delete {dtag}              deletes one of the user's
 //                                                 repositories (kind 5 naming
 //                                                 its announcement; the relay
 //                                                 erases the rest). Upstream's
 //                                                 broker signs no such kind 5.
 //   POST /api/web/repo/item {kind, content, tags}  a task (1621), its status
-//                                                 (1630–1632) or a comment (a
+//                                                 (1630–1633) or a comment (a
 //                                                 kind 1 note rooted on a task
 //                                                 or review, as 0.X wrote
 //                                                 them), as the user
@@ -35,7 +43,7 @@
 //                                                 refuses a re-announcement
 //                                                 naming another channel.
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { finalizeEvent, getPublicKey } from "nostr-tools";
+import { finalizeEvent, getPublicKey, nip19 } from "nostr-tools";
 import { entityDtag, entityHex } from "../../src/features/repos/routes.ts";
 import type { BrokerRequest, BrokerResponse } from "./bridge.ts";
 import type { Community } from "./community.ts";
@@ -92,7 +100,7 @@ function passOn(response: Response): BrokerResponse {
 async function read(
   context: Context,
   request: BrokerRequest,
-  route: "blob" | "dates" | "archive/list" | "archive/entry",
+  route: "blob" | "dates" | "compare" | "archive/list" | "archive/entry",
 ) {
   const query = new URL(request.url, "https://web.invalid").searchParams;
   query.delete("community");
@@ -312,7 +320,7 @@ async function announce(context: Context, request: BrokerRequest) {
   }
 }
 
-const ITEM_KINDS = new Set([1621, 1, 1630, 1631, 1632]);
+const ITEM_KINDS = new Set([1621, 1, 1630, 1631, 1632, 1633]);
 const REPO_ADDRESS = /^30617:[0-9a-f]{64}:[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/;
 const EVENT_ID = /^[0-9a-f]{64}$/;
 
@@ -357,6 +365,37 @@ async function item(context: Context, request: BrokerRequest) {
   }
 }
 
+/** A review merged into its repository's branch, by the user. */
+async function merge(context: Context, request: BrokerRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await new Response(request.body).json();
+  } catch {
+    return json(400, { error: "Invalid request" });
+  }
+  const { owner, dtag } = coordinate(body.owner, body.dtag);
+  return passOn(
+    await fetch(`${context.community.origin}/buzz-files/merge`, {
+      method: "POST",
+      headers: {
+        Authorization: `Nostr ${token(context, owner, dtag)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        owner,
+        dtag,
+        commit: body.commit,
+        head: body.head,
+        method: body.method,
+        message: body.message,
+        name: body.name,
+        email: `${nip19.npubEncode(getPublicKey(context.key))}@buzz`,
+      }),
+      redirect: "error",
+    }),
+  );
+}
+
 /** Answers a /api/web/repo/ request. */
 export async function repoFiles(
   context: Context,
@@ -368,6 +407,10 @@ export async function repoFiles(
       return await read(context, request, "blob");
     if (path === `${REPO_ROUTES}dates` && request.method === "GET")
       return await read(context, request, "dates");
+    if (path === `${REPO_ROUTES}compare` && request.method === "GET")
+      return await read(context, request, "compare");
+    if (path === `${REPO_ROUTES}merge` && request.method === "POST")
+      return await merge(context, request);
     if (path === `${REPO_ROUTES}archive/list` && request.method === "GET")
       return await read(context, request, "archive/list");
     if (path === `${REPO_ROUTES}archive/entry` && request.method === "GET")

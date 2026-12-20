@@ -914,6 +914,80 @@ button.row {
   display: flex;
   gap: var(--space-2);
 }
+/* Whether a review reaches its branch: an icon, a line, and why not. */
+.mergeLine {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.mergeLine > :first-child {
+  flex: none;
+  margin-top: 0.125rem;
+}
+.mergeText {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.mergeText p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mergeText .subtle {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.conflicts {
+  font-family: var(--font-mono);
+}
+.stateWarning {
+  color: var(--icon-categorical-amber);
+}
+.mergeForm {
+  display: grid;
+  gap: var(--space-3);
+}
+.mergeForm > p {
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+/* A review's commits: hash, subject, who and when, a hairline between. */
+.reviewCommits {
+  display: grid;
+  gap: var(--space-2);
+}
+.reviewCommits ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reviewCommits li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+.reviewCommits li + li {
+  border-top: 1px solid var(--border-standard);
+}
+.reviewCommits li > :nth-child(2) {
+  flex: 1;
+}
+.reviewCommits li > :last-child {
+  flex: none;
+  font-size: var(--text-caption);
+}
+/* A status or an update between the comments, in one quiet line. */
+.timelineEvent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
 .changesHead {
   margin: 0 0 var(--space-2);
 }

@@ -57,6 +57,14 @@ import {
 } from "./archives";
 import { folders, member, TYPES } from "./folders";
 import { previewRoute } from "./preview";
+import {
+  buildMerge,
+  compare,
+  type Git,
+  MERGE_METHODS,
+  mergeBase,
+  pushBranch,
+} from "./review";
 import { parseGitRead } from "../../src/features/repos/git.ts";
 import {
   entityDtag,
@@ -157,22 +165,21 @@ function gitEnv(token: string | undefined) {
   return result;
 }
 
-function git(
+type GitOptions = {
+  token?: string;
+  input?: Uint8Array;
+  extraEnv?: NodeJS.ProcessEnv;
+  /** 0 for none. */
+  timeout?: number;
+};
+
+/** Runs git and answers with its exit code; fails only when it could not
+ * run, ran too long or wrote too much. */
+function gitResult(
   dir: string,
   args: string[],
-  {
-    token,
-    input,
-    extraEnv,
-    timeout = LOCAL_MS,
-  }: {
-    token?: string;
-    input?: Uint8Array;
-    extraEnv?: NodeJS.ProcessEnv;
-    /** 0 for none. */
-    timeout?: number;
-  } = {},
-): Promise<Buffer> {
+  { token, input, extraEnv, timeout = LOCAL_MS }: GitOptions = {},
+): Promise<{ code: number; out: Buffer; err: string }> {
   return new Promise((resolve, reject) => {
     const child = execFile(
       "git",
@@ -194,20 +201,32 @@ function git(
           return;
         }
         // Never return argv or stderr to a client: they can carry the token.
-        if (error) {
-          const detail = stderr
-            .toString("utf8")
-            .replace(/Nostr \S+/g, "Nostr …");
+        const err = stderr.toString("utf8").replace(/Nostr \S+/g, "Nostr …");
+        if (error && typeof error.code !== "number")
           reject(
             Object.assign(failure("Repository command failed", 502), {
-              detail,
+              detail: err,
             }),
           );
-        } else resolve(stdout);
+        else
+          resolve({ code: error ? Number(error.code) : 0, out: stdout, err });
       },
     );
     if (input) child.stdin?.end(input);
   });
+}
+
+async function git(
+  dir: string,
+  args: string[],
+  options: GitOptions = {},
+): Promise<Buffer> {
+  const { code, out, err } = await gitResult(dir, args, options);
+  if (code)
+    throw Object.assign(failure("Repository command failed", 502), {
+      detail: err,
+    });
+  return out;
 }
 
 /** The repository a token was signed for, checked before the relay sees it. */
@@ -406,6 +425,140 @@ async function snapshot(
     // Upstream's reader reads the commit FETCH_HEAD names.
     await writeFile(join(entry.dir, "FETCH_HEAD"), `${head}\n`);
     return readGitSnapshot((...args: string[]) => git(entry.dir, args), read);
+  });
+}
+
+/** git in a clone as `review.ts` asks for it. */
+const reviewGit =
+  (entry: Clone, token: string): Git =>
+  (args, options) =>
+    gitResult(entry.dir, args, {
+      ...(options?.input ? { input: options.input } : {}),
+      ...(options?.env ? { extraEnv: options.env } : {}),
+      ...(options?.remote ? { token, timeout: 0 } : {}),
+    });
+
+/** Has the clone hold a review's tip and where it left the branch: the tip
+ * with the branch's own depth first, then both ten times deeper. */
+async function fetchReview(entry: Clone, token: string, tip: string) {
+  const git_ = reviewGit(entry, token);
+  const head = entry.head as string;
+  for (const [depth, refs] of [
+    [101, [tip]],
+    [1001, [tip, head]],
+  ] as const) {
+    if ((await hasObject(entry, tip)) && (await mergeBase(git_, head, tip)))
+      return;
+    const shallow = await shallowCommits(entry.dir);
+    await git(
+      entry.dir,
+      ["fetch", "--no-tags", `--depth=${depth}`, "--", entry.url, ...refs],
+      { token, timeout: 0 },
+    ).catch(() => {
+      throw failure("Repository revision or file not found", 404);
+    });
+    await keepHistory(entry.dir, shallow, (args) => git(entry.dir, args));
+  }
+}
+
+const COMPARE_BYTES = 2 * 1024 * 1024;
+
+/** A review's commit against the repository's branch. */
+async function compareRead(
+  relay: string,
+  query: URLSearchParams,
+  header: string | undefined,
+) {
+  const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const tip = (query.get("commit") ?? "").toLowerCase();
+  const from = (query.get("base") ?? "").toLowerCase();
+  if (!gitHash.test(tip) || (from && !gitHash.test(from)))
+    throw failure("Invalid commit", 400);
+  const token = tokenFor(header, repoUrl(relay, owner, dtag));
+  const entry = clone(relay, owner, dtag);
+  return exclusive(entry, async () => {
+    await ready(entry, token, true);
+    if (!entry.head) throw failure("The repository is empty", 404);
+    await fetchReview(entry, token, tip);
+    return {
+      branch: entry.branch,
+      ...(await compare(
+        reviewGit(entry, token),
+        entry.head,
+        tip,
+        COMPARE_BYTES,
+        from || undefined,
+      )),
+    };
+  });
+}
+
+async function readJson(request: IncomingMessage) {
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const part of request) {
+    size += part.length;
+    if (size > 256 * 1024) throw failure("Too large", 413);
+    parts.push(part);
+  }
+  try {
+    return JSON.parse(Buffer.concat(parts).toString("utf8")) as Record<
+      string,
+      unknown
+    >;
+  } catch {
+    throw failure("Invalid request", 400);
+  }
+}
+
+const line = (value: unknown, max: number) =>
+  typeof value === "string" && value.trim() && value.length <= max
+    ? value.replace(/[\r\n<>]/g, " ").trim()
+    : null;
+
+/** Merges a review's commit into the repository's branch as the signed-in
+ * member, whose token pushes it: the relay decides whether they may. `head`
+ * is the branch as the page last saw it; a branch that moved since is
+ * answered 409 for the page to look again. */
+async function mergeWrite(relay: string, request: IncomingMessage) {
+  const body = await readJson(request);
+  const { owner, dtag } = coordinate(body.owner, body.dtag);
+  const tip = String(body.commit ?? "").toLowerCase();
+  const seen = String(body.head ?? "").toLowerCase();
+  const method = MERGE_METHODS.find((known) => known === body.method);
+  const name = line(body.name, 200);
+  const email = line(body.email, 200);
+  const message =
+    typeof body.message === "string" ? body.message.trim().slice(0, 65536) : "";
+  if (!gitHash.test(tip) || !gitHash.test(seen) || !method || !name || !email)
+    throw failure("Invalid merge", 400);
+  if (method !== "ff" && !message)
+    throw failure("A merge needs a message", 400);
+  const token = tokenFor(
+    request.headers.authorization,
+    repoUrl(relay, owner, dtag),
+  );
+  const entry = clone(relay, owner, dtag);
+  return exclusive(entry, async () => {
+    await ready(entry, token, true);
+    if (!entry.head) throw failure("The repository is empty", 404);
+    if (entry.head !== seen)
+      throw Object.assign(failure("The branch has moved; look again", 409), {
+        stale: true,
+      });
+    await fetchReview(entry, token, tip);
+    const run = reviewGit(entry, token);
+    const commit = await buildMerge(run, {
+      head: entry.head,
+      tip,
+      method,
+      message,
+      person: { name, email },
+    });
+    await pushBranch(run, entry.url, commit, entry.branch);
+    entry.head = commit;
+    await git(entry.dir, ["update-ref", "refs/buzz/head", commit]);
+    return { commit, branch: entry.branch };
   });
 }
 
@@ -731,6 +884,18 @@ const server = createServer(async (request, response) => {
           request.headers.authorization,
         ),
       );
+    else if (route === "GET /buzz-files/compare")
+      send(
+        response,
+        200,
+        await compareRead(
+          relayFor(request),
+          url.searchParams,
+          request.headers.authorization,
+        ),
+      );
+    else if (route === "POST /buzz-files/merge")
+      send(response, 200, await mergeWrite(relayFor(request), request));
     else if (route === "GET /buzz-files/blob")
       await blob(relayFor(request), url.searchParams, request, response);
     else if (route === "GET /buzz-files/dates")
@@ -772,6 +937,7 @@ const server = createServer(async (request, response) => {
           status === 500
             ? "The repository could not be read"
             : (error as Error).message,
+        ...((error as { stale?: boolean }).stale ? { stale: true } : {}),
       });
     else response.destroy();
   } finally {
