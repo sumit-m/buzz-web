@@ -46,6 +46,7 @@ import {
   type Entry,
   fileName,
   folderOf,
+  mediaNeighbours,
   folderTrail,
   imageMimeForPath,
   NAME,
@@ -423,6 +424,7 @@ export function FilesTab({
     });
   const at = (path: string) =>
     go({ owner: route.owner, dtag: route.dtag, ...(path ? { path } : {}) });
+  const { previous, next } = mediaNeighbours(entries, file?.path ?? "");
   const latest = ready ? state.snapshot.commits[0] : undefined;
   const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
   const archive = route.archive
@@ -521,6 +523,10 @@ export function FilesTab({
               key={file.path}
               repository={repository}
               session={session}
+              steps={{
+                previous: previous ? () => at(previous) : null,
+                next: next ? () => at(next) : null,
+              }}
             />
           ) : null}
           {gone ? (
