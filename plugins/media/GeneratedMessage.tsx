@@ -242,7 +242,7 @@ function Info({
       .then((saved) =>
         saved
           ? notify(`Saved to ${place}`, "success")
-          : notify(`Already in ${place}`, "info"),
+          : notify(`Already exists in ${place}`, "info"),
       )
       .catch((error: unknown) =>
         notify(
