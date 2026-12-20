@@ -535,53 +535,33 @@
 .crumbLink:hover {
   color: var(--zx-foreground);
 }
-.commitRow {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  margin: 0 1rem 0.75rem;
-  padding-inline: 0.5rem;
-  font-size: 0.8125rem;
-  color: var(--zx-muted-foreground);
-}
-.commitText {
-  min-width: 0;
-  color: var(--zx-foreground);
-}
-.commitText strong {
-  font-weight: 600;
-}
-.hash {
-  flex: none;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.6875rem;
-  color: var(--zx-muted-foreground);
-}
 .authorAvatar {
   display: inline-flex;
   flex: none;
 }
 .note {
   margin: 0 1rem;
-  padding-inline: 1rem;
-  color: var(--zx-muted-foreground);
+  padding-inline: 0.5rem;
+  color: var(--text-subtle);
+}
+.item .note {
+  margin: 0;
+  padding: 0;
 }
 /* At the left like the other sections, at a reading width. */
 .readme {
   max-width: 48rem;
   padding: 0.5rem 1.5rem;
 }
-.diff {
-  margin: 0 1rem;
-  padding: 1rem;
-  overflow: auto;
-  border-radius: 0.375rem;
-  background: color-mix(in srgb, var(--zx-muted) 40%, transparent);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.75rem;
-  line-height: 1.125rem;
-  white-space: pre;
+/* A commit's message under its subject, as written. */
+.commitBody {
+  margin: 0;
+  max-width: 45rem;
+  color: var(--text-standard);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .empty {
   display: flex;
@@ -610,6 +590,25 @@
   font-size: 0.875rem;
   color: var(--zx-foreground);
 }
+/* A section's list: what it shows, then its rows, each a title over a
+   line of who and when, with a hairline between. */
+.listBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 1rem var(--space-2);
+  padding-inline: 0.5rem;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.rowGroup {
+  margin: var(--space-3) 1rem var(--space-1);
+  padding-inline: 0.5rem;
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-weight: var(--type-weight-normal);
+}
 .rows {
   margin: 0 1rem;
   padding: 0;
@@ -617,26 +616,39 @@
 }
 .rows > li {
   position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-control);
+}
+.rows > li + li::before {
+  position: absolute;
+  inset: -0.5px var(--space-2) auto;
+  height: 1px;
+  background: var(--border-standard);
+  content: "";
+}
+.rows > li:has(> button.row):hover,
+.rows > li:has(> button.row:focus-visible) {
+  background: var(--affordance-row-hover);
 }
 .row {
   display: flex;
+  flex: 1;
   align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  min-height: 2.625rem;
-  padding: 0.25rem 0.5rem;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: var(--space-2);
   border: 0;
-  border-radius: 0.375rem;
+  border-radius: var(--radius-control);
   background: none;
-  color: var(--zx-foreground);
-  font-size: 0.875rem;
+  color: var(--text-standard);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
   text-align: start;
 }
 button.row {
   cursor: pointer;
-}
-button.row:hover {
-  background: color-mix(in srgb, var(--zx-muted) 50%, transparent);
 }
 /* Centred on the row as a flex box, then 1px lower: the title's lowercase
    letters sit 1.5px below its line's centre, so a centred icon looks high. */
@@ -644,45 +656,52 @@ button.row:hover {
   display: inline-flex;
   flex: none;
   translate: 0 1px;
-  color: var(--zx-muted-foreground);
+  color: var(--icon-subtle);
+}
+.rowMain {
+  display: grid;
+  flex: 1;
+  min-width: 0;
 }
 .rowTitle {
   flex: 1;
+  font-weight: var(--type-weight-medium);
+}
+.rowNote {
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
 }
 .branch {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 0.25rem;
-  font-size: 0.75rem;
-  color: var(--zx-muted-foreground);
+  gap: var(--space-1);
+  padding: 0.0625rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-inset);
+  color: var(--text-standard);
 }
-.rowTime {
-  flex: none;
-  min-width: 5rem;
-  font-size: 0.75rem;
-  color: var(--zx-muted-foreground);
-  text-align: end;
-}
-/* The copy button sits between the avatar and the time, outside the row's
-   button (no button nests another). */
-.row:has(+ .rowCopy) .authorAvatar {
-  margin-inline-end: 2rem;
-}
+/* Copy shows with the row under the pointer or the keyboard, outside the
+   row's button (no button nests another). */
 .rowCopy {
-  position: absolute;
-  top: 50%;
-  right: 5.75rem;
-  transform: translateY(-50%);
+  flex: none;
+  padding-inline-end: var(--space-1);
+  opacity: 0;
+}
+.rows > li:hover .rowCopy,
+.rowCopy:focus-within {
+  opacity: 1;
 }
 .personName {
   flex: 0 1 20rem;
-  font-weight: 500;
+  font-weight: var(--type-weight-medium);
 }
 .personKey {
   flex: 1;
-  font-size: 0.8125rem;
-  color: var(--zx-muted-foreground);
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
 }
 .stat {
   display: inline-flex;
@@ -804,10 +823,37 @@ button.row:hover {
   margin: 0 1rem;
 }
 /* A task's or review's page starts at the left, as a commit's does. */
+/* One commit, task or review: a back link, the title and a line of who and
+   when; then its sections. Prose keeps a reading column; a diff may run as
+   wide as its longest line. */
 .item {
   display: grid;
+  justify-items: start;
   gap: var(--space-4);
   padding: 0 1.5rem;
+  color: var(--text-standard);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+}
+.itemColumn {
+  width: 100%;
+  min-width: 0;
+  max-width: 45rem;
+}
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  cursor: pointer;
+}
+.backLink:hover {
+  color: var(--text-standard);
 }
 .itemHead {
   display: grid;
@@ -816,10 +862,10 @@ button.row:hover {
 }
 .itemTitle {
   margin: 0;
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.75rem;
-  color: var(--zx-foreground);
+  color: var(--text-standard);
+  font-size: var(--text-body-lg);
+  line-height: var(--text-body-lg--line-height);
+  font-weight: var(--type-weight-medium);
   overflow-wrap: anywhere;
 }
 .itemMeta {
@@ -828,35 +874,52 @@ button.row:hover {
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  font-size: 0.8125rem;
-  color: var(--zx-muted-foreground);
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.metaName {
+  color: var(--text-standard);
 }
 .itemState {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding: 0.125rem 0.5rem;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--zx-muted) 60%, transparent);
-  color: var(--zx-foreground);
-  font-weight: 500;
+  border-radius: var(--radius-pill);
+  background: var(--surface-inset);
+  color: var(--text-standard);
+  font-weight: var(--type-weight-medium);
+}
+.itemState[data-state="open"] {
+  background: var(--surface-categorical-green);
+}
+.itemState[data-state="done"] {
+  background: var(--surface-categorical-purple);
 }
 .itemActions {
   display: inline-flex;
   gap: var(--space-2);
   margin-inline-start: auto;
 }
-.itemBody {
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--border-standard);
+.itemSection,
+.sectionLabel {
+  margin: 0;
+  color: var(--text-standard);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  font-weight: var(--type-weight-medium);
 }
 .itemSection {
   display: flex;
   gap: var(--space-2);
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--zx-foreground);
+}
+.changesHead {
+  margin: 0 0 var(--space-2);
+}
+.discussion {
+  display: grid;
+  gap: var(--space-4);
 }
 .comments {
   display: grid;
@@ -864,6 +927,9 @@ button.row:hover {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.comments:empty {
+  display: none;
 }
 .comment {
   display: flex;
@@ -876,15 +942,19 @@ button.row:hover {
 }
 .commentHead {
   display: flex;
+  align-items: baseline;
   gap: var(--space-2);
   margin: 0 0 var(--space-1);
-  font-size: 0.8125rem;
 }
-/* As wide as it was in the page's former 48rem column, less its padding. */
+.commentHead strong {
+  font-weight: var(--type-weight-medium);
+}
+.commentHead span {
+  font-size: var(--text-caption);
+}
 .commentBox {
   display: grid;
   gap: var(--space-2);
-  max-width: 45rem;
 }
 .commentActions {
   display: flex;
