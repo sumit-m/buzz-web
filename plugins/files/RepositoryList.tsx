@@ -43,7 +43,7 @@ import {
 } from "./manage";
 import { AccessMenu } from "./AccessMenu";
 import { FolderGitIcon } from "../shared/icons";
-import { NAME } from "./paths";
+import { failureText, NAME } from "./paths";
 import { refStates } from "./refs";
 import { useRepositoryList } from "./repositories";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
@@ -140,7 +140,7 @@ function DeleteRepositoryDialog({
       await deleteRepository(repository.dtag, repository.owner);
       onDeleted();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(failureText(failure));
     } finally {
       setPending(false);
     }
@@ -154,7 +154,7 @@ function DeleteRepositoryDialog({
         if (!open) close();
       }}
       title="Delete repository?"
-      description={`Delete ${repository?.name ?? ""} for everyone. Its commits, branches, tasks and reviews are destroyed on the relay and cannot be recovered.`}
+      description={`Are you sure you want to delete ${repository?.name ?? ""}? All its files, commit history, tasks and reviews will be permanently erased. They can only be restored from a backup if one exists.`}
       actions={
         <>
           <Button type="button" disabled={pending} onClick={close}>
@@ -170,7 +170,7 @@ function DeleteRepositoryDialog({
             disabled={pending}
             onClick={() => void confirm()}
           >
-            {pending ? "Deleting..." : "Delete repository"}
+            {pending ? "Deleting…" : "Delete repository"}
           </Button>
         </>
       }
@@ -213,7 +213,7 @@ function CreateRepositoryForm({
       await createRepository(trimmed, trimmed, channelId);
       onCreated(trimmed);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(failureText(failure));
     } finally {
       setPending(false);
     }

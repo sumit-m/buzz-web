@@ -71,12 +71,8 @@ export async function saveCopy(
     if (taken(error)) return false;
     throw error;
   }
-  await uploadFile(
-    target.name,
-    target.folder,
-    sidecar,
-    sidecarPathFor(name),
-    true,
-  );
+  await uploadFile(target.name, target.folder, sidecar, sidecarPathFor(name), {
+    replace: true,
+  });
   return true;
 }

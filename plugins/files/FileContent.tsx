@@ -82,7 +82,7 @@ function BlobPdf({ name, url }: { name: string; url: FileUrl }) {
       name={name}
       testId="files-pdf"
       url={shown}
-      fallback={<Note>This browser cannot view PDFs.</Note>}
+      fallback={<Note>Unable to preview PDF in this browser.</Note>}
     />
   );
 }

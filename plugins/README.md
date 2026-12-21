@@ -288,9 +288,17 @@ views:
   (`server/files/archives.ts`), with no size cap; a nested archive is a
   download. In a Folder the viewer can change, an archive's menu has
   Extract to "<name>/" (a new folder, `name (2)` when taken) and Extract
-  Here (asking once, Replace or Keep both, when files are already there);
+  Here (files already there stay, and the extracted ones take new names);
   the server unpacks it, skipping links and paths that leave the folder, up
   to 20 GB, 100,000 files or an hour, with progress and Cancel.
+
+- a Folder's file operations ask as little as they can: New folder makes
+  `New Folder` (or `New Folder (2)`) and names it in place; an upload or an
+  Extract Here onto a taken name keeps both; only Move to… and Delete open
+  a dialog. Failures and notices are toasts. Uploads show a card over the
+  page's corner with the batch's progress and Cancel; the bytes come from
+  the file server (`upload/progress`), since the broker hands it the whole
+  file and the browser sees none of the sending.
 
 - live: a push from anyone (an agent saving, a move, a teammate) reads the
   repository again within a second, through the worker's own relay

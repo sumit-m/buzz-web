@@ -70,7 +70,7 @@ export function SaveMenu({
 }) {
   const [open, setOpen] = useState(false);
   const places = usePlaces(session, channelId, open);
-  const label = "Save to a repository or folder";
+  const label = "Save to a repository or Folder";
   return (
     <PopoverRoot open={open} onOpenChange={setOpen}>
       <PopoverTrigger

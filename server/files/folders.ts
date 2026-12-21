@@ -244,14 +244,14 @@ function needChannel(you: Access, channel: string | null) {
   if (!channel || !CHANNEL.test(channel)) throw failure("Invalid channel", 400);
   const membership = you.channels.get(channel);
   if (!membership || !writable(membership))
-    throw failure("You cannot add folders to that channel", 403);
+    throw failure("You cannot add Folders to that channel", 403);
   return channel;
 }
 
 function needName(name: string | null) {
   if (!name || !NAME.test(name) || name.startsWith("."))
     throw failure(
-      "A folder name is letters, digits, dots, dashes and underscores, up to 64, not starting with a dot",
+      "A Folder name is letters, digits, dots, dashes and underscores, up to 64, not starting with a dot",
       400,
     );
   return name;
@@ -266,7 +266,7 @@ async function createFolder(
   const channel = needChannel(you, query.get("channel"));
   return changeRegistry(async (folders) => {
     if (folders.some((f) => f.community === community && f.name === name))
-      throw failure("A folder with that name already exists", 409);
+      throw failure("A Folder with this name already exists", 409);
     const communityDir = join(ROOT, community);
     // setgid, so each Folder below takes the root's group.
     await mkdir(communityDir, { recursive: true, mode: 0o2750 });
@@ -275,7 +275,7 @@ async function createFolder(
       await mkdir(dir, { mode: 0o2770 });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "EEXIST")
-        throw failure("A folder with that name already exists", 409);
+        throw failure("A Folder with this name already exists", 409);
       throw error;
     }
     await chmod(dir, 0o2770);
@@ -296,9 +296,9 @@ function owned(
   );
   const entry = folders[at];
   if (!entry || !you.channels.has(entry.channel))
-    throw failure("No such folder", 404);
+    throw failure("No such Folder", 404);
   if (entry.owner !== you.viewer)
-    throw failure("Only the folder's owner can do that", 403);
+    throw failure("Only the Folder's owner can do that", 403);
   return at;
 }
 
@@ -339,20 +339,20 @@ async function folder(
   you: Access,
   write: boolean,
 ) {
-  if (!name || !NAME.test(name)) throw failure("Invalid folder", 400);
+  if (!name || !NAME.test(name)) throw failure("Invalid Folder", 400);
   const entry = (await registry()).find(
     (f) => f.community === community && f.name === name,
   );
   const membership = entry && you.channels.get(entry.channel);
-  if (!entry || !membership) throw failure("No such folder", 404);
+  if (!entry || !membership) throw failure("No such Folder", 404);
   if (write && !writable(membership))
-    throw failure("You cannot change this folder", 403);
+    throw failure("You cannot change this Folder", 403);
   const dir = join(ROOT, community, entry.name);
   let real: string;
   try {
     real = await realpath(dir);
   } catch {
-    throw failure("This folder is missing on the server", 404);
+    throw failure("This Folder is missing on the server", 404);
   }
   return { entry, dir: real };
 }
@@ -436,6 +436,18 @@ async function exists(path: string) {
   } catch {
     return false;
   }
+}
+
+/** The refusal for a name that is taken, saying what holds it. */
+async function nameTaken(path: string) {
+  const folder = await lstat(path).then(
+    (found) => found.isDirectory(),
+    () => false,
+  );
+  return failure(
+    `A ${folder ? "folder" : "file"} with this name already exists`,
+    409,
+  );
 }
 
 /** `name` in the open folder `dir` gone: a folder emptied one level at a
@@ -676,10 +688,31 @@ async function* fileFrom(handle: FileHandle, start: number) {
   }) as AsyncIterable<Buffer>;
 }
 
+/** Uploads under way, by user and job: the bytes taken so far, for the
+ * page's progress, and their Cancel. */
+const uploads = new Map<
+  string,
+  { bytes: number; controller: AbortController }
+>();
+/** Jobs cancelled before their upload arrived (the browser hands the whole
+ * file to its broker first), by when; the upload is refused as it starts. */
+const cancelledEarly = new Map<string, number>();
+const CANCEL_KEPT_MS = 10 * 60 * 1000;
+
+function cancelUpload(key: string) {
+  const running = uploads.get(key);
+  if (running) return running.controller.abort();
+  const now = Date.now();
+  for (const [job, at] of cancelledEarly)
+    if (now - at > CANCEL_KEPT_MS) cancelledEarly.delete(job);
+  cancelledEarly.set(key, now);
+}
+
 async function upload(
   dir: string,
   query: URLSearchParams,
   request: IncomingMessage,
+  viewer: string,
 ) {
   const [name] = segments(query.get("name"));
   if (!name || segments(query.get("name")).length !== 1 || isUpload(name))
@@ -688,38 +721,47 @@ async function upload(
   return closing(parent.handle, async () => {
     const target = via(parent.handle, name);
     const replace = query.has("replace");
-    if (!replace && (await exists(target)))
-      throw failure("A file with that name is already there", 409);
+    if (!replace && (await exists(target))) throw await nameTaken(target);
     if (
       replace &&
       (await exists(target)) &&
       (await lstat(target)).isDirectory()
     )
-      throw failure("A folder with that name is already there", 409);
+      throw await nameTaken(target);
     const declared = Number(request.headers["content-length"] ?? 0);
     if (declared > MAX_UPLOAD) throw failure("The file is too large", 413);
     const temporary = via(parent.handle, `.buzz-upload-${randomUUID()}`);
-    let size = 0;
+    const job = query.get("job") ?? "";
+    const key = JOB.test(job) ? `${viewer}:${job}` : null;
+    if (key && cancelledEarly.delete(key))
+      throw failure("The upload was cancelled", 499);
+    const state = { bytes: 0, controller: new AbortController() };
+    if (key) uploads.set(key, state);
     try {
       await pipeline(
         request,
         async function* (source) {
           for await (const chunk of source as AsyncIterable<Buffer>) {
-            size += chunk.length;
-            if (size > MAX_UPLOAD) throw failure("The file is too large", 413);
+            state.bytes += chunk.length;
+            if (state.bytes > MAX_UPLOAD)
+              throw failure("The file is too large", 413);
             yield chunk;
           }
         },
         createWriteStream(temporary, { flags: "wx", mode: 0o660 }),
+        { signal: state.controller.signal },
       );
-      if (!replace && (await exists(target)))
-        throw failure("A file with that name is already there", 409);
+      if (!replace && (await exists(target))) throw await nameTaken(target);
       await rename(temporary, target);
     } catch (error) {
       await rm(temporary, { force: true });
+      if (state.controller.signal.aborted)
+        throw failure("The upload was cancelled", 499);
       throw error;
+    } finally {
+      if (key) uploads.delete(key);
     }
-    return { name, size };
+    return { name, size: state.bytes };
   });
 }
 
@@ -727,7 +769,7 @@ async function makeDir(dir: string, path: string | null) {
   const { parent, name } = await newIn(dir, path);
   await closing(parent.handle, async () => {
     const target = via(parent.handle, name);
-    if (await exists(target)) throw failure("That name is already there", 409);
+    if (await exists(target)) throw await nameTaken(target);
     await mkdir(target, { mode: 0o770 });
   });
   return { ok: true };
@@ -767,16 +809,19 @@ async function move(
 ) {
   const source = await leafIn(dir, from);
   return closing(source.parent.handle, async () => {
-    if (!source.name) throw failure("The folder itself cannot be moved", 400);
+    if (!source.name) throw failure("The Folder itself cannot be moved", 400);
     if (create) await makeParents(dir, segments(to).slice(0, -1));
     const target = await newIn(dir, to);
     return closing(target.parent.handle, async () => {
       const from = via(source.parent.handle, source.name);
       const to = via(target.parent.handle, target.name);
-      if (await exists(to)) throw failure("That name is already there", 409);
+      if (await exists(to)) throw await nameTaken(to);
       const moved = join(source.parent.real, source.name);
       if (within(moved, target.parent.real))
-        throw failure("A folder cannot go inside itself", 400);
+        throw failure(
+          "Cannot move folder into itself or one of its subfolders",
+          400,
+        );
       const sidecar = await sidecarBeside(source.parent.handle, source.name);
       // A new name without an extension has no `.json` of its own to take.
       const sidecarName =
@@ -785,7 +830,10 @@ async function move(
           : null;
       const sidecarTo = sidecarName && via(target.parent.handle, sidecarName);
       if (sidecarTo && (await exists(sidecarTo)))
-        throw failure("Its details file's name is already there", 409);
+        throw failure(
+          `Cannot move or rename: a media details file ${sidecarName} already exists`,
+          409,
+        );
       await rename(from, to);
       if (sidecar && sidecarTo)
         try {
@@ -802,7 +850,7 @@ async function move(
 async function remove(dir: string, path: string | null) {
   const { parent, name } = await leafIn(dir, path);
   return closing(parent.handle, async () => {
-    if (!name) throw failure("The folder itself cannot be deleted", 400);
+    if (!name) throw failure("The Folder itself cannot be deleted", 400);
     const sidecar = await sidecarBeside(parent.handle, name);
     await removeEntry(parent.handle, name);
     if (sidecar) await unlink(via(parent.handle, sidecar)).catch(() => {});
@@ -997,7 +1045,16 @@ export async function folders(
       await blob(dir, query, request, response);
       return true;
     case "POST /buzz-files/folder/upload":
-      send(response, 200, await upload(dir, query, request));
+      send(response, 200, await upload(dir, query, request, you.viewer));
+      return true;
+    case "GET /buzz-files/folder/upload/progress":
+      send(response, 200, {
+        bytes: uploads.get(`${you.viewer}:${query.get("job")}`)?.bytes ?? null,
+      });
+      return true;
+    case "POST /buzz-files/folder/upload/cancel":
+      cancelUpload(`${you.viewer}:${query.get("job")}`);
+      send(response, 200, { ok: true });
       return true;
     case "POST /buzz-files/folder/mkdir":
       send(response, 200, await makeDir(dir, query.get("path")));

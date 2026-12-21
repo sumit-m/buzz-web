@@ -273,6 +273,13 @@ export function writeViewMode(mode: ViewMode) {
   }
 }
 
+/** A failure as a sentence to show: server messages come without a full
+ * stop. */
+export function failureText(failure: unknown): string {
+  const text = failure instanceof Error ? failure.message : String(failure);
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
+}
+
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const units = ["KB", "MB", "GB"];

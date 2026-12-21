@@ -485,7 +485,7 @@ export function FilesTab({
             <p className="text-body" role="status">
               <LoadingSpinner />
               {state.attempt
-                ? "Still downloading the repository. A first visit to a large repository takes a while…"
+                ? "Downloading repository… large repositories take a moment to load on your first visit."
                 : "Loading repository…"}
             </p>
           ) : state.status === "error" ? (

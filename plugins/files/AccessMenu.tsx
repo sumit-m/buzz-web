@@ -2,6 +2,8 @@
  * to another channel they've joined; that channel's members then have
  * access. A repository's announcement is read only when a channel is
  * picked, so it moves the latest. */
+import { failureText } from "./paths";
+import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { useState } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
 import { CheckIcon } from "../../src/shared/design-system/icons/index";
@@ -36,27 +38,21 @@ export function ChannelMenu({
 }) {
   const channels = useAccessChannels(session);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
+  const notify = useToastNotification();
   if (!channels.length) return null;
   const pick = async (channelId: string) => {
     if (channelId === current) return;
     setPending(true);
-    setError(undefined);
     try {
       await onPick(channelId);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      notify(failureText(failure), "error");
     } finally {
       setPending(false);
     }
   };
   return (
     <span className={styles.access}>
-      {error ? (
-        <span className={styles.accessError} role="alert" title={error}>
-          {error}
-        </span>
-      ) : null}
       <MenuRoot>
         <MenuTrigger
           render={

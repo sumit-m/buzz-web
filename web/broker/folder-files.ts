@@ -12,7 +12,9 @@
 //   GET  /api/web/folder/count?folder&path           files and bytes inside
 //   GET  /api/web/folder/dirs?folder                 subfolder paths
 //   GET  /api/web/folder/blob?folder&path[&type][&download]  a file's bytes
-//   POST /api/web/folder/upload?folder&path&name[&replace]   body: the file
+//   POST /api/web/folder/upload?folder&path&name[&replace][&job]  body: the file
+//   GET  /api/web/folder/upload/progress?folder&job   bytes taken so far
+//   POST /api/web/folder/upload/cancel?folder&job
 //   POST /api/web/folder/mkdir?folder&path
 //   POST /api/web/folder/move?folder&from&to[&create]
 //   POST /api/web/folder/delete?folder&path
@@ -112,6 +114,8 @@ const ROUTES: Record<string, "GET" | "POST"> = {
   dirs: "GET",
   blob: "GET",
   upload: "POST",
+  "upload/progress": "GET",
+  "upload/cancel": "POST",
   mkdir: "POST",
   move: "POST",
   delete: "POST",

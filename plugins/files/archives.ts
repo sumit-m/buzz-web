@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { inCommunity } from "../../web/app/community";
-import type { RepoFile } from "./paths";
+import { failureText, type RepoFile } from "./paths";
 import type { FileCommits, FileDates } from "./sort";
 
 export type ArchiveEntry = Readonly<{
@@ -114,10 +114,9 @@ export function useArchive(url: string): ArchiveState {
         if (!controller.signal.aborted)
           setState({
             status: "error",
-            message:
-              error instanceof Error
-                ? error.message
-                : "The archive could not be read.",
+            message: failureText(
+              error instanceof Error ? error : "The archive could not be read.",
+            ),
           });
       }
     })();

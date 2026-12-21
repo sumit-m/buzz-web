@@ -527,6 +527,7 @@
    ProjectSectionHeader, projectPanelStyles): the Tailwind classes it used,
    on the 0.X palette (web/app/theme.css --zx-*). */
 .repository {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -906,14 +907,6 @@ button.row {
   flex: none;
   align-items: center;
   gap: var(--space-2);
-}
-.accessError {
-  max-width: 20rem;
-  overflow: hidden;
-  font-size: 0.75rem;
-  color: var(--text-danger);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .accessItem {
   flex: 1;
@@ -1513,4 +1506,60 @@ button.row {
 .chatPreview dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+/* Uploads under way, over the page's bottom corner so the page stays usable. */
+.uploadCard {
+  position: absolute;
+  z-index: 2;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(20rem, calc(100% - 2 * var(--space-4)));
+  padding: var(--space-3);
+  border-radius: var(--radius-container);
+  background: var(--surface-popover);
+  box-shadow: var(--shadow-panel);
+  color: var(--text-standard);
+}
+.uploadHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.uploadTitle {
+  flex: 1;
+  min-width: 0;
+}
+/* As the dashboard's update icon pulses while it runs. */
+.uploadPulse {
+  flex: none;
+  animation: files-upload-pulse 1.2s ease-in-out infinite;
+}
+@keyframes files-upload-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .uploadPulse {
+    animation: none;
+  }
+}
+.uploadFile {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--text-subtle);
+}
+.uploadName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.uploadSize {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }

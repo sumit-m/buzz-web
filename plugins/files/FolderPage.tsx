@@ -28,6 +28,8 @@ import {
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
+import { Meter } from "../../src/shared/design-system/ui/Meter";
+import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { Input } from "../../src/shared/design-system/ui/Input";
 import {
@@ -61,6 +63,8 @@ import {
   makeFolder,
   moveItem,
   uploadFile,
+  uploadProgress,
+  cancelUpload,
   validItemName,
 } from "./folders";
 import { FileToolbar, ToolbarSlot } from "../viewer/DocumentView";
@@ -75,11 +79,12 @@ import {
   folderOf,
   mediaNeighbours,
   folderTrail,
-  formatSize,
   imageMimeForPath,
   relativePath,
   videoMimeForPath,
   withoutSidecars,
+  failureText,
+  formatSize,
 } from "./paths";
 import { Crumbs, FolderItems, useViewPrefs } from "./listing";
 import { SectionHeader } from "./RepoParts";
@@ -158,8 +163,7 @@ function sorted(
   });
 }
 
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
+const message = failureText;
 
 /** One file in the viewer: an image or video, a page or JSON as the chat's
  * viewer shows them, text as text, anything else to download. */
@@ -364,9 +368,9 @@ function MoveDialog({
         description="Destination folder is created if it does not exist."
         error={
           invalid
-            ? "Folder names cannot start with a dot or hold slashes."
+            ? "Names cannot start with a dot or contain slashes."
             : inside
-              ? "A folder cannot go inside itself."
+              ? "Cannot move folder into itself or one of its subfolders."
               : undefined
         }
       >
@@ -414,10 +418,16 @@ function DeleteItemDialog({
     };
   }, [entry, folder]);
   if (!entry) return null;
+  const inside =
+    files === undefined
+      ? "everything inside it"
+      : files === 1
+        ? "the 1 file inside it"
+        : `all ${files} files inside it`;
   const description =
     entry.type === "directory"
-      ? `The folder ${entry.name} and its ${files ?? "…"} ${files === 1 ? "file" : "files"} are deleted permanently. They can only be restored from a backup if one exists.`
-      : `${entry.name} is deleted permanently. It can only be restored from a backup if one exists.`;
+      ? `Are you sure you want to delete ${entry.name}? ${files === 0 ? "The folder" : `The folder and ${inside}`} will be permanently erased. They can only be restored from a backup if one exists.`
+      : `Are you sure you want to delete ${entry.name}? It will be permanently erased. It can only be restored from a backup if one exists.`;
   return (
     <Dialog
       size="compact"
@@ -426,7 +436,7 @@ function DeleteItemDialog({
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}
-      title={`Delete ${entry.name}?`}
+      title={entry.type === "directory" ? "Delete folder?" : "Delete file?"}
       description={description}
       actions={
         <>
@@ -452,92 +462,11 @@ function DeleteItemDialog({
               }
             }}
           >
-            {pending ? "Deleting..." : "Delete"}
+            {pending ? "Deleting…" : "Delete"}
           </Button>
         </>
       }
     >
-      {error ? (
-        <p className={`text-body ${styles.error}`} role="alert">
-          {error}
-        </p>
-      ) : null}
-    </Dialog>
-  );
-}
-
-function NewFolderDialog({
-  dir,
-  folder,
-  onClose,
-  onMade,
-  taken,
-}: {
-  dir: string;
-  folder: string;
-  onClose(): void;
-  onMade(): void;
-  taken: ReadonlySet<string>;
-}) {
-  const [name, setName] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
-  const trimmed = name.trim();
-  const problem =
-    trimmed && !validItemName(trimmed)
-      ? "A name cannot start with a dot or hold slashes."
-      : taken.has(trimmed)
-        ? "That name is already here."
-        : undefined;
-  const make = async () => {
-    setPending(true);
-    setError(undefined);
-    try {
-      await makeFolder(folder, `${dir}${trimmed}`);
-      onMade();
-    } catch (failure) {
-      setError(message(failure));
-    } finally {
-      setPending(false);
-    }
-  };
-  return (
-    <Dialog
-      size="compact"
-      open
-      dismissOnOutsideClick
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose();
-      }}
-      title="New folder"
-      actions={
-        <>
-          <Button type="button" disabled={pending} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant="prominent"
-            loading={pending}
-            disabled={pending || !trimmed || !!problem}
-            onClick={() => void make()}
-          >
-            Create
-          </Button>
-        </>
-      }
-    >
-      <Field label="Name" error={problem}>
-        <Input
-          autoFocus
-          value={name}
-          disabled={pending}
-          onChange={(event) => setName(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && trimmed && !problem) void make();
-          }}
-        />
-      </Field>
       {error ? (
         <p className={`text-body ${styles.error}`} role="alert">
           {error}
@@ -557,7 +486,7 @@ function RenameField({
   entry: Entry;
   onCancel(): void;
   onRename(name: string): Promise<void>;
-  taken: ReadonlySet<string>;
+  taken: ReadonlyMap<string, FolderItem>;
 }) {
   const [name, setName] = useState(entry.name);
   const [error, setError] = useState<string>();
@@ -566,8 +495,12 @@ function RenameField({
     const trimmed = name.trim();
     if (trimmed === entry.name) return onCancel();
     if (!validItemName(trimmed))
-      return setError("A name cannot start with a dot or hold slashes.");
-    if (taken.has(trimmed)) return setError("That name is already here.");
+      return setError("Names cannot start with a dot or contain slashes.");
+    const holder = taken.get(trimmed);
+    if (holder)
+      return setError(
+        `A ${holder.type === "dir" ? "folder" : "file"} with this name already exists.`,
+      );
     setPending(true);
     try {
       await onRename(trimmed);
@@ -613,6 +546,90 @@ function RenameField({
 
 type Upload = { file: File; name: string };
 
+const PROGRESS_MS = 700;
+
+/** A run of uploads, from the first file added until the queue is empty. */
+type Batch = {
+  count: number;
+  bytes: number;
+  done: number;
+  doneBytes: number;
+  ok: number;
+  /** The latest file to arrive, for a batch of one. */
+  last: string;
+  job: string;
+  cancelled: boolean;
+  failed: { name: string; why: string }[];
+  /** Uploads that took a new name beside one already here. */
+  renamed: { from: string; to: string }[];
+};
+const newBatch = (): Batch => ({
+  count: 0,
+  bytes: 0,
+  done: 0,
+  doneBytes: 0,
+  ok: 0,
+  last: "",
+  job: "",
+  cancelled: false,
+  failed: [],
+  renamed: [],
+});
+
+/** What the upload card shows: the file under way and the batch so far. */
+type Progress = {
+  index: number;
+  count: number;
+  name: string;
+  size: number;
+  sent: number;
+  done: number;
+  total: number;
+};
+
+function UploadCard({
+  onCancel,
+  progress,
+}: {
+  onCancel(): void;
+  progress: Progress;
+}) {
+  const title = `Uploading ${progress.index} of ${progress.count}`;
+  return (
+    <section aria-label="Uploads" className={styles.uploadCard}>
+      <div className={styles.uploadHead}>
+        <CloudUploadIcon
+          aria-hidden="true"
+          className={styles.uploadPulse}
+          size={20}
+        />
+        <span className={`text-body-strong ${styles.uploadTitle}`}>
+          {title}
+        </span>
+        <Button size="sm" variant="outline-subtle" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+      <Meter
+        label={title}
+        max={Math.max(progress.total, 1)}
+        value={progress.done}
+        valueText={`${formatSize(progress.done)} of ${formatSize(progress.total)}`}
+      />
+      <div className={`text-caption ${styles.uploadFile}`}>
+        <span className={styles.uploadName} title={progress.name}>
+          {progress.name}
+        </span>
+        {progress.count > 1 ? (
+          <span className={styles.uploadSize}>
+            {formatSize(progress.sent)} of {formatSize(progress.size)}
+          </span>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 export function FolderPage({
   back,
   chat,
@@ -651,12 +668,13 @@ export function FolderPage({
   const [renaming, setRenaming] = useState<string | null>(null);
   const [moving, setMoving] = useState<Entry | null>(null);
   const [deleting, setDeleting] = useState<Entry | null>(null);
-  const [making, setMaking] = useState(false);
-  const [conflict, setConflict] = useState<Upload | null>(null);
-  const [status, setStatus] = useState<string>();
-  const [error, setError] = useState<string>();
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const notify = useToastNotification();
+  const fail = (text: string) => notify(text, "error");
+  const note = (text: string) => notify(text, "info");
   const [dropping, setDropping] = useState(false);
   const queue = useRef<Upload[]>([]);
+  const batch = useRef<Batch>(newBatch());
   /** The folder the running uploads go to, while they run. */
   const uploading = useRef<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -667,12 +685,6 @@ export function FolderPage({
     job: string;
     files: number;
   } | null>(null);
-  const [asking, setAsking] = useState<{
-    entry: Entry;
-    clashes: number;
-    files: string[];
-  } | null>(null);
-  const [notice, setNotice] = useState<string>();
   const refresh = () => setReload((n) => n + 1);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` reads again
@@ -694,7 +706,7 @@ export function FolderPage({
 
   const writable = meta?.writable === true;
   // Uploads wait for the listing: it is what a clashing name is checked
-  // against before asking Replace or Keep both.
+  // against, to keep both.
   const canUpload = writable && items !== null;
   const { byName, taken, entries, counted, changes } = useMemo(() => {
     const shown = items ?? [];
@@ -732,63 +744,129 @@ export function FolderPage({
         : openFile(entry.path);
 
   const run = async (what: () => Promise<unknown>) => {
-    setError(undefined);
     try {
       await what();
       refresh();
     } catch (failure) {
-      setError(message(failure));
+      fail(message(failure));
     }
   };
 
-  /** One upload at a time; a name already here asks Replace or Keep both. */
-  const next = async (): Promise<void> => {
-    const upload = queue.current.shift();
-    if (!upload) {
-      uploading.current = null;
-      setStatus(undefined);
-      refresh();
-      return;
-    }
-    if (taken.has(upload.name)) {
-      setConflict(upload);
-      return;
-    }
-    await send(upload, false);
+  /** The batch is over: the card goes and toasts say how it went. */
+  const finish = () => {
+    const run = batch.current;
+    batch.current = newBatch();
+    queue.current = [];
+    uploading.current = null;
+    setProgress(null);
+    const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
+    if (run.cancelled)
+      note(`Upload cancelled. ${run.ok} of ${files(run.count)} uploaded.`);
+    else if (run.failed.length)
+      fail(
+        `${run.ok} of ${files(run.count)} uploaded. Failed: ${run.failed.map((one) => `${one.name}: ${one.why}`).join(" ")}`,
+      );
+    else if (run.ok)
+      notify(
+        run.ok === 1 ? `${run.last} uploaded.` : `${files(run.ok)} uploaded.`,
+        "success",
+      );
+    if (run.renamed.length)
+      note(
+        `${run.renamed.length === 1 ? `${run.renamed[0]?.from} already exists` : `${files(run.renamed.length)} already exist`}. Uploaded as ${run.renamed.map((one) => one.to).join(", ")}.`,
+      );
+    refresh();
   };
-  const send = async (upload: Upload, replace: boolean) => {
-    setStatus(`Uploading ${upload.name}…`);
+  /** One upload at a time; a name already here keeps both, under a new name.
+   * The server says how much of the file it has, since the browser can't see
+   * past the broker that signs the request. */
+  const next = async (): Promise<void> => {
+    const run = batch.current;
+    const upload = run.cancelled ? undefined : queue.current.shift();
+    if (!upload) return finish();
+    const name = taken.has(upload.name)
+      ? freeName(upload.name, taken)
+      : upload.name;
+    const job = crypto.randomUUID();
+    const size = upload.file.size;
+    run.job = job;
+    const show = (sent: number) =>
+      setProgress({
+        index: run.done + 1,
+        count: run.count,
+        name,
+        size,
+        sent,
+        done: run.doneBytes + sent,
+        total: run.bytes,
+      });
+    show(0);
+    const poll = setInterval(() => {
+      uploadProgress(route.folder, job).then(
+        ({ bytes }) => {
+          if (bytes !== null && batch.current.job === job)
+            show(Math.min(bytes, size));
+        },
+        () => {},
+      );
+    }, PROGRESS_MS);
     try {
-      await uploadFile(route.folder, dir, upload.file, upload.name, replace);
-      taken.add(upload.name);
+      await uploadFile(route.folder, dir, upload.file, name, { job });
+      taken.add(name);
+      run.ok++;
+      run.last = name;
+      if (name !== upload.name)
+        run.renamed.push({ from: upload.name, to: name });
     } catch (failure) {
-      setError(`${upload.name}: ${message(failure)}`);
+      if (!(failure as { cancelled?: boolean }).cancelled)
+        run.failed.push({ name: upload.name, why: message(failure) });
+    } finally {
+      clearInterval(poll);
     }
+    run.done++;
+    run.doneBytes += size;
     await next();
+  };
+  const cancelUploads = () => {
+    const run = batch.current;
+    run.cancelled = true;
+    queue.current = [];
+    void cancelUpload(route.folder, run.job).catch(() => {});
+  };
+  /** New folder: made at once as "New Folder", or "New Folder (2)", then
+   * named in place. */
+  const makeNew = async () => {
+    const name = taken.has("New Folder")
+      ? freeName("New Folder", taken)
+      : "New Folder";
+    try {
+      await makeFolder(route.folder, `${dir}${name}`);
+      setRenaming(`${dir}${name}/`);
+      refresh();
+    } catch (failure) {
+      fail(message(failure));
+    }
   };
   const upload = (files: readonly File[]) => {
     if (!files.length) return;
-    setError(undefined);
-    setNotice(undefined);
     // The running uploads keep the folder they started in, so files for
     // another one wait until they finish.
     if (uploading.current !== null && uploading.current !== place) {
-      setError(
+      fail(
         "Uploads to another folder are still running; add these when they finish.",
       );
       return;
     }
     const skipped = files.filter((file) => !validItemName(file.name));
     if (skipped.length)
-      setNotice(
-        `Not uploaded: ${skipped.map((file) => file.name).join(", ")}. ${skipped.every((file) => file.name.startsWith(".")) ? "Names starting with a dot stay hidden in Folders." : "A name cannot start with a dot, contain a slash or be longer than 255 characters."}`,
+      note(
+        `Not uploaded: ${skipped.map((file) => file.name).join(", ")}. ${skipped.every((file) => file.name.startsWith(".")) ? "Names starting with a dot stay hidden in Folders." : "Names cannot start with a dot, contain slashes or be longer than 255 characters."}`,
       );
     const started = uploading.current === null;
-    queue.current.push(
-      ...files
-        .filter((file) => validItemName(file.name))
-        .map((file) => ({ file, name: file.name })),
-    );
+    const added = files.filter((file) => validItemName(file.name));
+    batch.current.count += added.length;
+    batch.current.bytes += added.reduce((sum, file) => sum + file.size, 0);
+    queue.current.push(...added.map((file) => ({ file, name: file.name })));
     if (started && queue.current.length) {
       uploading.current = place;
       void next();
@@ -803,46 +881,44 @@ export function FolderPage({
 
   /** Unpacks an archive into a new folder named after it, or beside it,
    * showing how far it got until it's done or cancelled. */
-  const unpack = async (
-    entry: Entry,
-    to: "new" | "here",
-    clash: "replace" | "keep" = "keep",
-  ) => {
+  const unpack = async (entry: Entry, to: "new" | "here", clashes = 0) => {
     const job = crypto.randomUUID();
-    setError(undefined);
-    setNotice(undefined);
     setUnpacking({ name: entry.name, job, files: 0 });
     try {
       const done = await extractArchive(
         route.folder,
         entry.path,
         to,
-        clash,
+        "keep",
         job,
         (progress) =>
           setUnpacking({ name: entry.name, job, files: progress.files }),
       );
-      if (done.skipped)
-        setNotice(
-          `${entry.name}: ${done.skipped} ${done.skipped === 1 ? "entry was" : "entries were"} skipped (links, unsafe paths or encrypted files).`,
-        );
+      const notes = [
+        clashes
+          ? `${clashes} ${clashes === 1 ? "file already exists" : "files already exist"} here, so the extracted ${clashes === 1 ? "copy has a new name" : "copies have new names"}.`
+          : "",
+        done.skipped
+          ? `${done.skipped} ${done.skipped === 1 ? "entry was" : "entries were"} skipped (links, unsafe paths or encrypted files).`
+          : "",
+      ].filter(Boolean);
+      if (notes.length) note(`${entry.name}: ${notes.join(" ")}`);
     } catch (failure) {
       if (!(failure as { cancelled?: boolean }).cancelled)
-        setError(`${entry.name}: ${message(failure)}`);
+        fail(`${entry.name}: ${message(failure)}`);
     } finally {
       setUnpacking(null);
       refresh();
     }
   };
-  /** Extract here asks once, Replace or Keep both, when files are there. */
+  /** Extract here keeps files already there; the extracted ones take new
+   * names, and the notice says how many. */
   const unpackHere = async (entry: Entry) => {
-    setError(undefined);
     try {
       const found = await archiveClashes(route.folder, entry.path);
-      if (found.clashes) setAsking({ entry, ...found });
-      else await unpack(entry, "here");
+      await unpack(entry, "here", found.clashes);
     } catch (failure) {
-      setError(`${entry.name}: ${message(failure)}`);
+      fail(`${entry.name}: ${message(failure)}`);
     }
   };
 
@@ -858,7 +934,7 @@ export function FolderPage({
             onClick={() =>
               downloadThroughFrame(
                 downloadUrl(route.folder, entry.path),
-                (why) => setError(`${entry.name}: ${why}`),
+                (why) => fail(`${entry.name}: ${failureText(why)}`),
               )
             }
           >
@@ -912,7 +988,7 @@ export function FolderPage({
             setRenaming(null);
             refresh();
           }}
-          taken={taken}
+          taken={byName}
         />
       ) : null,
     ...(writable
@@ -1025,7 +1101,8 @@ export function FolderPage({
                           <Button
                             variant="outline-subtle"
                             size="sm"
-                            onClick={() => setMaking(true)}
+                            disabled={items === null}
+                            onClick={() => void makeNew()}
                           >
                             <FolderPlusIcon size={14} aria-hidden="true" /> New
                             folder
@@ -1074,10 +1151,10 @@ export function FolderPage({
                 {folders.status === "ready" && !meta ? (
                   <div className={styles.filesBody} role="alert">
                     <p className="text-body">
-                      This folder is not available. It may have been deleted, or
+                      This Folder is not available. It may have been deleted, or
                       bound to a channel you are not in.
                     </p>
-                    <Button onClick={back}>Back to folders</Button>
+                    <Button onClick={back}>Back to Folders</Button>
                   </div>
                 ) : route.file ? (
                   <div className={styles.filesBody}>
@@ -1120,11 +1197,6 @@ export function FolderPage({
                           {dir ? fileName(dir.slice(0, -1)) : route.folder}
                         </p>
                       ) : null}
-                      {status ? (
-                        <p className="text-body" role="status">
-                          {status}
-                        </p>
-                      ) : null}
                       {unpacking ? (
                         <p
                           className={`text-body ${styles.unpacking}`}
@@ -1142,16 +1214,6 @@ export function FolderPage({
                           >
                             Cancel
                           </Button>
-                        </p>
-                      ) : null}
-                      {notice ? (
-                        <p className="text-body" role="status">
-                          {notice}
-                        </p>
-                      ) : null}
-                      {error ? (
-                        <p className={`text-body ${styles.error}`} role="alert">
-                          {error}
                         </p>
                       ) : null}
                       {failed ? (
@@ -1190,6 +1252,9 @@ export function FolderPage({
             </>
           )}
         </div>
+        {progress ? (
+          <UploadCard onCancel={cancelUploads} progress={progress} />
+        ) : null}
         <MoveDialog
           entry={moving}
           folder={route.folder}
@@ -1208,106 +1273,6 @@ export function FolderPage({
             refresh();
           }}
         />
-        {making ? (
-          <NewFolderDialog
-            dir={dir}
-            folder={route.folder}
-            onClose={() => setMaking(false)}
-            onMade={() => {
-              setMaking(false);
-              refresh();
-            }}
-            taken={taken}
-          />
-        ) : null}
-        {asking ? (
-          <Dialog
-            footerGap="compact"
-            size="compact"
-            width="onboarding"
-            open
-            onOpenChange={(open) => {
-              if (!open) setAsking(null);
-            }}
-            title={`Replace existing files from ${asking.entry.name}?`}
-            description="The following files already exist in this folder:"
-            actions={
-              <>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setAsking(null);
-                    void unpack(asking.entry, "here", "keep");
-                  }}
-                >
-                  Keep both
-                </Button>
-                <Button
-                  type="button"
-                  variant="prominent"
-                  onClick={() => {
-                    setAsking(null);
-                    void unpack(asking.entry, "here", "replace");
-                  }}
-                >
-                  Replace
-                </Button>
-              </>
-            }
-          >
-            <ul className={styles.clashList}>
-              {asking.files.map((path) => (
-                <li key={path}>{path}</li>
-              ))}
-              {asking.clashes > asking.files.length ? (
-                <li className={styles.subtle}>
-                  and {asking.clashes - asking.files.length} more
-                </li>
-              ) : null}
-            </ul>
-          </Dialog>
-        ) : null}
-        {conflict ? (
-          <Dialog
-            size="compact"
-            open
-            onOpenChange={(open) => {
-              if (open) return;
-              setConflict(null);
-              void next();
-            }}
-            title={`Replace ${conflict.name}?`}
-            description={`${conflict.name} is already in this folder (${formatSize(byName.get(conflict.name)?.size ?? 0)}).`}
-            actions={
-              <>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    const upload = conflict;
-                    setConflict(null);
-                    void send(
-                      { ...upload, name: freeName(upload.name, taken) },
-                      false,
-                    );
-                  }}
-                >
-                  Keep both
-                </Button>
-                <Button
-                  type="button"
-                  variant="prominent"
-                  onClick={() => {
-                    const upload = conflict;
-                    setConflict(null);
-                    void send(upload, true);
-                  }}
-                >
-                  Replace
-                </Button>
-              </>
-            }
-          />
-        ) : null}
       </div>
       {side.side}
     </div>
