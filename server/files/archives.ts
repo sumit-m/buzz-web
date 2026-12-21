@@ -1132,11 +1132,7 @@ const tooMany = () =>
   failure(`The archive holds more than ${MAX_FILES} files`, 413);
 const tooManyDirs = () =>
   failure(`The archive makes more than ${MAX_DIRS} folders`, 413);
-const diskFull = () =>
-  failure(
-    "The disk is almost full, so the archive was not unpacked further",
-    507,
-  );
+const diskFull = () => failure("Extraction Paused: Low Disk Space.", 507);
 
 /** Whether the disk holding `path` has less free space than unpackings
  * must leave. */

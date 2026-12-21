@@ -26,7 +26,9 @@ activation) and installed with `deploy/files/install.sh`; see
   repository gets its first commit.
 - `folders.ts`: Folders, shared directories each bound to one channel
   (`/buzz-files/folder/…`); `memberships.ts` is the relay query a Folders
-  token is signed over.
+  token is signed over. An upload given a `job` reports the bytes it has
+  taken (`upload/progress`) and can be cancelled (`upload/cancel`), also
+  before it arrives.
 - `anchored.ts`: every Folder path is opened first and used through its
   handle, so a link an agent swaps in is never followed.
 - `archives.ts`: archives in Files, for repositories and Folders: zip, tar,
