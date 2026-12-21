@@ -190,6 +190,13 @@ function AssetSuggestions({
 
 export const inject = ["conversation"];
 export const apply: PluginModule["apply"] = (ctx) => {
+  // No thread reply offers "Also send to channel": an agent asked to post in
+  // the channel does it.
+  ctx.conversation.registerThreadBroadcastPolicy?.({
+    id: "never",
+    hide: () => true,
+    subscribe: () => () => {},
+  });
   ctx.conversation.registerTool({
     id: "panel-draft",
     title: "Agent panel",

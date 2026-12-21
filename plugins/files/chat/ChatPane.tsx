@@ -1,7 +1,7 @@
 /**
  * A repository's or a Folder's chat with an agent, beside the page, as 0.X's
- * project agent panel: a strip saying what is in view, the conversation, and
- * the host's composer. The conversation is one thread in the bound channel,
+ * project agent panel: the conversation and the host's composer, with Close
+ * over its top corner. The conversation is one thread in the bound channel,
  * shown alone, so it reads as a DM; it continues until Clear
  * conversation. The agent is whoever the question mentions, as in a channel.
  */
@@ -72,6 +72,7 @@ export function ChatTools({
   // be edited yet.
   const opening = mine && pane.openerId === null;
   const cleared = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!opening || cleared.current) return;
     cleared.current = clearText?.() ?? true;
@@ -85,13 +86,22 @@ export function ChatTools({
             <IconButton
               variant="ghost"
               size="sm"
+              ref={trigger}
               aria-label="Preview message context"
               title="Preview message context"
               icon={<EyeIcon size={16} aria-hidden="true" />}
             />
           }
         />
-        <PopoverPopup side="top" align="start" sideOffset={6}>
+        <PopoverPopup
+          side="top"
+          sideOffset={10}
+          anchor={() => trigger.current?.closest("form") ?? trigger.current}
+          style={{
+            width: "var(--anchor-width)",
+            boxShadow: "var(--shadow-panel)",
+          }}
+        >
           <p className={`text-caption ${styles.chatPreviewHeading}`}>
             Sent with your next message
           </p>
@@ -125,7 +135,7 @@ type Seed = Pick<ChannelMessage, "id" | "mentions">;
  * The pane's own reading of its thread, for two things the host's thread
  * view doesn't hand out. `lost`: the first question is gone (deleted, the
  * channel cleared), which leaves a thread with no composer and so no Clear
- * conversation; the strip offers it then. The pointer stays, since the read
+ * conversation; it shows beside Close then. The pointer stays, since the read
  * may only have failed. `seed`: the member's latest message there, whose
  * agents a reply box of the pane's own starts addressed to, as the host's
  * does.
@@ -176,7 +186,6 @@ export function ChatPane({
   channelId,
   channelName,
   conversation,
-  label,
   onClose,
   session,
   solo,
@@ -185,8 +194,6 @@ export function ChatPane({
   channelId: string;
   channelName: string;
   conversation: Conversation;
-  /** What is in view, for the strip: a file's or folder's name, a tab. */
-  label: string;
   onClose(): void;
   session: RelaySession;
   /** The channel is a Solo chat, where the host's thread has no reply box. */
@@ -283,10 +290,7 @@ export function ChatPane({
         className={styles.chatPane}
         data-testid="repo-chat"
       >
-        <header className={styles.chatStrip}>
-          <span className={styles.chatLabel} title={label}>
-            {label}
-          </span>
+        <div className={styles.chatControls}>
           {lost ? (
             <IconButton
               variant="ghost"
@@ -305,7 +309,7 @@ export function ChatPane({
             onClick={onClose}
             icon={<XIcon size={16} aria-hidden="true" />}
           />
-        </header>
+        </div>
         {sending ? (
           <div className={styles.chatEmpty} role="status">
             <LoadingSpinner />

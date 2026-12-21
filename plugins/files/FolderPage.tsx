@@ -943,10 +943,6 @@ export function FolderPage({
     chat,
     channelId: meta?.channel,
     channelName: meta ? channelName(meta.channel) : route.folder,
-    label:
-      shown?.split("/").filter(Boolean).at(-1) ??
-      archive?.split("/").filter(Boolean).at(-1) ??
-      route.folder,
     session,
     subject,
   });

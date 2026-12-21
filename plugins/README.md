@@ -8,7 +8,7 @@ step with.
 
 | Plugin | What it does |
 |---|---|
-| `composer/` (`buzz-web.composer`) | The image and video panel above the composer for agents that publish one (mage, imagine) |
+| `composer/` (`buzz-web.composer`) | The image and video panel above the composer for agents that publish one (mage, imagine); no "Also send to channel" on thread replies |
 | `media/` (`buzz-web.media`) | Generated images and videos boxed beside their info sidebar |
 | `files/` (`buzz-web.files`) | The Files page: repository folders as tiles, files beside their sidebar, moving generated files |
 | `viewer/` (`buzz-web.viewer`) | Attachments opened beside the conversation, as Files shows them |
@@ -314,8 +314,9 @@ See [web/README.md](../web/README.md) and [deploy/README.md](../deploy/README.md
 ### Agent chat in a repository or a Folder (`files/chat/`)
 
 A chat button at the right of a repository's or a Folder's header opens a
-pane beside the page, as 0.X's project agent panel: a strip saying what is
-in view with Close, the conversation, and the host's composer. It shows
+pane beside the page, as 0.X's project agent panel: the conversation and
+the host's composer, with Close over the pane's top corner and no header
+row. It shows
 where there is a bound channel that isn't a DM, and whether it is open is
 remembered. One hook serves both pages (`side.tsx`); what differs is the
 subject (`view.ts`): its id, its tags and what Preview lists.
@@ -336,8 +337,8 @@ subject (`view.ts`): its id, its tags and what Preview lists.
 - **The first-question box starts empty.** It is the channel's own
   top-level draft, so the chat's composer tool clears it as it opens, which
   also empties text left unsent in the channel; the host then seeds it with
-  the agent last addressed there. Clear conversation also shows in the
-  strip when the first question is gone, since the thread then has no
+  the agent last addressed there. Clear conversation also shows beside
+  Close when the first question is gone, since the thread then has no
   composer.
 - **One conversation per repository or Folder**, continued until Clear
   conversation: the first question's id is kept in `localStorage` per

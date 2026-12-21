@@ -42,7 +42,6 @@ export function useChatSide({
   chat,
   channelId,
   channelName,
-  label,
   session,
   subject,
 }: {
@@ -50,8 +49,6 @@ export function useChatSide({
   /** The bound channel, when there is one and it is known. */
   channelId: string | null | undefined;
   channelName: string;
-  /** What is in view, for the pane's strip. */
-  label: string;
   session: RelaySession;
   subject: ChatSubject;
 }) {
@@ -92,7 +89,6 @@ export function useChatSide({
             conversation={chat.conversation}
             // One Folder's or repository's chat never shows as another's.
             key={subject.id}
-            label={label}
             onClose={() => show(false)}
             session={session}
             solo={type === "solo"}

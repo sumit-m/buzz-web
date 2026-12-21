@@ -614,15 +614,6 @@ const FOLLOWS_REF: readonly RepositoryTab[] = [
   "contributors",
 ];
 
-/** What is in view, for the chat's strip: the file or folder, else the
- * commit, else the tab. */
-const viewLabel = (view: RepoView) =>
-  view.path?.split("/").filter(Boolean).at(-1) ??
-  view.archive?.split("/").filter(Boolean).at(-1) ??
-  view.commit?.slice(0, 7) ??
-  LABELS[view.tab as RepositoryTab] ??
-  view.tab;
-
 export function RepositoryPage({
   back,
   chat,
@@ -756,7 +747,6 @@ export function RepositoryPage({
     chat,
     channelId: repository.channelId,
     channelName: channel ?? repository.name,
-    label: viewLabel(view),
     session,
     subject,
   });
