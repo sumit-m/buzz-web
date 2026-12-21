@@ -92,7 +92,7 @@ export function ServerAgentDelete({ agent }: { agent: Agent }) {
           ? `Delete ${agent.name} from this community? ${archived}`
           : `Delete ${agent.name}? Its workspace, key and data are deleted permanently. ${archived}`}
       </span>
-      <span className="mt-3 block">This action cannot be undone.</span>
+      <span className="mt-3 block">You cannot undo this action.</span>
     </>
   );
 }

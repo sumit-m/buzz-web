@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Communities } from "../../features/communities/service";
 import type { Shortcut } from "../../features/shortcuts/service";
@@ -95,41 +94,19 @@ it("is unavailable without read sync, without anything unread, or while another 
   ).toBeUndefined();
 });
 
-it("asks first, focusing Mark all as read, and marks nothing when cancelled", async () => {
+// LOCAL DIVERGENCE (buzz-web): the shortcut marks at once, with no question.
+it("marks everything read without asking and reports success", async () => {
   const { shortcut, markAllChannelsRead } = setup();
   act(() => void shortcut()?.run());
-  const dialog = await screen.findByRole("alertdialog", {
-    name: "Mark everything as read?",
-  });
-  expect(dialog).toHaveTextContent("Acme Relay");
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: "Mark all as read" }),
-    ).toHaveFocus(),
-  );
-  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  expect(markAllChannelsRead).not.toHaveBeenCalled();
-});
-
-it("marks everything read on confirm, then closes and reports success", async () => {
-  const { shortcut, markAllChannelsRead } = setup();
-  act(() => void shortcut()?.run());
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Mark all as read" }),
-  );
   expect(markAllChannelsRead).toHaveBeenCalledOnce();
   expect(await screen.findByText("Marked all as read.")).toBeInTheDocument();
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
 it("reports a failure the way the community menu does", async () => {
   const { shortcut, markAllChannelsRead } = setup();
   markAllChannelsRead.mockRejectedValueOnce(new Error("offline"));
   act(() => void shortcut()?.run());
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Mark all as read" }),
-  );
   expect(
     await screen.findByText("Couldn’t mark everything as read."),
   ).toBeInTheDocument();
