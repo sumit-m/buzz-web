@@ -642,9 +642,9 @@
 .pathFolderIcon {
   transform: translateY(1px);
 }
-/* Beside the path. */
+/* After the path, on its baseline. */
 .count {
-  margin: 0;
+  margin-inline-start: var(--space-1);
   font-size: 0.8125rem;
   color: var(--zx-muted-foreground);
   white-space: nowrap;

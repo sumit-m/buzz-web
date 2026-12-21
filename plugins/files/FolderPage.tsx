@@ -81,7 +81,7 @@ import {
   videoMimeForPath,
   withoutSidecars,
 } from "./paths";
-import { Crumbs, FolderItems, ItemCount, useViewPrefs } from "./listing";
+import { Crumbs, FolderItems, useViewPrefs } from "./listing";
 import { SectionHeader } from "./RepoParts";
 import type { Change, Sort } from "./sort";
 import styles from "./Files.module.css";
@@ -1025,6 +1025,7 @@ export function FolderPage({
               trailingRef={setToolbarSlot}
             >
               <Crumbs
+                count={meta && !route.file ? counted.length : undefined}
                 items={[
                   {
                     key: "",
@@ -1044,9 +1045,6 @@ export function FolderPage({
                     : []),
                 ]}
               />
-              {meta && !route.file ? (
-                <ItemCount count={counted.length} />
-              ) : null}
             </SectionHeader>
             <ToolbarSlot value={toolbarSlot}>
               {folders.status === "ready" && !meta ? (
