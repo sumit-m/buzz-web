@@ -213,10 +213,16 @@ export function EntryIcon({
   }
 }
 
-/** A folder's count leaves out the sidecars tiles hide. */
-function entryDetail(entry: Entry) {
+/** A file's size and when it changed; a folder's count, which leaves out
+ * the sidecars tiles hide. */
+function entryDetail(entry: Entry, change: Change | undefined) {
   if (entry.type !== "directory")
-    return entry.file ? formatSize(entry.file.size) : "";
+    return [
+      entry.file ? formatSize(entry.file.size) : "",
+      change?.at ? timeAgo(change.at) : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
   const count = entry.tileCount ?? entry.count ?? 0;
   return `${count} ${count === 1 ? "item" : "items"}`;
 }
@@ -335,11 +341,14 @@ function Item({
 }
 
 /** A folder or a file with no picture, as the chat's HTML attachment card
- * (plugins/viewer DocumentCard): icon, name, then size or item count. */
+ * (plugins/viewer DocumentCard): an icon tinted by kind as the details'
+ * are, the name, then the item count or the size and last change. */
 function IconTile({
+  change,
   entry,
   onOpen,
 }: {
+  change: Change | undefined;
   entry: Entry;
   onOpen(entry: Entry): void;
 }) {
@@ -351,14 +360,19 @@ function IconTile({
       onClick={() => onOpen(entry)}
       type="button"
     >
-      <span className={styles.iconTileIcon}>
+      <span className={styles.iconTileIcon} data-kind={entryKind(entry)}>
         <EntryIcon entry={entry} />
       </span>
       <span className={styles.iconTileText}>
-        <span className={`${styles.iconTileName} ${styles.truncate}`}>
+        <span
+          className={`${styles.iconTileName} ${styles.truncate}`}
+          title={entry.name}
+        >
           {entry.name}
         </span>
-        <span className={styles.iconTileDetail}>{entryDetail(entry)}</span>
+        <span className={`${styles.iconTileDetail} ${styles.truncate}`}>
+          {entryDetail(entry, change)}
+        </span>
       </span>
     </button>
   );
@@ -444,11 +458,13 @@ function ImageTile({
 }
 
 export function FolderTiles({
+  changes,
   entries,
   onOpen,
   thumbnailUrl,
   ...extras
 }: {
+  changes: ReadonlyMap<string, Change> | undefined;
   entries: readonly Entry[];
   onOpen(entry: Entry): void;
   thumbnailUrl: ThumbnailUrl;
@@ -460,7 +476,11 @@ export function FolderTiles({
         <div className={styles.iconGrid}>
           {others.map((entry) => (
             <Item entry={entry} extras={extras} key={entry.path}>
-              <IconTile entry={entry} onOpen={onOpen} />
+              <IconTile
+                change={changes?.get(entry.path)}
+                entry={entry}
+                onOpen={onOpen}
+              />
             </Item>
           ))}
         </div>

@@ -1044,8 +1044,10 @@ export function FolderPage({
                     : []),
                 ]}
               />
+              {meta && !route.file ? (
+                <ItemCount count={counted.length} />
+              ) : null}
             </SectionHeader>
-            {meta && !route.file ? <ItemCount count={counted.length} /> : null}
             <ToolbarSlot value={toolbarSlot}>
               {folders.status === "ready" && !meta ? (
                 <div className={styles.filesBody} role="alert">

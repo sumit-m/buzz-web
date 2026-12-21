@@ -20,7 +20,9 @@
   line-height: 1.25rem;
   cursor: pointer;
 }
+/* As tall as the small buttons it sits beside. */
 .option[data-icon] {
+  min-height: 1.75rem;
   padding: 0.25rem 0.625rem;
 }
 .option:hover {
