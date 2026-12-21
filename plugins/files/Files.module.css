@@ -1453,28 +1453,23 @@ button.row {
   border-inline-start: 1px solid var(--border-standard);
 }
 .chatPane {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
   color: var(--zx-foreground);
 }
-.chatStrip {
+/* Over the conversation's top corner, so the pane has no header row. */
+.chatControls {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  right: 0.5rem;
   display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 3rem;
-  padding-inline: 1rem 0.5rem;
-  border-bottom: 1px solid var(--border-standard);
-}
-.chatLabel {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 0.8125rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  gap: 0.25rem;
+  border-radius: var(--radius-control, 0.5rem);
+  background: var(--surface-panel);
 }
 .chatThread {
   display: flex;
