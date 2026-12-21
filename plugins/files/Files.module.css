@@ -1425,3 +1425,97 @@ button.row {
   font-size: var(--text-caption);
   line-height: var(--text-caption--line-height);
 }
+
+/* A repository beside its agent chat: the host's split, as Workflows'. */
+.repoSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+.repoSplit[data-chat] {
+  grid-template-columns: minmax(0, 1fr) minmax(
+      20rem,
+      var(--secondary-panel-width, 26rem)
+    );
+}
+.repoSplit > .repository {
+  min-width: 0;
+}
+.chatToggle {
+  flex: none;
+  margin-inline-start: auto;
+}
+.chatSide {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-inline-start: 1px solid var(--border-standard);
+}
+.chatPane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--zx-foreground);
+}
+.chatStrip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 3rem;
+  padding-inline: 1rem 0.5rem;
+  border-bottom: 1px solid var(--border-standard);
+}
+.chatLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chatThread {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+/* The host's thread fills the pane, its composer at the foot. */
+.chatThread > :not(.chatComposer) {
+  flex: 1;
+  min-height: 0;
+}
+.chatEmpty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  color: var(--zx-muted-foreground);
+}
+.chatComposer {
+  flex: none;
+}
+.chatPreviewHeading {
+  margin: 0 0 0.375rem;
+  color: var(--zx-muted-foreground);
+}
+.chatPreview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.125rem 0.75rem;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.chatPreview > div {
+  display: contents;
+}
+.chatPreview dt {
+  color: var(--zx-muted-foreground);
+}
+.chatPreview dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

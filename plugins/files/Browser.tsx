@@ -48,6 +48,7 @@ import {
 } from "./paths";
 import type { Repository } from "./relocate";
 import { RepositoryList } from "./RepositoryList";
+import type { ChatHost } from "./chat/side";
 import { RepositoryPage } from "./RepositoryPage";
 import { SectionHeader } from "./RepoParts";
 import type { FileCommits, FileDates } from "./sort";
@@ -531,10 +532,12 @@ export function FilesTab({
 }
 
 export function FilesPage({
+  chat,
   navigation,
   open,
   relay,
 }: PageProps & {
+  chat: ChatHost;
   open: Navigation["open"];
   relay: RelayData;
 }) {
@@ -610,6 +613,7 @@ export function FilesPage({
       {session && folderRoute ? (
         <FolderPage
           back={() => toFolders({ list: "folders" })}
+          chat={chat}
           go={toFolders}
           key={folderRoute.folder}
           route={folderRoute}
@@ -619,6 +623,7 @@ export function FilesPage({
         // A repository's own tabs head the page, as in 0.X.
         <RepositoryPage
           back={() => go(null)}
+          chat={chat}
           go={go}
           key={`${route.owner}/${route.dtag}`}
           open={open}

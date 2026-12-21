@@ -50,6 +50,8 @@ import styles from "./Files.module.css";
 import { parseCommit, useCommit } from "./commit";
 import { useChannelName, useChannelRole } from "./manage";
 import { AuthorAvatar, BackLink, EmptyState, timeAgo } from "./RepoParts";
+import { type ChatHost, useChatSide } from "./chat/side";
+import { type RepoView, repositorySubject } from "./chat/view";
 import {
   branchRef,
   deleteBranch,
@@ -612,8 +614,18 @@ const FOLLOWS_REF: readonly RepositoryTab[] = [
   "contributors",
 ];
 
+/** What is in view, for the chat's strip: the file or folder, else the
+ * commit, else the tab. */
+const viewLabel = (view: RepoView) =>
+  view.path?.split("/").filter(Boolean).at(-1) ??
+  view.archive?.split("/").filter(Boolean).at(-1) ??
+  view.commit?.slice(0, 7) ??
+  LABELS[view.tab as RepositoryTab] ??
+  view.tab;
+
 export function RepositoryPage({
   back,
+  chat,
   go: leave,
   open,
   route,
@@ -622,6 +634,8 @@ export function RepositoryPage({
   viewer,
 }: {
   back(): void;
+  /** The host's conversation and split, for the agent chat beside the page. */
+  chat: ChatHost;
   go(route: FilesRoute | null): void;
   open: Navigation["open"];
   route: FilesRoute;
@@ -714,185 +728,225 @@ export function RepositoryPage({
     route.ref && listed && refsCurrent && !tipOf(listed, route.ref)
       ? shown
       : undefined;
+  const shownRef = route.ref ?? (branch ? branchRef(branch) : undefined);
+  const view = useMemo<RepoView>(
+    () => ({
+      owner: route.owner,
+      dtag: route.dtag,
+      tab,
+      ref: shownRef,
+      path: route.path,
+      archive: route.archive,
+      item: route.item,
+      commit: route.commit,
+    }),
+    [
+      route.owner,
+      route.dtag,
+      tab,
+      shownRef,
+      route.path,
+      route.archive,
+      route.item,
+      route.commit,
+    ],
+  );
+  const subject = useMemo(() => repositorySubject(view), [view]);
+  const side = useChatSide({
+    chat,
+    channelId: repository.channelId,
+    channelName: channel ?? repository.name,
+    label: viewLabel(view),
+    session,
+    subject,
+  });
   return (
-    <div className={styles.repository}>
-      <header className={styles.tabs}>
-        <button
-          aria-label="Back"
-          className={styles.back}
-          onClick={back}
-          title="Back"
-          type="button"
-        >
-          <ArrowLeftIcon size={16} aria-hidden="true" />
-        </button>
-        <FolderGitIcon size={16} aria-hidden="true" />
-        <h2 className={styles.folderTitle}>{repository.name}</h2>
-        {listed?.branch ? (
-          <RefPicker
-            access={access}
-            go={go}
-            locked={(ref) => isLocked(rules ?? [], ref)}
-            onChanged={reloadRefs}
-            refs={listed}
-            reviews={reviews}
-            route={route}
+    <div
+      className={styles.repoSplit}
+      data-chat={side.chatting ? "" : undefined}
+      ref={side.ref}
+    >
+      <div className={styles.repository}>
+        <header className={styles.tabs}>
+          <button
+            aria-label="Back"
+            className={styles.back}
+            onClick={back}
+            title="Back"
+            type="button"
+          >
+            <ArrowLeftIcon size={16} aria-hidden="true" />
+          </button>
+          <FolderGitIcon size={16} aria-hidden="true" />
+          <h2 className={styles.folderTitle}>{repository.name}</h2>
+          {listed?.branch ? (
+            <RefPicker
+              access={access}
+              go={go}
+              locked={(ref) => isLocked(rules ?? [], ref)}
+              onChanged={reloadRefs}
+              refs={listed}
+              reviews={reviews}
+              route={route}
+            />
+          ) : null}
+          {side.toggle}
+        </header>
+        <div className={styles.repoTabs}>
+          <Tabs
+            label="Repository"
+            variant="panel"
+            size="sm"
+            value={tab}
+            items={REPOSITORY_TABS.map((value) => ({
+              value,
+              label: LABELS[value],
+              trailing:
+                counts[value] === undefined ? undefined : (
+                  <span className={styles.tabCount}>{counts[value]}</span>
+                ),
+            }))}
+            onValueChange={select}
+            trailingAction={
+              <span className={styles.tabActions} ref={setActions} />
+            }
           />
-        ) : null}
-      </header>
-      <div className={styles.repoTabs}>
-        <Tabs
-          label="Repository"
-          variant="panel"
-          size="sm"
-          value={tab}
-          items={REPOSITORY_TABS.map((value) => ({
-            value,
-            label: LABELS[value],
-            trailing:
-              counts[value] === undefined ? undefined : (
-                <span className={styles.tabCount}>{counts[value]}</span>
-              ),
-          }))}
-          onValueChange={select}
-          trailingAction={
-            <span className={styles.tabActions} ref={setActions} />
-          }
-        />
-      </div>
-      {route.ref && listed && follows && !gone ? (
-        <RefStrip
-          access={access}
-          go={go}
-          onReview={setReviewing}
-          refs={listed}
-          review={
-            shown?.kind === "branch" ? reviews.get(shown.name) : undefined
-          }
-          route={route as FilesRoute & { ref: string }}
-        />
-      ) : null}
-      <div className={styles.tabBody}>
-        {state.status === "ready" && state.stale && !gone ? (
-          <div className={styles.note} role="status">
-            <p className="text-body-sm">Could not refresh the repository.</p>
-            <Button size="sm" onClick={reload}>
-              Retry
-            </Button>
-          </div>
-        ) : null}
-        {tab === "branches" ? (
-          <BranchesTab
+        </div>
+        {route.ref && listed && follows && !gone ? (
+          <RefStrip
             access={access}
-            channel={channel}
             go={go}
-            isOwner={viewer === route.owner}
-            onChanged={reloadRefs}
             onReview={setReviewing}
-            onRulesChanged={() => setRulesRead((n) => n + 1)}
-            refs={refs}
-            reviews={reviews}
-            route={route}
-            tags={rules}
+            refs={listed}
+            review={
+              shown?.kind === "branch" ? reviews.get(shown.name) : undefined
+            }
+            route={route as FilesRoute & { ref: string }}
           />
-        ) : gone && follows ? (
-          <div className={styles.note} role="status">
-            <p className="text-body">
-              The {gone.kind} {gone.name} is no longer in {repository.name}.
-            </p>
-            <Button onClick={() => go({ ...route, ref: undefined })}>
-              Show {branch ?? "the default branch"}
-            </Button>
-          </div>
-        ) : state.status === "error" &&
-          (tab === "overview" ||
-            tab === "commits" ||
-            tab === "contributors") ? (
-          <Failed retry={reload} />
-        ) : tab === "overview" ? (
-          <Overview state={state} open={open} scope={scope} />
-        ) : tab === "files" ? (
-          <FilesTab
-            go={go}
-            reload={reload}
-            repository={repository}
-            route={route}
-            session={session}
-            state={state}
-          />
-        ) : tab === "commits" ? (
-          <Commits
-            branch={shown?.name ?? branch}
-            go={go}
-            profiles={profiles}
-            route={route}
-            session={session}
-            state={state}
-          />
-        ) : tab === "tasks" || tab === "review" ? (
-          <WorkItems
-            key={tab}
-            actions={actions}
-            branch={branch}
-            branches={{
-              deletable: (name, commit) =>
-                access.isAdmin &&
-                rules !== undefined &&
-                name !== listed?.branch &&
-                listed?.branches.some(
-                  (known) => known.name === name && known.commit === commit,
-                ) === true &&
-                !protectionOf(rules ?? [], branchRef(name)).noDelete,
-              remove: (name, commit) =>
-                deleteBranch(route, name, commit).then(reloadRefs),
+        ) : null}
+        <div className={styles.tabBody}>
+          {state.status === "ready" && state.stale && !gone ? (
+            <div className={styles.note} role="status">
+              <p className="text-body-sm">Could not refresh the repository.</p>
+              <Button size="sm" onClick={reload}>
+                Retry
+              </Button>
+            </div>
+          ) : null}
+          {tab === "branches" ? (
+            <BranchesTab
+              access={access}
+              channel={channel}
+              go={go}
+              isOwner={viewer === route.owner}
+              onChanged={reloadRefs}
+              onReview={setReviewing}
+              onRulesChanged={() => setRulesRead((n) => n + 1)}
+              refs={refs}
+              reviews={reviews}
+              route={route}
+              tags={rules}
+            />
+          ) : gone && follows ? (
+            <div className={styles.note} role="status">
+              <p className="text-body">
+                The {gone.kind} {gone.name} is no longer in {repository.name}.
+              </p>
+              <Button onClick={() => go({ ...route, ref: undefined })}>
+                Show {branch ?? "the default branch"}
+              </Button>
+            </div>
+          ) : state.status === "error" &&
+            (tab === "overview" ||
+              tab === "commits" ||
+              tab === "contributors") ? (
+            <Failed retry={reload} />
+          ) : tab === "overview" ? (
+            <Overview state={state} open={open} scope={scope} />
+          ) : tab === "files" ? (
+            <FilesTab
+              go={go}
+              reload={reload}
+              repository={repository}
+              route={route}
+              session={session}
+              state={state}
+            />
+          ) : tab === "commits" ? (
+            <Commits
+              branch={shown?.name ?? branch}
+              go={go}
+              profiles={profiles}
+              route={route}
+              session={session}
+              state={state}
+            />
+          ) : tab === "tasks" || tab === "review" ? (
+            <WorkItems
+              key={tab}
+              actions={actions}
+              branch={branch}
+              branches={{
+                deletable: (name, commit) =>
+                  access.isAdmin &&
+                  rules !== undefined &&
+                  name !== listed?.branch &&
+                  listed?.branches.some(
+                    (known) => known.name === name && known.commit === commit,
+                  ) === true &&
+                  !protectionOf(rules ?? [], branchRef(name)).noDelete,
+                remove: (name, commit) =>
+                  deleteBranch(route, name, commit).then(reloadRefs),
+              }}
+              changed={() => setChanges((n) => n + 1)}
+              go={go}
+              kind={tab === "tasks" ? "issues" : "prs"}
+              open={open}
+              profileName={(pubkey) => profileName(profiles, pubkey)}
+              profiles={profiles}
+              route={route}
+              scope={scope}
+              session={session}
+              viewer={viewer}
+            />
+          ) : tab === "channels" ? (
+            <Channels
+              open={open}
+              scope={scope}
+              session={session}
+              state={detail}
+            />
+          ) : (
+            <Contributors
+              issues={issues}
+              owner={route.owner}
+              profiles={profiles}
+              prs={prs}
+              state={state}
+            />
+          )}
+        </div>
+        {reviewing && viewer ? (
+          <OpenReviewDialog
+            branch={reviewing}
+            main={branch ?? "main"}
+            onClose={() => setReviewing(undefined)}
+            onOpened={(id) => {
+              setReviewing(undefined);
+              setChanges((n) => n + 1);
+              go({
+                owner: route.owner,
+                dtag: route.dtag,
+                tab: "review",
+                item: id,
+              });
             }}
-            changed={() => setChanges((n) => n + 1)}
-            go={go}
-            kind={tab === "tasks" ? "issues" : "prs"}
-            open={open}
-            profileName={(pubkey) => profileName(profiles, pubkey)}
-            profiles={profiles}
             route={route}
-            scope={scope}
-            session={session}
             viewer={viewer}
           />
-        ) : tab === "channels" ? (
-          <Channels
-            open={open}
-            scope={scope}
-            session={session}
-            state={detail}
-          />
-        ) : (
-          <Contributors
-            issues={issues}
-            owner={route.owner}
-            profiles={profiles}
-            prs={prs}
-            state={state}
-          />
-        )}
+        ) : null}
       </div>
-      {reviewing && viewer ? (
-        <OpenReviewDialog
-          branch={reviewing}
-          main={branch ?? "main"}
-          onClose={() => setReviewing(undefined)}
-          onOpened={(id) => {
-            setReviewing(undefined);
-            setChanges((n) => n + 1);
-            go({
-              owner: route.owner,
-              dtag: route.dtag,
-              tab: "review",
-              item: id,
-            });
-          }}
-          route={route}
-          viewer={viewer}
-        />
-      ) : null}
+      {side.side}
     </div>
   );
 }

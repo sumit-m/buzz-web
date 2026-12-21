@@ -11,6 +11,7 @@ import { previewHost } from "./host";
 import { claimsLink } from "./links";
 import { holdForCards, prepare } from "./prepare";
 import { communityOrigin } from "../../web/app/community";
+import { publishHeld } from "../../web/app/outgoing-tags";
 import { forgetReady, hasPicture } from "./snapshots";
 
 export const inject = ["conversation", "relay"];
@@ -30,7 +31,8 @@ export const apply: PluginModule["apply"] = (ctx) => {
         message,
         communityOrigin(),
         (url) => prepare(url, loader, session.attachments?.uploadForNewChat),
-        (held) => ctx.conversation.publish(session, held),
+        (held) =>
+          publishHeld([], held, () => ctx.conversation.publish(session, held)),
       ),
   });
   ctx.conversation.registerLinkPreview({

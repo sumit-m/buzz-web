@@ -6,6 +6,7 @@ import { readErrorKind } from "../../src/features/relay/errors";
 import { value } from "../../src/features/repos/destinations";
 import { useChannelList } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
+import { holdsFiles } from "./manage";
 import { type Repository, repositoryId } from "./relocate";
 
 const EMPTY = Object.freeze({ status: "loading", channels: [] });
@@ -69,9 +70,7 @@ export function useRepositoryList(
         .filter(
           (channel) =>
             channel.viewerMembership?.joined !== false &&
-            (channel.channelType === undefined ||
-              channel.channelType === "stream" ||
-              channel.channelType === "forum"),
+            holdsFiles(channel.channelType),
         )
         .map((channel) => channel.id);
   const key = ids.join(",");
