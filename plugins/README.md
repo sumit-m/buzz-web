@@ -243,8 +243,8 @@ task or review here: `web/app/repo-page.tsx` stands in for `RepoPage.tsx`
 where `src/bundled/repos/index.tsx` imports it (APP_HOOKS) and resolves the
 visit to this page, so Back skips it. The Files section shows its folders,
 with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default).
-Beside the path: the folder's item count, and in a repository when its
-branch's last commit was. The `dates` read runs in both views:
+Beside the path: the folder's item count. The `dates` read runs in both
+views:
 
 - details: 0.X's rows, each with a tinted icon, its latest commit (subject ·
   author; a folder's is its newest file's), the size and when it changed; the

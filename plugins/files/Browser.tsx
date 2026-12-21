@@ -34,13 +34,7 @@ import { FolderList, useFolders } from "./FolderList";
 import { channelTints } from "./ListCards";
 import { useRepositoryList } from "./repositories";
 import { FolderPage, type FolderRoute } from "./FolderPage";
-import {
-  Crumbs,
-  FolderItems,
-  ItemCount,
-  useFolderView,
-  useViewPrefs,
-} from "./listing";
+import { Crumbs, FolderItems, useFolderView, useViewPrefs } from "./listing";
 import {
   changedMedia,
   type Entry,
@@ -55,7 +49,7 @@ import {
 import type { Repository } from "./relocate";
 import { RepositoryList } from "./RepositoryList";
 import { RepositoryPage } from "./RepositoryPage";
-import { SectionHeader, timeAgo } from "./RepoParts";
+import { SectionHeader } from "./RepoParts";
 import type { FileCommits, FileDates } from "./sort";
 import { thumbnail } from "./thumbnails";
 import styles from "./Files.module.css";
@@ -370,7 +364,7 @@ function useDates(route: FilesRoute, head: string | null | undefined) {
 }
 
 /** The repository's Files tab: its folders as tiles or details, and its
- * files, under 0.X's section header and latest-commit row. */
+ * files, under 0.X's section header. */
 export function FilesTab({
   go,
   reload,
@@ -417,7 +411,6 @@ export function FilesTab({
   const at = (path: string) =>
     go({ owner: route.owner, dtag: route.dtag, ...(path ? { path } : {}) });
   const { previous, next } = mediaNeighbours(entries, file?.path ?? "");
-  const latest = ready ? state.snapshot.commits[0] : undefined;
   const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
   const archive = route.archive
     ? files.find((candidate) => candidate.path === route.archive)
@@ -466,6 +459,7 @@ export function FilesTab({
         trailingRef={setToolbarSlot}
       >
         <Crumbs
+          count={ready && !file ? counted.length : undefined}
           items={[
             {
               key: "",
@@ -483,12 +477,6 @@ export function FilesTab({
               : []),
           ]}
         />
-        {ready && !file ? (
-          <ItemCount
-            count={counted.length}
-            note={latest ? <>last commit {timeAgo(latest.date)}</> : undefined}
-          />
-        ) : null}
       </SectionHeader>
       <ToolbarSlot value={toolbarSlot}>
         <div className={styles.filesBody}>

@@ -113,7 +113,14 @@ export type Crumb = {
   heading?: boolean;
 };
 
-export function Crumbs({ items }: { items: readonly Crumb[] }) {
+/** The path, then on its baseline how many items the folder shows. */
+export function Crumbs({
+  count,
+  items,
+}: {
+  count?: number | undefined;
+  items: readonly Crumb[];
+}) {
   const step = (crumb: Crumb) =>
     crumb.onClick ? (
       <button
@@ -142,23 +149,12 @@ export function Crumbs({ items }: { items: readonly Crumb[] }) {
           {step(crumb)}
         </span>
       ))}
+      {count === undefined ? null : (
+        <span className={styles.count}>
+          {count} {count === 1 ? "item" : "items"}
+        </span>
+      )}
     </nav>
-  );
-}
-
-/** Beside the path: how many items the folder shows, then `note`. */
-export function ItemCount({
-  count,
-  note,
-}: {
-  count: number;
-  note?: ReactNode;
-}) {
-  return (
-    <p className={styles.count}>
-      {count} {count === 1 ? "item" : "items"}
-      {note ? <> · {note}</> : null}
-    </p>
   );
 }
 
