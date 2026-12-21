@@ -242,14 +242,17 @@ Terminal are a local clone's. Upstream's repository page sends a repository,
 task or review here: `web/app/repo-page.tsx` stands in for `RepoPage.tsx`
 where `src/bundled/repos/index.tsx` imports it (APP_HOOKS) and resolves the
 visit to this page, so Back skips it. The Files section shows its folders,
-with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default):
+with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default).
+Beside the path: the folder's item count, and in a repository when its
+branch's last commit was. The `dates` read runs in both views:
 
 - details: 0.X's rows, each with a tinted icon, its latest commit (subject ·
   author; a folder's is its newest file's), the size and when it changed; the
   repository server's `dates` read returns each file's latest commit;
-- tiles: folders and other files as the chat's HTML attachment card (icon,
-  name, then size or file count), then images and videos in a
-  masonry grid that keeps each one's shape, videos with a play badge, the
+- tiles: folders and other files as the chat's HTML attachment card (an
+  icon tinted as the details', the name, then a folder's item count or a
+  file's size and when it changed), as wide as a column of the images and
+  videos below, which sit in a masonry grid that keeps each one's shape, videos with a play badge, the
   sidecars hidden;
 - thumbnails drawn in the browser from the file's bytes (an image on a
   canvas, a video's first frame), two at a time as tiles scroll near the

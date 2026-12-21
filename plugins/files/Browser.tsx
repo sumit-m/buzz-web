@@ -56,7 +56,7 @@ import type { Repository } from "./relocate";
 import { RepositoryList } from "./RepositoryList";
 import { RepositoryPage } from "./RepositoryPage";
 import { SectionHeader, timeAgo } from "./RepoParts";
-import { type FileCommits, type FileDates, needsDates } from "./sort";
+import type { FileCommits, FileDates } from "./sort";
 import { thumbnail } from "./thumbnails";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
@@ -348,13 +348,9 @@ export function useLiveSnapshot(session: RelaySession, route: FilesRoute) {
   return { state, reload: () => setRefresh((n) => n + 1), pushes };
 }
 
-/** Each file's dates for sorting by them, and its latest commit for the
+/** Each file's dates for sorting and its tile, and its latest commit for the
  * details, read once per head. */
-function useDates(
-  route: FilesRoute,
-  head: string | null | undefined,
-  wanted: boolean,
-) {
+function useDates(route: FilesRoute, head: string | null | undefined) {
   const [dates, setDates] = useState<{
     head: string | null;
     dates: FileDates;
@@ -362,14 +358,14 @@ function useDates(
   } | null>(null);
   const { owner, dtag, ref } = route;
   useEffect(() => {
-    if (!wanted || head === undefined || dates?.head === head) return;
+    if (head === undefined || dates?.head === head) return;
     const controller = new AbortController();
     readDates({ owner, dtag }, controller.signal, ref).then(
       (read) => setDates(read),
       () => {},
     );
     return () => controller.abort();
-  }, [owner, dtag, ref, head, wanted, dates?.head]);
+  }, [owner, dtag, ref, head, dates?.head]);
   return dates;
 }
 
@@ -396,11 +392,7 @@ export function FilesTab({
   const path = route.archive ? folderOf(route.archive) : (route.path ?? "");
   const ready = state.status === "ready";
   const files = ready ? state.snapshot.files : [];
-  const history = useDates(
-    route,
-    ready ? state.snapshot.head : undefined,
-    needsDates(sort) || mode === "details",
-  );
+  const history = useDates(route, ready ? state.snapshot.head : undefined);
   const { file, asked, folder, entries, changes, counted } = useFolderView({
     dates: history?.dates ?? null,
     files,
@@ -470,16 +462,7 @@ export function FilesTab({
     <>
       <SectionHeader
         plain
-        trailing={
-          ready && !file ? (
-            <>
-              {controls}
-              {latest ? (
-                <time className={styles.subtle}>{timeAgo(latest.date)}</time>
-              ) : null}
-            </>
-          ) : null
-        }
+        trailing={ready && !file ? controls : null}
         trailingRef={setToolbarSlot}
       >
         <Crumbs
@@ -500,8 +483,13 @@ export function FilesTab({
               : []),
           ]}
         />
+        {ready && !file ? (
+          <ItemCount
+            count={counted.length}
+            note={latest ? <>last commit {timeAgo(latest.date)}</> : undefined}
+          />
+        ) : null}
       </SectionHeader>
-      {ready && !file ? <ItemCount count={counted.length} /> : null}
       <ToolbarSlot value={toolbarSlot}>
         <div className={styles.filesBody}>
           {state.status === "loading" ? (

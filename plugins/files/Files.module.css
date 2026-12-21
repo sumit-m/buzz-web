@@ -47,8 +47,8 @@
 }
 .iconGrid {
   display: grid;
-  /* As wide as the repository cards (.repoGrid). */
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  /* As wide as a column of the pictures below (.masonry). */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
   gap: var(--space-2);
   margin-block: var(--space-3);
 }
@@ -76,8 +76,8 @@
   width: 2.5rem;
   height: 2.5rem;
   border-radius: var(--radius-row);
-  background: var(--neutral-quiet-hover);
-  color: var(--text-subtle);
+  background: color-mix(in srgb, var(--tint) 20%, transparent);
+  color: var(--tint);
 }
 .iconTileText {
   display: flex;
@@ -192,7 +192,6 @@
   background: color-mix(in srgb, var(--zx-muted) 50%, transparent);
 }
 .detailIcon {
-  --tint: var(--zx-muted-foreground);
   display: grid;
   place-items: center;
   width: 1.5rem;
@@ -201,16 +200,21 @@
   background: color-mix(in srgb, var(--tint) 20%, transparent);
   color: var(--tint);
 }
-.detailIcon[data-kind="folder"] {
+/* 0.X's tint per kind, on the details' icons and the tiles'. */
+.detailIcon,
+.iconTileIcon {
+  --tint: var(--zx-muted-foreground);
+}
+[data-kind="folder"]:is(.detailIcon, .iconTileIcon) {
   --tint: #3b82f6;
 }
-.detailIcon[data-kind="code"] {
+[data-kind="code"]:is(.detailIcon, .iconTileIcon) {
   --tint: #eab308;
 }
-.detailIcon[data-kind="image"] {
+[data-kind="image"]:is(.detailIcon, .iconTileIcon) {
   --tint: #ec4899;
 }
-.detailIcon[data-kind="video"] {
+[data-kind="video"]:is(.detailIcon, .iconTileIcon) {
   --tint: #a855f7;
 }
 .detailName {
@@ -638,12 +642,12 @@
 .pathFolderIcon {
   transform: translateY(1px);
 }
-/* Under the path row, starting where its icon does. */
-.countRow {
-  margin: -0.875rem 1rem 0.75rem;
-  padding-inline: 1rem;
+/* Beside the path. */
+.count {
+  margin: 0;
   font-size: 0.8125rem;
   color: var(--zx-muted-foreground);
+  white-space: nowrap;
 }
 .crumbLink {
   padding: 0;
