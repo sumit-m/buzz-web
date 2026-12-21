@@ -93,11 +93,8 @@ export function useFolderView({
     [files, folder, dates, sort],
   );
   const changes = useMemo(
-    () =>
-      mode === "details"
-        ? entryChanges(entries, files, dates, last)
-        : undefined,
-    [mode, entries, files, dates, last],
+    () => entryChanges(entries, files, dates, last),
+    [entries, files, dates, last],
   );
   // Tiles hide image and video sidecars; the list shows them.
   const counted = useMemo(
@@ -149,10 +146,18 @@ export function Crumbs({ items }: { items: readonly Crumb[] }) {
   );
 }
 
-export function ItemCount({ count }: { count: number }) {
+/** Beside the path: how many items the folder shows, then `note`. */
+export function ItemCount({
+  count,
+  note,
+}: {
+  count: number;
+  note?: ReactNode;
+}) {
   return (
-    <p className={styles.countRow}>
+    <p className={styles.count}>
       {count} {count === 1 ? "item" : "items"}
+      {note ? <> · {note}</> : null}
     </p>
   );
 }
@@ -182,6 +187,7 @@ export function FolderItems({
     );
   return mode === "tiles" ? (
     <FolderTiles
+      changes={changes}
       entries={entries}
       onOpen={onOpen}
       thumbnailUrl={thumbnailUrl}

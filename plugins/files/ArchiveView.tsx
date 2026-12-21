@@ -174,8 +174,8 @@ export function ArchiveView({
         trailingRef={setToolbarSlot}
       >
         <Crumbs items={crumbs} />
+        {ready && !file ? <ItemCount count={counted.length} /> : null}
       </SectionHeader>
-      {ready && !file ? <ItemCount count={counted.length} /> : null}
       <ToolbarSlot value={toolbarSlot}>
         <div className={styles.filesBody}>
           {state.status === "loading" ? (
