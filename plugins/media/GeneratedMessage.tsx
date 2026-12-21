@@ -15,6 +15,7 @@ import { MessageMarkdown } from "../../src/features/messages/MessageMarkdown";
 import { useReferenceDirectory } from "../../src/features/messages/ReferenceText";
 import { assetIndex, imageEntries, withEntries } from "../composer/handles";
 import { useSavedLocation } from "../files/Location";
+import { failureText } from "../files/paths";
 import { repoValueFor } from "../files/relocate";
 import { usePanels } from "../composer/panels";
 import { editTargetFor } from "../composer/state";
@@ -245,10 +246,7 @@ function Info({
           : notify(`Already exists in ${place}`, "info"),
       )
       .catch((error: unknown) =>
-        notify(
-          `Couldn't save: ${error instanceof Error ? error.message : String(error)}`,
-          "error",
-        ),
+        notify(`Couldn't save: ${failureText(error)}`, "error"),
       )
       .finally(() => setSaving(false));
   };

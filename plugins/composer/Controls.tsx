@@ -633,7 +633,7 @@ export function PanelControls({
             shape="icon"
             variant="ghost"
             size="sm"
-            aria-label="Don't save to a repository or folder"
+            aria-label="Don't save to a repository or Folder"
             onClick={() => onChange(setRepo(state, null))}
           >
             <XIcon size={14} aria-hidden="true" />

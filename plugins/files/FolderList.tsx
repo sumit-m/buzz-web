@@ -43,9 +43,9 @@ import {
   ListCard,
   ListToolbar,
 } from "./ListCards";
-import { useAccessChannels, useChannelChip, useChannelName } from "./manage";
+import { useAccessChannels, useChannelChip } from "./manage";
 import { timeAgo } from "./RepoParts";
-import { formatSize } from "./paths";
+import { failureText, formatSize } from "./paths";
 import { useOwnerNames } from "./RepositoryList";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
@@ -67,7 +67,7 @@ export function useFolders(reload: number, summary = false) {
         if (!controller.signal.aborted)
           setState({
             status: "error",
-            message: error instanceof Error ? error.message : String(error),
+            message: failureText(error),
           });
       },
     );
@@ -82,12 +82,10 @@ export function folderLabel(channelName: string, folder: Pick<Folder, "name">) {
 }
 
 function DeleteFolderDialog({
-  channelName,
   folder,
   onClose,
   onDeleted,
 }: {
-  channelName: (id: string) => string;
   folder: Folder | null;
   onClose(): void;
   onDeleted(): void;
@@ -111,10 +109,13 @@ function DeleteFolderDialog({
   const close = () => {
     if (!pending) onClose();
   };
-  const name = folder ? folderLabel(channelName(folder.channel), folder) : "";
-  const what = count
-    ? `${count.files} ${count.files === 1 ? "file" : "files"} (${formatSize(count.bytes)}) in ${name}`
-    : `Everything in ${name}`;
+  const inside = !count
+    ? "the Folder and everything inside it"
+    : count.files === 0
+      ? "the Folder"
+      : count.files === 1
+        ? "the Folder and the 1 file inside it"
+        : `the Folder and all ${count.files} files inside it`;
   return (
     <Dialog
       size="compact"
@@ -123,8 +124,8 @@ function DeleteFolderDialog({
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      title={`Delete ${folder?.name ?? ""}?`}
-      description={`${what} ${count?.files === 1 ? "is" : "are"} deleted permanently. They can only be restored from a backup if one exists.`}
+      title={`Delete “${folder?.name ?? ""}”?`}
+      description={`This will permanently delete ${inside}. You cannot undo this action.`}
       actions={
         <>
           <Button type="button" disabled={pending} onClick={close}>
@@ -144,15 +145,13 @@ function DeleteFolderDialog({
                 await deleteFolder(folder.name);
                 onDeleted();
               } catch (failure) {
-                setError(
-                  failure instanceof Error ? failure.message : String(failure),
-                );
+                setError(failureText(failure));
               } finally {
                 setPending(false);
               }
             }}
           >
-            {pending ? "Deleting..." : "Delete folder"}
+            {pending ? "Deleting…" : "Delete Folder"}
           </Button>
         </>
       }
@@ -189,14 +188,14 @@ function CreateFolderForm({
     try {
       onCreated(await createFolder(trimmed, channelId));
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(failureText(failure));
     } finally {
       setPending(false);
     }
   };
   return (
     <section
-      aria-label="Create folder"
+      aria-label="Create Folder"
       className={styles.createForm}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || pending) return;
@@ -207,7 +206,7 @@ function CreateFolderForm({
       <div className={styles.createHead}>
         <h3>
           <FolderSimpleIcon size={20} aria-hidden="true" />
-          Create folder
+          Create Folder
         </h3>
         <IconButton
           aria-label="Close"
@@ -236,7 +235,7 @@ function CreateFolderForm({
         label="Access channel"
         variant="field"
         placeholder="Select a channel"
-        description="Members of this channel can read, write and delete files in the folder."
+        description="Members of this channel can read, write and delete files in the Folder."
         value={channelId}
         disabled={pending || !channels.length}
         groups={[
@@ -265,7 +264,7 @@ function CreateFolderForm({
           disabled={pending || !trimmed || invalid || !channelId}
           onClick={() => void create()}
         >
-          Create folder
+          Create Folder
         </Button>
       </div>
     </section>
@@ -316,7 +315,6 @@ export function FolderList({
   const [deleting, setDeleting] = useState<Folder | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("changed");
-  const channelName = useChannelName(session);
   const channel = useChannelChip(session);
   const ownerName = useOwnerNames(
     session,
@@ -352,11 +350,11 @@ export function FolderList({
         {!creating && viewer ? (
           <MenuRoot>
             <MenuTrigger
-              render={<NewAgentTile variant="button" label="New folder" />}
+              render={<NewAgentTile variant="button" label="New Folder" />}
             />
             <MenuPopup align="end">
               <MenuItem onClick={() => setCreating(true)}>
-                <PlusIcon size={16} aria-hidden="true" /> Create a new folder
+                <PlusIcon size={16} aria-hidden="true" /> Create a new Folder
               </MenuItem>
             </MenuPopup>
           </MenuRoot>
@@ -374,7 +372,7 @@ export function FolderList({
       ) : state.status === "loading" ? (
         <p className="text-body" role="status">
           <LoadingSpinner />
-          Loading folders…
+          Loading Folders…
         </p>
       ) : state.status === "error" ? (
         <div role="alert">
@@ -384,15 +382,15 @@ export function FolderList({
       ) : !folders.length ? (
         <EmptyState
           icon={<FolderSimpleIcon />}
-          title="No folders yet."
-          description="Create a new folder to store and manage your files."
+          title="No Folders yet."
+          description="Create a new Folder to store and manage your files."
         />
       ) : (
         <>
           <ListToolbar<Sort>
             onQuery={setQuery}
             onSort={setSort}
-            placeholder="Search folders"
+            placeholder="Search Folders"
             query={query}
             sort={sort}
             sorts={SORTS}
@@ -408,7 +406,7 @@ export function FolderList({
                         <>
                           <ChannelMenu
                             current={folder.channel}
-                            label="Manage folder access"
+                            label="Manage Folder access"
                             title="Folder access channel"
                             session={session}
                             onPick={async (channelId) => {
@@ -417,7 +415,7 @@ export function FolderList({
                             }}
                           />
                           <DeleteMenu
-                            label="Delete folder"
+                            label="Delete Folder"
                             name={folder.name}
                             onDelete={() => setDeleting(folder)}
                           />
@@ -467,13 +465,12 @@ export function FolderList({
             </div>
           ) : (
             <p className={styles.note} role="status">
-              No folders match “{query.trim()}”.
+              No Folders match “{query.trim()}”.
             </p>
           )}
         </>
       )}
       <DeleteFolderDialog
-        channelName={channelName}
         folder={deleting}
         onClose={() => setDeleting(null)}
         onDeleted={() => {

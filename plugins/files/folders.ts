@@ -74,7 +74,7 @@ async function call<T>(
     const message = (value as { error?: unknown }).error;
     throw Object.assign(
       new Error(
-        typeof message === "string" ? message : "The folder server failed",
+        typeof message === "string" ? message : "The Folder server failed",
       ),
       { status: response.status },
     );
@@ -150,19 +150,32 @@ export function downloadThroughFrame(
   document.body.append(frame);
 }
 
+/** Uploads one file; `job` names it for `uploadProgress` and `cancelUpload`.
+ * A cancelled upload fails with `cancelled` set. */
 export const uploadFile = (
   folder: string,
   path: string,
   file: Blob,
   name: string,
-  replace = false,
+  { job, replace }: { job?: string; replace?: boolean } = {},
 ) =>
   call<{ name: string; size: number }>(
     "POST",
     "upload",
-    { folder, path, name, ...(replace ? { replace: "" } : {}) },
+    { folder, path, name, job, ...(replace ? { replace: "" } : {}) },
     { body: file },
-  );
+  ).catch((failure: { status?: number }) => {
+    throw failure.status === 499
+      ? Object.assign(failure, { cancelled: true })
+      : failure;
+  });
+
+/** The bytes the server has taken of an upload under way, else null. */
+export const uploadProgress = (folder: string, job: string) =>
+  call<{ bytes: number | null }>("GET", "upload/progress", { folder, job });
+
+export const cancelUpload = (folder: string, job: string) =>
+  call("POST", "upload/cancel", { folder, job });
 
 export const makeFolder = (folder: string, path: string) =>
   call("POST", "mkdir", { folder, path });
@@ -228,7 +241,7 @@ export async function extractArchive(
   if (!response.ok || !response.body) {
     const body = await response.json().catch(() => ({}));
     throw new Error(
-      typeof body.error === "string" ? body.error : "The folder server failed",
+      typeof body.error === "string" ? body.error : "The Folder server failed",
     );
   }
   const lines = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -251,7 +264,7 @@ export async function extractArchive(
       progress(line as Unpacked);
     }
   }
-  throw new Error("The folder server stopped answering");
+  throw new Error("The Folder server stopped answering");
 }
 
 export const cancelExtract = (folder: string, job: string) =>

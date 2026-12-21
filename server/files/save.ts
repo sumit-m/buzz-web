@@ -80,7 +80,7 @@ export async function addFiles(
     head &&
     (await text(git, ["ls-tree", "--name-only", head, "--", first.path]))
   )
-    throw refused("A file with that name is already there", { exists: true });
+    throw refused("A file with this name already exists", { exists: true });
   const scratch = await mkdtemp(join(tmpdir(), "buzz-files-save-"));
   const env = { GIT_INDEX_FILE: join(scratch, "index") };
   try {
