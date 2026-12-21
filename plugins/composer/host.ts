@@ -15,10 +15,10 @@ import {
 } from "../../src/features/messages/attachment-draft";
 import { threadDraftKey } from "../../src/features/messages/reply-target";
 import type { UploadedAttachment } from "../../src/features/relay/attachments";
-import { withOutgoingTags } from "../../web/app/outgoing-tags";
+import { publishHeld, withOutgoingTags } from "../../web/app/outgoing-tags";
 import { type DraftImage, type DraftMedia, NO_MEDIA } from "./drafts";
 
-export { withOutgoingTags };
+export { publishHeld, withOutgoingTags };
 
 /** The key the host's composer keeps its files under (`MessageComposer`). */
 function attachmentKey(

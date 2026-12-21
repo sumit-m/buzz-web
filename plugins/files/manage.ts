@@ -152,8 +152,15 @@ type Listed = Readonly<{
   viewerMembership?: Readonly<{ joined: boolean }>;
 }>;
 
-/** The channels a repository can give access through, as 0.X offered them:
- * the ones the viewer has joined, not DMs, Solo or archived ones. */
+/** Whether a channel of this type can hold repositories and Folders: any
+ * but a DM or the system's. A Solo chat is a channel with no one else in it,
+ * the private place for them (0.X left it out). */
+export const holdsFiles = (channelType: string | undefined) =>
+  channelType === undefined ||
+  channelType === "stream" ||
+  channelType === "forum" ||
+  channelType === "solo";
+
 /** A channel's name as the viewer's channel list has it, or "Private
  * channel" for one they can't see. */
 export function useChannelName(session: RelaySession) {
@@ -207,6 +214,8 @@ export function useChannelRole(
   );
 }
 
+/** The channels a repository or Folder can give access through: the ones
+ * the viewer has joined, not DMs or archived ones. */
 export function useAccessChannels(session: RelaySession) {
   const list = useChannelList(session.channels);
   const channels = (
@@ -217,9 +226,7 @@ export function useAccessChannels(session: RelaySession) {
       (channel) =>
         channel.viewerMembership?.joined === true &&
         !channel.archived &&
-        (channel.channelType === undefined ||
-          channel.channelType === "stream" ||
-          channel.channelType === "forum"),
+        holdsFiles(channel.channelType),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
 }

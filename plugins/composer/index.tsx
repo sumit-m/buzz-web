@@ -38,7 +38,7 @@ import {
   detachAll,
   useDraftMedia,
   videoLengths,
-  withOutgoingTags,
+  publishHeld,
 } from "./host";
 import { saveMemory } from "./memory";
 import { shownIndex, skipNames, PanelAccessory } from "./Panel";
@@ -267,7 +267,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
       states.delete(active.panel.pubkey);
       updateDraft(key, { states, error: null });
       queueMicrotask(() => {
-        withOutgoingTags([tag], () =>
+        publishHeld([tag], message, () =>
           ctx.conversation.publish(session, message),
         ).catch((error: unknown) =>
           updateDraft(key, {

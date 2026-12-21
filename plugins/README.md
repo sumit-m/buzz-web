@@ -200,7 +200,8 @@ repository in the page: a name and the access channel), and 0.X's cards: the
 name, then owner/repository and the default branch (the `HEAD` of the
 relay's kind 30618 ref state). A repository the viewer owns has a shield,
 then a delete button; the shield (`AccessMenu.tsx`) moves it to another
-channel they've joined (not DMs, Solo or archived ones), history and all;
+channel they've joined (not DMs or archived ones; a Solo chat counts as a
+channel, the private place for a repository), history and all;
 that channel's members then have access. A repository of an agent the
 viewer owns has the delete menu alone: the relay lets an agent's owner
 delete it, not move it. The worker signs these
@@ -309,6 +310,59 @@ Reads come from the host's `projectGit` (file lists) and the worker's
 repository server next to the relay (`server/files`); the browser
 keeps no copy of a repository.
 See [web/README.md](../web/README.md) and [deploy/README.md](../deploy/README.md).
+
+### Agent chat in a repository or a Folder (`files/chat/`)
+
+A chat button at the right of a repository's or a Folder's header opens a
+pane beside the page, as 0.X's project agent panel: a strip saying what is
+in view with Close, the conversation, and the host's composer. It shows
+where there is a bound channel that isn't a DM, and whether it is open is
+remembered. One hook serves both pages (`side.tsx`); what differs is the
+subject (`view.ts`): its id, its tags and what Preview lists.
+
+- **Where it runs:** one thread in the repository's bound channel, never a
+  DM (repositories are reached only through their channel). The pane shows
+  that thread alone, through the host's embedded thread
+  (`ctx.conversation.ui.Thread`), so rows, composer, mentions, attachments
+  and our other plugins work as in a channel. The agent is whoever the
+  question mentions; the thread's composer keeps follow-ups addressed to
+  it.
+- **A Solo chat's repository** has the chat too. The host shows a Solo
+  chat's threads and continues none, so there the pane adds its own reply
+  box under the thread (the host's composer on the thread's root), starting
+  addressed to the agents the member's latest message there named, as the
+  host's does. The Files lists and the channel choices take Solo chats as
+  channels (`holdsFiles`, `manage.ts`); only a DM has no chat.
+- **The first-question box starts empty.** It is the channel's own
+  top-level draft, so the chat's composer tool clears it as it opens, which
+  also empties text left unsent in the channel; the host then seeds it with
+  the agent last addressed there. Clear conversation also shows in the
+  strip when the first question is gone, since the thread then has no
+  composer.
+- **One conversation per repository or Folder**, continued until Clear
+  conversation: the first question's id is kept in `localStorage` per
+  community, member and subject (`pointer.ts`), a pointer and not content,
+  as 0.X kept its own. A pointer from before its subject moved channel is
+  dropped.
+  The composer reports a question's id as it goes out, so the pane waits
+  for the relay to have it before mounting the thread.
+- **What the member has open** rides every message of the chat as tags
+  (`view.ts`). A repository's: `buzz-repo-chat` (its address, also the
+  marker the agent runner reads), then `buzz-repo-tab`, `-branch`,
+  `-archive`, `-path`, `-item` (a task's or review's event id) and
+  `-commit`. A Folder's: `buzz-folder-chat` (its name, the marker), then
+  `buzz-folder-archive` and `-path` (the file or directory open). Ids and
+  paths only, one line each and at most 1,024 characters: names, titles and
+  paths are written by other people. Preview message context, in the
+  chat's composers, lists them; Clear conversation sits beside it.
+- **How the tags get on:** `web/app/outgoing-tags.ts` keeps tag sources. A
+  send gate that keeps nothing (`files/tags`) offers a source's tags to the
+  message the host publishes in the same tick; the composer and link
+  preview gates, which keep a message and publish it later, publish through
+  `publishHeld`, which adds them too. Only one gate keeps a message, so a
+  gate of our own could not be the only way in. A reply is the chat's by
+  its thread; the first question has none, so it counts while the chat's
+  composer was the last thing the member touched (`source.ts`).
 
 ## Document viewer (`viewer/`)
 
