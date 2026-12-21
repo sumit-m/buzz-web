@@ -14,7 +14,6 @@ import {
   type Crumb,
   Crumbs,
   FolderItems,
-  ItemCount,
   useFolderView,
   useViewPrefs,
 } from "./listing";
@@ -173,8 +172,10 @@ export function ArchiveView({
         }
         trailingRef={setToolbarSlot}
       >
-        <Crumbs items={crumbs} />
-        {ready && !file ? <ItemCount count={counted.length} /> : null}
+        <Crumbs
+          count={ready && !file ? counted.length : undefined}
+          items={crumbs}
+        />
       </SectionHeader>
       <ToolbarSlot value={toolbarSlot}>
         <div className={styles.filesBody}>
