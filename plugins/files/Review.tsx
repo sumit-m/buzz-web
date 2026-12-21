@@ -495,7 +495,7 @@ export function MergeDialog({
           {method === "ff"
             ? `${comparison.branch} moves to the review's last commit as it is.`
             : method === "squash"
-              ? `Committed by ${name}; the review's author stays the author when its commits share one.`
+              ? `Committed by ${name}. The author is the review's author when all its commits share one, otherwise ${name}.`
               : `Commits as ${name}. The review's commits keep their authors.`}
         </p>
         {offerRemove ? (

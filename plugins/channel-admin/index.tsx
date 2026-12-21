@@ -95,7 +95,7 @@ function ClearChannelDialog() {
         if (!open) close();
       }}
       title={`Clear all messages in ${name}?`}
-      description={`This will permanently remove all messages in ${name}. This action cannot be undone.`}
+      description={`This will permanently remove all messages in ${name}. You cannot undo this action.`}
       actions={
         <>
           <Button type="button" disabled={pending} onClick={close}>
@@ -111,7 +111,7 @@ function ClearChannelDialog() {
             disabled={pending}
             onClick={() => void clear()}
           >
-            {pending ? "Clearing..." : "Clear All Messages"}
+            {pending ? "Clearing…" : "Clear all messages"}
           </Button>
         </>
       }

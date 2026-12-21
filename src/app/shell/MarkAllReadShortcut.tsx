@@ -32,6 +32,9 @@ export function MarkAllReadShortcut({
   );
   const connection = useRelayConnection(communities.relay);
   const notify = useToastNotification();
+  // LOCAL DIVERGENCE (buzz-web): the shortcut's own toast, see `run` below.
+  const notifyNow = useRef(notify);
+  notifyNow.current = notify;
   const active = client.memberships.find(({ id }) => id === client.selected);
   // The relay follows selection; confirm it has caught up so a switch in
   // progress cannot mark the previous community.
@@ -67,7 +70,12 @@ export function MarkAllReadShortcut({
         session.channels
           .list()
           .channels.some(({ id }) => channelHasUnread(session.unread, id)),
-      run: () => setAsking({ unread: session.unread, name }),
+      // LOCAL DIVERGENCE (buzz-web): no question first. Marking read loses
+      // nothing, and the community menu's "Mark all as read" doesn't ask.
+      run: () =>
+        void markAllRead(session.unread, (...toast) =>
+          notifyNow.current(...toast),
+        ),
     });
   }, [shortcuts, session, name]);
   if (!asking) return null;

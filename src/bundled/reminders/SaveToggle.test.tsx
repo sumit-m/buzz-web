@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { MessageEditScope } from "../../features/messages/MessageEditScope";
 import type { ChannelMessage } from "../../features/relay/contracts";
 import type { RelaySession } from "../../features/relay/session";
+import { ToastProvider } from "../../shared/design-system/ui/Toast";
 import { SaveToggle } from "./SaveToggle";
 
 afterEach(cleanup);
@@ -104,17 +105,20 @@ it("explains a failed save, and Try again finishes it rather than undoing it", a
   let saved = false;
   const close = vi.fn();
   render(
-    <SaveToggle
-      message={message}
-      session={sessionWith({ create, cancel, snapshot: () => state(saved) })}
-      close={close}
-    />,
+    <ToastProvider>
+      <SaveToggle
+        message={message}
+        session={sessionWith({ create, cancel, snapshot: () => state(saved) })}
+        close={close}
+      />
+    </ToastProvider>,
   );
   const user = userEvent.setup();
+  // LOCAL DIVERGENCE (buzz-web): the failure is a toast, not a dialog.
   expect(
-    await screen.findByRole("dialog", {
-      name: "The message could not be saved",
-    }),
+    await screen.findByText(
+      "The message could not be saved. Check your connection, then try again.",
+    ),
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
@@ -126,13 +130,17 @@ it("explains a failed save, and Try again finishes it rather than undoing it", a
   close.mockReset();
   saved = false;
   render(
-    <SaveToggle
-      message={message}
-      session={sessionWith({ create, cancel, snapshot: () => state(saved) })}
-      close={close}
-    />,
+    <ToastProvider>
+      <SaveToggle
+        message={message}
+        session={sessionWith({ create, cancel, snapshot: () => state(saved) })}
+        close={close}
+      />
+    </ToastProvider>,
   );
-  await screen.findByRole("dialog", { name: "The message could not be saved" });
+  await screen.findByText(
+    "The message could not be saved. Check your connection, then try again.",
+  );
   saved = true;
   await user.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
