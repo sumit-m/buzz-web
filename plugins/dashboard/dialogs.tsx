@@ -446,7 +446,7 @@ function RestoreWarning({
         >
           {safety
             ? "Allows you to undo the restore by taking a current snapshot first."
-            : `Restore cannot be rolled back, anything after ${when} will be permanently lost.`}
+            : `A restore cannot be rolled back. Anything after ${when} will be permanently lost.`}
         </p>
       </div>
     </>

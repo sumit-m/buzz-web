@@ -2,6 +2,7 @@
  * tab reading files follows, the Branches tab that lists them, and starting
  * a branch, deleting one and opening a review from one. The relay decides
  * who may do each; its refusal is shown as it says it. */
+import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { type ReactNode, useState } from "react";
 import type { EventData } from "../../src/features/relay/events";
 import { value } from "../../src/features/repos/destinations";
@@ -444,7 +445,7 @@ function NewBranchDialog({
   const problem = !wanted
     ? undefined
     : taken
-      ? "A branch has that name."
+      ? "A branch with this name already exists."
       : validBranchName(wanted)
         ? undefined
         : "Use letters, digits, and / _ . - only.";
@@ -537,21 +538,17 @@ function NewBranchDialog({
 
 function DeleteBranchDialog({
   branch,
-  go,
   main,
   onClose,
   onDeleted,
   onStale,
-  review,
   route,
 }: {
   branch: RepoRef;
-  go: Go;
   main: string;
   onClose(): void;
   onDeleted(): void;
   onStale(): void;
-  review: BranchReview | undefined;
   route: FilesRoute;
 }) {
   const comparison = useComparison(
@@ -563,7 +560,6 @@ function DeleteBranchDialog({
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
-  const blocked = live(review) && review;
   const compared = comparison.status === "ready" ? comparison.value : undefined;
   const remove = async () => {
     setPending(true);
@@ -587,53 +583,29 @@ function DeleteBranchDialog({
       }}
       title={`Delete ${branch.name}?`}
       description={
-        blocked
-          ? `${branch.name} has an open review. Close or merge the review before deleting its branch.`
-          : compared?.merged
-            ? `Everything on this branch is already in ${main}. This can't be undone.`
-            : compared?.commits.length
-              ? `${plural(compared.commits.length, "commit")} on this branch ${compared.commits.length === 1 ? "isn't" : "aren't"} in ${main} and will be lost. This can't be undone.`
-              : "Commits only this branch holds will be lost. This can't be undone."
+        compared?.merged
+          ? `Everything on this branch is already in ${main}. You cannot undo this action.`
+          : compared?.commits.length
+            ? `${plural(compared.commits.length, "commit")} on this branch ${compared.commits.length === 1 ? "isn't" : "aren't"} in ${main} and will be lost. You cannot undo this action.`
+            : "Commits only this branch holds will be lost. You cannot undo this action."
       }
       actions={
-        blocked ? (
-          <>
-            <Button type="button" onClick={onClose}>
-              Close
-            </Button>
-            <Button
-              type="button"
-              variant="prominent"
-              onClick={() =>
-                go({
-                  owner: route.owner,
-                  dtag: route.dtag,
-                  tab: "review",
-                  item: blocked.id,
-                })
-              }
-            >
-              View review
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button type="button" disabled={pending} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="prominent"
-              // 0.X's confirmation look (web/app/theme.css).
-              data-zerox-confirm=""
-              loading={pending}
-              disabled={pending}
-              onClick={() => void remove()}
-            >
-              Delete branch
-            </Button>
-          </>
-        )
+        <>
+          <Button type="button" disabled={pending} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="prominent"
+            // 0.X's confirmation look (web/app/theme.css).
+            data-zerox-confirm=""
+            loading={pending}
+            disabled={pending}
+            onClick={() => void remove()}
+          >
+            Delete branch
+          </Button>
+        </>
       }
     >
       {error ? (
@@ -919,6 +891,7 @@ export function BranchesTab({
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState<string>();
   const [deleting, setDeleting] = useState<RepoRef>();
+  const notify = useToastNotification();
   const [unlocking, setUnlocking] = useState(false);
   const [error, setError] = useState<string>();
   if (state.status === "loading")
@@ -1130,7 +1103,26 @@ export function BranchesTab({
                       {deletable ? (
                         <MenuItem
                           tone="danger"
-                          onClick={() => setDeleting(branch)}
+                          onClick={() => {
+                            // An open review keeps its branch: say so
+                            // and offer the review, without a dialog.
+                            if (!live(review) || !review)
+                              return setDeleting(branch);
+                            notify(
+                              `${branch.name} has an open review. Close or merge it before deleting the branch.`,
+                              "info",
+                              {
+                                label: "View review",
+                                onClick: () =>
+                                  go({
+                                    owner: route.owner,
+                                    dtag: route.dtag,
+                                    tab: "review",
+                                    item: review.id,
+                                  }),
+                              },
+                            );
+                          }}
                         >
                           <TrashIcon size={16} aria-hidden="true" /> Delete
                         </MenuItem>
@@ -1201,7 +1193,6 @@ export function BranchesTab({
       {deleting ? (
         <DeleteBranchDialog
           branch={deleting}
-          go={go}
           main={main}
           onClose={() => setDeleting(undefined)}
           onDeleted={() => {
@@ -1209,7 +1200,6 @@ export function BranchesTab({
             onChanged();
           }}
           onStale={onChanged}
-          review={reviews.get(deleting.name)}
           route={route}
         />
       ) : null}

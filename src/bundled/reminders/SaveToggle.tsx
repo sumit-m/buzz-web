@@ -4,6 +4,8 @@ import type { ChannelMessage } from "../../features/relay/contracts";
 import type { RelaySession } from "../../features/relay/session";
 import { Button } from "../../shared/design-system/ui/Button";
 import { Dialog } from "../../shared/design-system/ui/Dialog";
+// LOCAL DIVERGENCE (buzz-web): a failed write is a toast, see `run`.
+import { useToastNotification } from "../../shared/design-system/ui/Toast";
 import { closedForMessage, messageTarget, savedForMessages } from "./model";
 import { createFor, savingMessage } from "./saving";
 
@@ -31,7 +33,10 @@ export function SaveToggle({
   markUnread?: boolean;
 }) {
   const shownThread = useShownThread();
-  const [failed, setFailed] = useState<keyof typeof FAILED>();
+  // LOCAL DIVERGENCE (buzz-web): never set, so the dialog below never shows;
+  // a toast with Try again says a write failed (see the catch in `run`).
+  const [failed] = useState<keyof typeof FAILED>();
+  const notify = useToastNotification();
   const [pending, setPending] = useState(false);
   // What the activation meant, fixed at first run: a write whose confirmation
   // was lost may still land, so Try again must not flip save into remove.
@@ -80,8 +85,12 @@ export function SaveToggle({
       }
       close();
     } catch {
-      setFailed(step);
       setPending(false);
+      notify(
+        `${FAILED[step]}. Check your connection, then try again.`,
+        "error",
+        { label: "Try again", onClick: () => void run(), onDismiss: close },
+      );
     }
   };
   // One write per activation, even when effects run twice in development.
