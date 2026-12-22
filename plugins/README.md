@@ -319,6 +319,17 @@ repository server next to the relay (`server/files`); the browser
 keeps no copy of a repository.
 See [web/README.md](../web/README.md) and [deploy/README.md](../deploy/README.md).
 
+### Links to Folders and files (`files/page.ts`, `files/FilesLink.tsx`)
+
+A Folder, a subfolder or a file, in a Folder or a repository, has a Buzz link:
+`buzz://plugin?id=buzz-web.files&page=files&route.<key>=<value>`, the keys
+being the page's own address (`folder`, `path` ending in `/` for a directory,
+`file`, `archive`; `owner`, `dtag`, `path`, `ref` for a repository). It names
+no community, as message links don't, and gives no access: whoever can't
+reach the Folder sees that it isn't available. Copy link is in the path row
+and in each item's right-click menu; a chat shows the link as the item's icon
+and name.
+
 ### Agent chat in a repository or a Folder (`files/chat/`)
 
 A chat button at the right of a repository's or a Folder's header opens a

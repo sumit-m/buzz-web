@@ -69,6 +69,7 @@ import {
 } from "./folders";
 import { FileToolbar, ToolbarSlot } from "../viewer/DocumentView";
 import { FileContent } from "./FileContent";
+import { CopyLinkButton, CopyLinkItem } from "./FilesLink";
 import { useChannelName } from "./manage";
 import { MediaSidebar } from "./MediaSidebar";
 import { type MediaSteps, SteppedMedia } from "./SteppedMedia";
@@ -736,12 +737,17 @@ export function FolderPage({
     go({ folder: route.folder, ...(dir ? { path: dir } : {}), file });
   const around = mediaNeighbours(entries, route.file ?? "");
   const stepTo = (file: string | null) => (file ? () => openFile(file) : null);
-  const open = (entry: Entry) =>
+  const routeTo = (entry: Entry): FolderRoute =>
     entry.type === "directory"
-      ? at(entry.path)
+      ? { folder: route.folder, path: entry.path }
       : archiveExtension(entry.name, formats)
-        ? go({ folder: route.folder, archive: entry.path })
-        : openFile(entry.path);
+        ? { folder: route.folder, archive: entry.path }
+        : {
+            folder: route.folder,
+            ...(dir ? { path: dir } : {}),
+            file: entry.path,
+          };
+  const open = (entry: Entry) => go(routeTo(entry));
 
   const run = async (what: () => Promise<unknown>) => {
     try {
@@ -941,6 +947,7 @@ export function FolderPage({
             <DownloadIcon size={16} aria-hidden="true" /> Download
           </MenuItem>
         ) : null}
+        <CopyLinkItem route={routeTo(entry)} />
         {ext ? (
           <>
             <MenuSeparator />
@@ -971,9 +978,7 @@ export function FolderPage({
     );
   };
   const extras = {
-    // A guest's folder of folders has nothing to offer.
-    menu: (entry: Entry) =>
-      entry.type === "file" || writable ? menu(entry) : null,
+    menu,
     editor: (entry: Entry) =>
       renaming === entry.path ? (
         <RenameField
@@ -1085,8 +1090,11 @@ export function FolderPage({
                 }
                 plain
                 trailing={
-                  meta && !route.file ? (
+                  meta && route.file ? (
+                    <CopyLinkButton route={route} />
+                  ) : meta ? (
                     <>
+                      <CopyLinkButton route={route} />
                       {writable ? (
                         <>
                           <Button
