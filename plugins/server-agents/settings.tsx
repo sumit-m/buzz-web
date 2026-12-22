@@ -34,7 +34,8 @@ const WHO = [
   {
     value: "owner-only",
     label: "Only me (default)",
-    description: "Only you and your agents can send instructions.",
+    description:
+      "Only you and your agents that are also set to Only me can send instructions.",
   },
   {
     value: "anyone",

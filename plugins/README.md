@@ -108,7 +108,8 @@ refreshed every 30 s, with Copy) and how it is set up (harness, buzz-acp,
 permission mode, memory limit and model, read-only from `agents.toml`). The
 owner sets, as 0.X's agent profile offered them (`settings.tsx`): who can
 send instructions (Only me, Anyone with 0.X's warning, or Selected people,
-found in the directory), conversation context (one conversation per
+found in the directory; Only me also lets in the owner's agents set to Only me,
+by the server's record of each agent's mode), conversation context (one conversation per
 channel or per thread), parallel turns (1–32) and effort, from the levels
 the harness advertises for its model (Default first; hidden for a harness
 with none, such as grok, mage and imagine). The server keeps them over
