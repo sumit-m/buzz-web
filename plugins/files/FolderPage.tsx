@@ -477,8 +477,8 @@ function DeleteItemDialog({
   );
 }
 
-/** The name field that stands in for an item while it's renamed. */
-function RenameField({
+/** The field in place of an item's name while it's renamed. */
+function NameField({
   entry,
   onCancel,
   onRename,
@@ -492,6 +492,8 @@ function RenameField({
   const [name, setName] = useState(entry.name);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => field.current?.focus(), []);
   const save = async () => {
     const trimmed = name.trim();
     if (trimmed === entry.name) return onCancel();
@@ -511,10 +513,10 @@ function RenameField({
     }
   };
   return (
-    <div className={styles.renameField}>
-      <Input
+    <span className={styles.nameField}>
+      <input
         aria-label={`Rename ${entry.name}`}
-        autoFocus
+        ref={field}
         value={name}
         disabled={pending}
         onChange={(event) => {
@@ -541,7 +543,7 @@ function RenameField({
           {error}
         </span>
       ) : null}
-    </div>
+    </span>
   );
 }
 
@@ -928,7 +930,7 @@ export function FolderPage({
     }
   };
 
-  const menu = (entry: Entry) => {
+  const menu = (entry: Entry, afterClose: (choice: () => void) => void) => {
     const ext =
       writable && entry.type === "file" && !unpacking
         ? archiveExtension(entry.name, formats)
@@ -963,7 +965,7 @@ export function FolderPage({
         ) : null}
         {writable ? (
           <>
-            <MenuItem onClick={() => setRenaming(entry.path)}>
+            <MenuItem onClick={() => afterClose(() => setRenaming(entry.path))}>
               <PencilSimpleIcon size={16} aria-hidden="true" /> Rename
             </MenuItem>
             <MenuItem onClick={() => setMoving(entry)}>
@@ -979,9 +981,9 @@ export function FolderPage({
   };
   const extras = {
     menu,
-    editor: (entry: Entry) =>
+    nameField: (entry: Entry) =>
       renaming === entry.path ? (
-        <RenameField
+        <NameField
           entry={entry}
           onCancel={() => setRenaming(null)}
           onRename={async (name) => {

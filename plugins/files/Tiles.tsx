@@ -233,10 +233,15 @@ export type ThumbnailUrl = (file: RepoFile, type: string) => string;
 /** What a Folder adds to each item: its right-click menu, and moving by
  * dragging one onto a folder (the dragged item's path in DRAG_TYPE). */
 export type ItemExtras = {
-  /** The item's menu entries, opened by a right click or the menu key. */
-  menu?: ((entry: Entry) => ReactNode) | undefined;
-  /** In place of the item while it's being renamed. */
-  editor?: ((entry: Entry) => ReactNode) | undefined;
+  /** The item's menu entries, opened by a right click or the menu key.
+   * `afterClose` runs a choice once the menu has closed: one that replaces
+   * the item, as Rename does, would otherwise lose its focus to the menu's
+   * return of it. */
+  menu?:
+    | ((entry: Entry, afterClose: (choice: () => void) => void) => ReactNode)
+    | undefined;
+  /** In place of the item's name while it's being renamed. */
+  nameField?: ((entry: Entry) => ReactNode) | undefined;
   onDropOn?: ((folder: Entry, dragged: string) => void) | undefined;
 };
 
@@ -273,14 +278,15 @@ function dragProps(entry: Entry, extras: ItemExtras) {
 function WithMenu({
   children,
   entry,
-  items,
+  menu,
   render,
 }: {
   children: ReactNode;
   entry: Entry;
-  items: ReactNode;
+  menu: NonNullable<ItemExtras["menu"]>;
   render: ReactElement;
 }) {
+  const chosen = useRef<() => void>(undefined);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement>();
   return (
@@ -305,8 +311,17 @@ function WithMenu({
         aria-label={`Actions for ${entry.name}`}
         size="compact"
         anchor={anchor}
+        // Asked as the closed menu gives focus back, the last it does.
+        finalFocus={() => {
+          const choice = chosen.current;
+          chosen.current = undefined;
+          choice?.();
+          return !choice;
+        }}
       >
-        {items}
+        {menu(entry, (choice) => {
+          chosen.current = choice;
+        })}
       </MenuPopup>
     </ContextMenuRoot>
   );
@@ -322,15 +337,14 @@ function Item({
   entry: Entry;
   extras: ItemExtras;
 }) {
-  const editor = extras.editor?.(entry);
-  if (editor) return <div className={styles.folderItem}>{editor}</div>;
-  const items = extras.menu?.(entry);
-  if (!items && !extras.onDropOn) return <>{children}</>;
+  if (extras.nameField?.(entry))
+    return <div className={styles.folderItem}>{children}</div>;
+  if (!extras.menu && !extras.onDropOn) return <>{children}</>;
   const wrapper = (
     <div className={styles.folderItem} {...dragProps(entry, extras)} />
   );
-  return items ? (
-    <WithMenu entry={entry} items={items} render={wrapper}>
+  return extras.menu ? (
+    <WithMenu entry={entry} menu={extras.menu} render={wrapper}>
       {children}
     </WithMenu>
   ) : (
@@ -346,12 +360,35 @@ function Item({
 function IconTile({
   change,
   entry,
+  nameField,
   onOpen,
 }: {
   change: Change | undefined;
   entry: Entry;
+  nameField: ReactNode;
   onOpen(entry: Entry): void;
 }) {
+  const content = (
+    <>
+      <span className={styles.iconTileIcon} data-kind={entryKind(entry)}>
+        <EntryIcon entry={entry} />
+      </span>
+      <span className={styles.iconTileText}>
+        {nameField || (
+          <span
+            className={`${styles.iconTileName} ${styles.truncate}`}
+            title={entry.name}
+          >
+            {entry.name}
+          </span>
+        )}
+        <span className={`${styles.iconTileDetail} ${styles.truncate}`}>
+          {entryDetail(entry, change)}
+        </span>
+      </span>
+    </>
+  );
+  if (nameField) return <div className={styles.iconTile}>{content}</div>;
   return (
     <button
       aria-label={`Open ${entry.type === "directory" ? "folder" : "file"} ${entry.name}`}
@@ -360,20 +397,7 @@ function IconTile({
       onClick={() => onOpen(entry)}
       type="button"
     >
-      <span className={styles.iconTileIcon} data-kind={entryKind(entry)}>
-        <EntryIcon entry={entry} />
-      </span>
-      <span className={styles.iconTileText}>
-        <span
-          className={`${styles.iconTileName} ${styles.truncate}`}
-          title={entry.name}
-        >
-          {entry.name}
-        </span>
-        <span className={`${styles.iconTileDetail} ${styles.truncate}`}>
-          {entryDetail(entry, change)}
-        </span>
-      </span>
+      {content}
     </button>
   );
 }
@@ -415,17 +439,19 @@ function useThumbnail(thumbnailUrl: ThumbnailUrl, entry: Entry) {
 
 function ImageTile({
   entry,
+  nameField,
   onOpen,
   thumbnailUrl,
 }: {
   entry: Entry;
+  nameField: ReactNode;
   onOpen(entry: Entry): void;
   thumbnailUrl: ThumbnailUrl;
 }) {
   const { ref, state } = useThumbnail(thumbnailUrl, entry);
   const aspectRatio =
     state && state.width > 0 ? `${state.width} / ${state.height}` : "1 / 1";
-  return (
+  const tile = (
     <button
       aria-label={`Open file ${entry.name}`}
       className={styles.imageTile}
@@ -455,6 +481,12 @@ function ImageTile({
       </span>
     </button>
   );
+  return (
+    <>
+      {tile}
+      {nameField ? <span className={styles.imageName}>{nameField}</span> : null}
+    </>
+  );
 }
 
 export function FolderTiles({
@@ -479,6 +511,7 @@ export function FolderTiles({
               <IconTile
                 change={changes?.get(entry.path)}
                 entry={entry}
+                nameField={extras.nameField?.(entry)}
                 onOpen={onOpen}
               />
             </Item>
@@ -491,6 +524,7 @@ export function FolderTiles({
             <Item entry={entry} extras={extras} key={entry.path}>
               <ImageTile
                 entry={entry}
+                nameField={extras.nameField?.(entry)}
                 onOpen={onOpen}
                 thumbnailUrl={thumbnailUrl}
               />
@@ -499,6 +533,60 @@ export function FolderTiles({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function DetailCells({
+  change,
+  entry,
+  nameField,
+}: {
+  change: Change | undefined;
+  entry: Entry;
+  nameField?: ReactNode;
+}) {
+  return (
+    <>
+      <span className={styles.detailIcon} data-kind={entryKind(entry)}>
+        <EntryIcon entry={entry} size={14} />
+      </span>
+      {nameField || (
+        <span className={`${styles.detailName} ${styles.truncate}`}>
+          {entry.name}
+        </span>
+      )}
+      <span className={`${styles.detailCommit} ${styles.truncate}`}>
+        {change
+          ? `${change.subject}${change.author ? ` · ${change.author}` : ""}`
+          : ""}
+      </span>
+      <span className={styles.detailSize}>
+        {entry.file ? formatSize(entry.file.size) : ""}
+      </span>
+      <span className={styles.detailTime}>
+        {change ? timeAgo(change.at) : ""}
+      </span>
+    </>
+  );
+}
+
+function DetailRow({
+  change,
+  entry,
+  onOpen,
+}: {
+  change: Change | undefined;
+  entry: Entry;
+  onOpen(entry: Entry): void;
+}) {
+  return (
+    <button
+      className={styles.detailRow}
+      onClick={() => onOpen(entry)}
+      type="button"
+    >
+      <DetailCells change={change} entry={entry} />
+    </button>
   );
 }
 
@@ -518,49 +606,32 @@ export function FolderDetails({
     <ul className={styles.details} data-testid="files-details">
       {entries.map((entry) => {
         const change = changes?.get(entry.path);
-        const editor = extras.editor?.(entry);
-        if (editor)
+        const nameField = extras.nameField?.(entry);
+        if (nameField)
           return (
-            <li className={styles.detailItem} key={entry.path}>
-              {editor}
+            <li key={entry.path}>
+              <div className={styles.detailRow}>
+                <DetailCells
+                  change={change}
+                  entry={entry}
+                  nameField={nameField}
+                />
+              </div>
             </li>
           );
-        const items = extras.menu?.(entry);
-        const row = (
-          <>
-            <button
-              className={styles.detailRow}
-              onClick={() => onOpen(entry)}
-              type="button"
-            >
-              <span className={styles.detailIcon} data-kind={entryKind(entry)}>
-                <EntryIcon entry={entry} size={14} />
-              </span>
-              <span className={`${styles.detailName} ${styles.truncate}`}>
-                {entry.name}
-              </span>
-              <span className={`${styles.detailCommit} ${styles.truncate}`}>
-                {change
-                  ? `${change.subject}${change.author ? ` · ${change.author}` : ""}`
-                  : ""}
-              </span>
-              <span className={styles.detailSize}>
-                {entry.file ? formatSize(entry.file.size) : ""}
-              </span>
-              <span className={styles.detailTime}>
-                {change ? timeAgo(change.at) : ""}
-              </span>
-            </button>
-          </>
-        );
         const item = <li key={entry.path} {...dragProps(entry, extras)} />;
-        return items ? (
-          <WithMenu entry={entry} items={items} key={entry.path} render={item}>
-            {row}
+        return extras.menu ? (
+          <WithMenu
+            entry={entry}
+            key={entry.path}
+            menu={extras.menu}
+            render={item}
+          >
+            <DetailRow change={change} entry={entry} onOpen={onOpen} />
           </WithMenu>
         ) : (
           <li key={entry.path} {...dragProps(entry, extras)}>
-            {row}
+            <DetailRow change={change} entry={entry} onOpen={onOpen} />
           </li>
         );
       })}
