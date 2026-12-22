@@ -1,68 +1,52 @@
 /** A project's tasks, as a board or a list, with their filters and
  * display options. */
-import { type ReactNode, useMemo } from "react";
+import { useMemo } from "react";
 import {
   ArchiveIcon,
   CaretRightIcon,
   ListBulletsIcon,
   SlidersHorizontalIcon,
-  XIcon,
 } from "../../src/shared/design-system/icons/index";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import {
   MenuCheckboxItem,
-  MenuItem,
-  MenuPopup,
   MenuRadioGroup,
   MenuRadioItem,
   MenuRoot,
   MenuSection,
   MenuTrigger,
 } from "../../src/shared/design-system/ui/Menu";
-import { SegmentedToggle } from "../shared/SegmentedToggle";
 import { usePage } from "./context";
+import { FilterRow } from "./FilterRow";
 import { NewButton, ProjectHeader, Total } from "./Header";
-import { BoxIcon, FilterIcon, KanbanIcon } from "./icons";
+import { KanbanIcon } from "./icons";
 import { Kanban, LaneFrame } from "./Kanban";
 import { ListLayout } from "./ListLayout";
+import { ActionPopup, LaterItem, Submenu } from "./menus";
 import {
-  ActionPopup,
-  LabelChoices,
-  LaterItem,
-  Submenu,
-  toggled,
-} from "./menus";
-import {
-  hasFilters,
   type Lane,
-  KIND_LABEL,
-  KINDS,
   matches,
-  PRIORITIES,
-  PRIORITY_LABEL,
   type Project,
   STATUS_LABEL,
   STATUSES,
   type Swimlanes,
   type Task,
 } from "./model";
-import { Count, KindMark, LabelDot, PriorityMark } from "./parts";
+import { Count } from "./parts";
 import {
   CARD_FIELDS,
   type CardField,
-  clearFilters,
   DONE_WINDOW_LABEL,
   doneCutoff,
   type Prefs,
-  setFilters,
   setPrefs,
   useView,
 } from "./view";
 import styles from "./Board.module.css";
 
 const LAYOUTS = [
-  { value: "kanban", label: "Kanban" },
-  { value: "list", label: "List" },
+  { layout: "kanban", label: "Kanban", Icon: KanbanIcon },
+  { layout: "list", label: "List", Icon: ListBulletsIcon },
 ] as const;
 
 /** One lane with what the board shows of it. */
@@ -104,7 +88,6 @@ export function ProjectTasks({ project }: { project: Project }) {
     (count, { shown, older }) => count + shown.length + older,
     0,
   );
-  const module = modules.find(({ id }) => id === filters.module);
   const kanban = prefs.layout === "kanban";
   const LayoutIcon = kanban ? KanbanIcon : ListBulletsIcon;
   return (
@@ -114,127 +97,13 @@ export function ProjectTasks({ project }: { project: Project }) {
         <h2 className={styles.crumb}>
           <LayoutIcon size={16} /> Tasks <Total count={total} />
         </h2>
-        <span className={styles.scopes}>
-          {module ? (
-            <Scope onClear={() => setFilters({ module: null })}>
-              <BoxIcon size={14} /> {module.name}
-            </Scope>
-          ) : null}
-          {labels
-            .filter(({ id }) => filters.labels.includes(id))
-            .map((label) => (
-              <Scope
-                key={label.id}
-                onClear={() =>
-                  setFilters({ labels: toggled(filters.labels, label.id) })
-                }
-              >
-                <LabelDot color={label.color} /> {label.name}
-              </Scope>
-            ))}
-        </span>
         <span className={styles.tools}>
-          <SegmentedToggle<Prefs["layout"]>
-            label="Layout"
-            onChange={(layout) => setPrefs({ layout })}
-            options={LAYOUTS}
-            value={prefs.layout}
-          />
-          <MenuRoot>
-            <MenuTrigger
-              render={
-                <IconButton
-                  aria-label="Filter"
-                  icon={
-                    <span
-                      className={styles.filterIcon}
-                      data-active={hasFilters(filters) || undefined}
-                    >
-                      <FilterIcon size={16} />
-                    </span>
-                  }
-                  title="Filter"
-                  variant="inset"
-                />
-              }
-            />
-            <MenuPopup align="end" aria-label="Filter" size="compact">
-              <Submenu label="Type">
-                {KINDS.map((kind) => (
-                  <MenuCheckboxItem
-                    checked={filters.kinds.includes(kind)}
-                    key={kind}
-                    onCheckedChange={() =>
-                      setFilters({
-                        kinds: KINDS.filter(
-                          (other) =>
-                            filters.kinds.includes(other) !== (other === kind),
-                        ),
-                      })
-                    }
-                  >
-                    <KindMark kind={kind} /> {KIND_LABEL[kind]}
-                  </MenuCheckboxItem>
-                ))}
-              </Submenu>
-              <Submenu label="Priority">
-                {PRIORITIES.map((priority) => (
-                  <MenuCheckboxItem
-                    checked={filters.priorities.includes(priority)}
-                    key={priority}
-                    onCheckedChange={() =>
-                      setFilters({
-                        priorities: PRIORITIES.filter(
-                          (other) =>
-                            filters.priorities.includes(other) !==
-                            (other === priority),
-                        ),
-                      })
-                    }
-                  >
-                    <PriorityMark priority={priority} />{" "}
-                    {PRIORITY_LABEL[priority]}
-                  </MenuCheckboxItem>
-                ))}
-              </Submenu>
-              <Submenu label="Labels">
-                <LabelChoices
-                  labels={labels}
-                  onChange={(chosen) => setFilters({ labels: chosen })}
-                  value={filters.labels}
-                />
-              </Submenu>
-              <Submenu label="Module">
-                <MenuRadioGroup
-                  onValueChange={(id: string) =>
-                    setFilters({ module: id || null })
-                  }
-                  value={filters.module ?? ""}
-                >
-                  <MenuRadioItem closeOnClick value="">
-                    Any
-                  </MenuRadioItem>
-                  {modules.map(({ id, name }) => (
-                    <MenuRadioItem closeOnClick key={id} value={id}>
-                      {name}
-                    </MenuRadioItem>
-                  ))}
-                </MenuRadioGroup>
-              </Submenu>
-              <MenuSection>
-                <MenuItem
-                  disabled={!hasFilters(filters)}
-                  onClick={clearFilters}
-                >
-                  Clear filters
-                </MenuItem>
-              </MenuSection>
-            </MenuPopup>
-          </MenuRoot>
+          <LayoutToggle />
           <DisplayMenu project={project} />
           <NewButton onClick={() => ask({ kind: "task" })} what="task" />
         </span>
       </ProjectHeader>
+      <FilterRow labels={labels} modules={modules} />
       {kanban ? (
         <Kanban
           index={index}
@@ -251,25 +120,24 @@ export function ProjectTasks({ project }: { project: Project }) {
   );
 }
 
-function Scope({
-  children,
-  onClear,
-}: {
-  children: ReactNode;
-  onClear(): void;
-}) {
+/** Drawn as one more of the header's square buttons. */
+function LayoutToggle() {
+  const { prefs } = useView();
   return (
-    <span className={styles.scope}>
-      {children}
-      <button
-        aria-label="Show all tasks"
-        onClick={onClear}
-        title="Show all tasks"
-        type="button"
-      >
-        <XIcon size={12} />
-      </button>
-    </span>
+    <fieldset aria-label="Layout" className={styles.layouts}>
+      {LAYOUTS.map(({ Icon, label, layout }) => (
+        <button
+          aria-label={label}
+          aria-pressed={prefs.layout === layout}
+          key={layout}
+          onClick={() => setPrefs({ layout })}
+          title={label}
+          type="button"
+        >
+          <Icon size={16} />
+        </button>
+      ))}
+    </fieldset>
   );
 }
 
