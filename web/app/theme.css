@@ -59,6 +59,7 @@
   --zx-fill-pressed: var(--neutral-6);
   /* Menus float on the raised neutral (#393d44), where the border vanishes. */
   --zx-menu-divider: var(--neutral-6);
+  --zx-tab-hover: color-mix(in srgb, var(--zx-muted) 50%, transparent);
   --zx-destructive: #9a353d;
   /* An agent asset's @handle in the prompt: text-amber-400 (Tailwind 4). */
   --zx-handle: oklch(82.8% 0.189 84.429);
@@ -102,6 +103,7 @@
   --zx-row-hover: #f3f3f3;
   --zx-fill-pressed: var(--neutral-4);
   --zx-menu-divider: var(--zx-border);
+  --zx-tab-hover: color-mix(in srgb, var(--zx-muted) 50%, transparent);
   /* One Light has no git colours; 0.X falls back to GitHub's red. */
   --zx-destructive: #cf222e;
   /* text-amber-600 (Tailwind 4). */
@@ -996,9 +998,11 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
 
 /* Agents' tabs (Agents, Teams, Marketplace) and Files' (Repositories,
    Folders) are pills in the page header's type, 16px semibold; the selected
-   one is filled. */
+   one is filled as the grey buttons are, and hovering another shows half
+   that. */
 .buzz-tabs-list:is([aria-label="Agent tabs"], [aria-label="Files tabs"])
 .buzz-tabs-tab {
+  --interaction-hover: var(--zx-tab-hover);
   border: 0;
   font-size: 1rem;
   font-weight: 600;
@@ -1007,13 +1011,21 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
 }
 .buzz-tabs-list:is([aria-label="Agent tabs"], [aria-label="Files tabs"])
   .buzz-tabs-tab[data-selected] {
-  background: color-mix(in srgb, var(--zx-foreground) 14%, transparent);
+  background: var(--zx-muted);
 }
-/* Panel tabs (a conversation's, its side pane's) take the same grey for the
-   selected one, which the design system's affordance colour all but hides on
-   the panel. */
+/* Panel tabs (a conversation's, its side pane's) take the same greys, as the
+   design system's affordance colour all but hides on the panel. */
+.buzz-tabs[data-variant="navigation"] .navigation-item {
+  --interaction-row-hover: var(--zx-tab-hover);
+}
 .buzz-tabs[data-variant="navigation"] .navigation-item[data-selected] {
-  background: color-mix(in srgb, var(--zx-foreground) 14%, transparent);
+  background: var(--zx-muted);
+}
+/* A profile's buttons (Restart, Disable, Message) as other grey buttons, not
+   upstream's selected fill. */
+[class*="_hero_"] [class*="_actions_"] {
+  --interaction-fill: var(--zx-muted);
+  --interaction-hover: var(--zx-border);
 }
 
 /* Editable fields are outlined, as 0.X's are: no inset fill, a standing
