@@ -720,10 +720,14 @@ upstream change that breaks them breaks there:
   `src/features/agents/AgentManage.tsx`, and `plugins/channel-admin`):
   Delete channel, Clear channel, Leave channel and Delete agent look like
   0.X's AlertDialog (28rem, a larger title, no close button), with the
-  team form's buttons: Cancel and a prominent confirm. Delete agent takes 0.X's title and
+  app's own buttons: Cancel and a solid red confirm. Delete agent takes 0.X's title and
   wording. Archiving or unarchiving a channel happens at once, as a Solo
   chat's archive does, with Undo on archive's toast. Tests that look for
   the archive confirmation or the old Delete agent wording are skipped.
+- **Destructive buttons** (`theme.css`): the grey of their neighbours with red
+  text, where upstream fills them dark red. A dialog's destructive confirm is
+  solid red, unless the dialog has a prominent button already.
+  An incoming call's Decline stays red.
 
 ## Limits
 

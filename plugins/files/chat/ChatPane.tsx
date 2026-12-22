@@ -18,10 +18,12 @@ import type { Conversation } from "../../../src/features/conversation/service";
 import type { ChannelMessage } from "../../../src/features/relay/contracts";
 import type { RelaySession } from "../../../src/features/relay/session";
 import {
+  ChatCircleIcon,
   EyeIcon,
   TrashIcon,
   XIcon,
 } from "../../../src/shared/design-system/icons/index";
+import { EmptyState } from "../../../src/shared/design-system/ui/EmptyState";
 import { IconButton } from "../../../src/shared/design-system/ui/IconButton";
 import {
   PopoverPopup,
@@ -344,7 +346,12 @@ export function ChatPane({
         ) : (
           <>
             <div className={styles.chatEmpty} role="status">
-              <p className="text-body-strong">Ask about this page</p>
+              <EmptyState
+                frame="none"
+                icon={<ChatCircleIcon size={24} />}
+                title="Ask about this page"
+                description="Start a conversation with an agent."
+              />
             </div>
             <div className={styles.chatComposer} ref={composer}>
               <Composer

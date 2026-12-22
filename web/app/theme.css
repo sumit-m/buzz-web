@@ -586,11 +586,44 @@ aside[aria-label="Sidebar"]
   border-radius: var(--radius-container);
 }
 
+/* Destructive buttons: the subtle button's fill with red text, where upstream
+   fills them dark red. Solid red is for the click that does it: a dialog's
+   destructive confirm (unless the dialog has a prominent button already) and
+   0.X's confirmations below. The colours are set as variables at no
+   specificity, so upstream's disabled state and the incoming call's Decline
+   keep their own. */
+:where(.buzz-button[data-variant="destructive"]) {
+  --affordance-danger: var(--interaction-fill);
+  --affordance-danger-hover: var(--interaction-hover);
+  --affordance-danger-pressed: var(--interaction-pressed);
+  --text-danger: var(--red-11);
+}
+:where(.buzz-dialog-actions) {
+  --zx-confirm: var(--red-11-light);
+  --zx-confirm-hover: color-mix(in srgb, var(--zx-confirm) 88%, black);
+  --zx-confirm-pressed: color-mix(in srgb, var(--zx-confirm) 78%, black);
+}
+:where(
+  .buzz-dialog-actions:not(:has(.buzz-button[data-variant="prominent"]))
+    .buzz-button[data-variant="destructive"]
+) {
+  --affordance-danger: var(--zx-confirm);
+  --affordance-danger-hover: var(--zx-confirm-hover);
+  --affordance-danger-pressed: var(--zx-confirm-pressed);
+  --text-danger: white;
+}
+:where(.buzz-dialog-actions .buzz-button[data-zerox-confirm]) {
+  --affordance-prominent: var(--zx-confirm);
+  --affordance-prominent-hover: var(--zx-confirm-hover);
+  --affordance-prominent-pressed: var(--zx-confirm-pressed);
+  --text-on-prominent: white;
+}
+
 /* Confirmations as 0.X's AlertDialog (Delete channel, Clear channel, Leave
    channel, Delete agent; their confirm button carries data-zerox-confirm):
    28rem wide, 24px padding and corners, a 20px semibold title and no close
-   button. Their buttons are the app's own, as the team form's: Cancel, then
-   the confirm in the prominent style. */
+   button. Their buttons are the app's own: Cancel, then the confirm in
+   solid red. */
 .buzz-dialog:has([data-zerox-confirm]) {
   width: min(28rem, calc(100% - 2rem));
   padding: 1.5rem;
