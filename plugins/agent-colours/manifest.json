@@ -2,7 +2,7 @@
   "id": "buzz-web.agent-colours",
   "name": "Agent colours",
   "apiVersion": 1,
-  "description": "Give your agents different avatar colours until all seven are used, instead of a colour by name that several can share.",
+  "description": "Give your agents different avatar colours until all nine are used, instead of a colour by name that several can share.",
   "discovery": {
     "category": "web",
     "tags": []

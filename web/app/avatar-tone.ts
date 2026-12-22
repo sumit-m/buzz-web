@@ -1,26 +1,26 @@
 import { useSyncExternalStore } from "react";
 import { canonicalPublicKey } from "../../src/shared/identity/public-key";
+import { TINTS } from "./tint";
 
-const TONES = 7;
 const nameKey = (name: string) => name.trim().toLowerCase();
 
-/** 0.X's colour slot for an avatar without a picture (UserAvatar.tsx
- * fallbackColorClass): a hash of the lower-cased name over seven colours,
+/** The colour slot for an avatar without a picture: 0.X's hash of the
+ * lower-cased name (UserAvatar.tsx fallbackColorClass) over our tints,
  * painted by web/app/theme.css. */
 function nameTone(name: string): number {
   const hash = Array.from(nameKey(name)).reduce(
     (value, character) => (value * 31 + (character.codePointAt(0) ?? 0)) >>> 0,
     0,
   );
-  return hash % TONES;
+  return hash % TINTS;
 }
 
 /** The viewer's agents' slots, by name (plugins/agent-colours). */
 let assigned = new Map<string, number>();
 const listeners = new Set<() => void>();
 
-/** Gives the viewer's agents different colours until all seven are used,
- * then again for the next seven. In list order, each agent takes its name's
+/** Gives the viewer's agents different colours until every tint is used,
+ * then again for the next ones. In list order, each agent takes its name's
  * colour when it's free, otherwise the next free one, so adding an agent
  * moves no other. */
 export function assignAgentTones(names: readonly string[]) {
@@ -29,9 +29,9 @@ export function assignAgentTones(names: readonly string[]) {
   for (const name of names) {
     const key = nameKey(name);
     if (!key || next.has(key)) continue;
-    if (used.size === TONES) used.clear();
+    if (used.size === TINTS) used.clear();
     let tone = nameTone(key);
-    while (used.has(tone)) tone = (tone + 1) % TONES;
+    while (used.has(tone)) tone = (tone + 1) % TINTS;
     used.add(tone);
     next.set(key, tone);
   }

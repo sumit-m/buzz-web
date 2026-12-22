@@ -18,12 +18,11 @@ import {
 } from "../../src/shared/design-system/ui/Menu";
 import { SearchToolbar } from "../../src/shared/design-system/ui/SearchToolbar";
 import { Select } from "../../src/shared/design-system/ui/Select";
+import { TINTS } from "../../web/app/tint";
 import styles from "./Files.module.css";
 import { type FolderSummary, itemUrl } from "./folders";
 import { imageMimeForPath, videoMimeForPath } from "./paths";
 import { thumbnail } from "./thumbnails";
-
-const TINTS = 5;
 
 /** A card tint for each channel in `channels`, handed out in order so
  * channels differ while there are tints left; the same channel has the same

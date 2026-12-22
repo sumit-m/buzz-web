@@ -13,7 +13,7 @@ step with.
 | `files/` (`buzz-web.files`) | The Files page: repository folders as tiles, files beside their sidebar, moving generated files |
 | `viewer/` (`buzz-web.viewer`) | Attachments opened beside the conversation, as Files shows them |
 | `channel-admin/` (`buzz-web.channel-admin`) | Clear channel, for a channel's owners and admins; Clear conversation, for a DM's people |
-| `agent-colours/` (`buzz-web.agent-colours`) | Your agents' avatars in different colours until all seven are used |
+| `agent-colours/` (`buzz-web.agent-colours`) | Your agents' avatars in different colours until all nine tints are used |
 | `key-backup/` (`buzz-web.key-backup`) | Settings → Private key: after the password, the key with Show, Copy and Download |
 | `dashboard/` (`buzz-web.dashboard`) | The owner's Dashboard, from a server icon in the account row (shown only to the community's owner): server, community, activity, agents, storage and backups (switch, download, restore) |
 | `server-agents/` (`buzz-web.server-agents`) | The server's agents in Agents as yours (a hosted agent type), so New message can DM them; Settings → Server agents adds them; Stop, Restart, Activity and Runtime on their profile |
@@ -442,14 +442,21 @@ channel messages are cached per tab only.
 
 ## Agent colours (`agent-colours/`)
 
-An avatar without a picture takes one of 0.X's seven colours from a hash of
+An avatar without a picture takes one of the theme's nine tints from a hash of
 its name (`web/app/avatar-tone.ts`), so agents can share one. This plugin
 hands the selected community's agents, in the agent list's order, to
 `assignAgentTones`: each keeps its name's colour when it's free, otherwise
-takes the next free one, until all seven are used, then the same again for
-the next seven. Adding an agent moves no other; removing one can move those
+takes the next free one, until all nine are used, then the same again for
+the next nine. Grey, the palette's tenth, is kept for what is disabled, so an
+archived agent takes no colour. Adding an agent moves no other; removing one can move those
 after it. `Avatar` reads the colour with `useAvatarTone` (its LOCAL
 DIVERGENCE), so the same name gets it everywhere: cards, DMs, messages.
+
+The tints come in two sets, Pastel (One Dark and One Light's hues, the default)
+and Vivid (OpenBoard's), chosen per device in Settings, Appearance, Color
+palette (`web/app/tint-palette.ts`, its row a LOCAL DIVERGENCE in
+`AppearanceSettings.tsx`). Files' cards, one tint per channel, and its icons
+paint with the same set.
 
 ## Private key (`key-backup/`)
 
@@ -532,7 +539,7 @@ upstream change that breaks them breaks there:
   DIVERGENCE in `src/features/messages/ChannelTimeline.tsx`), and Starred's
   star after its name. Two LOCAL
   DIVERGENCEs feed it: `src/shared/design-system/ui/Avatar.tsx` tags a
-  monogram with 0.X's colour slot (`web/app/avatar-tone.ts`), and
+  monogram with its colour slot (`web/app/avatar-tone.ts`), and
   `src/features/messages/MessageRow.tsx` marks the viewer's rows
   (`data-viewer-author`) for the accent avatar. The action bar's placement
   rides on `scroll-margin-block-start`, which `useFloatingActionBar.ts` reads
@@ -690,7 +697,7 @@ upstream change that breaks them breaks there:
 - **0.X sidebar avatars** (`theme.css`; LOCAL DIVERGENCE in
   `ProfileButton.tsx`): DM rows, the account row and the profile menu
   paint a pictureless avatar as 0.X's ProfileAvatar does (accent initials
-  on accent tints), not the chat's seven colours; a nameless account shows
+  on accent tints), not the chat's nine tints; a nameless account shows
   its key-tail initials (`keyInitials` in `avatar-tone.ts`) where upstream
   shows a person icon, so one `ProfileButton.test.tsx` test is skipped.
 - **0.X right panel toggle** (`src/app/shell/ShellPaneToggle.tsx`; LOCAL
