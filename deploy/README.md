@@ -5,7 +5,8 @@ The web client and the relay on one HTTPS origin, behind Caddy.
 - **`Caddyfile`:** serves `web/dist` (page loads of `/` and of invite links,
   `/invite/<code>`, get the client, which starts the join), passes `/buzz-files/*` to the
   repository server's socket and `/server-agents/*` to buzz-agents' API
-  (the Server agents plugin), and proxies everything else to the relay:
+  (the Server agents plugin), `/buzz-board/*` to the board service (Tasks),
+  and proxies everything else to the relay:
   WebSocket upgrades, NIP-11, `/media`, `/git` and the relay's HTTP API.
   - `BUZZ_DOMAINS` sets the host names, one per community, space-separated
     (default `localhost`).
@@ -24,6 +25,10 @@ The web client and the relay on one HTTPS origin, behind Caddy.
   - `BUZZ_AGENTS_API_RUN` (optional): the folder holding buzz-agents' API
     socket (`sudo buzz-agents install` sets it up), mounted into Caddy
     (default `/run/buzz-agents-api`).
+  - `BUZZ_BOARD_RUN` (optional): the folder holding the board service's
+    socket (`sumit-m/buzz-board`), mounted into Caddy (default
+    `/run/buzz-board`). Without the service, `/buzz-board/*` answers 502 and
+    the web client shows no Tasks card.
 - **`files/`:** the web client's repository server
   (`server/files`), on demand, as a system service with a throwaway
   user (`DynamicUser`) and the agents' sandbox. `sudo install.sh --system`
