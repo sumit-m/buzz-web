@@ -5,7 +5,6 @@ import {
   CaretRightIcon,
   DotsThreeIcon,
 } from "../../src/shared/design-system/icons/index";
-import { Button } from "../../src/shared/design-system/ui/Button";
 import { EmptyState } from "../../src/shared/design-system/ui/EmptyState";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import {
@@ -14,6 +13,7 @@ import {
   MenuTrigger,
 } from "../../src/shared/design-system/ui/Menu";
 import { usePage } from "./context";
+import { NewButton, ProjectHeader } from "./Header";
 import { BoxIcon } from "./icons";
 import { ActionPopup, LaterItem } from "./menus";
 import {
@@ -28,41 +28,8 @@ import { attempt } from "./store";
 import { narrowTo } from "./view";
 import styles from "./Board.module.css";
 
-export function CollectionBar({
-  action,
-  count,
-  icon,
-  onAction,
-  title,
-}: {
-  action: string;
-  count: number;
-  icon: ReactNode;
-  onAction(): void;
-  title: string;
-}) {
-  return (
-    <div className={styles.toolbar}>
-      {icon}
-      <h2 className={styles.toolbarTitle}>{title}</h2>
-      <span className={styles.total}>{count}</span>
-      <span className={styles.spacer} />
-      <span className={styles.accent}>
-        <Button
-          onClick={onAction}
-          shape="control"
-          size="sm"
-          variant="prominent"
-        >
-          {action}
-        </Button>
-      </span>
-    </div>
-  );
-}
-
-/** A module or label as a card: its progress, and its work items a click
- * away. */
+/** A module or label as a card: its progress, and a click on it shows its
+ * tasks. */
 export function CollectionCard({
   children,
   icon,
@@ -86,38 +53,40 @@ export function CollectionCard({
     <article className={styles.collection}>
       <header>
         {icon}
-        <h3 className={styles.truncate}>{name}</h3>
-        <MenuRoot>
-          <MenuTrigger
-            render={
-              <IconButton
-                aria-label={`Options for ${name}`}
-                icon={<DotsThreeIcon size={16} />}
-                size="xs"
-                title="More"
-              />
-            }
-          />
-          <ActionPopup label={`Options for ${name}`}>{menu}</ActionPopup>
-        </MenuRoot>
+        <h3>
+          <button
+            className={styles.collectionOpen}
+            onClick={() => {
+              narrowTo(project.id, narrowed);
+              go({ view: "board", project: project.id });
+            }}
+            title={`View tasks in ${name}`}
+            type="button"
+          >
+            {name}
+          </button>
+        </h3>
+        <span className={styles.aboveCard}>
+          <MenuRoot>
+            <MenuTrigger
+              render={
+                <IconButton
+                  aria-label={`Options for ${name}`}
+                  icon={<DotsThreeIcon size={16} />}
+                  size="xs"
+                  title="More"
+                />
+              }
+            />
+            <ActionPopup label={`Options for ${name}`}>{menu}</ActionPopup>
+          </MenuRoot>
+        </span>
       </header>
       {children}
       <ProgressBar fraction={fraction} label={`${name}: done`} />
       <p className={styles.progressLine}>
         {done} of {total} done <span>{percent}</span>
       </p>
-      <span className={styles.collectionOpen}>
-        <Button
-          onClick={() => {
-            narrowTo(project.id, narrowed);
-            go({ view: "board", project: project.id });
-          }}
-          shape="control"
-          size="xs"
-        >
-          View work items
-        </Button>
-      </span>
     </article>
   );
 }
@@ -171,13 +140,11 @@ export function ModulesPage({ project }: { project: Project }) {
   const Caret = archivedShown ? CaretDownIcon : CaretRightIcon;
   return (
     <>
-      <CollectionBar
-        action="New module"
-        count={active.length}
-        icon={<BoxIcon size={18} />}
-        onAction={create}
-        title="Modules"
-      />
+      <ProjectHeader count={active.length} project={project} view="modules">
+        <span className={styles.tools}>
+          <NewButton onClick={create} what="module" />
+        </span>
+      </ProjectHeader>
       <div className={styles.collections}>
         {modules.length === 0 ? (
           <EmptyState

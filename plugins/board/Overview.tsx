@@ -85,8 +85,8 @@ function TaskList({
 
 /** What an agent can't go on with alone; nothing when there is none. */
 function NeedsYou() {
-  const { board } = usePage();
-  const tasks = needsOwner(board);
+  const { agents, board } = usePage();
+  const tasks = needsOwner(board, agents);
   if (tasks.length === 0) return null;
   return (
     <Section icon={<WarningCircleIcon size={18} />} title="Needs you">
@@ -317,7 +317,7 @@ export function ProjectSummary({ project }: { project: Project }) {
   );
 }
 
-/** How far each label or module is; one opens its work items. */
+/** How far each label or module is; one opens its tasks. */
 function Breakdown<T extends Label | Module>({
   empty,
   items,

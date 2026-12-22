@@ -71,6 +71,26 @@ export type Task = Readonly<{
   /** `working` and `blocked` hold it. */
   agent_session: "" | "working" | "blocked" | "idle";
 }>;
+/** What an agent does with a task, beyond the task's own fields. It outlives
+ * the claim, so a finished task still says who did it and where. */
+export type Work = Readonly<{
+  /** The agent's public key. */
+  agent: string;
+  /** The message that asked it, and the thread that is in. */
+  message: string;
+  channel: string;
+  thread?: string;
+  /** What it needs from the board's owner, in its words. */
+  reason?: string;
+  /** Another agent it waits for. */
+  helper?: string;
+  /** The agent finished the task, not its owner. */
+  finished: boolean;
+  /** When it last changed something, in milliseconds. */
+  at: number;
+  /** The owner has looked since. */
+  seen: boolean;
+}>;
 export type LinkKind = "blocks" | "relates" | "evidence";
 export type ItemLink = Readonly<{
   id: string;
@@ -99,8 +119,8 @@ export type Board = Readonly<{
   links: readonly ItemLink[];
   /** Tasks another unfinished one blocks. */
   blocked: readonly string[];
-  /** Why an agent waits for the board's owner, by task id. */
-  reasons: Readonly<Record<string, string>>;
+  /** What agents do or did, by task id. */
+  work: Readonly<Record<string, Work>>;
 }>;
 
 export type TaskChanges = Partial<
@@ -115,6 +135,9 @@ export type TaskChanges = Partial<
     | "label_ids"
   >
 >;
+/** An edit as the service takes it. `notes_before` are the notes that were
+ * typed over: what an agent added below them since is kept. */
+export type TaskEdit = TaskChanges & Readonly<{ notes_before?: string }>;
 
 export const STATUS_LABEL: Record<Status, string> = {
   backlog: "Backlog",
@@ -182,27 +205,97 @@ export function dueBuckets(tasks: readonly Task[], today: string) {
   };
 }
 
-/** What a task needs its owner for: its agent stopped and asked something. */
+/** What this page hears of the agents (`agents.ts`): each one's name in Buzz
+ * by public key, and the tasks whose agent stopped. */
+export type Agents = Readonly<{
+  names: Readonly<Record<string, string>>;
+  stopped: Readonly<Record<string, "interrupted" | "offline">>;
+}>;
+export const NO_AGENTS: Agents = { names: {}, stopped: {} };
+
+/** Whether an agent holds `task`: only it and the board's owner change it. */
+export const holds = ({ agent_session }: Task) =>
+  agent_session === "working" || agent_session === "blocked";
+
+export const agentName = (task: Task, work: Board["work"], agents: Agents) =>
+  agents.names[work[task.id]?.agent ?? ""] ?? task.agent;
+
+/** What a task needs its owner for: its agent asked something, or stopped. */
 export type Attention = Readonly<{
+  kind: "waiting" | "interrupted" | "offline";
   label: string;
   agent: string;
-  /** In the agent's words; "" when it gave none. */
+  /** In the agent's words when it waits; "" when it gave none. */
   reason: string;
 }>;
-export const attentionOf = (
+export function attentionOf(
   task: Task,
-  reasons: Board["reasons"],
-): Attention | undefined =>
-  task.agent_session === "blocked"
-    ? {
-        label: "Waiting for you",
-        agent: task.agent,
-        reason: reasons[task.id] ?? "",
-      }
-    : undefined;
+  work: Board["work"],
+  agents: Agents,
+): Attention | undefined {
+  if (!holds(task)) return undefined;
+  const agent = agentName(task, work, agents);
+  if (task.agent_session === "blocked")
+    return {
+      kind: "waiting",
+      label: "Waiting for you",
+      agent,
+      reason: work[task.id]?.reason ?? "",
+    };
+  switch (agents.stopped[task.id]) {
+    case "offline":
+      return {
+        kind: "offline",
+        label: "Agent offline",
+        agent,
+        reason: "It isn't running, so nothing happens until it is back.",
+      };
+    case "interrupted":
+      return {
+        kind: "interrupted",
+        label: "Interrupted",
+        agent,
+        reason: "It stopped working before the task was finished.",
+      };
+    default:
+      return undefined;
+  }
+}
 
-export const needsOwner = ({ reasons, tasks }: Board) =>
-  tasks.filter((task) => attentionOf(task, reasons));
+export const needsOwner = ({ tasks, work }: Board, agents: Agents) =>
+  tasks.filter((task) => attentionOf(task, work, agents));
+
+/** Whether an agent left something here that its owner hasn't looked at:
+ * a task that needs them, or one it finished. */
+export function isUnseen(
+  task: Task,
+  work: Board["work"],
+  agents: Agents,
+): boolean {
+  const done = work[task.id];
+  if (!done || done.seen) return false;
+  return (
+    (done.finished && task.status === "done") ||
+    attentionOf(task, work, agents) !== undefined
+  );
+}
+
+export const unseenCount = ({ tasks, work }: Board, agents: Agents) =>
+  tasks.filter((task) => isUnseen(task, work, agents)).length;
+
+export const withSeen = (board: Board, id: string): Board => {
+  const work = board.work[id];
+  return work
+    ? { ...board, work: { ...board.work, [id]: { ...work, seen: true } } }
+    : board;
+};
+
+export const withRelease = (board: Board, id: string): Board => ({
+  ...board,
+  tasks: board.tasks.map((task) =>
+    task.id === id ? { ...task, agent_session: "idle" } : task,
+  ),
+});
 
 export function progress(tasks: readonly Task[]) {
   const done = tasks.filter((task) => task.status === "done").length;

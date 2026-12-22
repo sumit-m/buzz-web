@@ -1,5 +1,5 @@
 /** The Tasks card in the sidebar: the board's pages, then the current
- * project's modules and labels, each opening the work items narrowed to it. */
+ * project's modules and labels, each opening the tasks narrowed to it. */
 import type { ReactNode } from "react";
 import type { SidebarCardBodyProps } from "../../src/features/channel-navigation/sidebar-sections-service";
 import {
@@ -8,8 +8,9 @@ import {
   SquaresFourIcon,
 } from "../../src/shared/design-system/icons/index";
 import { NavigationItem } from "../../src/shared/design-system/ui/NavigationItem";
+import { useAgents } from "./agents";
 import { BoxIcon, StackIcon, TagIcon } from "./icons";
-import { type Label, type Module, needsOwner } from "./model";
+import { type Label, type Module, needsOwner, unseenCount } from "./model";
 import { type BoardRoute, boardTarget, routeOf } from "./page";
 import { LabelDot } from "./parts";
 import { useBoard } from "./store";
@@ -33,6 +34,7 @@ const PAGES = [
 
 export function BoardCard({ open, target }: SidebarCardBodyProps) {
   const { board } = useBoard();
+  const agents = useAgents();
   const { filters, prefs } = useView();
   const shown = routeOf(target);
   const project = currentProject(board, prefs);
@@ -49,7 +51,8 @@ export function BoardCard({ open, target }: SidebarCardBodyProps) {
     ),
     ...board.labels.filter((label) => label.project_id === project?.id),
   ];
-  const waiting = needsOwner(board).length > 0;
+  const waiting = needsOwner(board, agents).length > 0;
+  const unseen = unseenCount(board, agents);
   const onBoard = shown?.view === "board";
   const current = onBoard
     ? narrowed.find((item) => isNarrowedTo(filters, item))
@@ -82,13 +85,26 @@ export function BoardCard({ open, target }: SidebarCardBodyProps) {
           }}
           selected={shown?.view === view && !current}
           trailing={
-            view === "overview" && waiting ? (
-              <span
-                aria-label="An agent needs you"
-                className={styles.attention}
-                role="img"
-                title="An agent needs you"
-              />
+            view === "overview" && (waiting || unseen > 0) ? (
+              <span className={styles.news}>
+                {unseen > 0 ? (
+                  <span
+                    aria-label={`${unseen} you haven't looked at`}
+                    role="img"
+                    title={`${unseen} you haven't looked at`}
+                  >
+                    {unseen}
+                  </span>
+                ) : null}
+                {waiting ? (
+                  <span
+                    aria-label="An agent needs you"
+                    className={styles.attention}
+                    role="img"
+                    title="An agent needs you"
+                  />
+                ) : null}
+              </span>
             ) : undefined
           }
         />

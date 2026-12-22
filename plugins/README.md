@@ -50,6 +50,15 @@ once and dropped if the service refuses it. `model.ts` is what the pages
 work out from it: filters, swimlanes, due dates and where a dropped card
 lands, which is told as the card above or below, since hidden cards count too.
 
+Agents use a board with their own command (`buzz-board`, in that repository)
+when its owner asks them to; the board keeps which agent holds a task and
+where it was asked. `agents.ts` works out what the board can't know, from the
+agent's presence and typing: a held task whose agent has been silent for 15
+seconds is Interrupted, one whose agent isn't there is Agent offline. Those
+and Waiting for you make the red dot; the number beside it counts what agents
+finished or stopped at since its owner last opened the task. Resume posts, as
+the viewer, where the task was asked.
+
 ## Server agents (`server-agents/`)
 
 A hosted agent type (upstream's `RemoteAgentType`) whose provider is

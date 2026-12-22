@@ -46,6 +46,7 @@ import {
 } from "./menus";
 import {
   hasFilters,
+  holds,
   inSwimlane,
   type Label,
   type Lane,
@@ -61,6 +62,7 @@ import {
   withMove,
 } from "./model";
 import {
+  AgentChip,
   BlockedChip,
   type BoardIndex,
   Chip,
@@ -77,7 +79,7 @@ import {
 } from "./parts";
 import { attempt } from "./store";
 import { DONE_WINDOW_LABEL, type Prefs, selectTask, useView } from "./view";
-import type { LaneItems } from "./WorkItems";
+import type { LaneItems } from "./ProjectTasks";
 import styles from "./Board.module.css";
 
 type Cell = Readonly<{
@@ -756,6 +758,9 @@ function TaskCard({
   const [first] = labels;
   const attention = index.attention(task);
   const chips = [
+    holds(task) && !attention ? (
+      <AgentChip index={index} key="agent" task={task} />
+    ) : null,
     index.blocked.has(task.id) ? <BlockedChip key="blocked" /> : null,
     shows("priority") && task.priority !== "none" ? (
       <PriorityChip key="priority" priority={task.priority} />
