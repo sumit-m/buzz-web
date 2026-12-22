@@ -514,7 +514,8 @@ upstream change that breaks them breaks there:
   One Light in light (0.X's pair, derived as its `adaptive-theme.ts` does,
   with 0.X's Blue accent in both), 0.X corners, sidebar and chat styles over
   upstream's tokens and selectors; the rules read the `--zx-*` roles, so
-  both modes share them. Also 0.X's Jump to latest pill, day dividers as
+  both modes share them: a rule for one mode alone is a role missing its
+  other value. Also 0.X's Jump to latest pill, day dividers as
   0.X's pill on a line (no calendar), the pinned day pill that floats at the
   top of a scrolled history (`web/app/floating-day.tsx`, rendered by a LOCAL
   DIVERGENCE in `src/features/messages/ChannelTimeline.tsx`), and Starred's
@@ -724,6 +725,9 @@ upstream change that breaks them breaks there:
   wording. Archiving or unarchiving a channel happens at once, as a Solo
   chat's archive does, with Undo on archive's toast. Tests that look for
   the archive confirmation or the old Delete agent wording are skipped.
+- **Quiet fills** (`theme.css`): grey buttons and agent cards on the app's own
+  surfaces a step further from the page than upstream's; dialogs and popups
+  keep theirs.
 - **Destructive buttons** (`theme.css`): the grey of their neighbours with red
   text, where upstream fills them dark red. A dialog's destructive confirm is
   solid red, unless the dialog has a prominent button already.

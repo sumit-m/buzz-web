@@ -114,13 +114,10 @@
 .table th {
   position: sticky;
   top: 0;
-  background: var(--surface-inset);
-  font-weight: 600;
-}
-/* Dark theme: an unpicked SegmentedToggle option's track, mixed onto the
-   panel colour so rows don't show through the sticky header. */
-.table[data-color-mode="dark"] th {
+  /* An unpicked SegmentedToggle option's track, mixed onto the panel colour
+     so rows don't show through the sticky header. */
   background: color-mix(in srgb, var(--zx-muted) 60%, var(--zx-background));
+  font-weight: 600;
 }
 .table tr:last-child td {
   border-bottom: 0;
@@ -223,9 +220,8 @@ header > .toolbar {
   margin: 0;
   padding: var(--space-3);
 }
-/* Dark: the side tab is the conversation's colour throughout, as a thread
-   is; light keeps the inset grey behind code. */
-:root[data-color-mode="dark"] .panel {
+/* The side tab is the conversation's colour throughout, as a thread is. */
+.panel {
   background: var(--surface-panel);
 }
 .panel .table {
