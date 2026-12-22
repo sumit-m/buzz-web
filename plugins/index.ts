@@ -3,6 +3,8 @@
 import type { BundledPlugin } from "../src/plugins/manager";
 import * as agentColours from "./agent-colours";
 import agentColoursManifest from "./agent-colours/manifest.json";
+import * as board from "./board";
+import boardManifest from "./board/manifest.json";
 import * as channelAdmin from "./channel-admin";
 import channelAdminManifest from "./channel-admin/manifest.json";
 import * as composer from "./composer";
@@ -44,6 +46,11 @@ export const webPlugins: readonly BundledPlugin[] = [
   {
     manifest: { ...filesManifest, apiVersion: 1 },
     module: files,
+    enabledByDefault: true,
+  },
+  {
+    manifest: { ...boardManifest, apiVersion: 1 },
+    module: board,
     enabledByDefault: true,
   },
   {

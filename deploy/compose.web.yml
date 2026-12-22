@@ -6,6 +6,8 @@
 # (deploy/files; default /run/buzz-files).
 # BUZZ_AGENTS_API_RUN is the folder holding buzz-agents' API socket
 # (`buzz-agents install`; default /run/buzz-agents-api).
+# BUZZ_BOARD_RUN is the folder holding the board service's socket
+# (sumit-m/buzz-board; default /run/buzz-board).
 services:
   caddy:
     environment:
@@ -20,3 +22,4 @@ services:
       - ${BUZZ_WEB_DIST:?set BUZZ_WEB_DIST to the built web/dist}:/srv/web:ro
       - ${BUZZ_FILES_RUN:-/run/buzz-files}:/run/buzz-files
       - ${BUZZ_AGENTS_API_RUN:-/run/buzz-agents-api}:/run/buzz-agents-api
+      - ${BUZZ_BOARD_RUN:-/run/buzz-board}:/run/buzz-board
