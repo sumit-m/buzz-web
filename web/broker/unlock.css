@@ -1,18 +1,18 @@
 /* The sign-in screen, styled as the app's Create agent card. It shows before
-   the app and its theme load, so dark mode names web/app/theme.css's One
-   Dark colours here; light mode keeps upstream's tokens. */
+   the app and its theme load, so it names web/app/theme.css's One Light and
+   One Dark colours here. */
 .buzz-unlock {
-  --unlock-page: var(--bg-app);
-  --unlock-border: var(--border-standard);
+  --unlock-page: #fafafa;
+  --unlock-border: #e3e3e4;
   --unlock-focus: var(--text-tertiary);
-  --unlock-text: var(--text);
+  --unlock-text: #383a42;
   --unlock-text-2: var(--text-secondary);
   --unlock-text-3: var(--text-tertiary);
-  --unlock-prominent: var(--affordance-prominent);
-  --unlock-prominent-hover: var(--affordance-prominent-hover);
-  --unlock-on-prominent: var(--text-on-prominent);
+  --unlock-prominent: #383a42;
+  --unlock-prominent-hover: #4b4e58;
+  --unlock-on-prominent: #fafafa;
   --unlock-danger: var(--text-color-danger);
-  --unlock-quiet-hover: var(--neutral-quiet-hover);
+  --unlock-quiet-hover: #ebebeb;
 
   position: fixed;
   inset: 0;

@@ -18,12 +18,14 @@
   --neutral-11: #abb2bf;
   --neutral-action-pressed: #b6bdca;
   --neutral-12: #d7dae0;
+  --affordance-prominent-hover: var(--neutral-11);
+  --affordance-prominent-pressed: var(--neutral-action-pressed);
 
   --neutral-navigation-quiet: #2c313a;
   --neutral-raised: #393d44;
   /* Insets (cards, code, tiles), controls and the Docs preview's paper a
      grey a step above the panel rather than near-black, so they stay visible
-     on it; light keeps upstream's. */
+     on it. */
   --surface-inset: #30343c;
   --surface-control: var(--surface-inset);
   --surface-preview-paper: var(--surface-inset);
@@ -54,6 +56,9 @@
   --zx-foreground: #abb2bf;
   --zx-muted-foreground: #7f848e;
   --zx-row-hover: #353940;
+  --zx-fill-pressed: var(--neutral-6);
+  /* Menus float on the raised neutral (#393d44), where the border vanishes. */
+  --zx-menu-divider: var(--neutral-6);
   --zx-destructive: #9a353d;
   /* An agent asset's @handle in the prompt: text-amber-400 (Tailwind 4). */
   --zx-handle: oklch(82.8% 0.189 84.429);
@@ -74,6 +79,11 @@
   --neutral-2: #f1f1f1;
   --neutral-quiet-hover: #ebebeb;
   --neutral-3: #e3e3e4;
+  --surface-inset: #eeeeee;
+  /* Main buttons in the foreground, as dark's are, not upstream's black. */
+  --neutral-12: #383a42;
+  --affordance-prominent-hover: #4b4e58;
+  --affordance-prominent-pressed: #5f626c;
   /* The window round the sidebar and conversation is the chrome. */
   --bg-app: #f1f1f1;
 
@@ -90,6 +100,8 @@
   --zx-muted-foreground: #a0a1a7;
   /* hover:bg-muted/50 over the background. */
   --zx-row-hover: #f3f3f3;
+  --zx-fill-pressed: var(--neutral-4);
+  --zx-menu-divider: var(--zx-border);
   /* One Light has no git colours; 0.X falls back to GitHub's red. */
   --zx-destructive: #cf222e;
   /* text-amber-600 (Tailwind 4). */
@@ -549,23 +561,17 @@ aside[aria-label="Sidebar"]
   background: transparent;
 }
 
-/* Menus: 0.X's dividers run edge to edge, 4px above and below, in the muted
-   colour (bg-muted; in dark, #363940 on its #2b2e36 menu, so the same faint
-   lift on this lighter one), and destructive items take the theme's red:
+/* Menus: 0.X's dividers run edge to edge, 4px above and below, a step from
+   the menu's own grey, and destructive items take the theme's red:
    One Dark Pro's git "deleted", One Light's fallback (context-menu.tsx,
    theme-loader.ts). */
 .buzz-menu-separator {
   margin: var(--space-1) calc(-1 * var(--floating-inset, var(--space-1)));
-  background: var(--zx-muted);
 }
-/* In dark, menus float on the raised neutral (#393d44), where a 6% lift or
-   the standard border vanishes; one step lighter, as in dialogs. */
-:root[data-color-mode="dark"] .buzz-menu-separator,
-:root[data-color-mode="dark"] .buzz-select-separator,
-:root[data-color-mode="dark"]
-  .buzz-menu-section:not(:empty)
-  ~ .buzz-menu-section:not(:empty)::before {
-  background: var(--neutral-6);
+.buzz-menu-separator,
+.buzz-select-separator,
+.buzz-menu-section:not(:empty) ~ .buzz-menu-section:not(:empty)::before {
+  background: var(--zx-menu-divider);
 }
 .buzz-menu-item[data-tone="danger"] {
   color: var(--zx-destructive);
@@ -584,6 +590,33 @@ aside[aria-label="Sidebar"]
 }
 #main-content > .panel[data-joined] {
   border-radius: var(--radius-container);
+}
+
+/* Quiet fills on the app's own surfaces (grey buttons, agent cards) a step
+   further from the page than upstream's, which barely show on it. Upstream's
+   interaction-panel recipe sets them, so these are its selectors in its
+   layers: dialogs and popups keep their own recipe, and --affordance-subtle
+   (code, link previews) is untouched. */
+@layer base {
+  :root,
+  .dark,
+  .light,
+  [data-color-mode="light"] {
+    --interaction-fill: var(--zx-muted);
+    --interaction-hover: var(--zx-border);
+    --interaction-pressed: var(--zx-fill-pressed);
+  }
+}
+@layer components {
+  .panel,
+  :where(.bento-workspace .dv-groupview),
+  :where([data-sidebar-cards] [data-sidebar-card]),
+  [data-composer-surface],
+  .buzz-input-group .buzz-button {
+    --interaction-fill: var(--zx-muted);
+    --interaction-hover: var(--zx-border);
+    --interaction-pressed: var(--zx-fill-pressed);
+  }
 }
 
 /* Destructive buttons: the subtle button's fill with red text, where upstream
@@ -663,12 +696,12 @@ aside[aria-label="Sidebar"]
 .buzz-dialog:has([data-zerox-confirm])
   .buzz-dialog-action-row
   > .buzz-button[data-variant="subtle"] {
-  background: var(--affordance-subtle);
+  background: var(--zx-muted);
 }
 .buzz-dialog:has([data-zerox-confirm])
   .buzz-dialog-action-row
   > .buzz-button[data-variant="subtle"]:hover {
-  background: var(--affordance-subtle-hover);
+  background: var(--zx-border);
 }
 
 /* The channel header (0.X ChatHeader): 52px tall with 20px sides, no rule
@@ -1164,9 +1197,10 @@ span[data-category-glyph][data-category] {
   }
 }
 
-/* Diffs (@pierre/diffs) paint near-black (#0a0a0a) from their theme on their
-   shadow host; ours is the inset grey, as behind code in the viewer. A rule
-   on the host from outside wins over the theme's own :host. */
-:root[data-color-mode="dark"] diffs-container {
+/* Diffs (@pierre/diffs) paint their theme's near-black (#0a0a0a) or white on
+   their shadow host; ours is the inset grey, as behind code in the viewer. A
+   rule on the host from outside wins over the theme's own :host. */
+diffs-container {
   --diffs-dark-bg: var(--surface-inset);
+  --diffs-light-bg: var(--surface-inset);
 }
