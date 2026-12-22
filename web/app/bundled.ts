@@ -6,6 +6,7 @@ import { bundledPlugins as upstream } from "../../src/bundled/index";
 import { webPlugins } from "../../plugins";
 import * as linkPreviews from "../../plugins/link-previews";
 import "./theme.css";
+import "./tint-palette";
 
 /** Community Marketplace finds plugins to install, and a browser can't
  * load an external plugin (its Add to Buzz would go nowhere). Moderation's
