@@ -16,6 +16,7 @@ import { reminderRoute, reminders } from "./reminders.ts";
 import { CHANNEL_ROUTES, channelAdmin } from "./channel-admin.ts";
 import { AGENT_ROUTES, serverAgents } from "./server-agents.ts";
 import { ADMIN_ROUTES, serverAdmin } from "./server-admin.ts";
+import { BOARD_ROUTES, board } from "./board.ts";
 import { type Community, communityOf } from "./community.ts";
 import { configureRelaySocket } from "./relay-socket.ts";
 import { forgetRepositoryTokens } from "./replacements/project-git.ts";
@@ -56,6 +57,7 @@ const OWN_ROUTES: readonly (readonly [
   ],
   [AGENT_ROUTES, serverAgents],
   [ADMIN_ROUTES, serverAdmin],
+  [BOARD_ROUTES, board],
 ];
 
 let middleware: Middleware | undefined;
