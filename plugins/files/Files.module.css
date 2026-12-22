@@ -63,6 +63,8 @@
   border-radius: var(--radius-container);
   background: var(--surface-panel);
   color: var(--text-standard);
+  font-size: 1rem;
+  line-height: 1.5rem;
   text-align: left;
   cursor: pointer;
 }
@@ -91,6 +93,7 @@
 .iconTileDetail {
   color: var(--text-metadata);
   font-size: 0.75rem;
+  line-height: 1.125rem;
 }
 /* Each tile keeps its file's shape. */
 .masonry {
@@ -1136,15 +1139,6 @@ button.row {
 .folderItem > .iconTile {
   width: 100%;
 }
-.detailItem {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.detailItem > button:first-child {
-  flex: 1;
-  min-width: 0;
-}
 
 /* A Folder's page: its name in the place of a repository's tabs. */
 .folderTitle {
@@ -1183,13 +1177,40 @@ button.row {
   margin-inline: auto;
   border-radius: var(--radius-container);
 }
-.renameField {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-1);
+/* An item's name while it's renamed: the name's own type and place, in a
+   field drawn round it so nothing moves. */
+.nameField {
+  display: grid;
+  gap: 0.125rem;
   min-width: 0;
-  padding: var(--space-1);
+
+  > input {
+    min-width: 0;
+    margin-inline: -0.25rem;
+    padding: 0 0.25rem;
+    border: 0;
+    border-radius: 0.25rem;
+    outline: 1px solid var(--accent-9);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+  }
+}
+/* What is wrong with the name takes the place of the item's count. */
+.nameField:has([role="alert"]) + .iconTileDetail {
+  display: none;
+}
+.detailRow .nameField > input {
+  font-weight: 500;
+}
+.imageName {
+  display: block;
+  margin-bottom: var(--space-3);
+  padding: 0 var(--space-1);
+}
+div:is(.iconTile, .detailRow) {
+  cursor: default;
 }
 /* Move to…: the Folder's subfolders, indented by depth. */
 .moveList {
