@@ -200,22 +200,22 @@
   background: color-mix(in srgb, var(--tint) 20%, transparent);
   color: var(--tint);
 }
-/* 0.X's tint per kind, on the details' icons and the tiles'. */
+/* A tint per kind, as 0.X, on the details' icons and the tiles'. */
 .detailIcon,
 .iconTileIcon {
   --tint: var(--zx-muted-foreground);
 }
 [data-kind="folder"]:is(.detailIcon, .iconTileIcon) {
-  --tint: #3b82f6;
+  --tint: var(--zx-tint-blue);
 }
 [data-kind="code"]:is(.detailIcon, .iconTileIcon) {
-  --tint: #eab308;
+  --tint: var(--zx-tint-yellow);
 }
 [data-kind="image"]:is(.detailIcon, .iconTileIcon) {
-  --tint: #ec4899;
+  --tint: var(--zx-tint-pink);
 }
 [data-kind="video"]:is(.detailIcon, .iconTileIcon) {
-  --tint: #a855f7;
+  --tint: var(--zx-tint-purple);
 }
 .detailName {
   font-weight: 500;
@@ -372,29 +372,11 @@
    line, what it holds, then its channel and when it changed. Its actions
    wait in the corner until the card has the pointer or the keyboard. */
 .card {
-  --tint-surface: var(--surface-categorical-blue);
-  --tint-icon: var(--icon-categorical-blue);
   position: relative;
   display: flex;
   min-width: 0;
   border: 1px solid var(--border-standard);
   border-radius: var(--radius-container);
-}
-.card[data-tint="1"] {
-  --tint-surface: var(--surface-categorical-purple);
-  --tint-icon: var(--icon-categorical-purple);
-}
-.card[data-tint="2"] {
-  --tint-surface: var(--surface-categorical-green);
-  --tint-icon: var(--icon-categorical-green);
-}
-.card[data-tint="3"] {
-  --tint-surface: var(--surface-categorical-amber);
-  --tint-icon: var(--icon-categorical-amber);
-}
-.card[data-tint="4"] {
-  --tint-surface: var(--surface-categorical-orange);
-  --tint-icon: var(--icon-categorical-orange);
 }
 .card:hover,
 .card:focus-within {
@@ -427,8 +409,8 @@
   width: 2.25rem;
   height: 2.25rem;
   border-radius: var(--radius-control);
-  background: var(--tint-surface);
-  color: var(--tint-icon);
+  background: color-mix(in srgb, var(--zx-tint) 20%, transparent);
+  color: var(--zx-tint);
 }
 .cardText {
   display: grid;

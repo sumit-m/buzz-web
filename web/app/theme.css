@@ -63,6 +63,18 @@
   --zx-destructive: #9a353d;
   /* An agent asset's @handle in the prompt: text-amber-400 (Tailwind 4). */
   --zx-handle: oklch(82.8% 0.189 84.429);
+  /* One Dark's syntax hues, filled out to ten. */
+  --zx-tint-blue: #61afef;
+  --zx-tint-green: #98c379;
+  --zx-tint-yellow: #e5c07b;
+  --zx-tint-red: #e06c75;
+  --zx-tint-teal: #4fbdba;
+  --zx-tint-purple: #c678dd;
+  --zx-tint-orange: #e0905a;
+  --zx-tint-pink: #f17fb5;
+  --zx-tint-indigo: #8b93f8;
+  --zx-tint-gray: #9198a4;
+  --zx-tint-ink: #1c1e24;
 }
 
 /* One Light, 0.X's light pair for One Dark Pro, by the same derivation
@@ -108,6 +120,47 @@
   --zx-destructive: #cf222e;
   /* text-amber-600 (Tailwind 4). */
   --zx-handle: oklch(66.6% 0.179 58.318);
+  /* The same ten in One Light, dark enough for white initials. */
+  --zx-tint-blue: #2f74e6;
+  --zx-tint-green: #3f9142;
+  --zx-tint-yellow: #b88600;
+  --zx-tint-red: #d93a3f;
+  --zx-tint-teal: #0b8f94;
+  --zx-tint-purple: #9b3fc0;
+  --zx-tint-orange: #d2691e;
+  --zx-tint-pink: #d6388f;
+  --zx-tint-indigo: #5a50d8;
+  --zx-tint-gray: #7b7e87;
+  --zx-tint-ink: #ffffff;
+}
+
+/* Settings, Appearance, Color palette: Vivid (tint-palette.ts); the tints above
+   are Pastel. */
+:root[data-tint-palette="vivid"][data-color-mode="dark"],
+:root[data-tint-palette="vivid"] :is([data-color-mode="dark"], .dark) {
+  --zx-tint-blue: #3b9bff;
+  --zx-tint-green: #3ecf6a;
+  --zx-tint-yellow: #ffd43b;
+  --zx-tint-red: #ff5a52;
+  --zx-tint-teal: #40cfd8;
+  --zx-tint-purple: #c76bf5;
+  --zx-tint-orange: #ff9f2e;
+  --zx-tint-pink: #ff6bb5;
+  --zx-tint-indigo: #8583ff;
+  --zx-tint-gray: #9a9ea8;
+}
+:root[data-tint-palette="vivid"][data-color-mode="light"],
+:root[data-tint-palette="vivid"] :is([data-color-mode="light"], .light) {
+  --zx-tint-blue: #0a76eb;
+  --zx-tint-green: #23933f;
+  --zx-tint-yellow: #c08a00;
+  --zx-tint-red: #e5342b;
+  --zx-tint-teal: #0a93a0;
+  --zx-tint-purple: #a63fd6;
+  --zx-tint-orange: #e0700a;
+  --zx-tint-pink: #e0358f;
+  --zx-tint-indigo: #5553dd;
+  --zx-tint-gray: #7d8089;
 }
 
 /* 0.X corners: --radius 10px with Tailwind's md 8px, lg 10px, xl 12px, sm 6px
@@ -339,11 +392,41 @@ form[data-message-composer][data-composer-surface] {
   color: color-mix(in srgb, var(--zx-foreground) 55%, transparent);
 }
 
-/* Avatars without a picture: 0.X's seven colours, by name (avatar-tone.ts). */
+/* The tints in the order they are handed out (tint.ts); grey is kept for what
+   is disabled. */
+:is([data-tint="0"], [data-avatar-tone="0"]) {
+  --zx-tint: var(--zx-tint-blue);
+}
+:is([data-tint="1"], [data-avatar-tone="1"]) {
+  --zx-tint: var(--zx-tint-green);
+}
+:is([data-tint="2"], [data-avatar-tone="2"]) {
+  --zx-tint: var(--zx-tint-yellow);
+}
+:is([data-tint="3"], [data-avatar-tone="3"]) {
+  --zx-tint: var(--zx-tint-red);
+}
+:is([data-tint="4"], [data-avatar-tone="4"]) {
+  --zx-tint: var(--zx-tint-teal);
+}
+:is([data-tint="5"], [data-avatar-tone="5"]) {
+  --zx-tint: var(--zx-tint-purple);
+}
+:is([data-tint="6"], [data-avatar-tone="6"]) {
+  --zx-tint: var(--zx-tint-orange);
+}
+:is([data-tint="7"], [data-avatar-tone="7"]) {
+  --zx-tint: var(--zx-tint-pink);
+}
+:is([data-tint="8"], [data-avatar-tone="8"]) {
+  --zx-tint: var(--zx-tint-indigo);
+}
+/* Avatars without a picture: a tint by name (avatar-tone.ts). */
 .buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]) {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #ffffff;
+  background: var(--zx-tint);
+  color: var(--zx-tint-ink);
 }
 /* A fill avatar (agent cards, profile heroes, pickers) sizes its initial to
    its own square, as 0.X does (the letter about 22% of its side); never
@@ -354,29 +437,6 @@ form[data-message-composer][data-composer-surface] {
 .buzz-avatar[data-size="fill"][data-avatar-tone] > [data-avatar-fallback] {
   font-size: max(0.75rem, 22cqmin);
   line-height: 1;
-}
-.buzz-avatar[data-avatar-tone="0"]:has(> [data-avatar-fallback]) {
-  background: #3b82f6;
-}
-.buzz-avatar[data-avatar-tone="1"]:has(> [data-avatar-fallback]) {
-  background: #10b981;
-}
-.buzz-avatar[data-avatar-tone="2"]:has(> [data-avatar-fallback]) {
-  background: #fbbf24;
-  color: #451a03;
-}
-.buzz-avatar[data-avatar-tone="3"]:has(> [data-avatar-fallback]) {
-  background: #f43f5e;
-}
-.buzz-avatar[data-avatar-tone="4"]:has(> [data-avatar-fallback]) {
-  background: #22d3ee;
-  color: #083344;
-}
-.buzz-avatar[data-avatar-tone="5"]:has(> [data-avatar-fallback]) {
-  background: #8b5cf6;
-}
-.buzz-avatar[data-avatar-tone="6"]:has(> [data-avatar-fallback]) {
-  background: #f97316;
 }
 /* An archived agent's initials on one neutral grey, not its colour greyed
    (a dark colour would turn a darker grey than a light one). */

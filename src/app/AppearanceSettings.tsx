@@ -6,6 +6,8 @@ import {
   ArrowCounterClockwiseIcon,
   CircleIcon,
 } from "../shared/design-system/icons";
+// LOCAL DIVERGENCE (buzz-web): the tint palette's row.
+import { TintPaletteRow } from "../../web/app/tint-palette-row";
 import { SettingsGroup } from "../shared/design-system/ui/SettingsGroup";
 import { Header, InlineHeader } from "../shared/design-system/ui/Header";
 import { ToastNotice } from "../shared/design-system/ui/Toast";
@@ -314,6 +316,8 @@ export function AppearanceSettings({
               </fieldset>
             )}
           />
+          {/* LOCAL DIVERGENCE (buzz-web): Pastel or Vivid tints. */}
+          <TintPaletteRow />
           <PreferenceRow
             title="Vibe level"
             trailing={
