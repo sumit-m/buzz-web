@@ -1563,3 +1563,10 @@ button.row {
   flex: none;
   font-variant-numeric: tabular-nums;
 }
+
+/* A Folder or file link in a chat: its icon at the text's size. */
+.linkIcon > * {
+  display: block;
+  width: 1em;
+  height: 1em;
+}

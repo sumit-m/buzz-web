@@ -1,5 +1,7 @@
 /** The Files page's address, and links into it from elsewhere in the app. */
 import { communityOrigin } from "../../web/app/community";
+import type { FilesRoute } from "./Browser";
+import type { FolderRoute } from "./FolderPage";
 import { NAME } from "./paths";
 
 export const PLUGIN_ID = "buzz-web.files";
@@ -7,6 +9,17 @@ export const PAGE_ID = "files";
 
 const CLONE_PATH = /^\/git\/([0-9a-f]{64})\/([^/]+)\.git\/?$/;
 const FULL_COMMIT = /^[0-9a-f]{40,64}$/;
+
+/** The `buzz://` link that opens Files on `route`, for chats and anything else
+ * that takes a Buzz link. It names no community, as a message link doesn't:
+ * it opens in the one it is read in. */
+export function filesLink(route: FilesRoute | FolderRoute): string {
+  const query = new URLSearchParams({ id: PLUGIN_ID, page: PAGE_ID });
+  for (const [key, value] of Object.entries(route))
+    if (value) query.set(`route.${key}`, value);
+  // `+` would reach a reader that doesn't decode forms as a plus sign.
+  return `buzz://plugin?${query.toString().replaceAll("+", "%20")}`;
+}
 
 /** A same-page link that opens Files on `commit` in the repository at
  * `cloneUrl`, when that is a clone URL on `origin`'s server: the commit
