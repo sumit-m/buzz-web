@@ -725,9 +725,10 @@ upstream change that breaks them breaks there:
   wording. Archiving or unarchiving a channel happens at once, as a Solo
   chat's archive does, with Undo on archive's toast. Tests that look for
   the archive confirmation or the old Delete agent wording are skipped.
-- **Quiet fills** (`theme.css`): grey buttons and agent cards on the app's own
-  surfaces a step further from the page than upstream's; dialogs and popups
-  keep theirs.
+- **Quiet fills** (`theme.css`): grey buttons, selected tabs, a profile's
+  buttons and agent cards on the app's own surfaces a step further from the
+  page than upstream's; dialogs and popups keep theirs. Hovering an unselected
+  tab shows half the selected one's fill.
 - **Destructive buttons** (`theme.css`): the grey of their neighbours with red
   text, where upstream fills them dark red. A dialog's destructive confirm is
   solid red, unless the dialog has a prominent button already.
