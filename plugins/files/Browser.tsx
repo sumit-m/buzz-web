@@ -55,6 +55,7 @@ import type { FileCommits, FileDates } from "./sort";
 import { thumbnail } from "./thumbnails";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { CopyLinkButton, CopyLinkItem } from "./FilesLink";
 import { PAGE_ID, PLUGIN_ID } from "./page";
 import { REF } from "./refs";
 
@@ -401,14 +402,15 @@ export function FilesTab({
     ready && folder !== asked
       ? `${fileName(path.replace(/\/$/, ""))} is no longer in ${repository.name}.`
       : null;
-  const openEntry = (entry: Entry) =>
-    go({
-      owner: route.owner,
-      dtag: route.dtag,
-      ...(entry.type === "file" && archiveExtension(entry.name, formats)
-        ? { archive: entry.path }
-        : { path: entry.path }),
-    });
+  const routeTo = (entry: Entry): FilesRoute => ({
+    owner: route.owner,
+    dtag: route.dtag,
+    ...(entry.type === "file" && archiveExtension(entry.name, formats)
+      ? { archive: entry.path }
+      : { path: entry.path }),
+  });
+  const openEntry = (entry: Entry) => go(routeTo(entry));
+  const onBranch = route.ref ? { ref: route.ref } : {};
   const at = (path: string) =>
     go({ owner: route.owner, dtag: route.dtag, ...(path ? { path } : {}) });
   const { previous, next } = mediaNeighbours(entries, file?.path ?? "");
@@ -456,7 +458,14 @@ export function FilesTab({
     <>
       <SectionHeader
         plain
-        trailing={ready && !file ? controls : null}
+        trailing={
+          ready ? (
+            <>
+              <CopyLinkButton route={route} />
+              {file ? null : controls}
+            </>
+          ) : null
+        }
         trailingRef={setToolbarSlot}
       >
         <Crumbs
@@ -520,6 +529,9 @@ export function FilesTab({
               changes={changes}
               empty={files.length ? "This folder is empty." : "No files yet."}
               entries={entries}
+              menu={(entry) => (
+                <CopyLinkItem route={{ ...routeTo(entry), ...onBranch }} />
+              )}
               mode={mode}
               onOpen={openEntry}
               thumbnailUrl={(file, type) => blobUrl(repository, file, type)}

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { parseFilesRoute } from "./Browser";
-import { commitHref } from "./page";
+import { linkedItem, parseFilesLink } from "./FilesLink";
+import { commitHref, filesLink } from "./page";
 
 const origin = "https://example.org";
 const owner = "a".repeat(64);
@@ -29,4 +30,27 @@ it("links a commit in this server's repository to Files, and nothing else", () =
   expect(
     commitHref("https://example.org/owner/notes", commit, origin),
   ).toBeNull();
+});
+
+it("links to a Folder, a repository and what is in them, by name", () => {
+  const opens = (route: Parameters<typeof filesLink>[0], name: string) => {
+    const read = parseFilesLink(filesLink(route));
+    expect(read).toEqual(route);
+    expect(read && linkedItem(read).name).toBe(name);
+  };
+  opens({ folder: "art" }, "art");
+  opens({ folder: "art", path: "drafts/may/" }, "may");
+  opens(
+    { folder: "art", path: "a & b/", file: "a & b/50% + (final) é.png" },
+    "50% + (final) é.png",
+  );
+  opens({ owner, dtag: "notes" }, "notes");
+  opens(
+    { owner, dtag: "notes", path: "src/main.ts", ref: "refs/heads/fix/one" },
+    "main.ts",
+  );
+  expect(
+    parseFilesLink(filesLink({ folder: "art", path: "../other/" })),
+  ).toBeNull();
+  expect(parseFilesLink("buzz://plugin?id=other&route.folder=art")).toBeNull();
 });

@@ -1,6 +1,7 @@
 /** The Files page: repository folders as tiles, and images and videos beside
  * their info sidebar. The browser counterpart of 0.X's repository Files tab. */
 import type { PluginModule } from "../../src/plugins/api";
+import inline from "../../src/shared/InlineReference.module.css";
 import { followCommunities } from "../../web/app/community";
 import {
   addOutgoingTagSource,
@@ -8,6 +9,7 @@ import {
 } from "../../web/app/outgoing-tags";
 import { ChatTools } from "./chat/ChatPane";
 import { chatSource } from "./chat/source";
+import { FilesLink, parseFilesLink } from "./FilesLink";
 import {
   FilesPage,
   PAGE_ID,
@@ -46,6 +48,13 @@ export const apply: PluginModule["apply"] = (ctx) => {
     id: "repo-chat",
     title: "Repository chat",
     component: ChatTools,
+  });
+  ctx.conversation.registerLink({
+    id: "files-link",
+    title: "Folder and file links",
+    matches: (url) => parseFilesLink(url) !== null,
+    className: inline.link,
+    component: FilesLink,
   });
   const chat = {
     conversation: ctx.conversation,
