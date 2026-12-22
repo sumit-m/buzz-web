@@ -2,7 +2,16 @@
 import { createContext, useContext } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type { NavigationScope } from "../../src/features/navigation/targets";
-import type { Board, Label, Lane, Module, Project, Task } from "./model";
+import type { RelaySession } from "../../src/features/relay/session";
+import type {
+  Agents,
+  Board,
+  Label,
+  Lane,
+  Module,
+  Project,
+  Task,
+} from "./model";
 import type { BoardRoute } from "./page";
 import type { BoardIndex } from "./parts";
 
@@ -23,6 +32,8 @@ export type DialogState =
 
 export type PageContext = Readonly<{
   board: Board;
+  /** What the agents on it are doing. */
+  agents: Agents;
   index: BoardIndex;
   /** The viewer's day. */
   today: string;
@@ -31,6 +42,7 @@ export type PageContext = Readonly<{
   openTask(task: Task): void;
   ask(dialog: DialogState): void;
   open: Navigation["open"];
+  session: RelaySession | undefined;
   scope: NavigationScope | undefined;
 }>;
 

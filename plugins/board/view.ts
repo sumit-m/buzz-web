@@ -132,13 +132,13 @@ export function showProject(project: string) {
   setPrefs({ project });
 }
 
-/** Narrows `project`'s work items to one module or label. */
+/** Narrows `project`'s tasks to one module or label. */
 export function narrowTo(project: string, narrowed: Partial<Filters>) {
   showProject(project);
   set({ filters: { ...NO_FILTERS, ...narrowed }, task: null });
 }
 
-/** Whether the work items are narrowed to exactly this module or label. */
+/** Whether the tasks are narrowed to exactly this module or label. */
 export const isNarrowedTo = (filters: Filters, by: Module | Label) =>
   filters.kinds.length + filters.priorities.length === 0 &&
   ("archived" in by
@@ -147,7 +147,7 @@ export const isNarrowedTo = (filters: Filters, by: Module | Label) =>
       filters.labels.length === 1 &&
       filters.labels[0] === by.id);
 
-/** Whether a module or label narrows the work items, as the card's rows do. */
+/** Whether a module or label narrows the tasks, as the card's rows do. */
 export const hasNarrowing = (filters: Filters) =>
   filters.module !== null || filters.labels.length > 0;
 

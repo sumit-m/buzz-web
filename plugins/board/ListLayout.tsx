@@ -1,4 +1,4 @@
-/** The work items as a list: a section per lane, a row per task. */
+/** The tasks as a list: a section per lane, a row per task. */
 import { useState } from "react";
 import { PlusIcon } from "../../src/shared/design-system/icons/index";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
@@ -7,6 +7,7 @@ import { NewTask, RenameField } from "./Kanban";
 import { TaskContextMenu } from "./menus";
 import type { Task } from "./model";
 import {
+  AgentChip,
   BlockedChip,
   DueChip,
   KindTile,
@@ -19,7 +20,7 @@ import {
   waitingFor,
 } from "./parts";
 import { DONE_WINDOW_LABEL, selectTask, useView } from "./view";
-import type { LaneItems } from "./WorkItems";
+import type { LaneItems } from "./ProjectTasks";
 import styles from "./Board.module.css";
 
 export function ListLayout({ lanes }: { lanes: readonly LaneItems[] }) {
@@ -140,6 +141,7 @@ export function TaskRow({
         ) : null
       ) : (
         <>
+          <AgentChip index={index} task={task} />
           {index.blocked.has(task.id) ? <BlockedChip /> : null}
           {module ? <ModuleChip module={module} /> : null}
           {index

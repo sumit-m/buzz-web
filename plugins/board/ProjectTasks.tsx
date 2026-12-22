@@ -1,12 +1,13 @@
-/** A project's work items, as a board or a list, with their filters and
+/** A project's tasks, as a board or a list, with their filters and
  * display options. */
 import { type ReactNode, useMemo } from "react";
 import {
   ArchiveIcon,
+  CaretRightIcon,
+  ListBulletsIcon,
   SlidersHorizontalIcon,
   XIcon,
 } from "../../src/shared/design-system/icons/index";
-import { Button } from "../../src/shared/design-system/ui/Button";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import {
   MenuCheckboxItem,
@@ -20,7 +21,8 @@ import {
 } from "../../src/shared/design-system/ui/Menu";
 import { SegmentedToggle } from "../shared/SegmentedToggle";
 import { usePage } from "./context";
-import { BoxIcon, FilterIcon, StackIcon } from "./icons";
+import { NewButton, ProjectHeader, Total } from "./Header";
+import { BoxIcon, FilterIcon, KanbanIcon } from "./icons";
 import { Kanban, LaneFrame } from "./Kanban";
 import { ListLayout } from "./ListLayout";
 import {
@@ -74,7 +76,7 @@ export type LaneItems = Readonly<{
   older: number;
 }>;
 
-export function WorkItems({ project }: { project: Project }) {
+export function ProjectTasks({ project }: { project: Project }) {
   const { ask, board, index } = usePage();
   const { filters, prefs } = useView();
   const { doneWindow } = prefs;
@@ -104,12 +106,14 @@ export function WorkItems({ project }: { project: Project }) {
   );
   const module = modules.find(({ id }) => id === filters.module);
   const kanban = prefs.layout === "kanban";
+  const LayoutIcon = kanban ? KanbanIcon : ListBulletsIcon;
   return (
     <>
-      <div className={styles.toolbar}>
-        <StackIcon size={18} />
-        <h2 className={styles.toolbarTitle}>Work items</h2>
-        <span className={styles.total}>{total}</span>
+      <ProjectHeader project={project} view="board">
+        <CaretRightIcon className={styles.quiet} size={16} />
+        <h2 className={styles.crumb}>
+          <LayoutIcon size={16} /> Tasks <Total count={total} />
+        </h2>
         <span className={styles.scopes}>
           {module ? (
             <Scope onClear={() => setFilters({ module: null })}>
@@ -129,123 +133,119 @@ export function WorkItems({ project }: { project: Project }) {
               </Scope>
             ))}
         </span>
-        <span className={styles.spacer} />
-        <SegmentedToggle<Prefs["layout"]>
-          label="Layout"
-          onChange={(layout) => setPrefs({ layout })}
-          options={LAYOUTS}
-          value={prefs.layout}
-        />
-        <MenuRoot>
-          <MenuTrigger
-            render={
-              <IconButton
-                aria-label="Filter"
-                icon={
-                  <span
-                    className={styles.filterIcon}
-                    data-active={hasFilters(filters) || undefined}
-                  >
-                    <FilterIcon size={16} />
-                  </span>
-                }
-                title="Filter"
-                variant="inset"
-              />
-            }
+        <span className={styles.tools}>
+          <SegmentedToggle<Prefs["layout"]>
+            label="Layout"
+            onChange={(layout) => setPrefs({ layout })}
+            options={LAYOUTS}
+            value={prefs.layout}
           />
-          <MenuPopup align="end" aria-label="Filter" size="compact">
-            <Submenu label="Type">
-              {KINDS.map((kind) => (
-                <MenuCheckboxItem
-                  checked={filters.kinds.includes(kind)}
-                  key={kind}
-                  onCheckedChange={() =>
-                    setFilters({
-                      kinds: KINDS.filter(
-                        (other) =>
-                          filters.kinds.includes(other) !== (other === kind),
-                      ),
-                    })
+          <MenuRoot>
+            <MenuTrigger
+              render={
+                <IconButton
+                  aria-label="Filter"
+                  icon={
+                    <span
+                      className={styles.filterIcon}
+                      data-active={hasFilters(filters) || undefined}
+                    >
+                      <FilterIcon size={16} />
+                    </span>
                   }
-                >
-                  <KindMark kind={kind} /> {KIND_LABEL[kind]}
-                </MenuCheckboxItem>
-              ))}
-            </Submenu>
-            <Submenu label="Priority">
-              {PRIORITIES.map((priority) => (
-                <MenuCheckboxItem
-                  checked={filters.priorities.includes(priority)}
-                  key={priority}
-                  onCheckedChange={() =>
-                    setFilters({
-                      priorities: PRIORITIES.filter(
-                        (other) =>
-                          filters.priorities.includes(other) !==
-                          (other === priority),
-                      ),
-                    })
-                  }
-                >
-                  <PriorityMark priority={priority} />{" "}
-                  {PRIORITY_LABEL[priority]}
-                </MenuCheckboxItem>
-              ))}
-            </Submenu>
-            <Submenu label="Labels">
-              <LabelChoices
-                labels={labels}
-                onChange={(chosen) => setFilters({ labels: chosen })}
-                value={filters.labels}
-              />
-            </Submenu>
-            <Submenu label="Module">
-              <MenuRadioGroup
-                onValueChange={(id: string) =>
-                  setFilters({ module: id || null })
-                }
-                value={filters.module ?? ""}
-              >
-                <MenuRadioItem closeOnClick value="">
-                  Any
-                </MenuRadioItem>
-                {modules.map(({ id, name }) => (
-                  <MenuRadioItem closeOnClick key={id} value={id}>
-                    {name}
-                  </MenuRadioItem>
+                  title="Filter"
+                  variant="inset"
+                />
+              }
+            />
+            <MenuPopup align="end" aria-label="Filter" size="compact">
+              <Submenu label="Type">
+                {KINDS.map((kind) => (
+                  <MenuCheckboxItem
+                    checked={filters.kinds.includes(kind)}
+                    key={kind}
+                    onCheckedChange={() =>
+                      setFilters({
+                        kinds: KINDS.filter(
+                          (other) =>
+                            filters.kinds.includes(other) !== (other === kind),
+                        ),
+                      })
+                    }
+                  >
+                    <KindMark kind={kind} /> {KIND_LABEL[kind]}
+                  </MenuCheckboxItem>
                 ))}
-              </MenuRadioGroup>
-            </Submenu>
-            <MenuSection>
-              <MenuItem disabled={!hasFilters(filters)} onClick={clearFilters}>
-                Clear filters
-              </MenuItem>
-            </MenuSection>
-          </MenuPopup>
-        </MenuRoot>
-        <DisplayMenu project={project} />
-        <span className={styles.accent}>
-          <Button
-            onClick={() => ask({ kind: "task" })}
-            shape="control"
-            size="sm"
-            variant="prominent"
-          >
-            Add work item
-          </Button>
+              </Submenu>
+              <Submenu label="Priority">
+                {PRIORITIES.map((priority) => (
+                  <MenuCheckboxItem
+                    checked={filters.priorities.includes(priority)}
+                    key={priority}
+                    onCheckedChange={() =>
+                      setFilters({
+                        priorities: PRIORITIES.filter(
+                          (other) =>
+                            filters.priorities.includes(other) !==
+                            (other === priority),
+                        ),
+                      })
+                    }
+                  >
+                    <PriorityMark priority={priority} />{" "}
+                    {PRIORITY_LABEL[priority]}
+                  </MenuCheckboxItem>
+                ))}
+              </Submenu>
+              <Submenu label="Labels">
+                <LabelChoices
+                  labels={labels}
+                  onChange={(chosen) => setFilters({ labels: chosen })}
+                  value={filters.labels}
+                />
+              </Submenu>
+              <Submenu label="Module">
+                <MenuRadioGroup
+                  onValueChange={(id: string) =>
+                    setFilters({ module: id || null })
+                  }
+                  value={filters.module ?? ""}
+                >
+                  <MenuRadioItem closeOnClick value="">
+                    Any
+                  </MenuRadioItem>
+                  {modules.map(({ id, name }) => (
+                    <MenuRadioItem closeOnClick key={id} value={id}>
+                      {name}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+              </Submenu>
+              <MenuSection>
+                <MenuItem
+                  disabled={!hasFilters(filters)}
+                  onClick={clearFilters}
+                >
+                  Clear filters
+                </MenuItem>
+              </MenuSection>
+            </MenuPopup>
+          </MenuRoot>
+          <DisplayMenu project={project} />
+          <NewButton onClick={() => ask({ kind: "task" })} what="task" />
         </span>
-      </div>
+      </ProjectHeader>
       {kanban ? (
         <Kanban
           index={index}
+          key={project.id}
           labels={labels}
           lanes={lanes}
           modules={modules}
           project={project}
         />
       ) : (
-        <ListLayout lanes={lanes} />
+        <ListLayout key={project.id} lanes={lanes} />
       )}
     </>
   );
@@ -262,9 +262,9 @@ function Scope({
     <span className={styles.scope}>
       {children}
       <button
-        aria-label="Show all work items"
+        aria-label="Show all tasks"
         onClick={onClear}
-        title="Show all work items"
+        title="Show all tasks"
         type="button"
       >
         <XIcon size={12} />
@@ -365,7 +365,7 @@ function DisplayMenu({ project }: { project: Project }) {
         </MenuCheckboxItem>
         <MenuSection>
           <LaterItem onChoose={() => ask({ kind: "archived", project })}>
-            <ArchiveIcon size={16} /> Archived work items…
+            <ArchiveIcon size={16} /> Archived tasks…
           </LaterItem>
         </MenuSection>
       </ActionPopup>

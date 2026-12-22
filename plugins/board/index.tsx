@@ -4,6 +4,7 @@
 import type { PluginModule } from "../../src/plugins/api";
 import { MagnifyingGlassIcon } from "../../src/shared/design-system/icons/index";
 import { followCommunities } from "../../web/app/community";
+import { followAgents } from "./agents";
 import { createBoardPage } from "./BoardPage";
 import { boardTarget, PAGE_ID, parseRoute } from "./page";
 import { BoardCard } from "./SidebarCard";
@@ -25,6 +26,7 @@ const HIDDEN = { hidden: true };
 export const apply: PluginModule["apply"] = (ctx) => {
   followCommunities(ctx.communityReader);
   ctx.effect(() => watchVisibility());
+  ctx.effect(() => followAgents(ctx.relay));
   ctx.effect(() => {
     const follow = () => {
       const relay = ctx.relay.snapshot();

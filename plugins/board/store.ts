@@ -29,7 +29,7 @@ const EMPTY: Board = {
   tasks: [],
   links: [],
   blocked: [],
-  reasons: {},
+  work: {},
 };
 
 export type BoardState = Readonly<{
