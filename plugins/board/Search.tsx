@@ -1,4 +1,4 @@
-/** One search over every project: work items, modules and projects, ranked by
+/** One search over every project: tasks, modules and projects, ranked by
  * the board service. */
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";

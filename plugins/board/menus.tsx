@@ -13,6 +13,7 @@ import {
   CopyIcon,
   LinkIcon,
   PencilSimpleIcon,
+  RobotIcon,
   TrashIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
@@ -46,6 +47,7 @@ import {
   dayDate,
   dayLabel,
   dayString,
+  holds,
   KIND_LABEL,
   KINDS,
   type Label,
@@ -56,6 +58,7 @@ import {
   type Task,
   type TaskChanges,
   withMove,
+  withRelease,
   withTask,
 } from "./model";
 import { KindMark, LabelDot, PriorityMark, StatusIcon } from "./parts";
@@ -274,6 +277,13 @@ export function Submenu({
 }
 
 /** A task's actions, in its panel's menu and on a right-click. */
+export const RELEASE_HINT =
+  "Take the task from the agent; it can't change it any more";
+export const releaseTask = (task: Task) =>
+  attempt("release_task", { id: task.id }, (board) =>
+    withRelease(board, task.id),
+  );
+
 export function TaskMenuItems({
   onRename,
   task,
@@ -327,6 +337,13 @@ export function TaskMenuItems({
           />
         </Submenu>
       </MenuSection>
+      {holds(task) ? (
+        <MenuSection>
+          <MenuItem onClick={() => void releaseTask(task)} title={RELEASE_HINT}>
+            <RobotIcon size={16} /> Release from {index.agent(task)}
+          </MenuItem>
+        </MenuSection>
+      ) : null}
       <MenuSection>
         <MenuItem
           onClick={() =>

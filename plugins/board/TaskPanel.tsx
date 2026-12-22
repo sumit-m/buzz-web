@@ -11,6 +11,11 @@ import {
 } from "react";
 import { Body } from "../../src/bundled/repos/RepoPage";
 import {
+  ProfileMention,
+  useReferenceDirectory,
+} from "../../src/features/messages/ReferenceText";
+import { profileTarget } from "../../src/features/profiles/target";
+import {
   buzzLinkTarget,
   isBuzzLink,
 } from "../../src/features/navigation/buzz-links";
@@ -19,15 +24,18 @@ import {
   ArrowCounterClockwiseIcon,
   ArrowsOutIcon,
   CalendarIcon,
+  ChatCircleIcon,
   CircleDashedIcon,
   DotsThreeIcon,
   LinkIcon,
   NoteIcon,
   PlusIcon,
+  RobotIcon,
   SquaresFourIcon,
   TextAaIcon,
   XIcon,
 } from "../../src/shared/design-system/icons/index";
+import { Button } from "../../src/shared/design-system/ui/Button";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import {
   MenuRoot,
@@ -37,6 +45,7 @@ import {
 import { showHostToast } from "../../src/shared/design-system/ui/Toast";
 import { FilesLink } from "../files/FilesLink";
 import { messageOf } from "../shared/server-call";
+import { resume } from "./agents";
 import { usePage } from "./context";
 import { BoxIcon, PriorityBars, TagIcon } from "./icons";
 import {
@@ -51,14 +60,22 @@ import {
   moveToLane,
   Picker,
   PriorityChoices,
+  RELEASE_HINT,
+  releaseTask,
   TaskMenuItems,
 } from "./menus";
 import {
+  type Attention,
+  holds,
   type ItemLink,
+  isUnseen,
   KIND_LABEL,
   PRIORITY_LABEL,
   type Task,
   type TaskChange,
+  type TaskEdit,
+  type Work,
+  withSeen,
   withTask,
 } from "./model";
 import {
@@ -76,7 +93,14 @@ const TYPING_PAUSE_MS = 2_000;
 
 export function TaskPanel({ task }: { task: Task }) {
   const [tab, setTab] = useState<"details" | "history">("details");
-  const { ask } = usePage();
+  const { agents, ask, board } = usePage();
+  const unseen = isUnseen(task, board.work, agents);
+  useEffect(() => {
+    if (!unseen) return;
+    change("mark_seen", { id: task.id }, (shown) =>
+      withSeen(shown, task.id),
+    ).catch(() => {});
+  }, [task.id, unseen]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape from any control inside closes the panel
     <div
@@ -138,6 +162,8 @@ export function TaskPanel({ task }: { task: Task }) {
 function useDraft(task: Task, field: "title" | "notes") {
   const saved = task[field];
   const [draft, setDraft] = useState<string | null>(null);
+  /** The text last saved from here, or shown when this typing began. */
+  const over = useRef(saved);
   const latest = useRef({ draft, saved, task });
   latest.current = { draft, saved, task };
   const flush = useCallback(async () => {
@@ -149,12 +175,18 @@ function useDraft(task: Task, field: "title" | "notes") {
       return;
     }
     const changes = { [field]: text };
+    const before = over.current;
+    const edit: TaskEdit =
+      field === "notes" ? { ...changes, notes_before: before } : changes;
+    // Typing goes on while this is saved, over what is being saved.
+    over.current = text;
     try {
-      await change("update_task", { id: now.task.id, changes }, (board) =>
+      await change("update_task", { id: now.task.id, changes: edit }, (board) =>
         withTask(board, now.task.id, changes),
       );
       setDraft((typed) => (typed === now.draft ? null : typed));
     } catch (error) {
+      if (over.current === text) over.current = before;
       showHostToast(messageOf(error), "error");
     }
   }, [field]);
@@ -164,7 +196,11 @@ function useDraft(task: Task, field: "title" | "notes") {
     return () => clearTimeout(timer);
   }, [draft, flush]);
   useEffect(() => () => void flush(), [flush]);
-  return { value: draft ?? saved, set: setDraft, flush };
+  const set = (text: string) => {
+    if (draft === null) over.current = saved;
+    setDraft(text);
+  };
+  return { value: draft ?? saved, set, flush };
 }
 
 /** A textarea as tall as its text. */
@@ -206,6 +242,7 @@ function Details({ task }: { task: Task }) {
   const { ask, board, go, index, today } = usePage();
   const title = useDraft(task, "title");
   const attention = index.attention(task);
+  const work = index.work(task);
   const inProject = <T extends { project_id: string }>(items: readonly T[]) =>
     items.filter((item) => item.project_id === task.project_id);
   const lanes = inProject(board.lanes);
@@ -239,7 +276,20 @@ function Details({ task }: { task: Task }) {
         <section className={styles.panelWaiting}>
           <h3>{waitingFor(attention)}</h3>
           {attention.reason ? <p>{attention.reason}</p> : null}
+          <AgentActions attention={attention} task={task} />
         </section>
+      ) : null}
+      {work && !attention ? (
+        <Property icon={<RobotIcon size={16} />} label="Agent">
+          <AgentPill agent={work.agent} name={index.agent(task)} />
+          {holds(task) && work.helper ? (
+            <>
+              <span className={styles.quiet}>waiting on</span>
+              <HelperPill name={work.helper} />
+            </>
+          ) : null}
+          <ConversationButton work={work} />
+        </Property>
       ) : null}
       <Property icon={<CircleDashedIcon size={16} />} label="Status">
         <Picker
@@ -359,6 +409,111 @@ function Details({ task }: { task: Task }) {
   );
 }
 
+/** An agent as a message's mention shows it. */
+function AgentPill({ agent, name }: { agent: string; name: string }) {
+  const { session } = usePage();
+  const { agents, profiles } = useReferenceDirectory(session);
+  return (
+    <span className={styles.agentPill}>
+      <ProfileMention
+        agents={agents}
+        media={session?.media}
+        profiles={profiles}
+        resolveName={() => name}
+        target={profileTarget(agent) ?? agent}
+        text={`@${name}`}
+        viewer={session?.viewer}
+      />
+    </span>
+  );
+}
+
+/** The agent another one waits on, which is known only by the name it gave. */
+function HelperPill({ name: given }: { name: string }) {
+  const { session } = usePage();
+  const { agents, profiles } = useReferenceDirectory(session);
+  const name = given.replace(/^@/, "");
+  const called = (other: string | undefined) =>
+    other?.toLowerCase() === name.toLowerCase();
+  const agent =
+    agents.find((known) => called(known.name))?.pubkey ??
+    [...profiles].find(
+      ([, profile]) => profile.isAgent && called(profile.name),
+    )?.[0];
+  return <AgentPill agent={agent ?? ""} name={name} />;
+}
+
+/** Opens the message that asked the agent. */
+function ConversationButton({
+  size = "sm",
+  work,
+}: {
+  size?: "xs" | "sm";
+  work: Work;
+}) {
+  const { open, scope } = usePage();
+  if (!scope) return null;
+  return (
+    <Button
+      onClick={() =>
+        void open({
+          version: 1,
+          kind: "conversation",
+          scope,
+          channelId: work.channel,
+          messageId: work.message,
+          ...(work.thread ? { threadRootId: work.thread } : {}),
+          messageLink: true,
+        })
+      }
+      shape="control"
+      size={size}
+    >
+      <span className={styles.pickerValue}>
+        {size === "sm" ? <ChatCircleIcon size={16} /> : null} Conversation
+      </span>
+    </Button>
+  );
+}
+
+/** What the viewer can do about an agent that needs them. */
+function AgentActions({
+  attention,
+  task,
+}: {
+  attention: Attention;
+  task: Task;
+}) {
+  const { index } = usePage();
+  const work = index.work(task);
+  const goOn = (stopped: Work) => {
+    try {
+      resume(task, stopped, index.identifier(task));
+      showHostToast(`Asked ${index.agent(task)} to continue`, "success");
+    } catch (error) {
+      showHostToast(messageOf(error), "error");
+    }
+  };
+  return (
+    <div className={styles.panelWaitingActions}>
+      {work && attention.kind === "interrupted" ? (
+        <Button onClick={() => goOn(work)} shape="control" size="xs">
+          Resume
+        </Button>
+      ) : null}
+      {work ? <ConversationButton size="xs" work={work} /> : null}
+      <Button
+        onClick={() => void releaseTask(task)}
+        shape="control"
+        size="xs"
+        title={RELEASE_HINT}
+      >
+        Release
+      </Button>
+    </div>
+  );
+}
+
 const timestamp = (at: number) =>
   new Date(at).toLocaleString(undefined, {
     dateStyle: "medium",
@@ -393,7 +548,7 @@ function LinkRow({ link, task }: { link: ItemLink; task: Task }) {
           other ? (
             `${index.identifier(other)} · ${other.title}`
           ) : (
-            "An archived work item"
+            "An archived task"
           )
         ) : target ? (
           <FilesLink url={address} />
@@ -495,6 +650,7 @@ function Notes({ task }: { task: Task }) {
 }
 
 const FIELD_ICON: Record<string, ReactNode> = {
+  agent: <RobotIcon size={16} />,
   created: <PlusIcon size={16} />,
   title: <TextAaIcon size={16} />,
   notes: <NoteIcon size={16} />,

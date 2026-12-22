@@ -4,13 +4,13 @@ import {
   ArchiveIcon,
   CaretDownIcon,
   CaretRightIcon,
-  ChartBarIcon,
   CheckIcon,
   PencilSimpleIcon,
   PlusIcon,
   SquaresFourIcon,
   TrashIcon,
 } from "../../src/shared/design-system/icons/index";
+import { Button } from "../../src/shared/design-system/ui/Button";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { NavigationItem } from "../../src/shared/design-system/ui/NavigationItem";
 import {
@@ -21,7 +21,7 @@ import {
 import { SearchField } from "../../src/shared/design-system/ui/SearchField";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { usePage } from "./context";
-import { BoxIcon, StackIcon, TagIcon } from "./icons";
+import { BoxIcon, StackIcon, TagIcon, ListDetailsIcon } from "./icons";
 import type { Project } from "./model";
 import type { ViewName } from "./page";
 import { ProjectTile } from "./parts";
@@ -36,7 +36,7 @@ const VIEW = {
 };
 
 /** One project at a glance; Overview is every project's. */
-const SUMMARY = { label: "Summary", Icon: ChartBarIcon };
+const SUMMARY = { label: "Summary", Icon: ListDetailsIcon };
 
 /** The top row with no project to show. */
 export function PageTitle({
@@ -57,14 +57,50 @@ export function PageTitle({
   );
 }
 
+export const Total = ({ count }: { count: number }) => (
+  <span className={styles.total}>{count}</span>
+);
+
+/** The view's main action; only "New" where there is little room. */
+export function NewButton({
+  onClick,
+  what,
+}: {
+  onClick(): void;
+  what: string;
+}) {
+  return (
+    <span className={styles.accent}>
+      <Button
+        aria-label={`New ${what}`}
+        onClick={onClick}
+        shape="control"
+        size="sm"
+        variant="prominent"
+      >
+        <PlusIcon size={16} />
+        <span>
+          New<span className={styles.roomy}> {what}</span>
+        </span>
+      </Button>
+    </span>
+  );
+}
+
 export function ProjectHeader({
+  children,
+  count,
   project,
   view,
 }: {
+  /** What the view adds: further crumbs, and its tools at the right. */
+  children?: ReactNode;
+  /** How many there are of what the view lists. */
+  count?: number;
   project: Project;
   view: ViewName;
 }) {
-  const { ask, go } = usePage();
+  const { go } = usePage();
   const { Icon, label } = view === "overview" ? SUMMARY : VIEW[view];
   return (
     <header className={styles.header}>
@@ -82,16 +118,12 @@ export function ProjectHeader({
       ) : null}
       <ProjectTile project={project} />
       <ProjectSwitch project={project} view={view} />
-      <IconButton
-        aria-label="Edit project"
-        icon={<PencilSimpleIcon size={16} />}
-        onClick={() => ask({ kind: "project", project })}
-        title="Edit project"
-      />
       <CaretRightIcon className={styles.quiet} size={16} />
       <span className={styles.crumb}>
         <Icon size={16} /> {label}
+        {count === undefined ? null : <Total count={count} />}
       </span>
+      {children}
     </header>
   );
 }
@@ -141,7 +173,9 @@ function ProjectSwitch({
   };
   const step = (by: number) => {
     const rows = [
-      ...(list.current?.querySelectorAll<HTMLElement>("button") ?? []),
+      ...(list.current?.querySelectorAll<HTMLElement>(
+        "button:not([data-beside])",
+      ) ?? []),
     ];
     const at = rows.indexOf(document.activeElement as HTMLElement);
     const next = at + by;
@@ -195,18 +229,29 @@ function ProjectSwitch({
         <div className={styles.projectList} ref={list}>
           <div className={styles.projectRows}>
             {projects.map((other) => (
-              <NavigationItem
-                icon={<ProjectTile project={other} size={20} />}
-                key={other.id}
-                label={other.name}
-                onClick={() => show(other.id)}
-                trailing={
-                  <span className={styles.projectKey}>
-                    {other.key}
-                    {other.id === project.id ? <CheckIcon size={16} /> : null}
-                  </span>
-                }
-              />
+              <div className={styles.projectRow} key={other.id}>
+                <NavigationItem
+                  icon={<ProjectTile project={other} size={20} />}
+                  label={other.name}
+                  onClick={() => show(other.id)}
+                  trailing={
+                    <span className={styles.projectKey}>
+                      {other.key}
+                      {other.id === project.id ? <CheckIcon size={16} /> : null}
+                    </span>
+                  }
+                />
+                <IconButton
+                  aria-label={`Edit ${other.name}`}
+                  data-beside=""
+                  icon={<PencilSimpleIcon size={16} />}
+                  onClick={() =>
+                    choose(() => ask({ kind: "project", project: other }))
+                  }
+                  size="xs"
+                  title="Edit project"
+                />
+              </div>
             ))}
             {projects.length === 0 ? (
               <p className={styles.note}>No matching projects</p>

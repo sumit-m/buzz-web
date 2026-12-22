@@ -101,7 +101,7 @@ export const TagIcon = (props: Props) => (
     <path d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3" />
   </Outline>
 );
-/** The board and its work items. */
+/** The board and its tasks. */
 export const StackIcon = (props: Props) => (
   <Outline {...props}>
     <path d="M12 4l-8 4l8 4l8 -4l-8 -4" />
@@ -109,12 +109,18 @@ export const StackIcon = (props: Props) => (
     <path d="M4 16l8 4l8 -4" />
   </Outline>
 );
+/** Tabler's three columns, as wide as a board is. */
 export const KanbanIcon = (props: Props) => (
   <Outline {...props}>
-    <path d="M4 4l6 0" />
-    <path d="M14 4l6 0" />
-    <path d="M4 10a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -8" />
-    <path d="M14 10a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -2" />
+    <path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+    <path d="M9 5v14M15 5v14" />
+  </Outline>
+);
+export const ListDetailsIcon = (props: Props) => (
+  <Outline {...props}>
+    <path d="M13 5h8M13 9h5M13 15h8M13 19h5" />
+    <path d="M3 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
+    <path d="M3 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
   </Outline>
 );
 export const FilterIcon = (props: Props) => (

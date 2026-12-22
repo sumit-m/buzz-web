@@ -1,9 +1,10 @@
-/** A project's labels, each with how far its work items are. */
+/** A project's labels, each with how far its tasks are. */
 import { EmptyState } from "../../src/shared/design-system/ui/EmptyState";
 import { usePage } from "./context";
+import { NewButton, ProjectHeader } from "./Header";
 import { TagIcon } from "./icons";
 import { LaterItem } from "./menus";
-import { CollectionBar, CollectionCard } from "./Modules";
+import { CollectionCard } from "./Modules";
 import type { Project } from "./model";
 import { LabelDot } from "./parts";
 import styles from "./Board.module.css";
@@ -15,13 +16,14 @@ export function LabelsPage({ project }: { project: Project }) {
   );
   return (
     <>
-      <CollectionBar
-        action="New label"
-        count={labels.length}
-        icon={<TagIcon size={18} />}
-        onAction={() => ask({ kind: "label", project })}
-        title="Labels"
-      />
+      <ProjectHeader count={labels.length} project={project} view="labels">
+        <span className={styles.tools}>
+          <NewButton
+            onClick={() => ask({ kind: "label", project })}
+            what="label"
+          />
+        </span>
+      </ProjectHeader>
       <div className={styles.collections}>
         {labels.length === 0 ? (
           <EmptyState

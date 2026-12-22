@@ -5,6 +5,7 @@ import {
   CircleDashedIcon,
   CircleIcon,
   HandStopIcon,
+  RobotIcon,
   SparklesIcon,
 } from "../../src/shared/design-system/icons/index";
 import { useLocalDay } from "../../src/shared/use-local-day";
@@ -20,11 +21,14 @@ import {
   TaskIcon,
 } from "./icons";
 import {
+  type Agents,
   type Attention,
+  agentName,
   attentionOf,
   type Board,
   dayLabel,
   dayString,
+  holds,
   isOverdue,
   type Kind,
   KIND_LABEL,
@@ -176,11 +180,27 @@ export function DueChip({ task, today }: { task: Task; today: string }) {
 }
 
 export const BlockedChip = () => (
-  <Chip title="Blocked by an unfinished work item">
+  <Chip title="Blocked by an unfinished task">
     <HandStopIcon size={14} />
     Blocked
   </Chip>
 );
+
+/** Who holds a task that goes well; one that needs its owner says so in
+ * words of its own. */
+export function AgentChip({ index, task }: { index: BoardIndex; task: Task }) {
+  if (!holds(task) || index.attention(task)) return null;
+  const doing = index.doing(task);
+  return (
+    <Chip title={`${index.agent(task)} · ${doing}`}>
+      <RobotIcon size={14} />
+      <span className={styles.truncate}>
+        {index.agent(task)}
+        {index.work(task)?.helper ? ` · ${doing.toLowerCase()}` : null}
+      </span>
+    </Chip>
+  );
+}
 
 export const PriorityChip = ({ priority }: { priority: Priority }) => (
   <Chip>
@@ -219,7 +239,7 @@ export const waitingFor = ({ agent, label }: Attention) =>
   `${label} · ${agent}`;
 
 /** What the pages look up by id, for one board. */
-export function indexOf(board: Board) {
+export function indexOf(board: Board, agents: Agents) {
   const byId = <T extends { id: string }>(items: readonly T[]) =>
     new Map(items.map((item) => [item.id, item]));
   const projects = byId(board.projects);
@@ -234,7 +254,16 @@ export function indexOf(board: Board) {
     module: (task: Task) =>
       task.module_id ? modules.get(task.module_id) : undefined,
     blocked: new Set(board.blocked),
-    attention: (task: Task) => attentionOf(task, board.reasons),
+    attention: (task: Task) => attentionOf(task, board.work, agents),
+    /** The agent that holds the task, or had it last, as Buzz names it. */
+    agent: (task: Task) => agentName(task, board.work, agents),
+    work: (task: Task) => board.work[task.id],
+    doing: (task: Task) => {
+      const work = board.work[task.id];
+      if (holds(task))
+        return work?.helper ? `Waiting on ${work.helper}` : "Working";
+      return work?.finished ? "Finished it" : "Not working on it";
+    },
   };
 }
 export type BoardIndex = ReturnType<typeof indexOf>;

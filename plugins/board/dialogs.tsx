@@ -379,7 +379,7 @@ function ProjectDialog({
   );
 }
 
-/** Add work item, or one opened larger from its panel. */
+/** New task, or one opened larger from its panel. */
 function TaskDialog({
   lane: startLane,
   onClose,
@@ -397,6 +397,7 @@ function TaskDialog({
   const labels = inProject(board.labels);
   const [title, setTitle] = useState(task?.title ?? "");
   const [notes, setNotes] = useState(task?.notes ?? "");
+  const [opened] = useState(notes);
   const [laneId, setLaneId] = useState(
     () =>
       task?.lane_id ??
@@ -430,7 +431,7 @@ function TaskDialog({
     if (task) {
       await change("update_task", {
         id: task.id,
-        changes: { ...changes, title: title.trim() },
+        changes: { ...changes, title: title.trim(), notes_before: opened },
       });
       if (laneId !== task.lane_id)
         await change("move_task", { id: task.id, lane_id: laneId });
@@ -463,7 +464,7 @@ function TaskDialog({
       onClose={onClose}
       onSave={save}
       size="medium"
-      title={task ? index.identifier(task) : "New work item"}
+      title={task ? index.identifier(task) : "New task"}
     >
       <Input
         appearance="heading"
@@ -646,7 +647,7 @@ function LinkDialog({ onClose, task }: Closable & { task: Task }) {
         </Field>
       ) : (
         <>
-          <Field label="Work item">
+          <Field label="Task">
             <Input
               onValueChange={(value) => {
                 setQuery(value);
@@ -675,7 +676,7 @@ function LinkDialog({ onClose, task }: Closable & { task: Task }) {
               </button>
             ))}
             {candidates.length === 0 ? (
-              <p className={styles.quiet}>No matching work items</p>
+              <p className={styles.quiet}>No matching tasks</p>
             ) : null}
           </div>
         </>
@@ -705,7 +706,7 @@ function ArchivedDialog({ onClose, project }: Closable & { project: Project }) {
         if (!open) onClose();
       }}
       open
-      title="Archived work items"
+      title="Archived tasks"
     >
       <Problem text={error} />
       {tasks?.length === 0 ? (
