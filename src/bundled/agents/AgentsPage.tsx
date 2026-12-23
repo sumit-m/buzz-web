@@ -66,7 +66,8 @@ import { AgentInventoryDrag, DraggableAgentRow } from "./AgentInventoryDrag";
 import { useAgentOrder } from "./agent-order";
 import { AgentCreateDialog, TypeIcon } from "./AgentCreateDialog";
 import { usePlayOnOpen } from "../../features/profiles/use-pointed-play";
-import { NewAgentTile } from "./NewAgentTile";
+// LOCAL DIVERGENCE (buzz-web): one blue button for New agent and New team.
+import { NewButton } from "../../../plugins/shared/NewButton";
 import type { ChannelChoice } from "../../features/agents/attention";
 import {
   AgentDelete,
@@ -110,9 +111,7 @@ import {
   CheckIcon,
   CircleNotchIcon,
   DotsThreeIcon,
-  DownloadIcon,
   GearIcon,
-  PlusIcon,
   RobotIcon,
   XIcon,
 } from "../../shared/design-system/icons";
@@ -255,39 +254,9 @@ export function AgentsPage({
     }
   };
   const newAgentButton = useRef<HTMLButtonElement>(null);
-  const newAgentLabel = useRef<HTMLSpanElement>(null);
   const [importing, setImporting] = useState(false);
-  // What old Buzz has to import, read again as the community's agents and
-  // teams change and as a menu opens. Import's entry points hide only once it
-  // is known there is nothing, and an owner with no agents yet is offered it
-  // first.
-  // Undefined before the first result; null when discovery failed.
-  const [legacy, setLegacy] = useState<FoundAgents | null>();
-  const legacyRead = useRef(0);
-  const readLegacy = useCallback(() => {
-    const read = ++legacyRead.current;
-    agents.portable().then(
-      (found) => read === legacyRead.current && setLegacy(found),
-      () => read === legacyRead.current && setLegacy(null),
-    );
-  }, [agents]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: What old Buzz has to import changes with the community's agents and teams.
-  useEffect(() => {
-    readLegacy();
-    return () => {
-      legacyRead.current++;
-    };
-  }, [readLegacy, snapshot.status, snapshot.agents, snapshot.teams]);
-  const refreshOnOpen = (open: boolean) => {
-    if (open) readLegacy();
-  };
-  const joinable = agents.joinable();
-  // LOCAL DIVERGENCE (buzz-web): no agent Import tiles, so no agentImports,
-  // firstAgent or openImport.
-  const discoveryIncomplete = !legacy || legacy.warnings.length > 0;
-  const canImportTeam =
-    discoveryIncomplete ||
-    legacy.teams.length + teamsToJoin(snapshot.teams, joinable).length > 0;
+  // LOCAL DIVERGENCE (buzz-web): nothing to import in a browser, so no old
+  // Buzz to read.
   const [localProviderKey, setLocalProviderKey] = useState<string>();
   const routed = !!navigation && !!navigator;
   const providerKey = routed
@@ -591,22 +560,23 @@ export function AgentsPage({
   // LOCAL DIVERGENCE (buzz-web): New agent and New team always sit beside the
   // tabs, with no artwork tile while there are none: an empty tab says so.
   const toolbarAction = true;
-  // Shown only beside the tabs; with no agents yet, the tiles stand in for it.
-  const newAgentMenu = (
-    <MenuRoot onOpenChange={refreshOnOpen}>
-      <MenuTrigger
-        render={<NewAgentTile ref={newAgentButton} variant="button" />}
-      />
-      <MenuPopup anchor={newAgentButton} align="end">
-        <MenuItem
-          disabled={snapshot.status !== "ready" || !types.length}
-          onClick={() => setCreating(true)}
-        >
-          <PlusIcon size={16} aria-hidden="true" /> Create a new agent
-        </MenuItem>
-        {/* LOCAL DIVERGENCE (buzz-web): no Import an agent. */}
-      </MenuPopup>
-    </MenuRoot>
+  // LOCAL DIVERGENCE (buzz-web): New agent and New team make one at once, with
+  // no menu: there is nothing to import in a browser.
+  const newAgentAction = (
+    <NewButton
+      disabled={snapshot.status !== "ready" || !types.length}
+      label="New agent"
+      onClick={() => setCreating(true)}
+      ref={newAgentButton}
+    />
+  );
+  const newTeamAction = (
+    <NewButton
+      disabled={snapshot.status !== "ready"}
+      label="New team"
+      onClick={() => setEditingTeam("new")}
+      ref={newAgentButton}
+    />
   );
   // LOCAL DIVERGENCE (buzz-web): an empty Agents or Teams tab shows an empty
   // state card across the grid instead of tiles.
@@ -631,46 +601,6 @@ export function AgentsPage({
       "No teams yet.",
       "Create a new team to deploy several agents together.",
     );
-  // Teams have no marketplace, so New team offers only making and importing.
-  const newTeamMenu = (
-    <MenuRoot onOpenChange={refreshOnOpen}>
-      <MenuTrigger
-        render={
-          toolbarAction ? (
-            <NewAgentTile
-              ref={newAgentButton}
-              variant="button"
-              label="New team"
-            />
-          ) : (
-            <NewAgentTile
-              ref={newAgentButton}
-              labelRef={newAgentLabel}
-              label="New team"
-              fullWidth
-            />
-          )
-        }
-      />
-      <MenuPopup
-        anchor={toolbarAction ? newAgentButton : newAgentLabel}
-        align={toolbarAction ? "end" : "center"}
-      >
-        <MenuItem
-          disabled={snapshot.status !== "ready"}
-          onClick={() => setEditingTeam("new")}
-        >
-          <PlusIcon size={16} aria-hidden="true" /> Create a new team
-        </MenuItem>
-        {canImportTeam && (
-          <MenuItem onClick={() => setFlow("import-team")}>
-            <DownloadIcon size={16} aria-hidden="true" /> Import a team
-          </MenuItem>
-        )}
-      </MenuPopup>
-    </MenuRoot>
-  );
-
   const yours = (() => {
     if (snapshot.status === "unavailable")
       return (
@@ -905,7 +835,7 @@ export function AgentsPage({
             toolbarAction &&
             !(tab === "teams" && editing) &&
             !(tab === "yours" && creating) &&
-            (tab === "teams" ? newTeamMenu : newAgentMenu)}
+            (tab === "teams" ? newTeamAction : newAgentAction)}
           {tab === "marketplace" && connection.status === "ready" && (
             <div className={styles.marketplaceSearch}>
               <SearchField

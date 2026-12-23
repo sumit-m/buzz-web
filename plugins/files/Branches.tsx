@@ -50,6 +50,7 @@ import { SegmentedToggle } from "../shared/SegmentedToggle";
 import type { FilesRoute, RepoMove } from "./Browser";
 import styles from "./Files.module.css";
 import { openReview, setItemStatus } from "./manage";
+import { EmptyState } from "./RepoParts";
 import {
   allowBranchDelete,
   branchRef,
@@ -949,8 +950,12 @@ export function BranchesTab({
           label="Search branches and tags"
           placeholder="Search branches and tags"
         />
-        {access.canPush && refs.branch ? (
-          <Button size="sm" onClick={() => setCreating(branchRef(main))}>
+        {access.canPush ? (
+          <Button
+            size="sm"
+            disabled={!refs.branch}
+            onClick={() => setCreating(branchRef(main))}
+          >
             <PlusIcon size={14} aria-hidden="true" /> New branch
           </Button>
         ) : null}
@@ -980,199 +985,222 @@ export function BranchesTab({
           </Button>
         </div>
       ) : null}
-      <h3 className={styles.rowGroup}>Branches · {refs.branches.length}</h3>
-      <ul className={styles.rows}>
-        {branches.map((branch) => {
-          const full = branchRef(branch.name);
-          const isDefault = branch.name === refs.branch;
-          const review = reviews.get(branch.name);
-          const rule = ruleText(rules, full);
-          const locked = isLocked(rules, full);
-          const deletable =
-            access.isAdmin &&
-            tags !== undefined &&
-            !isDefault &&
-            !protectionOf(rules, full).noDelete;
-          const merged =
-            review?.state === "done" && review.commit === branch.commit;
-          return (
-            <li key={branch.name}>
-              <div className={styles.row}>
-                <GitBranchIcon
-                  className={styles.rowIcon}
-                  size={16}
-                  aria-hidden="true"
-                />
-                <span className={styles.rowMain}>
-                  <span className={styles.refTitle}>
-                    <button
-                      className={`${styles.refName} ${styles.refOpen} ${styles.truncate}`}
-                      onClick={() => browse(isDefault ? undefined : full)}
-                      title="Browse files"
-                      type="button"
-                    >
-                      {branch.name}
-                    </button>
-                    {isDefault ? (
-                      <span className={styles.chip}>Default</span>
-                    ) : null}
-                    {locked ? (
-                      <LockIcon
-                        className={styles.refLock}
-                        size={12}
-                        aria-label="Protected"
-                      />
-                    ) : null}
-                    {live(review) ? (
-                      <span className={styles.chip} data-tone="open">
-                        {review?.state === "draft"
-                          ? "Draft review"
-                          : "Review open"}
-                      </span>
-                    ) : merged ? (
-                      <span className={styles.chip}>Merged</span>
-                    ) : null}
-                  </span>
-                  {locked || live(review) ? (
-                    <span className={`${styles.rowNote} ${styles.truncate}`}>
-                      {live(review) ? (
-                        <>
-                          <GitPullRequestIcon size={12} aria-hidden="true" />{" "}
-                          {review?.title}
-                        </>
-                      ) : (
-                        rule
-                      )}
-                    </span>
-                  ) : null}
-                </span>
-                <CommitPill
-                  hash={branch.commit}
-                  onOpen={() => openCommit(branch.commit)}
-                />
-                <span className={styles.refActions}>
-                  {live(review) && review ? (
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        go({
-                          owner: route.owner,
-                          dtag: route.dtag,
-                          tab: "review",
-                          item: review.id,
-                        })
-                      }
-                    >
-                      View review
-                    </Button>
-                  ) : !isDefault && access.canPush && !merged ? (
-                    <Button size="sm" onClick={() => onReview(branch)}>
-                      Open review
-                    </Button>
-                  ) : null}
-                  <MenuRoot>
-                    <MenuTrigger
-                      render={
-                        <IconButton
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`More for ${branch.name}`}
-                          title="More"
-                          icon={<DotsThreeIcon size={16} aria-hidden="true" />}
-                        />
-                      }
+      {refs.branches.length ? (
+        <>
+          <h3 className={styles.rowGroup}>Branches · {refs.branches.length}</h3>
+          <ul className={styles.rows}>
+            {branches.map((branch) => {
+              const full = branchRef(branch.name);
+              const isDefault = branch.name === refs.branch;
+              const review = reviews.get(branch.name);
+              const rule = ruleText(rules, full);
+              const locked = isLocked(rules, full);
+              const deletable =
+                access.isAdmin &&
+                tags !== undefined &&
+                !isDefault &&
+                !protectionOf(rules, full).noDelete;
+              const merged =
+                review?.state === "done" && review.commit === branch.commit;
+              return (
+                <li key={branch.name}>
+                  <div className={styles.row}>
+                    <GitBranchIcon
+                      className={styles.rowIcon}
+                      size={16}
+                      aria-hidden="true"
                     />
-                    <MenuPopup align="end">
-                      <MenuItem
-                        onClick={() => browse(isDefault ? undefined : full)}
-                      >
-                        <FolderOpenIcon size={16} aria-hidden="true" /> Browse
-                        files
-                      </MenuItem>
-                      {access.canPush ? (
-                        <MenuItem onClick={() => setCreating(full)}>
-                          <GitBranchIcon size={16} aria-hidden="true" /> New
-                          branch from here
-                        </MenuItem>
-                      ) : null}
-                      <MenuItem
-                        onClick={() => void writeClipboardText(branch.name)}
-                      >
-                        <CopyIcon size={16} aria-hidden="true" /> Copy name
-                      </MenuItem>
-                      {deletable ? (
-                        <MenuItem
-                          tone="danger"
-                          onClick={() => {
-                            // An open review keeps its branch: say so
-                            // and offer the review, without a dialog.
-                            if (!live(review) || !review)
-                              return setDeleting(branch);
-                            notify(
-                              `${branch.name} has an open review. Close or merge it before deleting the branch.`,
-                              "info",
-                              {
-                                label: "View review",
-                                onClick: () =>
-                                  go({
-                                    owner: route.owner,
-                                    dtag: route.dtag,
-                                    tab: "review",
-                                    item: review.id,
-                                  }),
-                              },
-                            );
-                          }}
+                    <span className={styles.rowMain}>
+                      <span className={styles.refTitle}>
+                        <button
+                          className={`${styles.refName} ${styles.refOpen} ${styles.truncate}`}
+                          onClick={() => browse(isDefault ? undefined : full)}
+                          title="Browse files"
+                          type="button"
                         >
-                          <TrashIcon size={16} aria-hidden="true" /> Delete
-                        </MenuItem>
+                          {branch.name}
+                        </button>
+                        {isDefault ? (
+                          <span className={styles.chip}>Default</span>
+                        ) : null}
+                        {locked ? (
+                          <LockIcon
+                            className={styles.refLock}
+                            size={12}
+                            aria-label="Protected"
+                          />
+                        ) : null}
+                        {live(review) ? (
+                          <span className={styles.chip} data-tone="open">
+                            {review?.state === "draft"
+                              ? "Draft review"
+                              : "Review open"}
+                          </span>
+                        ) : merged ? (
+                          <span className={styles.chip}>Merged</span>
+                        ) : null}
+                      </span>
+                      {locked || live(review) ? (
+                        <span
+                          className={`${styles.rowNote} ${styles.truncate}`}
+                        >
+                          {live(review) ? (
+                            <>
+                              <GitPullRequestIcon
+                                size={12}
+                                aria-hidden="true"
+                              />{" "}
+                              {review?.title}
+                            </>
+                          ) : (
+                            rule
+                          )}
+                        </span>
                       ) : null}
-                    </MenuPopup>
-                  </MenuRoot>
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {branches.length ? null : (
-        <p className={styles.note}>No branch matches.</p>
-      )}
-      <h3 className={styles.rowGroup}>Tags · {refs.tags.length}</h3>
-      {refs.tags.length ? (
-        <ul className={styles.rows}>
-          {found.map((tag) => (
-            <li key={tag.name}>
-              <div className={styles.row}>
-                <TagIcon className={styles.rowIcon} size={16} />
-                <span className={styles.rowMain}>
-                  <button
-                    className={`${styles.refName} ${styles.refOpen} ${styles.truncate}`}
-                    onClick={() => browse(tagRef(tag.name))}
-                    title="Browse files"
-                    type="button"
-                  >
-                    {tag.name}
-                  </button>
-                </span>
-                <CommitPill
-                  hash={tag.commit}
-                  onOpen={() => openCommit(tag.commit)}
-                />
-                <span className={styles.refActions}>
-                  <Button size="sm" onClick={() => browse(tagRef(tag.name))}>
-                    Browse files
-                  </Button>
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
+                    </span>
+                    <CommitPill
+                      hash={branch.commit}
+                      onOpen={() => openCommit(branch.commit)}
+                    />
+                    <span className={styles.refActions}>
+                      {live(review) && review ? (
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            go({
+                              owner: route.owner,
+                              dtag: route.dtag,
+                              tab: "review",
+                              item: review.id,
+                            })
+                          }
+                        >
+                          View review
+                        </Button>
+                      ) : !isDefault && access.canPush && !merged ? (
+                        <Button size="sm" onClick={() => onReview(branch)}>
+                          Open review
+                        </Button>
+                      ) : null}
+                      <MenuRoot>
+                        <MenuTrigger
+                          render={
+                            <IconButton
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`More for ${branch.name}`}
+                              title="More"
+                              icon={
+                                <DotsThreeIcon size={16} aria-hidden="true" />
+                              }
+                            />
+                          }
+                        />
+                        <MenuPopup align="end">
+                          <MenuItem
+                            onClick={() => browse(isDefault ? undefined : full)}
+                          >
+                            <FolderOpenIcon size={16} aria-hidden="true" />{" "}
+                            Browse files
+                          </MenuItem>
+                          {access.canPush ? (
+                            <MenuItem onClick={() => setCreating(full)}>
+                              <GitBranchIcon size={16} aria-hidden="true" /> New
+                              branch from here
+                            </MenuItem>
+                          ) : null}
+                          <MenuItem
+                            onClick={() => void writeClipboardText(branch.name)}
+                          >
+                            <CopyIcon size={16} aria-hidden="true" /> Copy name
+                          </MenuItem>
+                          {deletable ? (
+                            <MenuItem
+                              tone="danger"
+                              onClick={() => {
+                                // An open review keeps its branch: say so
+                                // and offer the review, without a dialog.
+                                if (!live(review) || !review)
+                                  return setDeleting(branch);
+                                notify(
+                                  `${branch.name} has an open review. Close or merge it before deleting the branch.`,
+                                  "info",
+                                  {
+                                    label: "View review",
+                                    onClick: () =>
+                                      go({
+                                        owner: route.owner,
+                                        dtag: route.dtag,
+                                        tab: "review",
+                                        item: review.id,
+                                      }),
+                                  },
+                                );
+                              }}
+                            >
+                              <TrashIcon size={16} aria-hidden="true" /> Delete
+                            </MenuItem>
+                          ) : null}
+                        </MenuPopup>
+                      </MenuRoot>
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {branches.length ? null : (
+            <p className={styles.note}>No branch matches.</p>
+          )}
+        </>
       ) : (
-        <p className={styles.note}>
-          Tags pushed to this repository show up here.
-        </p>
+        <EmptyState
+          title="No branches yet"
+          text="Push your first commit to create a default branch. You can create new branches from there."
+        />
       )}
+      {refs.branches.length || refs.tags.length ? (
+        <>
+          <h3 className={styles.rowGroup}>Tags · {refs.tags.length}</h3>
+          {refs.tags.length ? (
+            <ul className={styles.rows}>
+              {found.map((tag) => (
+                <li key={tag.name}>
+                  <div className={styles.row}>
+                    <TagIcon className={styles.rowIcon} size={16} />
+                    <span className={styles.rowMain}>
+                      <button
+                        className={`${styles.refName} ${styles.refOpen} ${styles.truncate}`}
+                        onClick={() => browse(tagRef(tag.name))}
+                        title="Browse files"
+                        type="button"
+                      >
+                        {tag.name}
+                      </button>
+                    </span>
+                    <CommitPill
+                      hash={tag.commit}
+                      onOpen={() => openCommit(tag.commit)}
+                    />
+                    <span className={styles.refActions}>
+                      <Button
+                        size="sm"
+                        onClick={() => browse(tagRef(tag.name))}
+                      >
+                        Browse files
+                      </Button>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.note}>
+              Tags pushed to this repository show up here.
+            </p>
+          )}
+        </>
+      ) : null}
       {access.canPush ? null : (
         <p className={`${styles.note} ${styles.refFoot}`}>
           Members of {channel} can create branches and open reviews.

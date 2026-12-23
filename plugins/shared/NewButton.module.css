@@ -1,0 +1,7 @@
+.accent {
+  --affordance-prominent: var(--affordance-accent-prominent);
+  --affordance-prominent-hover: var(--affordance-accent-prominent-hover);
+  --affordance-prominent-pressed: var(--affordance-accent-prominent-pressed);
+  --text-on-prominent: var(--text-on-accent);
+  display: inline-flex;
+}

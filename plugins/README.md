@@ -11,7 +11,6 @@ step with.
 | `composer/` (`buzz-web.composer`) | The image and video panel above the composer for agents that publish one (mage, imagine); no "Also send to channel" on thread replies |
 | `media/` (`buzz-web.media`) | Generated images and videos boxed beside their info sidebar |
 | `files/` (`buzz-web.files`) | The Files page: repository folders as tiles, files beside their sidebar, moving generated files |
-| `board/` (`buzz-web.board`) | Tasks: the viewer's own boards, a sidebar card and one page (Overview, and each project's Summary, Board, Modules and Labels) |
 | `viewer/` (`buzz-web.viewer`) | Attachments opened beside the conversation, as Files shows them |
 | `channel-admin/` (`buzz-web.channel-admin`) | Clear channel, for a channel's owners and admins; Clear conversation, for a DM's people |
 | `agent-colours/` (`buzz-web.agent-colours`) | Your agents' avatars in different colours until all nine tints are used |
@@ -34,30 +33,6 @@ the password that locks the key here (the broker's `verify`; nothing leaves
 the browser); a download is a single-use link the browser fetches itself.
 Restore puts back everything in the snapshot, for every community on the
 server, and the dialog lists them.
-
-## Tasks (`board/`)
-
-The viewer's own task boards, laid out as OpenBoard's (MIT) and drawn with
-the app's components and theme. Everything is kept by the board service
-beside the relay (`sumit-m/buzz-board`, `/buzz-board/*` in Caddy), one file
-per person in each community; the web worker signs each request (`web/broker/board.ts`), and
-nothing of a board is kept in the browser but display choices and ids
-(`view.ts`). On a server without the service the sidebar card is hidden.
-
-`store.ts` holds the whole board in memory and asks every 4 seconds whether
-it changed while a page shows (20 with only the card); a change is drawn at
-once and dropped if the service refuses it. `model.ts` is what the pages
-work out from it: filters, swimlanes, due dates and where a dropped card
-lands, which is told as the card above or below, since hidden cards count too.
-
-Agents use a board with their own command (`buzz-board`, in that repository)
-when its owner asks them to; the board keeps which agent holds a task and
-where it was asked. `agents.ts` works out what the board can't know, from the
-agent's presence and typing: a held task whose agent has been silent for 15
-seconds is Interrupted, one whose agent isn't there is Agent offline. Those
-and Waiting for you make the red dot; the number beside it counts what agents
-finished or stopped at since its owner last opened the task. Resume posts, as
-the viewer, where the task was asked.
 
 ## Server agents (`server-agents/`)
 

@@ -9,7 +9,6 @@ import type { RelaySession } from "../../src/features/relay/session";
 import {
   EyeIcon,
   FolderSimpleIcon,
-  PlusIcon,
   XIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
@@ -18,14 +17,8 @@ import { EmptyState } from "../../src/shared/design-system/ui/EmptyState";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { Input } from "../../src/shared/design-system/ui/Input";
-import {
-  MenuItem,
-  MenuPopup,
-  MenuRoot,
-  MenuTrigger,
-} from "../../src/shared/design-system/ui/Menu";
 import { Select } from "../../src/shared/design-system/ui/Select";
-import { NewAgentTile } from "../../src/bundled/agents/NewAgentTile";
+import { NewButton } from "../shared/NewButton";
 import { ChannelMenu } from "./AccessMenu";
 import {
   bindFolder,
@@ -348,16 +341,7 @@ export function FolderList({
       <div className={styles.listHead}>
         {heading}
         {!creating && viewer ? (
-          <MenuRoot>
-            <MenuTrigger
-              render={<NewAgentTile variant="button" label="New Folder" />}
-            />
-            <MenuPopup align="end">
-              <MenuItem onClick={() => setCreating(true)}>
-                <PlusIcon size={16} aria-hidden="true" /> Create a new Folder
-              </MenuItem>
-            </MenuPopup>
-          </MenuRoot>
+          <NewButton label="New Folder" onClick={() => setCreating(true)} />
         ) : null}
       </div>
       {creating ? (
