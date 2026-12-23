@@ -44,6 +44,7 @@ import {
   SmileyIcon,
   SparklesIcon,
   SpeakerHighIcon,
+  SquareCheckIcon,
   SubtaskIcon,
   TerminalWindowIcon,
   TimerIcon,
@@ -112,6 +113,7 @@ const icons: Readonly<Record<string, DefinedIcon>> = {
   "buzz-web.media": ImageIcon,
   "buzz-web.server-agents": CloudIcon,
   "buzz-web.viewer": CodeIcon,
+  "sumit-m.buzz-tasks": SquareCheckIcon,
 };
 
 /** A plugin not listed above (new upstream) shows its category's icon. */
