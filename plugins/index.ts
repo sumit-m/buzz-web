@@ -5,6 +5,8 @@ import * as agentColours from "./agent-colours";
 import agentColoursManifest from "./agent-colours/manifest.json";
 import * as channelAdmin from "./channel-admin";
 import channelAdminManifest from "./channel-admin/manifest.json";
+import channelTasksManifest from "./channel-tasks/manifest.json";
+import * as channelTasks from "./channel-tasks/plugin.js";
 import * as composer from "./composer";
 import * as dashboard from "./dashboard";
 import dashboardManifest from "./dashboard/manifest.json";
@@ -21,6 +23,11 @@ import * as viewer from "./viewer";
 import viewerManifest from "./viewer/manifest.json";
 
 export const webPlugins: readonly BundledPlugin[] = [
+  {
+    manifest: { ...channelTasksManifest, apiVersion: 1 },
+    module: channelTasks,
+    enabledByDefault: true,
+  },
   {
     manifest: { ...agentColoursManifest, apiVersion: 1 },
     module: agentColours,
