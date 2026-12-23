@@ -1082,6 +1082,21 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
   .buzz-tabs-tab[data-selected] {
   background: var(--zx-muted);
 }
+/* Channel Tasks' tabs in a dialog, the same with its buttons' grey: on that
+   lighter surface the one above hardly shows. */
+.buzz-tabs-list[aria-label="Archived or deleted"] .buzz-tabs-tab {
+  --interaction-hover: color-mix(
+    in srgb,
+    var(--interaction-fill) 50%,
+    transparent
+  );
+  border: 0;
+  font-weight: 600;
+}
+.buzz-tabs-list[aria-label="Archived or deleted"]
+  .buzz-tabs-tab[data-selected] {
+  background: var(--interaction-fill);
+}
 /* Panel tabs (a conversation's, its side pane's) take the same greys, as the
    design system's affordance colour all but hides on the panel. */
 .buzz-tabs[data-variant="navigation"] .navigation-item {
