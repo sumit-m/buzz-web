@@ -42,6 +42,7 @@ export function useChatSide({
   chat,
   channelId,
   channelName,
+  empty,
   session,
   subject,
 }: {
@@ -49,6 +50,8 @@ export function useChatSide({
   /** The bound channel, when there is one and it is known. */
   channelId: string | null | undefined;
   channelName: string;
+  /** What the pane says before the first question. */
+  empty: string;
   session: RelaySession;
   subject: ChatSubject;
 }) {
@@ -87,6 +90,7 @@ export function useChatSide({
             channelId={channelId}
             channelName={channelName}
             conversation={chat.conversation}
+            empty={empty}
             // One Folder's or repository's chat never shows as another's.
             key={subject.id}
             onClose={() => show(false)}

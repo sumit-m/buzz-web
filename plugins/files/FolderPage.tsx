@@ -1026,6 +1026,7 @@ export function FolderPage({
     chat,
     channelId: meta?.channel,
     channelName: meta ? channelName(meta.channel) : route.folder,
+    empty: "Ask about this folder",
     session,
     subject,
   });

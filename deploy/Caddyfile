@@ -48,11 +48,6 @@
 			flush_interval -1
 		}
 	}
-	# The task board (plugins/board): the board service (sumit-m/buzz-board),
-	# over a mounted socket; each request is signed by the board's owner.
-	handle /buzz-board/* {
-		reverse_proxy unix//run/buzz-board/board.sock
-	}
 	handle @static {
 		root * /srv/web
 		file_server

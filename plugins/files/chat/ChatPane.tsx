@@ -188,6 +188,7 @@ export function ChatPane({
   channelId,
   channelName,
   conversation,
+  empty,
   onClose,
   session,
   solo,
@@ -196,6 +197,8 @@ export function ChatPane({
   channelId: string;
   channelName: string;
   conversation: Conversation;
+  /** What it says before the first question. */
+  empty: string;
   onClose(): void;
   session: RelaySession;
   /** The channel is a Solo chat, where the host's thread has no reply box. */
@@ -349,7 +352,7 @@ export function ChatPane({
               <EmptyState
                 frame="none"
                 icon={<ChatCircleIcon size={24} />}
-                title="Ask about this page"
+                title={empty}
                 description="Start a conversation with an agent."
               />
             </div>
