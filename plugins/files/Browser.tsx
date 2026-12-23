@@ -50,7 +50,7 @@ import type { Repository } from "./relocate";
 import { RepositoryList } from "./RepositoryList";
 import type { ChatHost } from "./chat/side";
 import { RepositoryPage } from "./RepositoryPage";
-import { SectionHeader } from "./RepoParts";
+import { EmptyState, SectionHeader } from "./RepoParts";
 import type { FileCommits, FileDates } from "./sort";
 import { thumbnail } from "./thumbnails";
 import styles from "./Files.module.css";
@@ -524,10 +524,15 @@ export function FilesTab({
               {gone}
             </p>
           ) : null}
-          {state.status !== "ready" || file ? null : (
+          {state.status !== "ready" || file ? null : !files.length ? (
+            <EmptyState
+              title="No files yet"
+              text="Files pushed to this repository will appear here."
+            />
+          ) : (
             <FolderItems
               changes={changes}
-              empty={files.length ? "This folder is empty." : "No files yet."}
+              empty="This folder is empty."
               entries={entries}
               menu={(entry) => (
                 <CopyLinkItem route={{ ...routeTo(entry), ...onBranch }} />

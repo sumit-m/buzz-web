@@ -747,6 +747,7 @@ export function RepositoryPage({
     chat,
     channelId: repository.channelId,
     channelName: channel ?? repository.name,
+    empty: "Ask about this repository",
     session,
     subject,
   });

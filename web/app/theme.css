@@ -61,11 +61,6 @@
   --zx-menu-divider: var(--neutral-6);
   --zx-tab-hover: color-mix(in srgb, var(--zx-muted) 50%, transparent);
   --zx-destructive: #9a353d;
-  /* The task board's lanes, a step under the page, and its cards. */
-  --zx-lane: #22252b;
-  --zx-card: #30343c;
-  --zx-card-shadow: none;
-  --zx-chip-border: #454a54;
   /* An agent asset's @handle in the prompt: text-amber-400 (Tailwind 4). */
   --zx-handle: oklch(82.8% 0.189 84.429);
   /* One Dark's syntax hues, filled out to ten. */
@@ -123,10 +118,6 @@
   --zx-tab-hover: color-mix(in srgb, var(--zx-muted) 50%, transparent);
   /* One Light has no git colours; 0.X falls back to GitHub's red. */
   --zx-destructive: #cf222e;
-  --zx-lane: #f1f1f1;
-  --zx-card: #ffffff;
-  --zx-card-shadow: 0 1px 2px rgb(0 0 0 / 8%);
-  --zx-chip-border: var(--zx-border);
   /* text-amber-600 (Tailwind 4). */
   --zx-handle: oklch(66.6% 0.179 58.318);
   /* The same ten in One Light, dark enough for white initials. */
@@ -329,11 +320,6 @@ form[data-message-composer][data-composer-surface] {
   .buzz-sidebar-navigation
   [data-sidebar-section][data-sidebar-section] {
   --sidebar-section-gap: var(--sidebar-card-gap);
-}
-/* Upstream scrolls a tall card inside itself, which hides the Tasks card's
-   last labels with nothing to say so; its lists fold instead. */
-[data-contribution-body]:has(> [data-board-card]) {
-  max-height: none;
 }
 .buzz-sidebar-navigation .shell-pages {
   gap: 0.25rem;

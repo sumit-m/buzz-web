@@ -14,21 +14,15 @@ import {
 import { formatPublicKey } from "../../src/shared/identity/public-key";
 import { useProfileGeneration } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
-import { PlusIcon, XIcon } from "../../src/shared/design-system/icons/index";
+import { XIcon } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { EmptyState } from "../../src/shared/design-system/ui/EmptyState";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { Input } from "../../src/shared/design-system/ui/Input";
-import {
-  MenuItem,
-  MenuPopup,
-  MenuRoot,
-  MenuTrigger,
-} from "../../src/shared/design-system/ui/Menu";
 import { Select } from "../../src/shared/design-system/ui/Select";
-import { NewAgentTile } from "../../src/bundled/agents/NewAgentTile";
+import { NewButton } from "../shared/NewButton";
 import type { FilesRoute } from "./Browser";
 import styles from "./Files.module.css";
 import { ChannelChip, DeleteMenu, ListCard, ListToolbar } from "./ListCards";
@@ -479,17 +473,7 @@ export function RepositoryList({
       <div className={styles.listHead}>
         {heading}
         {!creating && viewer ? (
-          <MenuRoot>
-            <MenuTrigger
-              render={<NewAgentTile variant="button" label="New repository" />}
-            />
-            <MenuPopup align="end">
-              <MenuItem onClick={() => setCreating(true)}>
-                <PlusIcon size={16} aria-hidden="true" /> Create a new
-                repository
-              </MenuItem>
-            </MenuPopup>
-          </MenuRoot>
+          <NewButton label="New repository" onClick={() => setCreating(true)} />
         ) : null}
       </div>
       {creating && viewer ? (

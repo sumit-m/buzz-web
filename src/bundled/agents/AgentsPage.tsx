@@ -76,7 +76,8 @@ import { AgentInventoryDrag, DraggableAgentRow } from "./AgentInventoryDrag";
 import { useAgentOrder } from "./agent-order";
 import { AgentCreateDialog, TypeIcon } from "./AgentCreateDialog";
 import { usePlayOnOpen } from "../../features/profiles/use-pointed-play";
-import { NewAgentTile } from "./NewAgentTile";
+// LOCAL DIVERGENCE (buzz-web): one blue button for New agent and New team.
+import { NewButton } from "../../../plugins/shared/NewButton";
 import type { ChannelChoice } from "../../features/agents/attention";
 import {
   AgentDelete,
@@ -120,9 +121,7 @@ import {
   CheckIcon,
   CircleNotchIcon,
   DotsThreeIcon,
-  DownloadIcon,
   GearIcon,
-  PlusIcon,
   RobotIcon,
   XIcon,
 } from "../../shared/design-system/icons";
@@ -266,7 +265,6 @@ export function AgentsPage({
     }
   };
   const newAgentButton = useRef<HTMLButtonElement>(null);
-  const newAgentLabel = useRef<HTMLSpanElement>(null);
   const [importing, setImporting] = useState(false);
   // What old Buzz has to import, read again as the community's agents and
   // teams change and as a menu opens. Import's entry points hide only once it
@@ -618,22 +616,23 @@ export function AgentsPage({
   // LOCAL DIVERGENCE (buzz-web): New agent and New team always sit beside the
   // tabs, with no artwork tile while there are none: an empty tab says so.
   const toolbarAction = true;
-  // Shown only beside the tabs; with no agents yet, the tiles stand in for it.
-  const newAgentMenu = (
-    <MenuRoot onOpenChange={refreshOnOpen}>
-      <MenuTrigger
-        render={<NewAgentTile ref={newAgentButton} variant="button" />}
-      />
-      <MenuPopup anchor={newAgentButton} align="end">
-        <MenuItem
-          disabled={snapshot.status !== "ready" || !types.length}
-          onClick={() => setCreating(true)}
-        >
-          <PlusIcon size={16} aria-hidden="true" /> Create a new agent
-        </MenuItem>
-        {/* LOCAL DIVERGENCE (buzz-web): no Import an agent. */}
-      </MenuPopup>
-    </MenuRoot>
+  // LOCAL DIVERGENCE (buzz-web): New agent and New team make one at once, with
+  // no menu: there is nothing to import in a browser.
+  const newAgentAction = (
+    <NewButton
+      disabled={snapshot.status !== "ready" || !types.length}
+      label="New agent"
+      onClick={() => setCreating(true)}
+      ref={newAgentButton}
+    />
+  );
+  const newTeamAction = (
+    <NewButton
+      disabled={snapshot.status !== "ready"}
+      label="New team"
+      onClick={() => setEditingTeam("new")}
+      ref={newAgentButton}
+    />
   );
   // LOCAL DIVERGENCE (buzz-web): an empty Agents or Teams tab shows an empty
   // state card across the grid instead of tiles.
@@ -905,7 +904,7 @@ export function AgentsPage({
             toolbarAction &&
             !(tab === "teams" && editing) &&
             !(tab === "yours" && creating) &&
-            (tab === "teams" ? newTeamMenu : newAgentMenu)}
+            (tab === "teams" ? newTeamAction : newAgentAction)}
           {tab === "marketplace" && connection.status === "ready" && (
             <div className={styles.marketplaceSearch}>
               <SearchField
