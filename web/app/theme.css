@@ -791,6 +791,15 @@ aside[aria-label="Sidebar"]
   line-height: 1.5rem;
   letter-spacing: -0.025em;
 }
+/* With tabs in the centre the chat's own tab has the name: the name button
+   before it, which opens Members, would look like a second one. Members is
+   in the channel's details too. */
+#main-content
+  [data-main-workspace]
+  > header:has([role="tablist"])
+  > [data-workspace-identity] {
+  display: none;
+}
 /* A DM's header avatar (web/app/dm-header-avatar.tsx), as 0.X's: 32px with
    12px semibold initials and 6px more room before the name. */
 #main-content [data-workspace-identity] [data-dm-header] {
