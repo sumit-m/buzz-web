@@ -1,4 +1,4 @@
-// Built from github.com/sumit-m/buzz-tasks at 321bdb3 by update.sh: change it there.
+// Built from github.com/sumit-m/buzz-tasks at f304734 by update.sh: change it there.
 // biome-ignore-all lint: built
 // biome-ignore-all format: built
 const load = (React) => {
@@ -6283,6 +6283,8 @@ react = __toESM(react);
 // src/ui/view.ts
 /** How a channel's tasks are shown: filters for as long as the app runs, the
 	* display options on this device. */
+	/** Where the app shows the tab: in the centre or beside the conversation. */
+	const PANES = ["main", "side"];
 	const CARD_FIELDS = [
 		"number",
 		"priority",
@@ -6318,7 +6320,8 @@ react = __toESM(react);
 		swimlanes: "none",
 		density: "comfortable",
 		doneWindow: "month",
-		filters: false
+		filters: false,
+		pane: "main"
 	};
 	function stored() {
 		try {
@@ -6333,7 +6336,8 @@ react = __toESM(react);
 				swimlanes: one("swimlanes", SWIMLANES),
 				density: one("density", DENSITIES),
 				doneWindow: one("doneWindow", Object.keys(DONE_DAYS)),
-				filters: one("filters", [true, false])
+				filters: one("filters", [true, false]),
+				pane: one("pane", PANES)
 			};
 		} catch {
 			return DEFAULTS;
@@ -6351,20 +6355,17 @@ react = __toESM(react);
 		display ??= stored();
 		return display;
 	};
-	function useDisplay() {
-		const now = react$1.useSyncExternalStore(subscribe, displayNow);
-		const set = (change) => {
-			display = {
-				...displayNow(),
-				...change
-			};
-			try {
-				localStorage.setItem(KEY, JSON.stringify(display));
-			} catch {}
-			changed();
+	function setDisplay(change) {
+		display = {
+			...displayNow(),
+			...change
 		};
-		return [now, set];
+		try {
+			localStorage.setItem(KEY, JSON.stringify(display));
+		} catch {}
+		changed();
 	}
+	const useDisplay = () => [react$1.useSyncExternalStore(subscribe, displayNow), setDisplay];
 	function useView(channel) {
 		const now = react$1.useSyncExternalStore(subscribe, () => views.get(channel) ?? FRESH);
 		const set = (change) => {
@@ -9195,10 +9196,47 @@ react = __toESM(react);
 		}
 	});
 
+// src/ui/pane.ts
+/** Tasks open in the centre, where lanes have room, or in the pane the person
+	* last moved them to. The app has no setting for a tab's pane, so this
+	* presses its own shortcut for moving one; without it the tab stays at the
+	* side. */
+	const tabOn = (target) => [...document.querySelectorAll("[role=\"tab\"]")].find((tab) => tab.dataset.tabValue?.endsWith(`:${target}`));
+	const paneOf = (tab) => tab.closest("[data-main-workspace]") ? "main" : "side";
+	const moveTo = (pane, target) => tabOn(target)?.dispatchEvent(new KeyboardEvent("keydown", {
+		key: pane === "main" ? "ArrowLeft" : "ArrowRight",
+		altKey: true,
+		shiftKey: true,
+		bubbles: true,
+		cancelable: true
+	}));
+	/** The panel that ends in the update being made, if one does. */
+	let ending;
+	function useKeptPane(target) {
+		react$1.useLayoutEffect(() => {
+			const tab = tabOn(target);
+			if (!tab) return;
+			const pane = paneOf(tab);
+			const kept = displayNow().pane;
+			if (ending?.target === target && ending.pane !== pane) {
+				if (pane !== kept) setDisplay({ pane });
+			} else if (pane !== kept && tab.ariaSelected === "true") queueMicrotask(() => moveTo(kept, target));
+			return () => {
+				ending = {
+					target,
+					pane
+				};
+				queueMicrotask(() => {
+					ending = void 0;
+				});
+			};
+		}, [target]);
+	}
+
 // src/index.tsx
-/** The plugin: a button in each channel's header opens its tasks in a tab,
-	* which can be moved to the centre, chats show tasks as cards, and agents get
-	* tools to work with them. */
+/** The plugin: a button in each channel's header opens its tasks in a tab in
+	* the centre, chats show tasks as cards, and agents get tools to work with
+	* them. */
 	function apply(ctx) {
 		const { conversation, pages, panels, relay } = ctx;
 		const ui = ctx.reflect.get("ui");
@@ -9238,6 +9276,7 @@ react = __toESM(react);
 			component: function TasksTab({ context, target }) {
 				const session = useConnection(relay);
 				const channel = channelOfTab(target);
+				useKeptPane(target);
 				const name = !!context && context.channelId !== channel && channel && session?.channels.get?.(channel)?.name;
 				panels.useTabTitle?.(name ? `Tasks · ${name}` : "Tasks", icon);
 				return channel ? /* @__PURE__ */ react$1.createElement(Tasks, {
