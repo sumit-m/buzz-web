@@ -13,6 +13,7 @@ step with.
 | `files/` (`buzz-web.files`) | The Files page: repository folders as tiles, files beside their sidebar, moving generated files |
 | `viewer/` (`buzz-web.viewer`) | Attachments opened beside the conversation, as Files shows them |
 | `channel-admin/` (`buzz-web.channel-admin`) | Clear channel, for a channel's owners and admins; Clear conversation, for a DM's people |
+| `channel-tasks/` (`sumit-m.buzz-tasks`) | A task board for each channel, from the Tasks button in its header. Built from [buzz-tasks](https://github.com/sumit-m/buzz-tasks), its own repository and usable in any Buzz: change it there, then run `channel-tasks/update.sh` |
 | `agent-colours/` (`buzz-web.agent-colours`) | Your agents' avatars in different colours until all nine tints are used |
 | `key-backup/` (`buzz-web.key-backup`) | Settings → Private key: after the password, the key with Show, Copy and Download |
 | `dashboard/` (`buzz-web.dashboard`) | The owner's Dashboard, from a server icon in the account row (shown only to the community's owner): server, community, activity, agents, storage and backups (switch, download, restore) |
