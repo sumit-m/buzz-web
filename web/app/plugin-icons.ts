@@ -44,7 +44,6 @@ import {
   SmileyIcon,
   SparklesIcon,
   SpeakerHighIcon,
-  SquareCheckIcon,
   SubtaskIcon,
   TerminalWindowIcon,
   TimerIcon,
@@ -56,6 +55,7 @@ import {
   type DefinedIcon,
 } from "../../src/shared/design-system/icons";
 import { pluginCategoryIcon } from "../../src/app/plugin-categories";
+import { ChannelTasksIcon } from "./channel-tasks-icon";
 
 /** The Plugins page's line icon for each bundled plugin, in place of
  * upstream's coloured artwork. */
@@ -113,7 +113,7 @@ const icons: Readonly<Record<string, DefinedIcon>> = {
   "buzz-web.media": ImageIcon,
   "buzz-web.server-agents": CloudIcon,
   "buzz-web.viewer": CodeIcon,
-  "sumit-m.buzz-tasks": SquareCheckIcon,
+  "sumit-m.buzz-tasks": ChannelTasksIcon,
 };
 
 /** A plugin not listed above (new upstream) shows its category's icon. */
