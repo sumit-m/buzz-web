@@ -358,9 +358,6 @@ export const SlidersHorizontalIcon = defineIcon(
   "tabler",
   TablerSlidersHorizontalIcon,
 );
-// LOCAL DIVERGENCE (buzz-web): Channel Tasks (plugins/channel-tasks).
-import TablerSquareCheckIcon from "@tabler/icons-react/dist/esm/icons/IconSquareCheck.mjs";
-export const SquareCheckIcon = defineIcon("tabler", TablerSquareCheckIcon);
 import TablerSquaresFourIcon from "@tabler/icons-react/dist/esm/icons/IconLayoutGrid.mjs";
 export const SquaresFourIcon = defineIcon("tabler", TablerSquaresFourIcon);
 import TablerStopIcon from "@tabler/icons-react/dist/esm/icons/IconPlayerStop.mjs";
