@@ -52,7 +52,6 @@ import {
   cancelExtract,
   countItems,
   deleteItem,
-  downloadThroughFrame,
   downloadUrl,
   extractArchive,
   type FolderItem,
@@ -92,6 +91,7 @@ import { SectionHeader } from "./RepoParts";
 import type { Change, Sort } from "./sort";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { downloadThroughFrame } from "../shared/save-file";
 import { type ChatHost, useChatSide } from "./chat/side";
 import { folderSubject } from "./chat/view";
 

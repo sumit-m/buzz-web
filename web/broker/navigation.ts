@@ -23,13 +23,38 @@ export function namedCommunity(url: URL): string | null | undefined {
   }
 }
 
+const MEDIA = /^\/api\/relay\/([^/]+\/)?media$/;
+
+/** The address that downloads the relay media at `href` as `name`, or as the
+ * relay names it; undefined when `href` is no such media of `origin`. */
+export function mediaDownload(
+  href: string,
+  name: string,
+  origin: string,
+): string | undefined {
+  const url = new URL(href, origin);
+  if (url.origin !== origin || !MEDIA.test(url.pathname)) return undefined;
+  const stored = url.searchParams.get("url")?.split("/").at(-1);
+  url.searchParams.set("download", name || stored || "File");
+  return url.href;
+}
+
 const SHOWN =
   /^(application\/(pdf|json|octet-stream)|image\/(?!svg)|video\/|audio\/|text\/plain)/;
 
+/** As RFC 8187 writes a parameter's value. */
+const encoded = (value: string) =>
+  encodeURIComponent(value).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+
 /** A navigation response's headers: never sniffed; types a browser shows
- * safely pass, an SVG is sandboxed, and anything else is downloaded. */
+ * safely pass, an SVG is sandboxed, and anything else is downloaded, as is
+ * everything asked for under a name, `download`. */
 export function navigationHeaders(
   headers: readonly (readonly [string, string])[],
+  download?: string | null,
 ): [string, string][] {
   const find = (name: string) =>
     headers.find(([key]) => key.toLowerCase() === name)?.[1];
@@ -45,6 +70,15 @@ export function navigationHeaders(
       ].includes(key.toLowerCase()),
   ) as [string, string][];
   rest.push(["x-content-type-options", "nosniff"]);
+  if (download)
+    return [
+      ...rest,
+      ["content-type", "application/octet-stream"],
+      [
+        "content-disposition",
+        `attachment; filename*=UTF-8''${encoded(download)}`,
+      ],
+    ];
   if (type.startsWith("image/svg+xml")) {
     rest.push(["content-type", type], ["content-security-policy", "sandbox"]);
     if (disposition) rest.push(["content-disposition", disposition]);

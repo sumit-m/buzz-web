@@ -467,7 +467,8 @@ export function ImageReviewStage({
             <IconButton
               nativeButton={false}
               role="link"
-              render={<a href={source} download />}
+              // LOCAL DIVERGENCE: saved under its name, as on the desktop.
+              render={<a href={source} download={selected.name ?? ""} />}
               size="sm"
               aria-label="Download image"
               title="Download image"

@@ -5,6 +5,7 @@
 import { bundledPlugins as upstream } from "../../src/bundled/index";
 import { webPlugins } from "../../plugins";
 import * as linkPreviews from "../../plugins/link-previews";
+import "./media-downloads";
 import "./theme.css";
 import "./tint-palette";
 

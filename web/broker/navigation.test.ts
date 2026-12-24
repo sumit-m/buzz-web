@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { namedCommunity, navigable, navigationHeaders } from "./navigation";
+import {
+  mediaDownload,
+  namedCommunity,
+  navigable,
+  navigationHeaders,
+} from "./navigation";
 
 describe("a navigation", () => {
   test("may only read a file or media", () => {
@@ -26,6 +31,27 @@ describe("a navigation", () => {
       at("?community=https%3A%2F%2Frelay.example.org%2Fpath"),
     ).toBeUndefined();
   });
+});
+
+test("relay media downloads under the name its link gives", () => {
+  const origin = "https://app.example.org";
+  const media = "/api/relay/abc/media?url=https%3A%2F%2Fr.org%2Fmedia%2Ff0.zip";
+  const nameIn = (href: string | undefined) =>
+    href && new URL(href).searchParams.get("download");
+  expect(nameIn(mediaDownload(media, "July (final).zip", origin))).toBe(
+    "July (final).zip",
+  );
+  expect(nameIn(mediaDownload(media, "", origin))).toBe("f0.zip");
+  expect(mediaDownload("/api/web/folder/blob", "a", origin)).toBeUndefined();
+  expect(
+    mediaDownload(`https://other.example.org${media}`, "a", origin),
+  ).toBeUndefined();
+  const headers = new Map(
+    navigationHeaders([["content-type", "image/png"]], "Été (1).png"),
+  );
+  expect(headers.get("content-disposition")).toBe(
+    "attachment; filename*=UTF-8''%C3%89t%C3%A9%20%281%29.png",
+  );
 });
 
 describe("a navigation response", () => {

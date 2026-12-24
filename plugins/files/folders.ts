@@ -122,34 +122,6 @@ export const itemUrl = (folder: string, path: string, type?: string) =>
 export const downloadUrl = (folder: string, path: string) =>
   url("blob", { folder, path, download: "" });
 
-/** Downloads a same-origin attachment through a hidden frame. Its request
- * goes through the broker's service worker, which Chromium skips for
- * `<a download>`, and an error page lands in the frame, not over the app.
- * A download fires no `load`; a page that comes back instead does. */
-export function downloadThroughFrame(
-  href: string,
-  onError: (message: string) => void,
-) {
-  const frame = document.createElement("iframe");
-  frame.hidden = true;
-  frame.addEventListener(
-    "load",
-    () => {
-      const text = frame.contentDocument?.body?.textContent ?? "";
-      let reason = "";
-      try {
-        reason = (JSON.parse(text) as { error?: string }).error ?? "";
-      } catch {}
-      onError(reason || "The file could not be downloaded");
-      frame.remove();
-    },
-    { once: true },
-  );
-  frame.src = href;
-  // Left in place after a download: removing it could stop a long one.
-  document.body.append(frame);
-}
-
 /** Uploads one file; `job` names it for `uploadProgress` and `cancelUpload`.
  * A cancelled upload fails with `cancelled` set. */
 export const uploadFile = (
