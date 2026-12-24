@@ -178,7 +178,11 @@ async function navigate(event: FetchEvent, url: URL): Promise<Response> {
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
-    headers: navigationHeaders([...response.headers]),
+    headers: navigationHeaders(
+      [...response.headers],
+      // A failure is shown, for the page to read, not saved.
+      response.ok ? url.searchParams.get("download") : null,
+    ),
   });
 }
 
