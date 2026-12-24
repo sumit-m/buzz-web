@@ -1,4 +1,4 @@
-// Built from github.com/sumit-m/buzz-tasks at 6ea668f by update.sh: change it there.
+// Built from github.com/sumit-m/buzz-tasks at 4856881 by update.sh: change it there.
 // biome-ignore-all lint: built
 // biome-ignore-all format: built
 const load = (React) => {
@@ -5552,7 +5552,10 @@ react = __toESM(react);
 		users: "M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0 -3 -3.85",
 		x: "M18 6l-12 12M6 6l12 12"
 	};
-	const DONE = "M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z";
+	const ENDED = {
+		done: "M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z",
+		canceled: "M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-7.387 4.87a1 1 0 0 0 -1.32 1.497l6 6l.094 .083a1 1 0 0 0 1.32 -1.497l-6 -6z"
+	};
 	const URGENT = "M19 2a3 3 0 0 1 2.995 2.824l.005 .176v14a3 3 0 0 1 -2.824 2.995l-.176 .005h-14a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-14a3 3 0 0 1 2.824 -2.995l.176 -.005h14zm-6.99 13l-.127 .007a1 1 0 0 0 0 1.986l.117 .007l.127 -.007a1 1 0 0 0 0 -1.986l-.117 -.007zm-.01 -8a1 1 0 0 0 -.993 .883l-.007 .117v4l.007 .117a1 1 0 0 0 1.986 0l.007 -.117v-4l-.007 -.117a1 1 0 0 0 -.993 -.883z";
 	const Svg = ({ children, filled, size = 16 }) => /* @__PURE__ */ react$1.createElement("svg", {
 		"aria-hidden": "true",
@@ -5577,17 +5580,17 @@ react = __toESM(react);
 	const LaneMark = ({ size, type }) => /* @__PURE__ */ react$1.createElement("span", {
 		className: "cht-mark",
 		"data-lane-type": type
-	}, type === "done" ? /* @__PURE__ */ react$1.createElement(Svg, {
+	}, ENDED[type] ? /* @__PURE__ */ react$1.createElement(Svg, {
 		filled: true,
 		size
-	}, /* @__PURE__ */ react$1.createElement("path", { d: DONE })) : /* @__PURE__ */ react$1.createElement(Svg, { size }, type === "backlog" ? /* @__PURE__ */ react$1.createElement("path", { d: PATHS.lane }) : /* @__PURE__ */ react$1.createElement("circle", {
+	}, /* @__PURE__ */ react$1.createElement("path", { d: ENDED[type] })) : /* @__PURE__ */ react$1.createElement(Svg, { size }, type === "backlog" ? /* @__PURE__ */ react$1.createElement("path", { d: PATHS.lane }) : /* @__PURE__ */ react$1.createElement("circle", {
 		cx: "12",
 		cy: "12",
 		r: "9"
 	}), type === "doing" ? /* @__PURE__ */ react$1.createElement("path", {
 		d: "M12 3a9 9 0 0 0 0 18z",
 		fill: "currentColor"
-	}) : null, type === "canceled" ? /* @__PURE__ */ react$1.createElement("path", { d: "M9 9l6 6M15 9l-6 6" }) : null));
+	}) : null));
 	const KIND_NAME = {
 		task: "Task",
 		bug: "Bug",
