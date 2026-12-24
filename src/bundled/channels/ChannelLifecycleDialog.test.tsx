@@ -282,7 +282,8 @@ it("reports a leave the relay stored for the channel's membership authority as r
   const lifecycle = capability();
   lifecycle.run.mockResolvedValueOnce("requested");
   const { close, completed, failed } = mount(lifecycle, "leave");
-  fireEvent.click(screen.getByRole("button", { name: "Leave channel" }));
+  // LOCAL DIVERGENCE (buzz-web): 0.X's wording on the confirming button.
+  fireEvent.click(screen.getByRole("button", { name: "Leave" }));
   await flush();
   expect(screen.getByText("Leave requested: Fixture")).toBeInTheDocument();
   // Still a member until the authority decides: nothing departs.

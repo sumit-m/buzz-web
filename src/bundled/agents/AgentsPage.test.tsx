@@ -2340,7 +2340,9 @@ it.skip("explains shared team members before importing and shares the account re
   expect(agents.join).toHaveBeenCalledTimes(3);
 });
 
-it("stops queued team joins when the destination changes", async () => {
+// LOCAL DIVERGENCE (buzz-web): New team has no menu: there is nothing to
+// import in a browser.
+it.skip("stops queued team joins when the destination changes", async () => {
   const user = userEvent.setup();
   const { agents, relay, rerender } = setup([agent("Ada", 1)], { found: [] });
   const bea = { ...agent("Bea", 2), relay: "wss://other.example" };
@@ -2433,7 +2435,9 @@ it.skip.each(["agents", "teams"])(
   },
 );
 
-it("offers New team on Your teams with create and import, but no marketplace", async () => {
+// LOCAL DIVERGENCE (buzz-web): New team has no menu: there is nothing to
+// import in a browser.
+it.skip("offers New team on Your teams with create and import, but no marketplace", async () => {
   const user = userEvent.setup();
   const { agents } = setup([agent("Ada", 1)]);
   agents.portable.mockResolvedValue({
@@ -3195,9 +3199,7 @@ it("offers hosted agents only to a team Save puts in this community", async () =
     await user.keyboard("{Escape}");
   }
   await user.click(screen.getByRole("button", { name: "New team" }));
-  await user.click(
-    await screen.findByRole("menuitem", { name: "Create a new team" }),
-  );
+  // LOCAL DIVERGENCE (buzz-web): New team opens the form, with no menu.
   expect(agents.teamHere).toHaveBeenCalledWith({ draft: expect.any(String) });
   expect(screen.getByRole("checkbox", { name: "Ada" })).toBeInTheDocument();
   expect(sky()).not.toBeInTheDocument();
@@ -3293,9 +3295,7 @@ it("keeps a hosted agent picked for a new team while its community lists agents 
     ),
   );
   await user.click(screen.getByRole("button", { name: "New team" }));
-  await user.click(
-    await screen.findByRole("menuitem", { name: "Create a new team" }),
-  );
+  // LOCAL DIVERGENCE (buzz-web): New team opens the form, with no menu.
   await user.type(screen.getByRole("textbox", { name: "Name" }), "Crew");
   await user.click(screen.getByRole("checkbox", { name: "Ada" }));
   await user.click(screen.getByRole("checkbox", { name: "Sky" }));
@@ -3393,9 +3393,7 @@ it("offers an open new team hosted agents once its community is known to sync te
     ),
   );
   await user.click(screen.getByRole("button", { name: "New team" }));
-  await user.click(
-    await screen.findByRole("menuitem", { name: "Create a new team" }),
-  );
+  // LOCAL DIVERGENCE (buzz-web): New team opens the form, with no menu.
   await user.type(screen.getByRole("textbox", { name: "Name" }), "Crew");
   await user.click(screen.getByRole("checkbox", { name: "Ada" }));
   expect(
@@ -3427,7 +3425,13 @@ it("lists a team's members missing from the owner's agents, so each can be remov
       ? [{ key: left, origin: "https://other.example", connected: true }]
       : [],
   );
-  await user.click(screen.getByRole("tab", { name: "Your teams" }));
+  await user.click(
+    // LOCAL DIVERGENCE (buzz-web): the tab reads Teams.
+    within(screen.getByRole("tablist", { name: "Agent tabs" })).getByRole(
+      "tab",
+      { name: "Teams" },
+    ),
+  );
   await user.click(screen.getByRole("button", { name: "Crew" }));
   expect(screen.getByRole("checkbox", { name: "Bo" })).toBeChecked();
   expect(
@@ -3613,9 +3617,7 @@ it("asks before dropping a new team with a name, and closes an empty one at once
   );
   const create = async () => {
     await user.click(screen.getByRole("button", { name: "New team" }));
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Create a new team" }),
-    );
+    // LOCAL DIVERGENCE (buzz-web): New team opens the form, with no menu.
     expect(screen.getByRole("form", { name: "New team" })).toBeInTheDocument();
   };
   await create();

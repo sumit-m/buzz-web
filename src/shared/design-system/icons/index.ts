@@ -655,3 +655,7 @@ export const UnfoldIcon = defineIcon("tabler", TablerUnfoldIcon);
 
 import TablerCircleDottedIcon from "@tabler/icons-react/dist/esm/icons/IconCircleDotted.mjs";
 export const CircleDottedIcon = defineIcon("tabler", TablerCircleDottedIcon);
+// LOCAL DIVERGENCE (buzz-web): Mermaid on the Plugins page
+// (web/app/plugin-icons.ts); upstream dropped it with its plugin API name.
+import TablerSubtaskIcon from "@tabler/icons-react/dist/esm/icons/IconSubtask.mjs";
+export const SubtaskIcon = defineIcon("tabler", TablerSubtaskIcon);

@@ -4086,10 +4086,7 @@ export function createUnread({
   function dropOrphans(affected: Set<string>) {
     for (let found = true; found; ) {
       found = false;
-      const owners = channelOwnership(
-        (id) => events.get(id),
-        signingAuthority,
-      );
+      const owners = channelOwnership((id) => events.get(id), signingAuthority);
       for (const event of [...events.values()])
         if (events.has(event.id) && !owners(event)) {
           found = true;
