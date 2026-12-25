@@ -20,6 +20,8 @@ test("which files open in the viewer", () => {
   expect(viewKind("data.json", "application/octet-stream")).toBe("json");
   expect(viewKind("notes.MD", undefined)).toBe("markdown");
   expect(viewKind("rows.csv", "application/octet-stream")).toBe("csv");
+  // The relay calls Markdown that starts with HTML a page.
+  expect(viewKind("README.md", "text/html")).toBe("markdown");
   expect(viewKind("logo.svg", undefined)).toBe("svg");
   expect(viewKind("report.pdf", "application/octet-stream")).toBe("pdf");
   expect(viewKind("x.bin", "application/pdf")).toBe("pdf");
