@@ -1,4 +1,4 @@
-// Built from github.com/sumit-m/buzz-tasks at 6e912f3 by update.sh: change it there.
+// Built from github.com/sumit-m/buzz-tasks at ff9bac9 by update.sh: change it there.
 // biome-ignore-all lint: built
 // biome-ignore-all format: built
 const load = (React) => {
@@ -6935,7 +6935,7 @@ react = __toESM(react);
 					today
 				});
 				if (!found(search ?? "")) ui.toast({
-					message: `#${task.number} added, but the ${found("") ? "search hides" : "filters hide"} it.`,
+					message: `#${task.number} was added, but ${found("") ? "it doesn't match your search" : "your filters hide it"}.`,
 					action: {
 						label: "Show all",
 						onClick: () => setView({
@@ -7524,7 +7524,7 @@ react = __toESM(react);
 			...due ? [many(due, "is due today", "are due today")] : []
 		];
 		const last = parts.pop();
-		if (!last) return agenda.doing.length || agenda.todo.length || agenda.week.length ? "Nothing has to be done today." : "You have no tasks right now.";
+		if (!last) return agenda.doing.length || agenda.todo.length || agenda.week.length ? "Nothing is late, due today or waiting for you." : "You have no tasks right now.";
 		const said = !parts.length && due && !late && !waiting.length ? many(due, "task is due today", "tasks are due today") : last;
 		const text = parts.length ? `${parts.join(", ")} and ${said}` : said;
 		return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
@@ -11200,20 +11200,20 @@ react = __toESM(react);
 			className: "cht-plain",
 			onClick: everywhere.home.retry,
 			type: "button"
-		}, "Try again")) : null, state.partial ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-banner" }, "Your channels have too many tasks to show everyone's. These are assigned to you.") : null), /* @__PURE__ */ react$1.createElement("div", {
+		}, "Try again")) : null, state.partial ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-banner" }, "Your channels have too many tasks to show them all, so you only see the ones assigned to you.") : null), /* @__PURE__ */ react$1.createElement("div", {
 			className: "cht-work",
 			"data-beside": opened && beside || void 0
 		}, alone ? null : /* @__PURE__ */ react$1.createElement("div", {
 			className: "cht-hview",
 			"data-view": view
 		}, view === "day" ? /* @__PURE__ */ react$1.createElement(Day, null) : view === "week" ? /* @__PURE__ */ react$1.createElement(Week, null) : nothing ? /* @__PURE__ */ react$1.createElement(ui.EmptyState, {
-			description: everyone ? void 0 : "What is assigned to you or your agents, and what waits for your answer, shows here.",
+			description: everyone ? void 0 : "Tasks show up here when they're assigned to you or your agents, or when they need your answer.",
 			frame: "none",
 			icon: /* @__PURE__ */ react$1.createElement(Icon, {
 				name: "board",
 				size: 24
 			}),
-			title: "No tasks"
+			title: everyone ? "No open tasks in your channels" : "No tasks for you"
 		}) : /* @__PURE__ */ react$1.createElement(HomeList, null)), opened ? /* @__PURE__ */ react$1.createElement(Beside, {
 			handle: beside ? handle : null,
 			key: opened.channel,
@@ -11456,7 +11456,7 @@ react = __toESM(react);
 			openId: void 0,
 			openPage: services.openPage,
 			ui: services.ui
-		} }, /* @__PURE__ */ react$1.createElement(Styled, { className: "cht-hpreview" }, tasks.length ? null : /* @__PURE__ */ react$1.createElement("p", null, "Nothing needs you today."), [
+		} }, /* @__PURE__ */ react$1.createElement(Styled, { className: "cht-hpreview" }, tasks.length ? null : /* @__PURE__ */ react$1.createElement("p", null, "Nothing needs your attention today."), [
 			"waiting",
 			"late",
 			"today"
