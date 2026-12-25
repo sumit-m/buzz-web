@@ -153,8 +153,16 @@ const CODE_MIME =
   /^(text\/|application\/(xml|javascript|x-javascript|ecmascript|x-yaml|yaml|toml|x-sh|x-shellscript|sql|x-ndjson|x-tex)$)/;
 
 /** Which view a file opens in, from its name and type, or null when the
- * side tab can't show it. */
+ * side tab can't show it. A name that tells wins: the relay types an upload
+ * by how its text starts, so a README that starts with HTML is `text/html`. */
 export function viewKind(
+  name: string | undefined,
+  mime: string | undefined,
+): ViewKind | null {
+  return kindOf(name, undefined) ?? (mime ? kindOf(name, mime) : null);
+}
+
+function kindOf(
   name: string | undefined,
   mime: string | undefined,
 ): ViewKind | null {

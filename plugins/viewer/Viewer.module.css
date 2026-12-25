@@ -69,8 +69,35 @@
   border: 1px solid var(--border-standard);
   border-radius: var(--radius-container);
 }
+/* Titles as GitHub shows a Markdown file's: semibold, more space around them,
+   a line under the two largest; each 2px smaller, as the text is. The rest is
+   the app's own Markdown. */
+.markdown.markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin-bottom: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.markdown.markdown :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
+  margin-top: 1.5rem;
+}
+.markdown.markdown h1 {
+  font-size: 1.875rem;
+}
+.markdown.markdown h2 {
+  font-size: 1.375rem;
+}
+.markdown.markdown h3 {
+  font-size: 1.125rem;
+}
+.markdown.markdown :is(h1, h2) {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border-standard);
+}
+/* In line with words beside them, as a README's icon and title. */
 .markdown img {
+  display: inline-block;
   max-width: 100%;
+  vertical-align: middle;
 }
 .picture {
   display: grid;
