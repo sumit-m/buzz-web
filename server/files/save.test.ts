@@ -180,6 +180,41 @@ test("changed, new and removed files land in one commit, only on what was seen",
     await refusedAs({ path, was: null, bytes: bytes("") }, { status: 400 });
 });
 
+test("moved files keep their contents and mode, and never land on another", async () => {
+  const { bare, git } = repository("move");
+  const put = (path: string, text: string) => ({
+    path,
+    was: null,
+    bytes: bytes(text),
+  });
+  const head = await changeFiles(git, {
+    head: null,
+    changes: [put("a/x.md", "x"), put("a/b/y.md", "y"), put("z.md", "z")],
+    message: "start",
+    person,
+  });
+  const was = (path: string) => sh(bare, "rev-parse", `${head}:${path}`);
+  const move = (...paths: [string, string][]) =>
+    changeFiles(git, {
+      head,
+      changes: paths.map(([path, to]) => ({ path, was: was(path), to })),
+      message: "move",
+      person,
+    });
+  const listed = (commit: string) =>
+    sh(bare, "ls-tree", "-r", "--name-only", commit).split("\n");
+  const folder = await move(["a/x.md", "c/a/x.md"], ["a/b/y.md", "c/a/b/y.md"]);
+  expect(listed(folder)).toEqual(["c/a/b/y.md", "c/a/x.md", "z.md"]);
+  expect(sh(bare, "show", `${folder}:c/a/b/y.md`)).toBe("y");
+  const swapped = await move(["a/x.md", "z.md"], ["z.md", "a/x.md"]);
+  expect(sh(bare, "show", `${swapped}:z.md`)).toBe("x");
+  await expect(move(["a/x.md", "z.md"])).rejects.toMatchObject({ status: 409 });
+  await expect(move(["z.md", "a"])).rejects.toMatchObject({ status: 409 });
+  await expect(move(["z.md", "../z.md"])).rejects.toMatchObject({
+    status: 400,
+  });
+});
+
 test("a changed script stays executable", async () => {
   const { bare, head, git } = repository("mode");
   const was = sh(bare, "rev-parse", `${head}:notes`);
@@ -196,4 +231,17 @@ test("a changed script stays executable", async () => {
     person,
   });
   expect(sh(bare, "ls-tree", commit).slice(0, 6)).toBe("100755");
+  const moved = await changeFiles(git, {
+    head: commit,
+    changes: [
+      {
+        path: "notes",
+        was: sh(bare, "rev-parse", `${commit}:notes`),
+        to: "run",
+      },
+    ],
+    message: "x",
+    person,
+  });
+  expect(sh(bare, "ls-tree", moved)).toMatch(/^100755 .*\trun$/);
 });

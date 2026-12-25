@@ -6,13 +6,7 @@
  * Delete. Everything goes through the folder server (folders.ts); nothing is
  * kept in the browser.
  */
-import {
-  type CSSProperties,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
   FileZipExportIcon,
@@ -28,8 +22,6 @@ import {
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
-import { Field } from "../../src/shared/design-system/ui/Field";
-import { Input } from "../../src/shared/design-system/ui/Input";
 import {
   MenuItem,
   MenuSeparator,
@@ -88,6 +80,8 @@ import { SectionHeader } from "./RepoParts";
 import type { Change, Sort } from "./sort";
 import { folderFilesBeside } from "./shown-file";
 import styles from "./Files.module.css";
+import { Destination, destinationParts } from "./Destination";
+import { NameField } from "./NameField";
 import { FileDrop, type Progress, UploadCard } from "./Uploading";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { downloadThroughFrame } from "../shared/save-file";
@@ -295,10 +289,7 @@ function MoveDialog({
   }, [entry, folder]);
   if (!entry) return null;
   const from = entry.path.replace(/\/$/, "");
-  const target = destination
-    .split("/")
-    .map((part) => part.trim())
-    .filter(Boolean);
+  const target = destinationParts(destination);
   const invalid = target.some((part) => !validItemName(part));
   const inside =
     entry.type === "directory" && `${target.join("/")}/`.startsWith(entry.path);
@@ -341,27 +332,9 @@ function MoveDialog({
         </>
       }
     >
-      <div className={styles.moveList} role="listbox" aria-label="Folders">
-        {["", ...dirs].map((dir) => (
-          <button
-            aria-selected={target.join("/") === dir}
-            className={styles.moveRow}
-            style={
-              { "--depth": dir ? dir.split("/").length : 0 } as CSSProperties
-            }
-            key={dir || "(top)"}
-            onClick={() => setDestination(dir)}
-            role="option"
-            type="button"
-          >
-            <FolderOpenIcon size={14} aria-hidden="true" />
-            {dir ? fileName(dir) : folder}
-          </button>
-        ))}
-      </div>
-      <Field
-        label="Destination"
-        description="Destination folder is created if it does not exist."
+      <Destination
+        dirs={dirs}
+        disabled={pending}
         error={
           invalid
             ? "Names cannot start with a dot or contain slashes."
@@ -369,14 +342,10 @@ function MoveDialog({
               ? "Cannot move folder into itself or one of its subfolders."
               : undefined
         }
-      >
-        <Input
-          placeholder="drafts/2026/may"
-          value={destination}
-          disabled={pending}
-          onChange={(event) => setDestination(event.target.value)}
-        />
-      </Field>
+        onChange={setDestination}
+        root={folder}
+        value={destination}
+      />
       {error ? (
         <p className={`text-body ${styles.error}`} role="alert">
           {error}
@@ -469,76 +438,6 @@ function DeleteItemDialog({
         </p>
       ) : null}
     </Dialog>
-  );
-}
-
-/** The field in place of an item's name while it's renamed. */
-function NameField({
-  entry,
-  onCancel,
-  onRename,
-  taken,
-}: {
-  entry: Entry;
-  onCancel(): void;
-  onRename(name: string): Promise<void>;
-  taken: ReadonlyMap<string, FolderItem>;
-}) {
-  const [name, setName] = useState(entry.name);
-  const [error, setError] = useState<string>();
-  const [pending, setPending] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => field.current?.focus(), []);
-  const save = async () => {
-    const trimmed = name.trim();
-    if (trimmed === entry.name) return onCancel();
-    if (!validItemName(trimmed))
-      return setError("Names cannot start with a dot or contain slashes.");
-    const holder = taken.get(trimmed);
-    if (holder)
-      return setError(
-        `A ${holder.type === "dir" ? "folder" : "file"} with this name already exists.`,
-      );
-    setPending(true);
-    try {
-      await onRename(trimmed);
-    } catch (failure) {
-      setError(message(failure));
-      setPending(false);
-    }
-  };
-  return (
-    <span className={styles.nameField}>
-      <input
-        aria-label={`Rename ${entry.name}`}
-        ref={field}
-        value={name}
-        disabled={pending}
-        onChange={(event) => {
-          setName(event.target.value);
-          setError(undefined);
-        }}
-        onFocus={(event) => {
-          const dot = entry.type === "file" ? name.lastIndexOf(".") : -1;
-          event.target.setSelectionRange(0, dot > 0 ? dot : name.length);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") void save();
-          if (event.key === "Escape") {
-            event.stopPropagation();
-            onCancel();
-          }
-        }}
-        onBlur={() => {
-          if (!pending && !error) void save();
-        }}
-      />
-      {error ? (
-        <span className={`text-caption ${styles.error}`} role="alert">
-          {error}
-        </span>
-      ) : null}
-    </span>
   );
 }
 
@@ -929,7 +828,15 @@ export function FolderPage({
             setRenaming(null);
             refresh();
           }}
-          taken={byName}
+          problemWith={(name) => {
+            if (!validItemName(name))
+              return "Names cannot start with a dot or contain slashes.";
+            const holder = byName.get(name);
+            return (
+              holder &&
+              `A ${holder.type === "dir" ? "folder" : "file"} with this name already exists.`
+            );
+          }}
         />
       ) : null,
     ...(writable

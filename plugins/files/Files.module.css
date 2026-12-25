@@ -1229,10 +1229,16 @@ div:is(.iconTile, .detailRow) {
   cursor: pointer;
 }
 .moveRow:hover {
-  background: color-mix(in srgb, var(--zx-muted) 50%, transparent);
+  background: color-mix(in srgb, var(--zx-foreground) 7%, transparent);
 }
 .moveRow[aria-selected="true"] {
-  background: var(--zx-muted);
+  background: color-mix(in srgb, var(--zx-foreground) 14%, transparent);
+}
+
+/* Move to… in a repository, then a line before its commit. */
+.moveTo {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-standard);
 }
 
 /* The branch or tag shown, in the repository's header: a quiet pill that

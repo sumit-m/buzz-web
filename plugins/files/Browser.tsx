@@ -15,7 +15,9 @@ import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
   CloudUploadIcon,
+  FolderOpenIcon,
   FolderSimpleIcon,
+  PencilSimpleIcon,
   PlusIcon,
   TrashIcon,
 } from "../../src/shared/design-system/icons/index";
@@ -24,6 +26,7 @@ import { Button } from "../../src/shared/design-system/ui/Button";
 import { FullPageSurface } from "../../src/shared/design-system/ui/FullPageSurface";
 import { PanelHeader } from "../../src/shared/design-system/ui/PanelHeader";
 import { Tabs } from "../../src/shared/design-system/ui/Tabs";
+import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { useRelay } from "../shared/relay";
 import { archiveExtension, useArchiveFormats } from "./archives";
 import { ArchiveView } from "./ArchiveView";
@@ -37,6 +40,8 @@ import {
 import { ToolbarSlot } from "../viewer/DocumentView";
 import type { Committing } from "./useCommit";
 import { DeleteItem } from "./DeleteItem";
+import { MoveItem, type Moving } from "./MoveItem";
+import { NameField } from "./NameField";
 import type { OpenedFile } from "./EditFile";
 import { FileDrop } from "./Uploading";
 import { FileView } from "./FileView";
@@ -51,6 +56,7 @@ import {
   fileName,
   folderOf,
   mediaNeighbours,
+  movedItem,
   folderTrail,
   imageMimeForPath,
   isHidden,
@@ -441,6 +447,9 @@ export function FilesTab({
   const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [deleting, setDeleting] = useState<Entry | null>(null);
+  const [moving, setMoving] = useState<Moving | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const notify = useToastNotification();
   const archive = route.archive
     ? files.find((candidate) => candidate.path === route.archive)
     : undefined;
@@ -627,22 +636,80 @@ export function FilesTab({
               changes={changes}
               empty="This folder is empty."
               entries={entries}
-              menu={(entry) => (
+              menu={(entry, afterClose) => (
                 <>
                   <CopyLinkItem route={{ ...routeTo(entry), ...onBranch }} />
                   {committing ? (
-                    <MenuItem onClick={() => setDeleting(entry)}>
-                      <TrashIcon size={16} aria-hidden="true" /> Delete
-                    </MenuItem>
+                    <>
+                      <MenuItem
+                        onClick={() =>
+                          afterClose(() => setRenaming(entry.path))
+                        }
+                      >
+                        <PencilSimpleIcon size={16} aria-hidden="true" /> Rename
+                      </MenuItem>
+                      <MenuItem
+                        onClick={() => setMoving({ action: "Move", entry })}
+                      >
+                        <FolderOpenIcon size={16} aria-hidden="true" /> Move to…
+                      </MenuItem>
+                      <MenuItem onClick={() => setDeleting(entry)}>
+                        <TrashIcon size={16} aria-hidden="true" /> Delete
+                      </MenuItem>
+                    </>
                   ) : null}
                 </>
               )}
+              nameField={(entry) =>
+                renaming === entry.path && committing ? (
+                  <NameField
+                    entry={entry}
+                    onCancel={() => setRenaming(null)}
+                    onRename={(name) => {
+                      setRenaming(null);
+                      setMoving({
+                        action: "Rename",
+                        entry,
+                        to: `${folder}${name}`,
+                      });
+                    }}
+                    problemWith={(name) =>
+                      name.includes("/")
+                        ? "Names cannot contain slashes."
+                        : movedItem(files, entry.path, `${folder}${name}`)
+                            .problem
+                    }
+                  />
+                ) : null
+              }
+              onDropOn={
+                committing
+                  ? (target, dragged) => {
+                      const entry = entries.find((one) => one.path === dragged);
+                      if (!entry) return;
+                      const to = `${target.path}${entry.name}`;
+                      const { problem } = movedItem(files, dragged, to);
+                      if (problem) notify(problem, "error");
+                      else setMoving({ action: "Move", entry, to });
+                    }
+                  : undefined
+              }
               mode={mode}
               onOpen={openEntry}
               thumbnailUrl={(file, type) => blobUrl(repository, file, type)}
             />
           )}
         </FileDrop>
+        {moving && committing ? (
+          <MoveItem
+            committing={committing}
+            files={files}
+            moving={moving}
+            onClose={() => setMoving(null)}
+            reload={reload}
+            repository={repository}
+          />
+        ) : null}
         {deleting && committing ? (
           <DeleteItem
             committing={committing}
