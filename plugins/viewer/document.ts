@@ -75,6 +75,29 @@ export async function readTextFile(
   return { status: "text", text: new TextDecoder().decode(bytes) };
 }
 
+/** The largest file the editor opens. */
+export const MAX_EDIT_BYTES = 1024 * 1024;
+
+/** The file at `url` as text that turns back into the same bytes, a byte
+ * order mark included; null when it isn't UTF-8 text. */
+export async function readEditable(
+  url: string,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error("The file could not be read");
+  const bytes = await response.arrayBuffer();
+  try {
+    const text = new TextDecoder("utf-8", {
+      fatal: true,
+      ignoreBOM: true,
+    }).decode(bytes);
+    return text.includes("\0") ? null : text;
+  } catch {
+    return null;
+  }
+}
+
 /** CSV or TSV rows: quoted fields may hold the delimiter, line breaks and
  * doubled quotes. */
 export function parseDelimited(text: string, delimiter: string): string[][] {

@@ -35,6 +35,15 @@
 //                                                 `.json` sidecar to the
 //                                                 branch as the user, whose
 //                                                 token pushes it
+//   POST /api/web/repo/commit?owner&dtag&plan[&job]
+//        body: `plan` bytes of JSON {changes, at, message, name[, ref]
+//        [, branch]}, then the changed files'     files changed, added and
+//        bytes in turn                            removed as one commit by the
+//                                                 user, on its branch or a new
+//                                                 one
+//   GET  /api/web/repo/commit/progress?job        the bytes of it the server
+//                                                 has taken
+//   POST /api/web/repo/commit/cancel?job          stops it before it is made
 //   POST /api/web/repo/delete {dtag[, owner]}     deletes one of the user's
 //                                                 repositories, or one of
 //                                                 `owner`, an agent the relay
@@ -146,6 +155,22 @@ async function read(
       },
       redirect: "error",
     }),
+  );
+}
+
+/** How far a commit's upload is, or its Cancel; its id is the secret. */
+async function commitJob(
+  context: Context,
+  request: BrokerRequest,
+  route: "progress" | "cancel",
+) {
+  const job =
+    new URL(request.url, "https://web.invalid").searchParams.get("job") ?? "";
+  return passOn(
+    await fetch(
+      `${context.community.origin}/buzz-files/commit/${route}?${new URLSearchParams({ job })}`,
+      { method: request.method, redirect: "error" },
+    ),
   );
 }
 
@@ -493,9 +518,14 @@ const merge = (context: Context, request: BrokerRequest) =>
     { email: `${nip19.npubEncode(getPublicKey(context.key))}@buzz` },
   );
 
-/** A file added to the repository's branch with its sidecar, by the user:
- * the body goes on as it came, the commit is by `author` and `<npub>@buzz`. */
-async function save(context: Context, request: BrokerRequest) {
+/** A write whose body goes on as it came, with the `params` the page gave;
+ * the commit it makes is by `<npub>@buzz`. */
+async function sendBytes(
+  context: Context,
+  request: BrokerRequest,
+  route: "save" | "commit",
+  params: readonly string[],
+) {
   const asked = new URLSearchParams(request.url.split("?")[1] ?? "");
   const { owner, dtag } = coordinate(asked.get("owner"), asked.get("dtag"));
   const query = new URLSearchParams({
@@ -503,12 +533,12 @@ async function save(context: Context, request: BrokerRequest) {
     dtag,
     email: `${nip19.npubEncode(getPublicKey(context.key))}@buzz`,
   });
-  for (const name of ["folder", "name", "sidecar", "author", "message"]) {
+  for (const name of params) {
     const value = asked.get(name);
     if (value !== null) query.set(name, value);
   }
   return passOn(
-    await fetch(`${context.community.origin}/buzz-files/save?${query}`, {
+    await fetch(`${context.community.origin}/buzz-files/${route}?${query}`, {
       method: "POST",
       headers: {
         Authorization: `Nostr ${token(context, owner, dtag)}`,
@@ -544,7 +574,19 @@ export async function repoFiles(
     if (path === `${REPO_ROUTES}branch/delete` && request.method === "POST")
       return await write(context, request, "branch/delete", ["name", "commit"]);
     if (path === `${REPO_ROUTES}save` && request.method === "POST")
-      return await save(context, request);
+      return await sendBytes(context, request, "save", [
+        "folder",
+        "name",
+        "sidecar",
+        "author",
+        "message",
+      ]);
+    if (path === `${REPO_ROUTES}commit` && request.method === "POST")
+      return await sendBytes(context, request, "commit", ["plan", "job"]);
+    if (path === `${REPO_ROUTES}commit/progress` && request.method === "GET")
+      return await commitJob(context, request, "progress");
+    if (path === `${REPO_ROUTES}commit/cancel` && request.method === "POST")
+      return await commitJob(context, request, "cancel");
     if (path === `${REPO_ROUTES}protect` && request.method === "POST")
       return await protect(context, request);
     if (path === `${REPO_ROUTES}archive/list` && request.method === "GET")

@@ -123,12 +123,15 @@ function MediaInfo({
 export function FileView({
   file,
   files,
+  onEdit,
   repository,
   session,
   steps,
 }: {
   file: RepoFile;
   files: readonly RepoFile[];
+  /** Opens a text file in the editor, for a member who can push. */
+  onEdit?: (() => void) | undefined;
   repository: Repository;
   session: RelaySession;
   /** To the image or video before and after this one in its folder. */
@@ -179,6 +182,7 @@ export function FileView({
           download={url}
           name={name}
           beside={repositoryFilesBeside(repository, files, file.path)}
+          onEdit={onEdit}
           size={file.size}
           url={(type) => blobUrl(repository, file, type)}
         />

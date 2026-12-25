@@ -215,6 +215,90 @@ export function watchHeads(
   void follow();
 }
 
+/** A file's new contents, or its removal when it has none; `was` is the blob
+ * the member saw, null for a new file. */
+export type FileChange = Readonly<{
+  path: string;
+  was: string | null;
+  content?: Blob;
+}>;
+
+/** Commits `changes` as one commit by the viewer (`author`). `at` is the commit
+ * on screen, null for a repository with none. On branch `ref` (the default one
+ * when absent) each file must still be as it was: `changed` is set on the
+ * error when one isn't. A new `branch` starts at `at` instead. `job` names the
+ * upload for `commitProgress` and `cancelCommit`, which sets `cancelled`. */
+export async function commitFiles(
+  { owner, dtag }: Pick<Repository, "owner" | "dtag">,
+  {
+    author,
+    changes,
+    job,
+    ...plan
+  }: {
+    at: string | null;
+    author: string;
+    branch?: string | undefined;
+    changes: readonly FileChange[];
+    job?: string | undefined;
+    message: string;
+    ref?: string | undefined;
+  },
+): Promise<{ commit: string; branch: string }> {
+  const head = new Blob([
+    JSON.stringify({
+      ...plan,
+      name: author,
+      changes: changes.map(({ path, was, content }) => ({
+        path,
+        was,
+        size: content?.size,
+      })),
+    }),
+  ]);
+  const query = new URLSearchParams({
+    owner,
+    dtag,
+    plan: String(head.size),
+    ...(job ? { job } : {}),
+  });
+  const response = await fetch(inCommunity(`${ROUTES}/commit?${query}`), {
+    method: "POST",
+    body: new Blob([
+      head,
+      ...changes.flatMap(({ content }) => (content ? [content] : [])),
+    ]),
+  });
+  const answer = (await response.json().catch(() => ({}))) as {
+    commit?: string;
+    branch?: string;
+    error?: string;
+    changed?: boolean;
+  };
+  if (!response.ok || !answer.commit || !answer.branch)
+    throw Object.assign(
+      new Error(answer.error ?? `The commit failed (${response.status})`),
+      {
+        changed: answer.changed === true,
+        cancelled: response.status === 499,
+      },
+    );
+  return { commit: answer.commit, branch: answer.branch };
+}
+
+/** The bytes the server has taken of commit upload `job`, null before it
+ * starts and once it is over. */
+export async function commitProgress(job: string): Promise<number | null> {
+  const response = await fetch(
+    inCommunity(`${ROUTES}/commit/progress?job=${job}`),
+  );
+  if (!response.ok) return null;
+  return ((await response.json()) as { bytes: number | null }).bytes;
+}
+
+export const cancelCommit = (job: string) =>
+  fetch(inCommunity(`${ROUTES}/commit/cancel?job=${job}`), { method: "POST" });
+
 /** Adds `media` and its sidecar to `folder` of the repository's branch as
  * one commit by the viewer (`author`). Nothing there is replaced: `exists`
  * is set on the error when a file of that name is already in the folder. */

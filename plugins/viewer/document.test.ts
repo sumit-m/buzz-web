@@ -5,6 +5,7 @@ import {
   linkedDocument,
   parseDelimited,
   parseViewTarget,
+  readEditable,
   readTextFile,
   sandboxedHtml,
   viewerPage,
@@ -160,4 +161,17 @@ test("a file reads as text unless its bytes are binary or too long", async () =>
     status: "large",
   });
   vi.restoreAllMocks();
+});
+
+test("opens for editing only text that is saved back byte for byte", async () => {
+  const read = (bytes: number[]) => {
+    vi.stubGlobal("fetch", async () => new Response(new Uint8Array(bytes)));
+    return readEditable("/file", new AbortController().signal);
+  };
+  const marked = [0xef, 0xbb, 0xbf, 0x61, 0x0d, 0x0a];
+  const text = await read(marked);
+  expect([...new TextEncoder().encode(text ?? "")]).toEqual(marked);
+  expect(await read([0x63, 0x61, 0x66, 0xe9])).toBeNull();
+  expect(await read([0x61, 0x00, 0x62])).toBeNull();
+  vi.unstubAllGlobals();
 });

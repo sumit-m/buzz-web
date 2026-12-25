@@ -298,6 +298,48 @@ export function formatSize(bytes: number): string {
   return `${value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
 
+/** What keeps a new file from being called `name` (which may lead through new
+ * folders, `docs/notes.md`) in `folder`; null when nothing does. */
+export function newFileProblem(
+  files: readonly RepoFile[],
+  folder: string,
+  name: string,
+): string | null {
+  const parts = name.split("/");
+  if (
+    /[\\\p{Cc}]/u.test(name) ||
+    parts.some(
+      (part) =>
+        !part ||
+        part === "." ||
+        part === ".." ||
+        part.toLowerCase() === ".git" ||
+        part.length > 255,
+    )
+  )
+    return "This name can't be used.";
+  const path = `${folder}${name}`;
+  if (files.some((file) => file.path.startsWith(`${path}/`)))
+    return "A folder with this name already exists.";
+  const taken = files.find(
+    (file) => file.path === path || path.startsWith(`${file.path}/`),
+  );
+  if (!taken) return null;
+  return taken.path === path
+    ? "A file with this name already exists."
+    : `${fileName(taken.path)} is a file, not a folder.`;
+}
+
+/** The files that go with the item at `path` when it is deleted: everything in
+ * a folder (`path/`), or the file and, for an image or video, its sidecar. */
+export function filesOfItem(files: readonly RepoFile[], path: string) {
+  if (path.endsWith("/"))
+    return files.filter((file) => file.path.startsWith(path));
+  const media = imageMimeForPath(path) ?? videoMimeForPath(path);
+  const sidecar = media ? `${path.replace(/\.[^./]*$/, "")}.json` : null;
+  return files.filter((file) => file.path === path || file.path === sidecar);
+}
+
 /** The folder itself while it still has files, else its nearest ancestor
  * that does (`""` at the root). From 0.X's `repositoryNavigation.ts`. */
 export function existingFolder(files: readonly RepoFile[], folder: string) {

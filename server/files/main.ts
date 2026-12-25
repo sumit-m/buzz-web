@@ -29,6 +29,13 @@
 //        body: the sidecar's bytes, then the file's   a file added to the
 //                                                     branch with its sidecar
 //                                                     (save.ts)
+//   POST /buzz-files/commit?owner&dtag&email&plan[&job]
+//        body: `plan` bytes of JSON {changes, at,     files changed, added
+//        message, name[, ref][, branch]}, then the    and removed as one
+//        changed files' bytes in turn; a change is    commit, on the branch
+//        {path, was[, size]}, no size for a removal   shown or on a new one
+//   GET  /buzz-files/commit/progress?job              bytes taken so far
+//   POST /buzz-files/commit/cancel?job                (uploads.ts)
 //   GET  /buzz-files/archive/list?owner&dtag&oid&name  an archive's entries
 //   GET  /buzz-files/archive/entry?owner&dtag&oid&name&entry&type[&download]
 //                                                     one of its files
@@ -92,7 +99,14 @@ import {
   gitHash,
 } from "../../src/features/repos/routes.ts";
 import { failure, send } from "./reply";
-import { addFiles, savedPaths } from "./save";
+import { addFiles, type Change, changeFiles, savedPaths } from "./save";
+import {
+  cancelUpload,
+  JOB,
+  takeUpload,
+  uploadedBytes,
+  wholeBody,
+} from "./uploads";
 
 const env = process.env;
 const RELAY_LIST = (env.BUZZ_RELAY_URLS ?? env.BUZZ_RELAY_URL ?? "")
@@ -558,11 +572,12 @@ async function readJson(request: IncomingMessage) {
     if (size > 256 * 1024) throw failure("Too large", 413);
     parts.push(part);
   }
+  return parseJson(Buffer.concat(parts));
+}
+
+function parseJson(bytes: Buffer) {
   try {
-    return JSON.parse(Buffer.concat(parts).toString("utf8")) as Record<
-      string,
-      unknown
-    >;
+    return JSON.parse(bytes.toString("utf8")) as Record<string, unknown>;
   } catch {
     throw failure("Invalid request", 400);
   }
@@ -619,18 +634,12 @@ async function mergeWrite(relay: string, request: IncomingMessage) {
   });
 }
 
-/** The body's bytes, up to `limit`. */
-async function readBytes(request: IncomingMessage, limit: number) {
-  if (Number(request.headers["content-length"] ?? 0) > limit)
-    throw failure("The file is too large", 413);
-  const parts: Buffer[] = [];
-  let size = 0;
-  for await (const part of request) {
-    size += part.length;
-    if (size > limit) throw failure("The file is too large", 413);
-    parts.push(part);
-  }
-  return Buffer.concat(parts);
+/** A clone of a repository that has no commit yet, to make its first in. */
+async function emptyClone(entry: Clone) {
+  await rm(entry.dir, { recursive: true, force: true });
+  await mkdir(entry.dir, { recursive: true });
+  entry.deep.clear();
+  await git(entry.dir, ["init", "--bare"]);
 }
 
 /** Adds a file to the repository's branch as the signed-in member, whose
@@ -664,7 +673,7 @@ async function saveWrite(
     request.headers.authorization,
     repoUrl(relay, owner, dtag),
   );
-  const body = await readBytes(request, MAX_SAVE);
+  const body = await takeUpload(null, request, MAX_SAVE, wholeBody);
   if (body.length <= split) throw failure("Invalid save", 400);
   const files = [
     { path: paths.path, bytes: body.subarray(split) },
@@ -678,12 +687,7 @@ async function saveWrite(
       const head = entry.head ?? null;
       // An empty repository gets its first commit, on the relay's own branch.
       const branch = head ? entry.branch : "main";
-      if (!head) {
-        await rm(entry.dir, { recursive: true, force: true });
-        await mkdir(entry.dir, { recursive: true });
-        entry.deep.clear();
-        await git(entry.dir, ["init", "--bare"]);
-      }
+      if (!head) await emptyClone(entry);
       const commit = await addFiles(run, {
         head,
         files,
@@ -702,6 +706,152 @@ async function saveWrite(
       return { commit, branch, path: paths.path };
     }
   });
+}
+
+/** The upload a commit is asked after by; its random id is what gives access. */
+function jobKey(query: URLSearchParams) {
+  const job = query.get("job") ?? "";
+  return JOB.test(job) ? `commit:${job}` : null;
+}
+
+/** The changes a commit's plan lists, each with its part of `body`. */
+function changesOf(listed: unknown, body: Buffer): Change[] {
+  if (!Array.isArray(listed) || !listed.length)
+    throw failure("Invalid commit", 400);
+  let at = 0;
+  const changes = listed.map(({ path, was = null, size }): Change => {
+    if (
+      typeof path !== "string" ||
+      !path ||
+      (was !== null && !gitHash.test(String(was))) ||
+      (size === undefined
+        ? was === null
+        : !Number.isSafeInteger(size) || size < 0)
+    )
+      throw failure("Invalid commit", 400);
+    if (size === undefined) return { path, was };
+    at += size;
+    return { path, was, bytes: body.subarray(at - size, at) };
+  });
+  if (at !== body.length) throw failure("Invalid commit", 400);
+  return changes;
+}
+
+/** Commits changed, new and removed files as the signed-in member, whose token
+ * pushes them: the relay decides whether they may. `at` is the commit the
+ * member had on screen, absent for a repository with none. On the branch
+ * itself (`ref`, else the default one) each file must still be the blob it
+ * was (409, `changed`); others may have moved on. A new `branch` starts at
+ * `at`, so it always takes the changes. A branch that moves meanwhile is
+ * tried once more on its new head. */
+async function commitWrite(
+  relay: string,
+  query: URLSearchParams,
+  request: IncomingMessage,
+) {
+  const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const token = tokenFor(
+    request.headers.authorization,
+    repoUrl(relay, owner, dtag),
+  );
+  return takeUpload(
+    jobKey(query),
+    request,
+    MAX_SAVE,
+    async (source, signal) => {
+      const body = await wholeBody(source, signal);
+      const split = Number(query.get("plan"));
+      if (!Number.isSafeInteger(split) || split < 2 || split > body.length)
+        throw failure("Invalid commit", 400);
+      const plan = parseJson(body.subarray(0, split));
+      const person = {
+        name: line(plan.name, 200) ?? "",
+        email: line(query.get("email"), 200) ?? "",
+      };
+      const message =
+        typeof plan.message === "string"
+          ? plan.message.trim().slice(0, 65536)
+          : "";
+      const at = plan.at == null ? null : String(plan.at).toLowerCase();
+      const branch = plan.branch === undefined ? null : String(plan.branch);
+      if (
+        !message ||
+        !person.name ||
+        !person.email ||
+        (at === null ? branch !== null : !gitHash.test(at))
+      )
+        throw failure("Invalid commit", 400);
+      if (branch !== null && !isRefName(branchRef(branch)))
+        throw failure("Invalid branch name", 400);
+      const made = {
+        changes: changesOf(plan.changes, body.subarray(split)),
+        message,
+        person,
+      };
+      const entry = clone(relay, owner, dtag);
+      return exclusive(entry, async () =>
+        at !== null && branch !== null
+          ? commitToNew(entry, token, branch, { ...made, head: at })
+          : commitTo(entry, token, refOf(plan.ref), made),
+      );
+    },
+  );
+}
+
+type Made = Omit<Parameters<typeof changeFiles>[1], "head">;
+
+async function commitToNew(
+  entry: Clone,
+  token: string,
+  branch: string,
+  made: Made & { head: string },
+) {
+  await ready(entry, token, true);
+  if (!entry.head) throw failure("The repository is empty", 404);
+  const ref = branchRef(branch);
+  if (entry.refs.tips.has(ref))
+    throw Object.assign(failure("A branch has that name", 409), {
+      exists: true,
+    });
+  const run = reviewGit(entry, token);
+  await fetchReview(entry, token, made.head);
+  const commit = await changeFiles(run, made);
+  await createBranch(run, entry.url, branch, commit);
+  entry.refs.tips.set(ref, commit);
+  return { commit, branch };
+}
+
+async function commitTo(
+  entry: Clone,
+  token: string,
+  asked: string | null,
+  made: Made,
+) {
+  for (let attempt = 0; ; attempt++) {
+    await ready(entry, token, true);
+    const first = !entry.head;
+    if (first) await emptyClone(entry);
+    const ref = asked ?? branchRef(first ? "main" : entry.branch);
+    const branch = ref.slice(branchRef("").length);
+    if (ref !== branchRef(branch)) throw failure("Not a branch", 400);
+    const run = reviewGit(entry, token);
+    const commit = await changeFiles(run, {
+      ...made,
+      head: first ? null : await tipOf(entry, token, ref),
+    });
+    try {
+      await pushBranch(run, entry.url, commit, branch);
+    } catch (error) {
+      if ((error as { stale?: boolean }).stale && attempt === 0) continue;
+      throw error;
+    }
+    if (first) entry.branch = branch;
+    if (branch === entry.branch) {
+      entry.head = commit;
+      await git(entry.dir, ["update-ref", "refs/buzz/head", commit]);
+    }
+    return { commit, branch };
+  }
 }
 
 /** The repository's branches and tags as the relay lists them now. */
@@ -1106,7 +1256,21 @@ const server = createServer(async (request, response) => {
         200,
         await saveWrite(relayFor(request), url.searchParams, request),
       );
-    else if (route === "GET /buzz-files/refs")
+    else if (route === "POST /buzz-files/commit")
+      send(
+        response,
+        200,
+        await commitWrite(relayFor(request), url.searchParams, request),
+      );
+    else if (route === "GET /buzz-files/commit/progress")
+      send(response, 200, {
+        bytes: uploadedBytes(jobKey(url.searchParams) ?? ""),
+      });
+    else if (route === "POST /buzz-files/commit/cancel") {
+      const key = jobKey(url.searchParams);
+      if (key) cancelUpload(key);
+      send(response, 200, { ok: true });
+    } else if (route === "GET /buzz-files/refs")
       send(
         response,
         200,
@@ -1171,6 +1335,7 @@ const server = createServer(async (request, response) => {
             : (error as Error).message,
         ...((error as { stale?: boolean }).stale ? { stale: true } : {}),
         ...((error as { exists?: boolean }).exists ? { exists: true } : {}),
+        ...((error as { changed?: boolean }).changed ? { changed: true } : {}),
       });
     else response.destroy();
   } finally {

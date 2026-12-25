@@ -623,6 +623,9 @@ import TablerFilePdfIcon from "@tabler/icons-react/dist/esm/icons/IconFileTypePd
 export const FilePdfIcon = defineIcon("tabler", TablerFilePdfIcon);
 import TablerFileTableIcon from "@tabler/icons-react/dist/esm/icons/IconFileSpreadsheet.mjs";
 export const FileTableIcon = defineIcon("tabler", TablerFileTableIcon);
+// LOCAL DIVERGENCE (buzz-web): a file's changes, in Files' editor.
+import TablerFileDiffIcon from "@tabler/icons-react/dist/esm/icons/IconFileDiff.mjs";
+export const FileDiffIcon = defineIcon("tabler", TablerFileDiffIcon);
 // LOCAL DIVERGENCE (buzz-web): archive Extract glyph (plugins/files).
 export const FileZipExportIcon = defineIcon("custom", FileZipExportArtwork, {
   meaning: "Extract an archive",

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "vitest";
 import type { Git } from "./review";
-import { addFiles, savedPaths } from "./save";
+import { addFiles, changeFiles, savedPaths } from "./save";
 
 const root = mkdtempSync(join(tmpdir(), "buzz-files-save-test-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -119,4 +119,81 @@ test("a save names only paths inside the repository", () => {
     ["art", "boat"],
   ] as const)
     expect(() => savedPaths(folder, name)).toThrow();
+});
+
+test("changed, new and removed files land in one commit, only on what was seen", async () => {
+  const { bare, head, git } = repository("change");
+  const blob = (path: string, at = head) =>
+    sh(bare, "rev-parse", `${at}:${path}`);
+  const commit = await changeFiles(git, {
+    head,
+    changes: [
+      { path: "README.md", was: blob("README.md"), bytes: bytes("# New\r\n") },
+      { path: "art/new/boat.png", was: null, bytes: bytes("image") },
+      { path: "notes", was: blob("notes") },
+    ],
+    message: "Tidy up\n\nShorter.",
+    person,
+  });
+  expect(sh(bare, "diff", "--name-status", head, commit).split("\n")).toEqual([
+    "M\tREADME.md",
+    "A\tart/new/boat.png",
+    "D\tnotes",
+  ]);
+  expect(
+    execFileSync("git", ["show", `${commit}:README.md`], {
+      cwd: bare,
+    }).toString(),
+  ).toBe("# New\r\n");
+  expect(sh(bare, "log", "-1", "--format=%an|%s|%b", commit)).toBe(
+    "Asha|Tidy up|Shorter.",
+  );
+
+  const refusedAs = (
+    change: { path: string; was: string | null; bytes?: Uint8Array },
+    why: object,
+  ) =>
+    expect(
+      changeFiles(git, {
+        head: commit,
+        changes: [change],
+        message: "x",
+        person,
+      }),
+    ).rejects.toMatchObject(why);
+  const changed = { status: 409, changed: true };
+  await refusedAs(
+    { path: "README.md", was: blob("README.md"), bytes: bytes("") },
+    changed,
+  );
+  await refusedAs({ path: "README.md", was: null, bytes: bytes("") }, changed);
+  await refusedAs({ path: "notes", was: blob("notes") }, changed);
+  await refusedAs(
+    { path: "art", was: null, bytes: bytes("") },
+    { status: 409 },
+  );
+  await refusedAs(
+    { path: "README.md/x", was: null, bytes: bytes("") },
+    { status: 409 },
+  );
+  for (const path of ["../up", ".git/config", "a//b", "a\\b"])
+    await refusedAs({ path, was: null, bytes: bytes("") }, { status: 400 });
+});
+
+test("a changed script stays executable", async () => {
+  const { bare, head, git } = repository("mode");
+  const was = sh(bare, "rev-parse", `${head}:notes`);
+  const tree = execFileSync("git", ["mktree"], {
+    cwd: bare,
+    input: `100755 blob ${was}\tnotes\n`,
+  })
+    .toString()
+    .trim();
+  const commit = await changeFiles(git, {
+    head: sh(bare, "commit-tree", tree, "-m", "a script"),
+    changes: [{ path: "notes", was, bytes: bytes("changed") }],
+    message: "x",
+    person,
+  });
+  expect(sh(bare, "ls-tree", commit).slice(0, 6)).toBe("100755");
 });
