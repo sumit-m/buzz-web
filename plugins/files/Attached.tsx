@@ -51,21 +51,22 @@ function AttachedFile({
       name={name}
       detail={formatSize(file.size)}
       picture={{ key: source, url: source }}
-      canPreview={!!toggle && kind !== null}
       shown={shown}
-      onPreview={() => {
-        if (kind)
-          toggle?.(
-            {
-              id,
-              name,
-              content: (
-                <DocumentFromUrl kind={kind} name={name} source={source} />
-              ),
-            },
-            shown,
-          );
-      }}
+      onPreview={
+        toggle && kind
+          ? () =>
+              toggle(
+                {
+                  id,
+                  name,
+                  content: (
+                    <DocumentFromUrl kind={kind} name={name} source={source} />
+                  ),
+                },
+                shown,
+              )
+          : undefined
+      }
     />
   );
 }

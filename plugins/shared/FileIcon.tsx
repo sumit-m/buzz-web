@@ -16,6 +16,7 @@ import {
   imageMimeForPath,
   videoMimeForPath,
 } from "../files/paths";
+import styles from "./FileIcon.module.css";
 
 export type FileKind =
   | "image"
@@ -67,6 +68,16 @@ const ICONS = {
   pdf: FilePdfIcon,
   table: FileTableIcon,
   video: VideoCameraIcon,
+};
+
+/** A file's icon in its tint, as its card has it, to fit a tab. */
+export const SmallFileIcon = ({ name }: { name: string }) => {
+  const kind = fileKind(name);
+  return (
+    <span className={`${styles.tinted} ${styles.small}`} data-kind={kind}>
+      <FileIcon kind={kind} size={14} />
+    </span>
+  );
 };
 
 export function FileIcon({

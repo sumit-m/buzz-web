@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { usePanelTabTitle } from "../../src/features/panels/PanelWorkspace";
-import { FileIcon, fileKind } from "../shared/FileIcon";
+import { SmallFileIcon } from "../shared/FileIcon";
 import { ToolbarSlot } from "./DocumentView";
 import { useShowing } from "./shown";
 import styles from "./Viewer.module.css";
@@ -61,10 +61,7 @@ export function DocumentPanel({
   target?: string | undefined;
   children: ReactNode;
 }) {
-  const icon = useMemo(
-    () => <FileIcon kind={fileKind(name)} size={16} />,
-    [name],
-  );
+  const icon = useMemo(() => <SmallFileIcon name={name} />, [name]);
   usePanelTabTitle(name, icon);
   const ref = useRef<HTMLDivElement>(null);
   const [panel, setPanel] = useState<HTMLElement | null>(null);

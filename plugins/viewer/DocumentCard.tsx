@@ -1,5 +1,6 @@
 /** A file in a chat or a review: its icon by type, or a small picture of it,
- * its name and a line on it, and an eye that opens it at the right. */
+ * its name and a line on it, and, when it can be shown, an eye that opens it at
+ * the right. */
 import { useEffect, useState } from "react";
 import { EyeIcon } from "../../src/shared/design-system/icons";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
@@ -34,7 +35,7 @@ export function DocumentCard({
   name,
   detail,
   picture,
-  canPreview,
+  loading = false,
   shown = false,
   onPreview,
   testId,
@@ -42,10 +43,12 @@ export function DocumentCard({
   name: string;
   detail?: string | undefined;
   picture?: CardPicture | undefined;
-  canPreview: boolean;
+  /** The file is still being looked up, so its eye waits. */
+  loading?: boolean;
   /** Its preview is the one open. */
   shown?: boolean;
-  onPreview(): void;
+  /** Absent for a file that can't be previewed: the card then has no eye. */
+  onPreview?: (() => void) | undefined;
   testId: string;
 }) {
   const kind = fileKind(name);
@@ -64,16 +67,18 @@ export function DocumentCard({
         </span>
         {detail && <span className={styles.cardDetail}>{detail}</span>}
       </span>
-      <IconButton
-        size="sm"
-        shape="round"
-        aria-label={`Preview ${name}`}
-        aria-pressed={shown}
-        title="Preview"
-        icon={<EyeIcon size={18} aria-hidden="true" />}
-        disabled={!canPreview}
-        onClick={onPreview}
-      />
+      {onPreview && (
+        <IconButton
+          size="sm"
+          shape="round"
+          aria-label={`Preview ${name}`}
+          aria-pressed={shown}
+          title="Preview"
+          icon={<EyeIcon size={18} aria-hidden="true" />}
+          disabled={loading}
+          onClick={onPreview}
+        />
+      )}
     </div>
   );
 }

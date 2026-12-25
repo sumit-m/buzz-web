@@ -54,9 +54,8 @@ function Card({
       name={document.name}
       detail={size === undefined ? "Uploaded file" : formatFileSize(size)}
       picture={{ key: source, url: source }}
-      canPreview={opener.canOpen(target)}
       shown={useIsShown(target)}
-      onPreview={() => opener.open(target)}
+      onPreview={opener.canOpen(target) ? () => opener.open(target) : undefined}
     />
   );
 }
