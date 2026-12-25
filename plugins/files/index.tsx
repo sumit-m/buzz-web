@@ -11,6 +11,12 @@ import { ChatTools } from "./chat/ChatPane";
 import { chatSource } from "./chat/source";
 import { FilesLink, parseFilesLink } from "./FilesLink";
 import {
+  LinkedFileCard,
+  LinkedFilePanel,
+  linkedPlace,
+  linkedTarget,
+} from "./LinkedFile";
+import {
   FilesPage,
   PAGE_ID,
   parseFilesRoute,
@@ -56,8 +62,30 @@ export const apply: PluginModule["apply"] = (ctx) => {
     className: inline.link,
     component: FilesLink,
   });
+  const { relay } = ctx;
+  ctx.conversation.registerLinkPreview({
+    id: "files-link-card",
+    title: "Files of Folders and repositories",
+    matches: (url) => linkedPlace(url) !== null,
+    component: (props) => <LinkedFileCard {...props} relay={relay} />,
+  });
+  ctx.panels.register({
+    id: "file",
+    title: "File",
+    channelPlacement: "tab",
+    keepOpen: true,
+    matches: (target) => linkedTarget(target) !== null,
+    component: ({ target }) => (
+      <LinkedFilePanel
+        relay={relay}
+        target={target}
+        url={linkedTarget(target) ?? ""}
+      />
+    ),
+  });
   const chat = {
     conversation: ctx.conversation,
+    Workspace: ctx.panels.ui.Workspace,
     useSplit: ctx.panels.ui.useSplit,
   };
   ctx.pages.register({

@@ -1,6 +1,7 @@
 /** A patch drawn whole: a heading line with the Unified/Split toggle and a
- * download, then the files, as wide as the longest line. A diff message in
- * chat, a commit and a review's changes in Files all draw it. */
+ * download, then the files, as wide as the longest line. With `fileAction`, a file
+ * with no lines to compare, such as a picture, has a row of its own. A diff message in chat, a
+ * commit and a review's changes in Files all draw it. */
 import {
   type CSSProperties,
   type ReactNode,
@@ -18,6 +19,7 @@ import {
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { SegmentedToggle } from "./SegmentedToggle";
 import styles from "./PatchView.module.css";
+import { patchFiles } from "./patch-files";
 
 /** The widest row a patch draws, in characters: its longest line or file
  * name, and its widest line number. */
@@ -103,6 +105,7 @@ export function CommitPill({
 
 export function PatchView({
   children,
+  fileAction,
   filePath,
   heading,
   label,
@@ -112,6 +115,8 @@ export function PatchView({
 }: {
   /** Under the files, such as a truncation notice. */
   children?: ReactNode;
+  /** A control after a file's name, by its path. */
+  fileAction?: ((path: string) => ReactNode) | undefined;
   filePath?: string | undefined;
   heading?: ReactNode;
   /** What the patch is, for assistive technology. */
@@ -126,6 +131,27 @@ export function PatchView({
   const download = usePatchUrl(patch);
   const files = useMemo(() => parsePatch(patch), [patch]);
   const columns = useMemo(() => patchColumns(files), [files]);
+  // The files the diff viewer draws, and the rest, each with its control. It
+  // shows the whole patch as text when it can't draw one of its files.
+  const { drawn, rest } = useMemo(() => {
+    const whole = { patch, files };
+    if (!fileAction) return { drawn: whole, rest: [] };
+    const all = patchFiles(patch);
+    if (!files || all.length !== files.length)
+      return { drawn: whole, rest: all };
+    const draws = (at: number) =>
+      !files[at]?.isBinary && !!files[at]?.hunks.length;
+    return {
+      drawn: {
+        patch: all
+          .filter((_, at) => draws(at))
+          .map((file) => file.text)
+          .join(""),
+        files: files.filter((_, at) => draws(at)),
+      },
+      rest: all.filter((_, at) => !draws(at)),
+    };
+  }, [patch, files, fileAction]);
   const counted = stats && files?.length ? patchStats(files) : undefined;
   return (
     <section
@@ -192,12 +218,22 @@ export function PatchView({
           />
         </div>
       </header>
-      <DiffViewer
-        content={patch}
-        files={files}
-        filePath={filePath}
-        viewType={layout}
-      />
+      {rest.map((file) => (
+        <p className={styles.fileRow} key={file.path}>
+          <span className={styles.fileName}>{file.path}</span>
+          {fileAction?.(file.path)}
+          <span className={styles.fileChange}>{file.change}</span>
+        </p>
+      ))}
+      {drawn.files?.length === 0 && rest.length ? null : (
+        <DiffViewer
+          content={drawn.patch}
+          files={drawn.files}
+          filePath={filePath}
+          viewType={layout}
+          fileAction={fileAction}
+        />
+      )}
       {children}
     </section>
   );

@@ -23,6 +23,8 @@ import { Input } from "../../src/shared/design-system/ui/Input";
 import { Select } from "../../src/shared/design-system/ui/Select";
 import { Textarea } from "../../src/shared/design-system/ui/Textarea";
 import type { FilesRoute } from "./Browser";
+import { useCommit } from "./commit";
+import { useFileEyes } from "./PreviewTabs";
 import styles from "./Files.module.css";
 import { timeAgo } from "./RepoParts";
 import {
@@ -73,6 +75,8 @@ export type ReviewEvent = Readonly<{
   commit: string | undefined;
   /** Where a merged review had left the branch. */
   base: string | undefined;
+  /** Its files, among the rest. */
+  tags: readonly (readonly string[])[];
 }>;
 
 const HASH = /^[0-9a-f]{40,64}$/i;
@@ -131,6 +135,7 @@ export function useReviewEvents(
                   ? value(event, "c")
                   : value(event, "merge-commit"),
               base: value(event, "merge-base"),
+              tags: event.tags,
             })),
         ),
       () => {},
@@ -519,6 +524,7 @@ export function ReviewChanges({
   comparison,
   go,
   route,
+  session,
   tip,
   landed,
   tipOnly,
@@ -526,6 +532,7 @@ export function ReviewChanges({
   comparison: ComparisonState;
   go(route: FilesRoute): void;
   route: FilesRoute;
+  session: RelaySession;
   tip: string;
   /** The commit a merge made, shown when the review's own commits can no
    * longer be read: its branch is gone and nothing else holds them. */
@@ -535,6 +542,11 @@ export function ReviewChanges({
   const { owner, dtag } = route;
   const ready = comparison.status === "ready" ? comparison.value : undefined;
   const open = (commit: string) => go({ owner, dtag, tab: "commits", commit });
+  const at = useCommit(session, owner, dtag, tip);
+  const eyes = useFileEyes(
+    route,
+    at.status === "ready" ? at.snapshot.files : undefined,
+  );
   const commits = ready?.commits ?? [];
   if (ready?.merged && !commits.length) return tipOnly;
   if (comparison.status === "error" && landed) return landed;
@@ -572,6 +584,7 @@ export function ReviewChanges({
       ) : null}
       {ready?.diff ? (
         <PatchView
+          fileAction={eyes}
           heading={heading}
           label={`Changes in ${tip.slice(0, 7)}`}
           name={tip.slice(0, 7)}

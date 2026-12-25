@@ -37,6 +37,8 @@ import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { Input } from "../../src/shared/design-system/ui/Input";
 import { Textarea } from "../../src/shared/design-system/ui/Textarea";
 import type { FilesRoute } from "./Browser";
+import { AttachedFiles, withoutAttached } from "./Attached";
+import { useFileEyes } from "./PreviewTabs";
 import styles from "./Files.module.css";
 import { loadRepository } from "./repositories";
 import { commentOn, createTask, setItemStatus } from "./manage";
@@ -308,6 +310,10 @@ function TipChanges({
         : "",
     [state],
   );
+  const eyes = useFileEyes(
+    route,
+    state.status === "ready" ? state.snapshot.files : undefined,
+  );
   const heading = (
     <>
       <span className={styles.sectionLabel}>Changes</span>{" "}
@@ -320,6 +326,7 @@ function TipChanges({
   if (state.status === "ready" && patch)
     return (
       <PatchView
+        fileAction={eyes}
         heading={heading}
         label={`Changes in ${commit.slice(0, 7)}`}
         name={commit.slice(0, 7)}
@@ -490,6 +497,7 @@ function ItemPage({
     commit: string;
     base: string | null;
   }>();
+  const described = withoutAttached(item.content, item.tags).trim();
   const events = useReviewEvents(session, detail, refresh);
   const statuses = events.filter((event) => event.kind !== 1619);
   const last = statuses.at(-1);
@@ -664,15 +672,16 @@ function ItemPage({
         ) : null}
       </div>
       <div className={styles.itemColumn}>
-        {item.content.trim() ? (
+        {described ? (
           scope ? (
-            <Body text={item.content} open={open} scope={scope} />
+            <Body text={described} open={open} scope={scope} />
           ) : (
-            <div className="repo-plain">{item.content}</div>
+            <div className="repo-plain">{described}</div>
           )
         ) : (
           <p className={styles.subtle}>No description.</p>
         )}
+        <AttachedFiles session={session} tags={item.tags} />
       </div>
       {review ? (
         <div className={styles.itemColumn}>
@@ -695,6 +704,7 @@ function ItemPage({
       ) : null}
       {review && detail.commit ? (
         <ReviewChanges
+          session={session}
           comparison={comparison}
           go={go}
           route={route}
@@ -756,6 +766,7 @@ function ItemPage({
                   />
                 ) : null}
                 <span>{timeAgo(entry.mark.at)}</span>
+                <AttachedFiles session={session} tags={entry.mark.tags} />
               </li>
             ) : (
               <li className={styles.comment} key={entry.event.id}>
@@ -772,13 +783,17 @@ function ItemPage({
                   </p>
                   {scope ? (
                     <Body
-                      text={entry.event.content}
+                      text={withoutAttached(
+                        entry.event.content,
+                        entry.event.tags,
+                      )}
                       open={open}
                       scope={scope}
                     />
                   ) : (
                     <div className="repo-plain">{entry.event.content}</div>
                   )}
+                  <AttachedFiles session={session} tags={entry.event.tags} />
                 </div>
               </li>
             ),

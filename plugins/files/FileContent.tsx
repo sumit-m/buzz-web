@@ -1,8 +1,8 @@
-/** A repository or Folder file that isn't an image or video: audio in a
+/** A repository or Folder file: a picture or video whole, audio in a
  * player (the app's own, as in messages), a PDF in the browser's own viewer, text in its own view, and
  * anything else as a note. Every state keeps the download icon at the top
  * right. */
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AudioAttachment } from "../../src/features/messages/AudioAttachment";
 import { useColorMode } from "../../src/shared/color-mode";
 import {
@@ -17,14 +17,21 @@ import {
   type TextRead,
   textView,
 } from "../viewer/document";
-import type { ImageResolver } from "../viewer/MarkdownFile";
+import { Media } from "../viewer/Media";
+import {
+  type FilesBeside,
+  type FileUrl,
+  withPageFiles,
+} from "../viewer/page-files";
 import { PdfBlob, usePdfBlob } from "../viewer/Pdf";
 import viewerStyles from "../viewer/Viewer.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
-import { audioMimeForPath, fileFormat } from "./paths";
-
-/** A file's bytes, served as `type`. */
-export type FileUrl = (type: string) => string;
+import {
+  audioMimeForPath,
+  fileFormat,
+  imageMimeForPath,
+  videoMimeForPath,
+} from "./paths";
 
 type Shown = { status: "loading" } | { status: "error" } | TextRead;
 
@@ -102,16 +109,38 @@ function Pdf({ name, url }: { name: string; url: FileUrl }) {
   );
 }
 
+/** The page `html` with the files it names beside it, or undefined while
+ * they are read. */
+function usePage(html: string | undefined, beside: FilesBeside | undefined) {
+  const [page, setPage] = useState<{ html: string; made: string }>();
+  // Callers make a new `beside` on every render; the page is what counts.
+  const latest = useRef(beside);
+  latest.current = beside;
+  useEffect(() => {
+    if (html === undefined) return;
+    const controller = new AbortController();
+    const files = latest.current;
+    (files
+      ? withPageFiles(html, files, controller.signal)
+      : Promise.resolve(html)
+    )
+      .catch(() => html)
+      .then((made) => !controller.signal.aborted && setPage({ html, made }));
+    return () => controller.abort();
+  }, [html]);
+  return page?.html === html ? page?.made : undefined;
+}
+
 function Text({
+  beside,
   download,
   name,
-  resolveImage,
   size,
   url,
 }: {
+  beside: FilesBeside | undefined;
   download: string | undefined;
   name: string;
-  resolveImage: ImageResolver | undefined;
   size: number | undefined;
   url: FileUrl;
 }) {
@@ -127,15 +156,27 @@ function Text({
     });
     return () => controller.abort();
   }, [source, known]);
-  if (!known && shown.status === "text") {
-    const kind = textView(name);
+  const kind = textView(name);
+  const html =
+    kind === "html" && shown.status === "text" ? shown.text : undefined;
+  const page = usePage(html, beside);
+  if (
+    !known &&
+    shown.status === "text" &&
+    (html === undefined || page !== undefined)
+  ) {
     return (
       <DocumentView
         download={download}
         image={kind === "svg" ? url("image/svg+xml") : undefined}
         kind={kind}
         name={name}
-        resolveImage={resolveImage}
+        page={page}
+        resolveImage={(target) => {
+          const found = beside?.(target);
+          const type = found && imageMimeForPath(found.path);
+          return found && type ? found.url(type) : null;
+        }}
         text={shown.text}
       />
     );
@@ -144,7 +185,7 @@ function Text({
     <WithToolbar download={download} name={name}>
       {known ? (
         <FileTooLarge limit={MAX_TEXT_BYTES} />
-      ) : shown.status === "loading" ? (
+      ) : shown.status === "loading" || shown.status === "text" ? (
         <Loading />
       ) : shown.status === "error" ? (
         <Note alert>{UNREADABLE}</Note>
@@ -158,34 +199,42 @@ function Text({
 }
 
 export function FileContent({
+  beside,
   download,
   name,
-  resolveImage,
   size,
   url,
 }: {
+  /** The files a page or Markdown file names, relative to it. */
+  beside?: FilesBeside | undefined;
   download: string | undefined;
   name: string;
-  /** For Markdown: images it names, relative to the file. */
-  resolveImage?: ImageResolver | undefined;
   size?: number | undefined;
   url: FileUrl;
 }) {
   const format = fileFormat(name);
   const audio = audioMimeForPath(name);
+  const media =
+    format === "image"
+      ? imageMimeForPath(name)
+      : format === "video"
+        ? videoMimeForPath(name)
+        : null;
   if (format === "text")
     return (
       <Text
+        beside={beside}
         download={download}
         name={name}
-        resolveImage={resolveImage}
         size={size}
         url={url}
       />
     );
   return (
     <WithToolbar download={download} name={name}>
-      {format === "audio" && audio ? (
+      {(format === "image" || format === "video") && media ? (
+        <Media kind={format} name={name} source={url(media)} />
+      ) : format === "audio" && audio ? (
         <div className={viewerStyles.audio} data-testid="files-audio">
           <AudioAttachment
             allowDownload={false}
