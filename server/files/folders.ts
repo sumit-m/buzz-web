@@ -29,19 +29,24 @@
 //   POST /buzz-files/folders/bind?folder&channel     yours, to another channel
 //   POST /buzz-files/folders/delete?folder           yours, with its files
 //   GET  /buzz-files/folder/list?folder&path         one directory
-//   GET  /buzz-files/folder/count?folder&path        files and bytes inside
+//   GET  /buzz-files/folder/count?folder&path        files and bytes inside,
+//                                                    and their version
 //   GET  /buzz-files/folder/dirs?folder              its subfolders' paths,
 //                                                    every level
 //   GET  /buzz-files/folder/blob?folder&path[&type][&download]
 //                                                    a file's bytes (ranges)
-//   POST /buzz-files/folder/upload?folder&path&name[&replace]
+//   POST /buzz-files/folder/upload?folder&path&name[&replace][&was][&create]
+//        `was`: the SHA-256 of the file it replaces, refused (409, `changed`)
+//        when that is not what is there; `create` makes missing folders
 //        body: the file's bytes, written beside and renamed into place
 //   POST /buzz-files/folder/mkdir?folder&path
 //   POST /buzz-files/folder/move?folder&from&to[&create]  rename or move
 //                                                    inside; `create` makes a
 //                                                    missing destination
-//   POST /buzz-files/folder/delete?folder&path       a file, or a directory
-//                                                    with everything in it
+//   POST /buzz-files/folder/delete?folder&path[&was]  a file, or a directory
+//        with everything in it; `was`: its version (a file's `size@modified`
+//        as listed, a folder's as counted), refused (409, `changed`) when it
+//        is another by now
 //   GET  /buzz-files/folder/archive/list?folder&path  an archive's entries
 //   GET  /buzz-files/folder/archive/entry?folder&path&entry[&type][&download]
 //                                                    one of its files
@@ -53,7 +58,7 @@
 //                                                    or beside it (archives.ts);
 //                                                    answers progress lines
 //   POST /buzz-files/folder/archive/cancel?folder&job
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import {
   chmod,
@@ -620,42 +625,63 @@ async function summarize(dir: string) {
   };
 }
 
-async function count(dir: string, path: string | null) {
-  const { parent, name } = await leafIn(dir, path);
+/** A file's version, as the page puts it together from a listing. */
+const versionOf = (info: { size: number; mtime: Date }) =>
+  `${info.size}@${info.mtime.toISOString()}`;
+
+/** The files and bytes of `name` in the open folder `parent` (all of `parent`
+ * when it has none), and a `version` that any change to them changes: a
+ * file's own, a folder's from everything inside it. */
+async function measure(parent: FileHandle, name: string, dir: string) {
   let files = 0;
   let bytes = 0;
-  const walk = async (where: FileHandle) => {
+  const inside: string[] = [];
+  const walk = async (where: FileHandle, prefix: string) => {
     for (const item of await readdir(via(where), { withFileTypes: true })) {
+      const path = `${prefix}${item.name}`;
       if (item.isDirectory()) {
+        inside.push(`${path}/`);
         const sub = await openChild(where, item.name, true);
-        if (sub) await closing(sub, () => walk(sub));
-      } else if (item.isFile()) {
-        const info = await lstat(via(where, item.name)).catch(() => null);
-        if (!info?.isFile()) continue;
-        files++;
-        bytes += info.size;
+        if (sub) await closing(sub, () => walk(sub, `${path}/`));
+        continue;
       }
+      const info = await lstat(via(where, item.name)).catch(() => null);
+      if (!info) continue;
+      inside.push(`${path}\0${versionOf(info)}`);
+      if (!info.isFile()) continue;
+      files++;
+      bytes += info.size;
     }
   };
-  await closing(parent.handle, async () => {
-    if (!name) return walk(parent.handle);
-    const entry = await openChild(parent.handle, name);
-    if (!entry) {
-      // A link counts as itself.
-      files = 1;
-      bytes = (await lstat(via(parent.handle, name))).size;
-      return;
-    }
-    await closing(entry, async () => {
-      const info = await entry.stat();
-      if (info.isDirectory()) await walk(entry);
-      else {
-        files = 1;
-        bytes = info.size;
-      }
-    });
+  const whole = () => ({
+    files,
+    bytes,
+    version: createHash("sha256")
+      .update(inside.sort().join("\0\0"))
+      .digest("hex"),
   });
-  return { files, bytes };
+  if (!name) {
+    await walk(parent, "");
+    return whole();
+  }
+  const folder = await openChild(parent, name, true);
+  if (folder) {
+    await closing(folder, () => walk(folder, ""));
+    return whole();
+  }
+  // A link counts as itself, but a listing shows what it leads to.
+  const info = await lstat(via(parent, name));
+  const listed = await describe(parent, name, dir);
+  return {
+    files: 1,
+    bytes: info.size,
+    version: versionOf(listed?.info ?? info),
+  };
+}
+
+async function count(dir: string, path: string | null) {
+  const { parent, name } = await leafIn(dir, path);
+  return closing(parent.handle, () => measure(parent.handle, name, dir));
 }
 
 async function blob(
@@ -693,6 +719,29 @@ async function* fileFrom(handle: FileHandle, start: number) {
   }) as AsyncIterable<Buffer>;
 }
 
+/** The largest file read again to see whether it is still what was opened. */
+const MAX_COMPARED = 16 * 1024 * 1024;
+
+/** The mode of file `name` in the open folder `dir`, when it still holds the
+ * bytes whose SHA-256 is `was`; refused with `changed` when it doesn't, or is
+ * gone. */
+async function modeOfUnchanged(dir: FileHandle, name: string, was: string) {
+  const handle = await openChild(dir, name, false).catch(() => null);
+  const mode = await (handle
+    ? closing(handle, async () => {
+        const found = await handle.stat();
+        if (!found.isFile() || found.size > MAX_COMPARED) return null;
+        const hash = createHash("sha256").update(await handle.readFile());
+        return hash.digest("hex") === was ? found.mode : null;
+      })
+    : null);
+  if (mode === null)
+    throw Object.assign(failure("The file changed since you opened it", 409), {
+      changed: true,
+    });
+  return mode;
+}
+
 async function upload(
   dir: string,
   query: URLSearchParams,
@@ -702,10 +751,12 @@ async function upload(
   const [name] = segments(query.get("name"));
   if (!name || segments(query.get("name")).length !== 1 || isUpload(name))
     throw failure("Invalid name", 400);
+  if (query.has("create")) await makeParents(dir, segments(query.get("path")));
   const parent = await openFolderIn(dir, query.get("path"));
   return closing(parent.handle, async () => {
     const target = via(parent.handle, name);
-    const replace = query.has("replace");
+    const was = query.get("was");
+    const replace = query.has("replace") || was !== null;
     if (!replace && (await exists(target))) throw await nameTaken(target);
     if (
       replace &&
@@ -721,6 +772,15 @@ async function upload(
         const file = createWriteStream(temporary, { flags: "wx", mode: 0o660 });
         await pipeline(body, file, { signal });
         if (!replace && (await exists(target))) throw await nameTaken(target);
+        const mode =
+          was === null
+            ? await lstat(target).then(
+                (found) => (found.isFile() ? found.mode : 0),
+                () => 0,
+              )
+            : await modeOfUnchanged(parent.handle, name, was);
+        // A script stays one.
+        if (mode & 0o111) await chmod(temporary, 0o660 | (mode & 0o110));
         await rename(temporary, target);
         return { name, size: file.bytesWritten };
       } catch (error) {
@@ -813,10 +873,17 @@ async function move(
   });
 }
 
-async function remove(dir: string, path: string | null) {
+async function remove(dir: string, path: string | null, was: string | null) {
   const { parent, name } = await leafIn(dir, path);
   return closing(parent.handle, async () => {
     if (!name) throw failure("The Folder itself cannot be deleted", 400);
+    if (
+      was !== null &&
+      (await measure(parent.handle, name, dir)).version !== was
+    )
+      throw Object.assign(failure("It changed since you saw it", 409), {
+        changed: true,
+      });
     const sidecar = await sidecarBeside(parent.handle, name);
     await removeEntry(parent.handle, name);
     if (sidecar) await unlink(via(parent.handle, sidecar)).catch(() => {});
@@ -1037,7 +1104,11 @@ export async function folders(
       );
       return true;
     case "POST /buzz-files/folder/delete":
-      send(response, 200, await remove(dir, query.get("path")));
+      send(
+        response,
+        200,
+        await remove(dir, query.get("path"), query.get("was")),
+      );
       return true;
     case "GET /buzz-files/folder/archive/list": {
       const { file, name, close } = await archiveAt(dir, query.get("path"));
