@@ -80,6 +80,7 @@ import {
   mediaNeighbours,
   folderTrail,
   imageMimeForPath,
+  isHidden,
   relativePath,
   videoMimeForPath,
   withoutSidecars,
@@ -116,7 +117,7 @@ function toEntries(
   items: readonly FolderItem[],
 ): Entry[] {
   return items
-    .filter((item) => !item.name.startsWith("."))
+    .filter((item) => !isHidden(item.name))
     .map((item) =>
       item.type === "dir"
         ? {
@@ -868,7 +869,7 @@ export function FolderPage({
     const skipped = files.filter((file) => !validItemName(file.name));
     if (skipped.length)
       note(
-        `Not uploaded: ${skipped.map((file) => file.name).join(", ")}. ${skipped.every((file) => file.name.startsWith(".")) ? "Names starting with a dot stay hidden in Folders." : "Names cannot start with a dot, contain slashes or be longer than 255 characters."}`,
+        `Not uploaded: ${skipped.map((file) => file.name).join(", ")}. ${skipped.every((file) => isHidden(file.name)) ? "Names starting with a dot stay hidden in Folders." : "Names cannot start with a dot, contain slashes or be longer than 255 characters."}`,
       );
     const started = uploading.current === null;
     const added = files.filter((file) => validItemName(file.name));

@@ -5,7 +5,7 @@
  * (`server/files/folders.ts`); nothing of a Folder is kept here.
  */
 import { inCommunity } from "../../web/app/community";
-import { NAME } from "./paths";
+import { isHidden, NAME } from "./paths";
 
 const ROUTES = "/api/web/folder";
 
@@ -261,4 +261,4 @@ export const validItemName = (name: string) =>
   name.length <= 255 &&
   !name.includes("/") &&
   !name.includes("\\") &&
-  !name.startsWith(".");
+  !isHidden(name);

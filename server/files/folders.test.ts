@@ -238,6 +238,25 @@ it("answers requests sent together with one token", async () => {
   expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
 });
 
+it("offers the skills folder to move to, and no other dot folder", async () => {
+  await as(ALICE)("POST", `folders/create?name=skilled&channel=${CHANNEL}`);
+  for (const path of [".agents/skills/titles/SKILL.md", ".cache/x/a.txt"]) {
+    await as(ALICE)(
+      "POST",
+      "folder/upload?folder=skilled&path=&name=new.md",
+      "x",
+    );
+    await as(ALICE)(
+      "POST",
+      `folder/move?folder=skilled&from=new.md&to=${path}&create`,
+    );
+  }
+  const { dirs } = await (
+    await as(ALICE)("GET", "folder/dirs?folder=skilled")
+  ).json();
+  expect(dirs).toEqual([".agents", ".agents/skills", ".agents/skills/titles"]);
+});
+
 it("moves, renames and deletes a generated image with its details file", async () => {
   const alice = () => as(ALICE);
   const upload = (name: string, body: string) =>

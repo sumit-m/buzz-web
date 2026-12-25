@@ -6,6 +6,12 @@
 
 export type RepoFile = Readonly<{ path: string; hash: string; size: number }>;
 
+/** What Files leaves out: names starting with a dot, but for the folder that
+ * holds a repository's or Folder's skills. In step with
+ * `server/files/folders.ts` and, for links, buzz-cli's `folders.rs`. */
+export const isHidden = (name: string) =>
+  name.startsWith(".") && name !== ".agents";
+
 export type Entry = Readonly<{
   name: string;
   path: string;
@@ -161,7 +167,7 @@ export function folderEntries(
       continue;
     }
     const name = rest.slice(0, slash);
-    if (name.startsWith(".")) continue;
+    if (isHidden(name)) continue;
     const path = `${folder}${name}/`;
     const inside = rest.slice(slash + 1);
     const item = inside.split("/")[0] ?? "";
@@ -170,7 +176,7 @@ export function folderEntries(
       directory = { name, items: new Set(), tileItems: new Set() };
       directories.set(path, directory);
     }
-    if (item.startsWith(".")) continue;
+    if (isHidden(item)) continue;
     directory.items.add(item);
     if (inside.includes("/") || !isSidecar(file.path, mediaStems))
       directory.tileItems.add(item);
