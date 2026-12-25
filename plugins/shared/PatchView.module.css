@@ -109,6 +109,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.fileName svg {
+  display: inline;
+  vertical-align: -0.125em;
+}
+.fileFrom {
+  color: var(--text-subtle);
+  font-weight: var(--type-weight-normal);
+}
 .fileChange {
   margin-inline-start: auto;
   color: var(--text-subtle);

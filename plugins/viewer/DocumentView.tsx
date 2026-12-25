@@ -23,7 +23,7 @@ import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { formatFileSize } from "../../src/features/messages/FileAttachment";
 import { useColorMode } from "../../src/shared/color-mode";
 import { saveFile } from "../shared/save-file";
-import { CodeFile } from "./CodeFile";
+import { CodeFile, type ShownLine } from "./CodeFile";
 import {
   type ViewKind,
   jsonTokens,
@@ -205,6 +205,13 @@ export function FileTooLarge({ limit }: { limit: number }) {
   );
 }
 
+/** What a page can do with the file on screen, after its view controls in the
+ * row above it. */
+export const FileActions = createContext<ReactNode>(null);
+
+/** The line a page asks to see in the file on screen: its source opens there. */
+export const LineShown = createContext<ShownLine | null>(null);
+
 /** The row above a file: its view controls, then a download icon at the
  * right; in the page's `ToolbarSlot` when it has one. Nothing when it has
  * neither controls nor a download. */
@@ -212,15 +219,21 @@ export function FileToolbar({
   children,
   download,
   name,
+  view,
 }: {
   children?: ReactNode;
   download?: string | undefined;
   name: string;
+  /** How the file is shown. */
+  view?: ReactNode;
 }) {
   const slot = useContext(ToolbarSlot);
-  if (!children && !download) return null;
+  const actions = useContext(FileActions);
+  if (!view && !actions && !children && !download) return null;
   const bar = (
     <div className={styles.toolbar}>
+      {view}
+      {actions}
       {children}
       {download ? (
         <a
@@ -265,7 +278,11 @@ export function DocumentView({
   resolveImage?: ImageResolver | undefined;
   text: string;
 }) {
-  const [source, setSource] = useState(false);
+  const line = useContext(LineShown);
+  const [source, setSource] = useState(line !== null);
+  useEffect(() => {
+    if (line) setSource(true);
+  }, [line]);
   const colorMode = useColorMode();
   const rendered = RENDERED_LABEL[kind];
   return (
@@ -274,27 +291,32 @@ export function DocumentView({
       data-color-mode={colorMode}
       data-testid="viewer-document"
     >
-      <FileToolbar download={download} name={name}>
-        {rendered ? (
-          <SegmentedToggle
-            label="View"
-            onChange={(view) => setSource(view === "source")}
-            options={[
-              {
-                icon: <EyeIcon size={16} aria-hidden="true" />,
-                label: rendered,
-                value: "rendered",
-              },
-              {
-                icon: <CodeIcon size={16} aria-hidden="true" />,
-                label: "Source",
-                testId: "viewer-source",
-                value: "source",
-              },
-            ]}
-            value={source ? "source" : "rendered"}
-          />
-        ) : null}
+      <FileToolbar
+        download={download}
+        name={name}
+        view={
+          rendered ? (
+            <SegmentedToggle
+              label="View"
+              onChange={(view) => setSource(view === "source")}
+              options={[
+                {
+                  icon: <EyeIcon size={16} aria-hidden="true" />,
+                  label: rendered,
+                  value: "rendered",
+                },
+                {
+                  icon: <CodeIcon size={16} aria-hidden="true" />,
+                  label: "Source",
+                  testId: "viewer-source",
+                  value: "source",
+                },
+              ]}
+              value={source ? "source" : "rendered"}
+            />
+          ) : null
+        }
+      >
         {onEdit ? (
           <IconButton
             aria-label={`Edit ${name}`}
@@ -306,8 +328,8 @@ export function DocumentView({
           />
         ) : null}
       </FileToolbar>
-      {rendered && source ? (
-        <CodeFile name={name} text={text} />
+      {(rendered ? source : line) ? (
+        <CodeFile line={line} name={name} text={text} />
       ) : (
         <Rendered
           image={image}

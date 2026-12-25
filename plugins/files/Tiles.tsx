@@ -371,7 +371,7 @@ function IconTile({
 }
 
 /** The thumbnail once the tile scrolls near the view. */
-function useThumbnail(thumbnailUrl: ThumbnailUrl, entry: Entry) {
+export function useThumbnail(thumbnailUrl: ThumbnailUrl, entry: Entry) {
   const ref = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<Thumbnail | null | undefined>();
   const latest = useRef({ thumbnailUrl, file: entry.file });

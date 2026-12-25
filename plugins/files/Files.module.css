@@ -1440,8 +1440,391 @@ div:is(.iconTile, .detailRow) {
       var(--secondary-panel-width, 35rem)
     );
 }
+.repoSplit:is([data-chat="history"], [data-chat="search"]) {
+  grid-template-columns: minmax(0, 1fr) minmax(
+      20rem,
+      var(--secondary-panel-width, 30rem)
+    );
+}
 .repoSplit > .repository {
   min-width: 0;
+}
+/* Nothing of a page too narrow to show sticks out from under the side. */
+.repoSplit[data-chat] > .repository {
+  overflow: hidden;
+}
+/* The history beside a file: a heading, then rows as the Commits tab's. */
+.history {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--text-standard);
+}
+.historyHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 3.25rem;
+  padding-inline: 1.5rem 0.5rem;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  font-weight: var(--type-weight-medium);
+}
+.historyTitle {
+  margin: 0 var(--space-1) 0 0;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 600;
+}
+.historyCount {
+  flex: none;
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  font-weight: var(--type-weight-normal);
+}
+.historyClose {
+  flex: none;
+  margin-inline-start: auto;
+}
+.historyBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 1.5rem;
+}
+.historyBody > section:first-child > h3 {
+  margin-top: 0;
+}
+.history li[data-open] {
+  flex-wrap: wrap;
+}
+.history li[data-viewing] {
+  background: var(--surface-inset);
+}
+.historyMoved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  overflow-wrap: anywhere;
+}
+.historyChange {
+  flex: 1 0 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 var(--space-2) var(--space-3);
+}
+.historyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.historyNote {
+  margin: 0 0 var(--space-2);
+  color: var(--text-subtle);
+}
+.olderCommits {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-4) 1rem;
+}
+/* Search beside the files: the field and the folder, then names as tiles and a
+   card for each file with the text in it. */
+.foundBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 1.5rem var(--space-3);
+}
+.foundBar > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.foundFolderPick {
+  overflow: hidden;
+  max-width: 9rem;
+  text-overflow: ellipsis;
+}
+.foundBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1px 1.5rem 1.5rem;
+}
+.foundHint {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-subtle);
+}
+.foundNone {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: 4rem 0;
+  text-align: center;
+}
+.foundNone > span {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-inset);
+  color: var(--text-subtle);
+}
+.foundNone > strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.foundNone > p {
+  margin: 0;
+  color: var(--text-subtle);
+}
+.foundKinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.foundKinds > button {
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text-standard);
+  font: inherit;
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+.foundKinds > button:hover {
+  background: var(--surface-inset);
+}
+.foundKinds > button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--surface-inset);
+  font-weight: 600;
+}
+.foundKinds span {
+  color: var(--text-subtle);
+  font-weight: var(--type-weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+.foundHeading {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  font-weight: 600;
+}
+.foundHeading > span {
+  margin-inline-start: 0.125rem;
+  color: var(--text-subtle);
+  font-weight: var(--type-weight-normal);
+}
+.foundNames {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-2);
+}
+.foundPicture {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.foundAll,
+.foundMore {
+  color: var(--text-subtle);
+  font: inherit;
+  font-size: var(--text-caption);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.foundAll:hover,
+.foundMore:hover {
+  color: var(--text-standard);
+}
+.foundAll {
+  padding: var(--space-2) 0 0;
+}
+.foundCards {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.foundCard {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+}
+.foundHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.5rem;
+  padding-inline: 0.25rem 0.75rem;
+  background: var(--surface-inset);
+}
+.foundFold {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--text-standard);
+  cursor: pointer;
+}
+.foundName {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-standard);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+.foundLabel {
+  flex: 0 1 auto;
+}
+.foundName:hover:not(:disabled) > .foundLabel {
+  text-decoration: underline;
+}
+.foundFolder {
+  flex: 1 1 0;
+  color: var(--text-subtle);
+  font-weight: var(--type-weight-normal);
+}
+.foundCount {
+  flex: none;
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+.foundLines {
+  padding-block: 0.375rem;
+}
+.foundLine {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.0625rem 0.75rem 0.0625rem 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text-standard);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  line-height: 1.25rem;
+  text-align: start;
+  cursor: pointer;
+}
+.foundLine:disabled,
+.foundName:disabled {
+  cursor: default;
+}
+.foundLine:hover:not(:disabled) {
+  background: var(--surface-inset);
+}
+.foundLine[aria-current]:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-9) 24%, transparent);
+}
+.foundLine[data-apart] {
+  margin-top: 0.375rem;
+  padding-top: 0.375rem;
+  border-top: 1px dashed var(--border-standard);
+}
+.foundNumber {
+  color: var(--text-subtle);
+  text-align: end;
+  user-select: none;
+}
+.foundText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.foundLine[data-hit] > .foundText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.foundLine:not([data-hit]) {
+  opacity: 0.62;
+}
+.foundText mark,
+.iconTileName mark {
+  border-radius: 0.1875rem;
+  background: var(--surface-search-match);
+  box-shadow: 0 0 0 1px var(--surface-search-match);
+  color: var(--text-search-match);
+}
+.foundBody > section:first-child > .foundHeading {
+  margin-top: 0;
+}
+.foundMore,
+.foundNote {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2.125rem;
+  margin: 0;
+  padding: 0 0.875rem;
+  border-top: 1px solid var(--border-standard);
+  border-radius: 0;
+}
+.foundNote {
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+}
+.overStrip {
+  margin: 0 1rem var(--space-2);
+}
+/* Which version of a file is on screen, above it. */
+.versionStrip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  margin-bottom: var(--space-2);
+  padding: 0.25rem 0.375rem 0.25rem 0.75rem;
+  border-radius: var(--radius-container);
+  background: var(--surface-inset);
+}
+.versionActions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+.versionIcon {
+  flex: none;
 }
 .chatToggle {
   flex: none;
@@ -1642,6 +2025,34 @@ div:is(.iconTile, .detailRow) {
 }
 .commitStats [data-tone="removed"] {
   color: var(--text-danger);
+}
+/* What restoring a version changes, and the files undoing a commit does. */
+.restoreNote {
+  margin: 0 0 var(--space-1);
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.restoreChanges,
+.undone {
+  max-height: 11rem;
+  margin: 0;
+  overflow: auto;
+}
+.undone {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.restoreDeleted button {
+  font-family: var(--font-sans);
+}
+.itemHead:has(.metaEnd) {
+  width: 100%;
+}
+.metaEnd {
+  margin-inline-start: auto;
 }
 /* The files of an upload before it is committed. */
 .picked {

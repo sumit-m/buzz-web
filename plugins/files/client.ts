@@ -215,16 +215,19 @@ export function watchHeads(
   void follow();
 }
 
-/** A file's new contents, its new path, or its removal when it has neither;
+/** A file's new contents, its new path, an earlier version of it to `restore`
+ * (as a commit left it, or found it), or its removal when it has none of them;
  * `was` is the blob the member saw, null for a new file. */
 export type FileChange = Readonly<{
   path: string;
   was: string | null;
   content?: Blob;
   to?: string;
+  restore?: Readonly<{ commit: string; path: string; before?: true }>;
 }>;
 
-/** Commits `changes` as one commit by the viewer (`author`). `at` is the commit
+/** Commits `changes`, or what takes commit `undo` back, as one commit by the
+ * viewer (`author`). `at` is the commit
  * on screen, null for a repository with none. On branch `ref` (the default one
  * when absent) each file must still be as it was: `changed` is set on the
  * error when one isn't. A new `branch` starts at `at` instead. `job` names the
@@ -233,28 +236,30 @@ export async function commitFiles(
   { owner, dtag }: Pick<Repository, "owner" | "dtag">,
   {
     author,
-    changes,
+    changes = [],
     job,
     ...plan
   }: {
     at: string | null;
     author: string;
     branch?: string | undefined;
-    changes: readonly FileChange[];
+    changes?: readonly FileChange[];
     job?: string | undefined;
     message: string;
     ref?: string | undefined;
+    undo?: string | undefined;
   },
 ): Promise<{ commit: string; branch: string }> {
   const head = new Blob([
     JSON.stringify({
       ...plan,
       name: author,
-      changes: changes.map(({ path, was, content, to }) => ({
+      changes: changes.map(({ path, was, content, to, restore }) => ({
         path,
         was,
         size: content?.size,
         to,
+        restore,
       })),
     }),
   ]);
