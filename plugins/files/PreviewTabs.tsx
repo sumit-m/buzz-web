@@ -60,6 +60,7 @@ export function usePreviewTabs(
     toggle,
     over: items.length
       ? {
+          kind: "preview" as const,
           close: closeAll,
           pane: (
             <div className={styles.previewPane}>

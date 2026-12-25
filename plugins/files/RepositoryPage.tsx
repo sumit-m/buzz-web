@@ -8,8 +8,12 @@
  */
 import {
   type ComponentProps,
+  lazy,
+  Suspense,
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -29,6 +33,7 @@ import {
   GitCommitIcon,
   GitPullRequestIcon,
   HashIcon,
+  MagnifyingGlassIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
@@ -53,13 +58,24 @@ import {
   useLiveSnapshot,
 } from "./Browser";
 import type { OpenedFile } from "./EditFile";
+import { FileHistory, OlderCommits } from "./FileHistory";
+import { FileSearch } from "./FileSearch";
+import { useHistory } from "./history";
+import { useSearch } from "./search";
+import type { Version } from "./OldVersion";
 import { UploadFiles } from "./UploadFiles";
 import type { Committing } from "./useCommit";
 import { PreviewsProvider, useFileEyes, usePreviewTabs } from "./PreviewTabs";
 import styles from "./Files.module.css";
 import { parseCommit, useCommit } from "./commit";
 import { useChannelName, useChannelRole } from "./manage";
-import { AuthorAvatar, BackLink, EmptyState, timeAgo } from "./RepoParts";
+import {
+  AuthorAvatar,
+  BackLink,
+  byDay,
+  EmptyState,
+  timeAgo,
+} from "./RepoParts";
 import { type ChatHost, useChatSide } from "./chat/side";
 import { type RepoView, repositorySubject } from "./chat/view";
 import {
@@ -80,6 +96,10 @@ import { useStates, WorkItems } from "./WorkItems";
 import { FolderGitIcon } from "../shared/icons";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { CommitPill, PatchView } from "../shared/PatchView";
+import { patchFiles } from "../shared/patch-files";
+import { fileName, isMedia, type RepoFile, sidecarOf } from "./paths";
+import type { Restoring } from "./RestoreFile";
+import { UndoCommit } from "./UndoCommit";
 
 const LABELS: Record<RepositoryTab, string> = {
   overview: "Overview",
@@ -220,35 +240,38 @@ function CopyHash({ hash }: { hash: string }) {
   );
 }
 
-const DAY = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
 const MOMENT = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 });
 
-/** The commits under the day each was made, newest day first as listed. */
-function byDay(commits: readonly GitCommit[]) {
-  const days: { day: string; commits: GitCommit[] }[] = [];
-  for (const commit of commits) {
-    const day = DAY.format(commit.date * 1000);
-    const last = days.at(-1);
-    if (last?.day === day) last.commits.push(commit);
-    else days.push({ day, commits: [commit] });
-  }
-  return days;
-}
+const RestoreFile = lazy(() => import("./RestoreFile"));
+
+/** A page narrower than this has the side over it. */
+const PAGE_SHOWS = 240;
+const NO_FILES: readonly RepoFile[] = [];
+
+/** What a member who can push does with a commit: undo it, or put back a file
+ * it deleted. */
+type CommitActions = Readonly<{
+  committing: Committing;
+  /** The branch's files now. */
+  files: readonly RepoFile[];
+  /** Opens the history of the file at `path`. */
+  onHistory(path: string): void;
+  reload(): void;
+  repository: Repository;
+}>;
 
 function CommitPage({
+  actions,
   go,
   listed,
   profiles,
   route,
   session,
 }: {
+  actions: CommitActions | undefined;
   go(route: FilesRoute): void;
   listed: GitCommit | undefined;
   profiles: Profiles;
@@ -267,6 +290,40 @@ function CommitPage({
     route,
     state.status === "ready" ? state.snapshot.files : undefined,
   );
+  const patch = shown?.patch ?? "";
+  const deleted = useMemo(
+    () =>
+      new Set(
+        patchFiles(patch).flatMap((file) =>
+          file.change === "Deleted" ? [file.path] : [],
+        ),
+      ),
+    [patch],
+  );
+  const [restoring, setRestoring] = useState<string>();
+  const now = actions?.files;
+  const fileAction = useCallback(
+    (path: string) =>
+      now && deleted.has(path) && !now.some((file) => file.path === path) ? (
+        <span className={styles.restoreDeleted}>
+          <Button
+            onClick={() => setRestoring(path)}
+            size="compact"
+            variant="outline-subtle"
+          >
+            Restore
+          </Button>
+        </span>
+      ) : (
+        eyes(path)
+      ),
+    [deleted, eyes, now],
+  );
+  const restored = (path: string): Restoring => ({
+    path,
+    from: { commit: route.commit, path, before: true },
+  });
+  const subject = shown?.subject || listed?.subject;
   const author = shown?.author || listed?.author;
   const date = shown?.date ?? listed?.date;
   const pubkey = author ? authorKey(profiles, author) : undefined;
@@ -280,7 +337,7 @@ function CommitPage({
           }
         />
         <h2 className={styles.itemTitle}>
-          {shown?.subject || listed?.subject || route.commit.slice(0, 7)}
+          {subject || route.commit.slice(0, 7)}
         </h2>
         {shown?.body ? <p className={styles.commitBody}>{shown.body}</p> : null}
         <div className={styles.itemMeta}>
@@ -296,8 +353,42 @@ function CommitPage({
           {date ? <span>committed {MOMENT.format(date * 1000)}</span> : null}
           <CommitPill hash={route.commit} />
           <CopyHash hash={route.commit} />
+          {actions && state.status === "ready" ? (
+            <span className={styles.metaEnd}>
+              <UndoCommit
+                {...actions}
+                commit={{
+                  hash: route.commit,
+                  subject: subject || route.commit.slice(0, 7),
+                }}
+                onUndone={() =>
+                  go({ owner: route.owner, dtag: route.dtag, tab: "commits" })
+                }
+                refName={route.ref}
+              />
+            </span>
+          ) : null}
         </div>
       </div>
+      {actions && restoring ? (
+        <Suspense>
+          <RestoreFile
+            {...actions}
+            items={[
+              restored(restoring),
+              ...(isMedia({ name: restoring, type: "file" }) &&
+              deleted.has(sidecarOf(restoring))
+                ? [restored(sidecarOf(restoring))]
+                : []),
+            ]}
+            message={`Restore ${fileName(restoring)}`}
+            onClose={() => setRestoring(undefined)}
+            onRestored={() =>
+              go({ owner: route.owner, dtag: route.dtag, path: restoring })
+            }
+          />
+        </Suspense>
+      ) : null}
       {state.status === "error" ? (
         <Failed />
       ) : state.status === "loading" ? (
@@ -305,12 +396,12 @@ function CommitPage({
           <LoadingSpinner />
           Loading commit…
         </p>
-      ) : shown?.patch ? (
+      ) : shown && patch ? (
         <PatchView
-          fileAction={eyes}
+          fileAction={fileAction}
           label={`Changes in ${route.commit.slice(0, 7)}`}
           name={route.commit.slice(0, 7)}
-          patch={shown.patch}
+          patch={patch}
           stats
         />
       ) : (
@@ -321,6 +412,7 @@ function CommitPage({
 }
 
 function Commits({
+  actions,
   branch,
   go,
   profiles,
@@ -328,6 +420,7 @@ function Commits({
   session,
   state,
 }: {
+  actions: CommitActions | undefined;
   branch: string | undefined;
   go(route: FilesRoute): void;
   profiles: Profiles;
@@ -335,10 +428,19 @@ function Commits({
   session: RelaySession;
   state: SnapshotState;
 }) {
+  const snapshot = state.status === "ready" ? state.snapshot : undefined;
+  const history = useHistory(route, {
+    head: snapshot?.head,
+    known: snapshot?.commits ?? [],
+    path: "",
+    ref: route.ref,
+  });
   if (route.commit)
     return (
       <CommitPage
+        actions={actions}
         go={go}
+        key={route.commit}
         listed={
           state.status === "ready"
             ? state.snapshot.commits.find((c) => c.hash === route.commit)
@@ -350,7 +452,9 @@ function Commits({
       />
     );
   if (state.status !== "ready") return <Loading state={state} />;
-  const commits = state.snapshot.commits;
+  // The listing comes with the latest 100; older ones are asked for.
+  const older = state.snapshot.commits.length >= 100;
+  const { commits, more } = history;
   if (!commits.length)
     return (
       <EmptyState
@@ -368,8 +472,8 @@ function Commits({
           </span>
         ) : null}
         <span className={styles.subtle}>
-          {commits.length >= 100
-            ? "Latest 100 commits"
+          {older && more
+            ? `Latest ${commits.length} commits`
             : `${commits.length} ${commits.length === 1 ? "commit" : "commits"}`}
         </span>
       </div>
@@ -418,6 +522,7 @@ function Commits({
           </ul>
         </section>
       ))}
+      {older ? <OlderCommits history={history} /> : null}
     </>
   );
 }
@@ -716,14 +821,38 @@ export function RepositoryPage({
     detail.status === "ready" ? detail.detail.entity.event.tags : undefined;
   const [reviewing, setReviewing] = useState<RepoRef>();
   const [opened, setOpened] = useState<OpenedFile>();
+  const [version, setVersion] = useState<Version>();
   const [picked, setPicked] = useState<
     ComponentProps<typeof UploadFiles>["picked"] & { folder: string }
   >();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the editor closes with the page it was opened on
   useEffect(
-    () => () => setOpened(undefined),
+    () => () => {
+      setOpened(undefined);
+      setVersion(undefined);
+    },
     [tab, route.ref, route.path, route.archive],
   );
+  const [pane, setPane] = useState<"history" | "search">();
+  const historyOpen = pane === "history";
+  const setHistoryOpen = (open: boolean) =>
+    setPane(open ? "history" : undefined);
+  const page = useRef<HTMLDivElement>(null);
+  /** In a narrow window the side covers the page: what it opens there shows
+   * once it is out of the way. */
+  const uncover = () => {
+    const covered = (page.current?.clientWidth ?? PAGE_SHOWS) < PAGE_SHOWS;
+    if (covered) setPane(undefined);
+    return covered;
+  };
+  /** The line a result opened, and the file it opened over the results. */
+  const [line, setLine] = useState<{ path: string; line: number }>();
+  const [over, setOver] = useState<string>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: they go with the file on screen
+  useEffect(() => {
+    if (line && line.path !== route.path) setLine(undefined);
+    if (over !== undefined && over !== route.path) setOver(undefined);
+  }, [route.path]);
   const [actions, setActions] = useState<HTMLSpanElement | null>(null);
   const counts = tabCounts(
     refs,
@@ -811,8 +940,81 @@ export function RepositoryPage({
     chat.Workspace,
     `${route.owner}/${route.dtag}/${tab}/${route.item ?? route.commit ?? ""}`,
   );
+  const head = state.status === "ready" ? state.snapshot.head : undefined;
+  const historyPath = (route.archive ?? route.path ?? "").replace(/\/+$/, "");
+  const history =
+    tab === "files" && historyOpen && !gone
+      ? {
+          kind: "history" as const,
+          close: () => setHistoryOpen(false),
+          pane: (
+            <FileHistory
+              head={head}
+              isFile={
+                state.status === "ready" &&
+                state.snapshot.files.some((file) => file.path === historyPath)
+              }
+              key={`${route.ref ?? ""}:${historyPath}`}
+              onClose={() => setHistoryOpen(false)}
+              onCommit={(commit) =>
+                go({
+                  owner: route.owner,
+                  dtag: route.dtag,
+                  tab: "commits",
+                  commit,
+                })
+              }
+              onView={
+                opened || route.archive
+                  ? undefined
+                  : (commit) => {
+                      setVersion({ commit, path: commit.path ?? historyPath });
+                      uncover();
+                    }
+              }
+              path={historyPath}
+              pictureOf={(author) => {
+                const pubkey = authorKey(profiles, author);
+                return pubkey ? profiles.get(pubkey)?.picture : undefined;
+              }}
+              refName={route.ref}
+              repository={repository}
+              viewing={version?.commit.hash}
+            />
+          ),
+        }
+      : undefined;
+  const searching = tab === "files" && pane === "search" && !gone;
+  const search = useSearch(route, {
+    active: searching,
+    commit: head,
+    files: state.status === "ready" ? state.snapshot.files : NO_FILES,
+  });
+  const found = searching
+    ? {
+        kind: "search" as const,
+        close: () => setPane(undefined),
+        pane: (
+          <FileSearch
+            editing={opened && "file" in opened ? opened.file.path : undefined}
+            line={line}
+            onClose={() => setPane(undefined)}
+            onOpen={(path, at) => {
+              setVersion(undefined);
+              setLine(at ? { path, line: at } : undefined);
+              if (uncover()) setOver(path);
+              // Opening the page it is on already would start it over.
+              if (route.path !== path || route.archive)
+                go({ owner: route.owner, dtag: route.dtag, path });
+            }}
+            repository={repository}
+            search={search}
+          />
+        ),
+      }
+    : undefined;
   const side = useChatSide({
-    over: previews.over,
+    over: found ?? history ?? previews.over,
     chat,
     channelId: repository.channelId,
     channelName: channel ?? repository.name,
@@ -823,7 +1025,7 @@ export function RepositoryPage({
   return (
     <PreviewsProvider value={previews.toggle}>
       <div className={styles.repoSplit} data-chat={side.shown} ref={side.ref}>
-        <div className={styles.repository}>
+        <div className={styles.repository} ref={page}>
           <header className={styles.tabs}>
             <button
               aria-label="Back"
@@ -882,6 +1084,23 @@ export function RepositoryPage({
             />
           ) : null}
           <div className={styles.tabBody}>
+            {tab === "files" && !pane && over && over === route.path ? (
+              <div className={`${styles.versionStrip} ${styles.overStrip}`}>
+                <MagnifyingGlassIcon
+                  aria-hidden="true"
+                  className={styles.versionIcon}
+                  size={16}
+                />
+                <span className={styles.truncate}>
+                  Found with “{search.text.trim()}”
+                </span>
+                <span className={styles.versionActions}>
+                  <Button size="sm" onClick={() => setPane("search")}>
+                    Back to results
+                  </Button>
+                </span>
+              </div>
+            ) : null}
             {state.status === "ready" && state.stale && !gone ? (
               <div className={styles.note} role="status">
                 <p className="text-body-sm">
@@ -926,6 +1145,12 @@ export function RepositoryPage({
               <FilesTab
                 committing={committing}
                 go={go}
+                history={{
+                  open: historyOpen,
+                  toggle: () => setHistoryOpen(!historyOpen),
+                  version,
+                  onLatest: () => setVersion(undefined),
+                }}
                 opened={opened}
                 onOpen={setOpened}
                 onUpload={
@@ -938,11 +1163,31 @@ export function RepositoryPage({
                 reload={reload}
                 repository={repository}
                 route={route}
+                search={{
+                  open: pane === "search",
+                  toggle: () =>
+                    setPane(pane === "search" ? undefined : "search"),
+                  line: line && line.path === route.path ? line : null,
+                }}
                 session={session}
                 state={state}
               />
             ) : tab === "commits" ? (
               <Commits
+                actions={
+                  committing && state.status === "ready"
+                    ? {
+                        committing,
+                        files: state.snapshot.files,
+                        onHistory: (path) => {
+                          setHistoryOpen(true);
+                          go({ owner: route.owner, dtag: route.dtag, path });
+                        },
+                        reload,
+                        repository,
+                      }
+                    : undefined
+                }
                 branch={shown?.name ?? branch}
                 go={go}
                 profiles={profiles}

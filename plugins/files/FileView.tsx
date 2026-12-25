@@ -190,7 +190,7 @@ export function FileView({
     );
   return (
     <div className={styles.fileColumn}>
-      {sidecarFile ? null : <FileToolbar download={url} name={name} />}
+      <FileToolbar download={sidecarFile ? undefined : url} name={name} />
       <div
         className={styles.mediaView}
         data-beside={beside || undefined}

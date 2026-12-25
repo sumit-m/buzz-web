@@ -331,7 +331,7 @@ export function newFileProblem(
 }
 
 /** Where the details of the image or video at `path` are kept. */
-const sidecarOf = (path: string) => path.replace(/\.[^./]+$/, ".json");
+export const sidecarOf = (path: string) => path.replace(/\.[^./]+$/, ".json");
 
 /** The files that go with the item at `path` when it is moved or deleted:
  * everything in a folder (`path/`), or the file and, for an image or video, its
@@ -342,6 +342,27 @@ export function filesOfItem(files: readonly RepoFile[], path: string) {
   const media = imageMimeForPath(path) ?? videoMimeForPath(path);
   const sidecar = media ? sidecarOf(path) : null;
   return files.filter((file) => file.path === path || file.path === sidecar);
+}
+
+/** What gives the file at `to` the contents the one at `path` has in `then`, a
+ * picture with its sidecar: each file's new contents and where they go. Nothing
+ * when it has them. */
+export function restoredItem(
+  then: readonly RepoFile[],
+  path: string,
+  now: readonly RepoFile[],
+  to: string,
+): { version: RepoFile; path: string }[] {
+  return filesOfItem(then, path)
+    .map((version) => ({
+      version,
+      path: version.path === path ? to : sidecarOf(to),
+    }))
+    .filter(
+      (item) =>
+        now.find((file) => file.path === item.path)?.hash !== item.version.hash,
+    )
+    .sort((a, b) => Number(b.path === to) - Number(a.path === to));
 }
 
 /** The changes that give the item at `path` the path `to` (without a closing

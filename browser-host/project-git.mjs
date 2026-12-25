@@ -191,7 +191,10 @@ export async function readGitSnapshot(run, read, branch = null) {
             "--format=fuller",
             "--no-ext-diff",
             "--no-textconv",
-            "--no-renames",
+            // LOCAL DIVERGENCE (buzz-web): a moved file shows as moved, and a
+            // merge what it brought to its branch.
+            "-M",
+            "--diff-merges=first-parent",
             head,
             "--",
           )

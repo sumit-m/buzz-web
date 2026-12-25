@@ -11,6 +11,21 @@
 //                                                 or tag (the default branch
 //                                                 reads through the host)
 //   GET  /api/web/repo/refs?owner&dtag            its branches and tags
+//   GET  /api/web/repo/history?owner&dtag[&path][&ref][&skip]
+//                                                 the commits that touched a
+//                                                 path, a page at a time
+//   GET  /api/web/repo/change?owner&dtag&commit&path[&from][&files]
+//                                                 what a commit did to a file,
+//                                                 and the file, or every file,
+//                                                 as it was then
+//   GET  /api/web/repo/search?owner&dtag&commit&q  files with some text, and
+//                                                 the lines that have it
+//   GET  /api/web/repo/search/lines?owner&dtag&commit&q&path[&path…][&all]
+//                                                 those lines in other files,
+//                                                 or more of them
+//   GET  /api/web/repo/undo?owner&dtag&commit[&ref]
+//                                                 what undoing a commit would
+//                                                 change
 //   POST /api/web/repo/branch {owner, dtag, name[, from]}
 //   POST /api/web/repo/branch/delete {owner, dtag, name, commit}
 //                                                 starts or deletes a branch
@@ -38,9 +53,9 @@
 //   POST /api/web/repo/commit?owner&dtag&plan[&job]
 //        body: `plan` bytes of JSON {changes, at, message, name[, ref]
 //        [, branch]}, then the changed files'     files changed, added and
-//        bytes in turn                            removed as one commit by the
-//                                                 user, on its branch or a new
-//                                                 one
+//        bytes in turn; or `undo`, a commit, for  removed, or a commit undone,
+//        `changes`                                as one commit by the user, on
+//                                                 its branch or a new one
 //   GET  /api/web/repo/commit/progress?job        the bytes of it the server
 //                                                 has taken
 //   POST /api/web/repo/commit/cancel?job          stops it before it is made
@@ -138,6 +153,11 @@ async function read(
     | "compare"
     | "snapshot"
     | "refs"
+    | "history"
+    | "change"
+    | "undo"
+    | "search"
+    | "search/lines"
     | "archive/list"
     | "archive/entry",
 ) {
@@ -567,6 +587,16 @@ export async function repoFiles(
       return await read(context, request, "snapshot");
     if (path === `${REPO_ROUTES}refs` && request.method === "GET")
       return await read(context, request, "refs");
+    if (path === `${REPO_ROUTES}history` && request.method === "GET")
+      return await read(context, request, "history");
+    if (path === `${REPO_ROUTES}change` && request.method === "GET")
+      return await read(context, request, "change");
+    if (path === `${REPO_ROUTES}search` && request.method === "GET")
+      return await read(context, request, "search");
+    if (path === `${REPO_ROUTES}search/lines` && request.method === "GET")
+      return await read(context, request, "search/lines");
+    if (path === `${REPO_ROUTES}undo` && request.method === "GET")
+      return await read(context, request, "undo");
     if (path === `${REPO_ROUTES}merge` && request.method === "POST")
       return await merge(context, request);
     if (path === `${REPO_ROUTES}branch` && request.method === "POST")

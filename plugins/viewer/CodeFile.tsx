@@ -1,6 +1,6 @@
 /** A text file with line numbers, highlighted by the diff viewer's Shiki
  * worker when its language has a grammar; plain when it is too long. */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { getHighlighterIfLoaded, preloadHighlighter } from "@pierre/diffs";
@@ -15,7 +15,19 @@ import styles from "./Viewer.module.css";
 const MAX_LINES_DRAWN = 20_000;
 const MAX_CHARS_HIGHLIGHTED = 1024 * 1024;
 
-export function CodeFile({ name, text }: { name: string; text: string }) {
+/** A line of the file on screen, marked and scrolled to; a new one each time it
+ * is asked for. */
+export type ShownLine = Readonly<{ line: number }>;
+
+export function CodeFile({
+  line,
+  name,
+  text,
+}: {
+  line?: ShownLine | null;
+  name: string;
+  text: string;
+}) {
   const lang = useMemo(() => languageFor(name), [name]);
   const file = useMemo(
     () => ({
@@ -53,6 +65,27 @@ export function CodeFile({ name, text }: { name: string; text: string }) {
       active = false;
     };
   }, [drawable, lang]);
+  const box = useRef<HTMLDivElement>(null);
+  const latest = useRef(line);
+  latest.current = line;
+  const scrolled = useRef<ShownLine>(undefined);
+  const scroll = useCallback(() => {
+    const wanted = latest.current;
+    if (!wanted || scrolled.current === wanted) return;
+    // The number, not the line: a long one would scroll the code sideways.
+    const number = box.current
+      ?.querySelector("diffs-container")
+      ?.shadowRoot?.querySelector(`[data-column-number="${wanted.line}"]`);
+    if (!number) return;
+    scrolled.current = wanted;
+    number.scrollIntoView({ block: "center" });
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `line` is what is scrolled to
+  useEffect(scroll, [line, scroll]);
+  const selected = useMemo(
+    () => (line ? { start: line.line, end: line.line } : null),
+    [line],
+  );
   if (!drawable || failed || !ready)
     return (
       <pre className={`text-code ${styles.code}`} data-testid="viewer-code">
@@ -60,12 +93,14 @@ export function CodeFile({ name, text }: { name: string; text: string }) {
       </pre>
     );
   return (
-    <div className={styles.codeFile} data-testid="viewer-code">
+    <div className={styles.codeFile} data-testid="viewer-code" ref={box}>
       <WorkerPoolContext.Provider value={workers}>
         <PierreFile
           key={`${workers ? "worker" : "main"}-${themeType}`}
           file={file}
+          selectedLines={selected}
           options={{
+            onPostRender: scroll,
             theme,
             themeType,
             disableFileHeader: true,

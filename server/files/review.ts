@@ -53,8 +53,14 @@ export async function mergeBase(git: Git, head: string, tip: string) {
 }
 
 /** The tree `tip` merged into `head` makes, and the files that conflict. */
-async function mergeTree(git: Git, head: string, tip: string) {
+export async function mergeTree(
+  git: Git,
+  head: string,
+  tip: string,
+  settings: readonly string[] = [],
+) {
   const { code, out, err } = await git([
+    ...settings.flatMap((setting) => ["-c", setting]),
     "merge-tree",
     "--write-tree",
     "--name-only",
@@ -109,7 +115,7 @@ export async function compare(
     "diff",
     "--no-ext-diff",
     "--no-textconv",
-    "--no-renames",
+    "-M",
     base,
     tip,
   ]);

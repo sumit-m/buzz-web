@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "vitest";
 import type { Git } from "./review";
-import { addFiles, changeFiles, savedPaths } from "./save";
+import { addFiles, changeFiles, fileIn, savedPaths } from "./save";
 
 const root = mkdtempSync(join(tmpdir(), "buzz-files-save-test-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -244,4 +244,43 @@ test("a changed script stays executable", async () => {
     person,
   });
   expect(sh(bare, "ls-tree", moved)).toMatch(/^100755 .*\trun$/);
+});
+
+test("a file goes back to an earlier version, under the name it has now, or is there again", async () => {
+  const { bare, head, git } = repository("restore");
+  const change = async (
+    at: string,
+    changes: Parameters<typeof changeFiles>[1]["changes"],
+  ) => changeFiles(git, { head: at, changes, message: "change", person });
+  const was = async (at: string, path: string) =>
+    (await fileIn(git, at, path)).blob;
+  const edited = await change(head, [
+    { path: "notes", was: await was(head, "notes"), bytes: bytes("later\n") },
+  ]);
+  const moved = await change(edited, [
+    { path: "notes", was: await was(edited, "notes"), to: "docs/notes.md" },
+    { path: "README.md", was: await was(edited, "README.md") },
+  ]);
+  const restored = await change(moved, [
+    {
+      path: "docs/notes.md",
+      was: await was(moved, "docs/notes.md"),
+      held: await fileIn(git, head, "notes"),
+    },
+    {
+      path: "README.md",
+      was: null,
+      held: await fileIn(git, `${moved}^1`, "README.md"),
+    },
+  ]);
+  expect(
+    sh(bare, "ls-tree", "-r", "--name-only", restored).split("\n"),
+  ).toEqual(["README.md", "docs/notes.md"]);
+  expect(sh(bare, "show", `${restored}:docs/notes.md`)).toBe(
+    "a file, not a folder",
+  );
+  expect(sh(bare, "show", `${restored}:README.md`)).toBe("# Art");
+  await expect(fileIn(git, restored, "notes")).rejects.toMatchObject({
+    status: 404,
+  });
 });

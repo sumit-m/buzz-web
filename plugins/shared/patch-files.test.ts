@@ -25,11 +25,13 @@ index 9e905f0..e237ed0 100644
 -one
 +two
 `;
-  expect(patchFiles(patch).map(({ path, change }) => [path, change])).toEqual([
-    ["img/a fox.jpg", "Added"],
-    ["old.txt", "Deleted"],
-    ["docs/b.md", "Renamed"],
-    ["notes.txt", "Changed"],
+  expect(
+    patchFiles(patch).map(({ path, change, from }) => [path, change, from]),
+  ).toEqual([
+    ["img/a fox.jpg", "Added", undefined],
+    ["old.txt", "Deleted", undefined],
+    ["docs/b.md", "Moved", "a.md"],
+    ["notes.txt", "Changed", undefined],
   ]);
   expect(
     patchFiles(patch)

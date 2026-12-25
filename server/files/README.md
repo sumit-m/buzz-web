@@ -9,6 +9,8 @@ activation) and installed with `deploy/files/install.sh`; see
   (`browser-host/project-git.mjs`, `readGitSnapshot`) answers
   `/buzz-files/snapshot`; the rest is ours (`blob`, `dates`, `compare`,
   `merge`, `refs`, `branch`).
+- `search.ts`: text found in a commit's files.
+- `undo.ts`: a commit taken back as a new one.
 - `commits.ts`: what a shallow clone needs to show one commit's changes.
 - `review.ts`: a review against its branch (`/buzz-files/compare`: its
   commits, the whole diff, conflicts) and merging it (`/buzz-files/merge`:

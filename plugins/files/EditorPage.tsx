@@ -2,7 +2,6 @@
  * Folder alike: its text, the text as the file's own view draws it, and what
  * changed. A new file is named in the path row. */
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { createPatch, FILE_HEADERS_ONLY } from "diff";
 import {
   EyeIcon,
   FileDiffIcon,
@@ -23,6 +22,7 @@ import { TextPreview } from "./FileContent";
 import styles from "./Files.module.css";
 import { fileName } from "./paths";
 import { SectionHeader } from "./RepoParts";
+import { textPatch } from "./text-patch";
 
 /** A file being edited, or a new one being named and written. */
 export function useDraft({
@@ -86,8 +86,6 @@ export function useDraft({
 
 export type Draft = ReturnType<typeof useDraft>;
 
-const DIFF_MS = 2_000;
-
 /** What changed in `draft` as a patch, made while it is `wanted`; undefined
  * too when there is too much of it. */
 export function useDraftPatch(
@@ -96,11 +94,7 @@ export function useDraftPatch(
 ) {
   return useMemo(() => {
     if (original === null || text === null || !wanted) return undefined;
-    return createPatch(path, original, text, undefined, undefined, {
-      context: 3,
-      timeout: DIFF_MS,
-      headerOptions: FILE_HEADERS_ONLY,
-    });
+    return textPatch(path, original, text);
   }, [wanted, path, original, text]);
 }
 

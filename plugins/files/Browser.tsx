@@ -14,13 +14,16 @@ import type { GitSnapshot } from "../../src/features/repos/git";
 import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
+  ClockIcon,
   CloudUploadIcon,
   FolderOpenIcon,
+  MagnifyingGlassIcon,
   FolderSimpleIcon,
   PencilSimpleIcon,
   PlusIcon,
   TrashIcon,
 } from "../../src/shared/design-system/icons/index";
+import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { MenuItem } from "../../src/shared/design-system/ui/Menu";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { FullPageSurface } from "../../src/shared/design-system/ui/FullPageSurface";
@@ -37,13 +40,15 @@ import {
   readRepository,
   watchHeads,
 } from "./client";
-import { ToolbarSlot } from "../viewer/DocumentView";
+import { FileActions, LineShown, ToolbarSlot } from "../viewer/DocumentView";
+import type { ShownLine } from "../viewer/CodeFile";
 import type { Committing } from "./useCommit";
 import { DeleteItem } from "./DeleteItem";
 import { MoveItem, type Moving } from "./MoveItem";
 import { NameField } from "./NameField";
 import type { OpenedFile } from "./EditFile";
 import { FileDrop } from "./Uploading";
+import { OldVersion, type Version } from "./OldVersion";
 import { FileView } from "./FileView";
 import { FolderList, useFolders } from "./FolderList";
 import { channelTints } from "./ListCards";
@@ -389,18 +394,28 @@ const EditFile = lazy(() => import("./EditFile"));
 export function FilesTab({
   committing,
   go,
+  history,
   opened,
   onOpen,
   onUpload,
   reload,
   repository,
   route,
+  search,
   session,
   state,
 }: {
   /** For a member who can push to the branch shown. */
   committing: Committing | undefined;
   go(route: FilesRoute | null): void;
+  /** The history beside the file: whether it is open, and the version of the
+   * file picked in it. */
+  history: Readonly<{
+    open: boolean;
+    toggle(): void;
+    version: Version | undefined;
+    onLatest(): void;
+  }>;
   /** The file in the editor. */
   opened: OpenedFile | undefined;
   onOpen(file: OpenedFile | undefined): void;
@@ -409,6 +424,9 @@ export function FilesTab({
   reload(): void;
   repository: Repository;
   route: FilesRoute;
+  /** The search beside the files: whether it is open, and the line of the file
+   * on screen it was opened at. */
+  search: Readonly<{ open: boolean; toggle(): void; line: ShownLine | null }>;
   session: RelaySession;
   state: SnapshotState;
 }) {
@@ -418,11 +436,11 @@ export function FilesTab({
   const path = route.archive ? folderOf(route.archive) : (route.path ?? "");
   const ready = state.status === "ready";
   const files = ready ? state.snapshot.files : [];
-  const history = useDates(route, ready ? state.snapshot.head : undefined);
+  const dated = useDates(route, ready ? state.snapshot.head : undefined);
   const { file, asked, folder, entries, changes, counted } = useFolderView({
-    dates: history?.dates ?? null,
+    dates: dated?.dates ?? null,
     files,
-    last: history?.last ?? null,
+    last: dated?.last ?? null,
     mode,
     path,
     ready,
@@ -542,6 +560,17 @@ export function FilesTab({
         trailing={
           ready ? (
             <>
+              {files.length ? (
+                <IconButton
+                  aria-label="Search files"
+                  aria-pressed={search.open}
+                  icon={<MagnifyingGlassIcon size={16} aria-hidden="true" />}
+                  onClick={search.toggle}
+                  size="sm"
+                  title="Search"
+                  variant={search.open ? "subtle" : "ghost"}
+                />
+              ) : null}
               <CopyLinkButton route={route} />
               {committing && !file ? (
                 <>
@@ -598,20 +627,51 @@ export function FilesTab({
               <Button onClick={reload}>Retry</Button>
             </div>
           ) : file ? (
-            <FileView
-              file={file}
-              files={files}
-              key={file.path}
-              onEdit={
-                committing ? () => onOpen({ committing, file }) : undefined
+            <FileActions
+              value={
+                <IconButton
+                  aria-label="History"
+                  aria-pressed={history.open}
+                  icon={<ClockIcon size={16} aria-hidden="true" />}
+                  onClick={history.toggle}
+                  size="sm"
+                  title="History"
+                  variant={history.open ? "subtle" : "ghost"}
+                />
               }
-              repository={repository}
-              session={session}
-              steps={{
-                previous: previous ? () => at(previous) : null,
-                next: next ? () => at(next) : null,
-              }}
-            />
+            >
+              {history.version ? (
+                <OldVersion
+                  committing={committing}
+                  latest={file.path}
+                  now={files}
+                  onLatest={history.onLatest}
+                  reload={reload}
+                  repository={repository}
+                  session={session}
+                  version={history.version}
+                />
+              ) : (
+                <LineShown value={search.line}>
+                  <FileView
+                    file={file}
+                    files={files}
+                    key={file.path}
+                    onEdit={
+                      committing
+                        ? () => onOpen({ committing, file })
+                        : undefined
+                    }
+                    repository={repository}
+                    session={session}
+                    steps={{
+                      previous: previous ? () => at(previous) : null,
+                      next: next ? () => at(next) : null,
+                    }}
+                  />
+                </LineShown>
+              )}
+            </FileActions>
           ) : null}
           {gone ? (
             <p

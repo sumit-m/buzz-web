@@ -104,14 +104,37 @@ export async function addFiles(
   return commitFiles(git, { head, files, message, person });
 }
 
-/** A file's new contents, its new path, or its removal when it has neither.
- * `was` is the blob the change was made on, null for a file that is new. */
+/** A file as some commit has it. */
+export type HeldFile = Readonly<{ blob: string; mode: string }>;
+
+/** A file's new contents, sent or `held` already, its new path, or its removal
+ * when it has none of them. `was` is the blob the change was made on, null for
+ * a file that is new. */
 export type Change = Readonly<{
   path: string;
   was: string | null;
   bytes?: Uint8Array;
+  held?: HeldFile;
   to?: string;
 }>;
+
+/** The file at `path` in `commit`. */
+export async function fileIn(
+  git: Git,
+  commit: string,
+  path: string,
+): Promise<HeldFile> {
+  const listed = await text(git, ["ls-tree", "-z", commit, "--", path], {
+    env: { GIT_LITERAL_PATHSPECS: "1" },
+  });
+  const [, mode, blob] =
+    listed.match(/^(\d{6}) blob ([0-9a-f]{40,64})\t/) ?? [];
+  if (!mode || !blob)
+    throw Object.assign(refused("That version has no such file"), {
+      status: 404,
+    });
+  return { blob, mode };
+}
 
 /** The commit that makes `changes` to `head` (a first commit when `head` is
  * null), each file's mode kept. Nothing is pushed. Refused, with `changed`,
@@ -135,7 +158,7 @@ export async function changeFiles(
     ? await filesIn(git, head)
     : new Map();
   const leaving = new Set(
-    changes.flatMap(({ path, bytes }) => (bytes ? [] : [path])),
+    changes.flatMap(({ path, bytes, held }) => (bytes || held ? [] : [path])),
   );
   for (const { path, was, to } of changes) {
     const parts = (to ?? path).split("/");
@@ -151,13 +174,14 @@ export async function changeFiles(
   }
   return commitFiles(git, {
     head,
-    files: changes.flatMap(({ path, was, bytes, to }): Written[] => {
-      const mode = there.get(path)?.mode ?? "100644";
+    files: changes.flatMap(({ path, was, bytes, held, to }): Written[] => {
+      const mode = there.get(path)?.mode ?? held?.mode ?? "100644";
       if (bytes) return [{ path, bytes, mode }];
+      if (held) return [{ path, blob: held.blob, mode }];
       return was && to !== undefined ? [{ path: to, blob: was, mode }] : [];
     }),
-    removed: changes.flatMap(({ path, was, bytes }) =>
-      was && !bytes ? [{ path, was }] : [],
+    removed: changes.flatMap(({ path, was, bytes, held }) =>
+      was && !bytes && !held ? [{ path, was }] : [],
     ),
     message,
     person,

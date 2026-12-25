@@ -78,9 +78,8 @@ export function useCommit({
     choice: CommitChoice,
     made: {
       at: string | null;
-      changes: readonly FileChange[];
       job?: string;
-    },
+    } & ({ changes: readonly FileChange[] } | { undo: string }),
   ): Promise<boolean> => {
     const { subject, description } = choice;
     setStep("sending");

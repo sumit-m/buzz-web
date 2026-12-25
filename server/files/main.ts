@@ -21,6 +21,21 @@
 //   GET  /buzz-files/blob?owner&dtag&oid&type             a file's bytes
 //   GET  /buzz-files/dates?owner&dtag[&ref]               each file's dates
 //                                                         and last commit
+//   GET  /buzz-files/history?owner&dtag[&path][&ref][&skip]
+//                                                     the commits that touched
+//                                                     a path, a page at a time
+//                                                     (history.ts)
+//   GET  /buzz-files/change?owner&dtag&commit&path[&from][&files]
+//                                                     what a commit did to one
+//                                                     file, the file as it was
+//                                                     then, and with `files`
+//                                                     every file then
+//   GET  /buzz-files/search?owner&dtag&commit&q       files with some text,
+//                                                     and the lines that have
+//                                                     it in the first ones
+//   GET  /buzz-files/search/lines?owner&dtag&commit&q&path[&path…][&all]
+//                                                     those lines in others, or
+//                                                     more of them (search.ts)
 //   GET  /buzz-files/refs?owner&dtag                  branches and tags
 //   POST /buzz-files/branch {owner, dtag, name[, from]}   starts a branch
 //   POST /buzz-files/branch/delete {owner, dtag, name, commit}
@@ -34,7 +49,13 @@
 //        message, name[, ref][, branch]}, then the    and removed as one
 //        changed files' bytes in turn; a change is    commit, on the branch
 //        {path, was} with the size of its bytes, or   shown or on a new one
-//        its new path `to`, or neither for a removal
+//        its new path `to`, or `restore` {commit, path
+//        [, before]}: the file as that commit left
+//        it, or found it; or none of them for a
+//        removal. `undo`, in place of `changes`, is a
+//        commit to take back
+//   GET  /buzz-files/undo?owner&dtag&commit[&ref]     what taking it back
+//                                                     changes (undo.ts)
 //   GET  /buzz-files/commit/progress?job              bytes taken so far
 //   POST /buzz-files/commit/cancel?job                (uploads.ts)
 //   GET  /buzz-files/archive/list?owner&dtag&oid&name  an archive's entries
@@ -84,6 +105,7 @@ import {
   parseRefs,
   type Refs,
 } from "./refs";
+import { filesAt, readChange, readHistory } from "./history";
 import { previewRoute } from "./preview";
 import {
   buildMerge,
@@ -100,7 +122,9 @@ import {
   gitHash,
 } from "../../src/features/repos/routes.ts";
 import { failure, send } from "./reply";
-import { addFiles, type Change, changeFiles, savedPaths } from "./save";
+import { addFiles, type Change, changeFiles, fileIn, savedPaths } from "./save";
+import { findFiles, linesFound } from "./search";
+import { readUndo, undoCommit } from "./undo";
 import {
   cancelUpload,
   JOB,
@@ -160,6 +184,10 @@ type Clone = {
   accepted: boolean;
   /** Requests running or waiting on it. */
   pending: number;
+  /** The latest use of its copy of the whole history (`wholeHistory`). */
+  history?: Promise<unknown>;
+  /** The latest search in it: they take turns, and hold up nothing else. */
+  search?: Promise<unknown>;
   /** The last `dates` answer, for the head it was read at. */
   dates?: { head: string; value: Dates };
 };
@@ -477,26 +505,200 @@ async function snapshot(
     }
     let head = ref ? await tipOf(entry, token, ref) : (entry.head as string);
     if (read.commit) {
-      if (
-        !(await hasParents(entry.dir, read.commit, (oid) =>
-          hasObject(entry, oid),
-        ))
-      ) {
-        const shallow = await shallowCommits(entry.dir);
-        await git(
-          entry.dir,
-          ["fetch", "--no-tags", "--depth=2", "--", entry.url, read.commit],
-          { token, timeout: 0 },
-        ).catch(() => {
-          throw failure("Repository revision or file not found", 404);
-        });
-        await keepHistory(entry.dir, shallow, (args) => git(entry.dir, args));
-      }
+      await holdCommit(entry, token, read.commit);
       head = read.commit;
     }
     // Upstream's reader reads the commit FETCH_HEAD names.
     await writeFile(join(entry.dir, "FETCH_HEAD"), `${head}\n`);
     return readGitSnapshot((...args: string[]) => git(entry.dir, args), read);
+  });
+}
+
+/** Has the clone hold `commit` with its parents, contents included. */
+async function holdCommit(entry: Clone, token: string, commit: string) {
+  if (await hasParents(entry.dir, commit, (oid) => hasObject(entry, oid)))
+    return;
+  const shallow = await shallowCommits(entry.dir);
+  await git(
+    entry.dir,
+    ["fetch", "--no-tags", "--depth=2", "--", entry.url, commit],
+    { token, timeout: 0 },
+  ).catch(() => {
+    throw failure("Repository revision or file not found", 404);
+  });
+  await keepHistory(entry.dir, shallow, (args) => git(entry.dir, args));
+}
+
+/** A clone with every commit behind `tip`: the usual one when nothing was cut
+ * off it, else a copy inside it that has the folders and names of every commit
+ * but no file contents, made when first asked for and brought up to date. */
+async function wholeHistory(entry: Clone, token: string, tip: string) {
+  if (!(await shallowCommits(entry.dir)).length) return entry.dir;
+  const dir = join(entry.dir, "history");
+  if (!(await exists(join(dir, "HEAD")))) {
+    await rm(dir, { recursive: true, force: true });
+    await mkdir(dir);
+    await git(dir, [
+      "init",
+      "--bare",
+      ...(entry.refs.sha256 ? ["--object-format=sha256"] : []),
+    ]);
+    await git(dir, ["remote", "add", "origin", entry.url]);
+  }
+  const held = await git(dir, ["cat-file", "-e", tip], {
+    extraEnv: { GIT_NO_LAZY_FETCH: "1" },
+  }).then(
+    () => true,
+    () => false,
+  );
+  if (!held) {
+    await git(
+      dir,
+      ["fetch", "--no-tags", "--filter=blob:none", "origin", tip],
+      {
+        token,
+        timeout: 0,
+      },
+    );
+    // What the next fetch says it has.
+    await git(dir, ["update-ref", "refs/buzz/last", tip]);
+  }
+  return dir;
+}
+
+const HISTORY_PAGE = 100;
+
+/** A page of the commits behind a branch or tag that touched `path`. The copy
+ * it reads has a queue of its own, so a long first fetch holds up nothing. */
+async function historyRead(
+  relay: string,
+  query: URLSearchParams,
+  header: string | undefined,
+) {
+  const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const ref = refOf(query.get("ref"));
+  const path = (query.get("path") ?? "").replace(/\/+$/, "");
+  const skip = Number(query.get("skip") ?? 0);
+  if (!Number.isSafeInteger(skip) || skip < 0 || skip > 1_000_000)
+    throw failure("Invalid history", 400);
+  const token = tokenFor(header, repoUrl(relay, owner, dtag));
+  const entry = clone(relay, owner, dtag);
+  const tip = await exclusive(entry, async () => {
+    await ready(entry, token, true);
+    if (!entry.head) return null;
+    return ref ? tipOf(entry, token, ref) : entry.head;
+  });
+  if (!tip) return { head: null, commits: [], more: false };
+  const read = (entry.history ?? Promise.resolve())
+    .catch(() => {})
+    .then(async () => {
+      const dir = await wholeHistory(entry, token, tip);
+      const git_: Git = (args, options) =>
+        gitResult(dir, args, {
+          extraEnv: { GIT_NO_LAZY_FETCH: "1", ...options?.env },
+        });
+      return readHistory(git_, { count: HISTORY_PAGE, path, skip, tip });
+    });
+  entry.history = read;
+  return { head: tip, ...(await read) };
+}
+
+/** What `commit` did to one file, and that file, or with `files` every file,
+ * as the commit left it. */
+async function changeRead(
+  relay: string,
+  query: URLSearchParams,
+  header: string | undefined,
+) {
+  const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const commit = (query.get("commit") ?? "").toLowerCase();
+  const path = query.get("path") ?? "";
+  const from = query.get("from");
+  if (!gitHash.test(commit) || !path) throw failure("Invalid change", 400);
+  const token = tokenFor(header, repoUrl(relay, owner, dtag));
+  const entry = clone(relay, owner, dtag);
+  return exclusive(entry, async () => {
+    await ready(entry, token, false);
+    await holdCommit(entry, token, commit);
+    const run = reviewGit(entry, token);
+    if (query.has("files"))
+      return { files: await filesAt(run, commit), patch: null };
+    return {
+      files: await filesAt(run, commit, path),
+      patch: await readChange(run, {
+        commit,
+        path,
+        limit: COMPARE_BYTES,
+        ...(from ? { from } : {}),
+      }),
+    };
+  });
+}
+
+const FILES_FOUND = 1000;
+/** Files whose lines come in one answer. */
+const FILES_READ = 20;
+const LINES_FIRST = 3;
+const LINES_ALL = 200;
+
+/** Searches the files as `commit` has them: with paths only for their lines. */
+async function searchRead(
+  relay: string,
+  query: URLSearchParams,
+  header: string | undefined,
+  paths?: readonly string[],
+) {
+  const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const commit = (query.get("commit") ?? "").toLowerCase();
+  const q = query.get("q") ?? "";
+  if (
+    !gitHash.test(commit) ||
+    (paths && (!paths.length || paths.length > FILES_READ))
+  )
+    throw failure("Invalid search", 400);
+  const token = tokenFor(header, repoUrl(relay, owner, dtag));
+  const entry = clone(relay, owner, dtag);
+  await exclusive(entry, async () => {
+    await ready(entry, token, false);
+    await holdCommit(entry, token, commit);
+  });
+  const run = reviewGit(entry, token);
+  const search = (entry.search ?? Promise.resolve())
+    .catch(() => {})
+    .then(async () => {
+      const files = paths
+        ? undefined
+        : await findFiles(run, { commit, limit: FILES_FOUND, query: q });
+      const read =
+        paths ?? files?.found.slice(0, FILES_READ).map(({ path }) => path);
+      const most = query.has("all") ? LINES_ALL : LINES_FIRST;
+      const lines: Record<string, Awaited<ReturnType<typeof linesFound>>> = {};
+      for (const path of read ?? [])
+        lines[path] = await linesFound(run, { commit, most, path, query: q });
+      return { ...files, lines };
+    });
+  entry.search = search;
+  return search;
+}
+
+/** What undoing `commit` would change on a branch now. */
+async function undoRead(
+  relay: string,
+  query: URLSearchParams,
+  header: string | undefined,
+) {
+  const { owner, dtag } = coordinate(query.get("owner"), query.get("dtag"));
+  const commit = (query.get("commit") ?? "").toLowerCase();
+  const ref = refOf(query.get("ref"));
+  if (!gitHash.test(commit)) throw failure("Invalid commit", 400);
+  const token = tokenFor(header, repoUrl(relay, owner, dtag));
+  const entry = clone(relay, owner, dtag);
+  return exclusive(entry, async () => {
+    await ready(entry, token, true);
+    if (!entry.head) throw failure("The repository is empty", 404);
+    const head = ref ? await tipOf(entry, token, ref) : entry.head;
+    await holdCommit(entry, token, commit);
+    return readUndo(reviewGit(entry, token), { commit, head });
   });
 }
 
@@ -715,22 +917,38 @@ function jobKey(query: URLSearchParams) {
   return JOB.test(job) ? `commit:${job}` : null;
 }
 
+/** The version a file goes back to: as `commit` left it, or found it. */
+type Restore = { commit: string; path: string; before: boolean };
+type Asked = Omit<Change, "held"> & { restore?: Restore };
+
+function restoreOf(value: unknown): Restore {
+  const { commit, path, before } = (value ?? {}) as Record<string, unknown>;
+  const hash = String(commit ?? "").toLowerCase();
+  if (!gitHash.test(hash) || typeof path !== "string" || !path)
+    throw failure("Invalid commit", 400);
+  return { commit: hash, path, before: before === true };
+}
+
 /** The changes a commit's plan lists, each with its part of `body`. */
-function changesOf(listed: unknown, body: Buffer): Change[] {
+function changesOf(listed: unknown, body: Buffer): Asked[] {
   if (!Array.isArray(listed) || !listed.length)
     throw failure("Invalid commit", 400);
   let at = 0;
-  const changes = listed.map(({ path, was = null, size, to }): Change => {
+  const changes = listed.map(({ path, was = null, size, to, restore }) => {
+    const kinds = [size, to, restore].filter((one) => one !== undefined);
     if (
       typeof path !== "string" ||
       !path ||
       (was !== null && !gitHash.test(String(was))) ||
+      kinds.length > 1 ||
       (size === undefined
-        ? was === null
-        : !Number.isSafeInteger(size) || size < 0 || to !== undefined) ||
+        ? was === null && restore === undefined
+        : !Number.isSafeInteger(size) || size < 0) ||
       (to !== undefined && typeof to !== "string")
     )
       throw failure("Invalid commit", 400);
+    if (restore !== undefined)
+      return { path, was, restore: restoreOf(restore) };
     if (size === undefined)
       return { path, was, ...(to === undefined ? {} : { to }) };
     at += size;
@@ -740,8 +958,8 @@ function changesOf(listed: unknown, body: Buffer): Change[] {
   return changes;
 }
 
-/** Commits changed, new and removed files as the signed-in member, whose token
- * pushes them: the relay decides whether they may. `at` is the commit the
+/** Commits changed, new and removed files, or takes a commit back, as the
+ * signed-in member, whose token pushes it: the relay decides whether they may. `at` is the commit the
  * member had on screen, absent for a repository with none. On the branch
  * itself (`ref`, else the default one) each file must still be the blob it
  * was (409, `changed`); others may have moved on. A new `branch` starts at
@@ -786,28 +1004,72 @@ async function commitWrite(
         throw failure("Invalid commit", 400);
       if (branch !== null && !isRefName(branchRef(branch)))
         throw failure("Invalid branch name", 400);
-      const made = {
-        changes: changesOf(plan.changes, body.subarray(split)),
-        message,
-        person,
-      };
       const entry = clone(relay, owner, dtag);
+      const make =
+        plan.undo === undefined
+          ? withChanges(entry, token, {
+              asked: changesOf(plan.changes, body.subarray(split)),
+              message,
+              person,
+            })
+          : withoutCommit(entry, token, {
+              commit: String(plan.undo).toLowerCase(),
+              message,
+              person,
+            });
       return exclusive(entry, async () =>
         at !== null && branch !== null
-          ? commitToNew(entry, token, branch, { ...made, head: at })
-          : commitTo(entry, token, refOf(plan.ref), made),
+          ? commitToNew(entry, token, branch, at, make)
+          : commitTo(entry, token, refOf(plan.ref), make),
       );
     },
   );
 }
 
-type Made = Omit<Parameters<typeof changeFiles>[1], "head">;
+/** Builds a commit on `head`, null for a repository's first. */
+type Make = (run: Git, head: string | null) => Promise<string>;
+type Said = Pick<Parameters<typeof changeFiles>[1], "message" | "person">;
+
+const withChanges =
+  (
+    entry: Clone,
+    token: string,
+    { asked, ...said }: Said & { asked: readonly Asked[] },
+  ): Make =>
+  async (run, head) => {
+    const changes: Change[] = [];
+    for (const { restore, ...change } of asked) {
+      if (!restore) {
+        changes.push(change);
+        continue;
+      }
+      const { commit, path, before } = restore;
+      await holdCommit(entry, token, commit);
+      const version = before ? `${commit}^1` : commit;
+      changes.push({ ...change, held: await fileIn(run, version, path) });
+    }
+    return changeFiles(run, { head, changes, ...said });
+  };
+
+const withoutCommit = (
+  entry: Clone,
+  token: string,
+  { commit, ...said }: Said & { commit: string },
+): Make => {
+  if (!gitHash.test(commit)) throw failure("Invalid commit", 400);
+  return async (run, head) => {
+    if (!head) throw failure("The repository is empty", 404);
+    await holdCommit(entry, token, commit);
+    return undoCommit(run, { commit, head, ...said });
+  };
+};
 
 async function commitToNew(
   entry: Clone,
   token: string,
   branch: string,
-  made: Made & { head: string },
+  at: string,
+  make: Make,
 ) {
   await ready(entry, token, true);
   if (!entry.head) throw failure("The repository is empty", 404);
@@ -817,8 +1079,8 @@ async function commitToNew(
       exists: true,
     });
   const run = reviewGit(entry, token);
-  await fetchReview(entry, token, made.head);
-  const commit = await changeFiles(run, made);
+  await fetchReview(entry, token, at);
+  const commit = await make(run, at);
   await createBranch(run, entry.url, branch, commit);
   entry.refs.tips.set(ref, commit);
   return { commit, branch };
@@ -828,7 +1090,7 @@ async function commitTo(
   entry: Clone,
   token: string,
   asked: string | null,
-  made: Made,
+  make: Make,
 ) {
   for (let attempt = 0; ; attempt++) {
     await ready(entry, token, true);
@@ -838,10 +1100,10 @@ async function commitTo(
     const branch = ref.slice(branchRef("").length);
     if (ref !== branchRef(branch)) throw failure("Not a branch", 400);
     const run = reviewGit(entry, token);
-    const commit = await changeFiles(run, {
-      ...made,
-      head: first ? null : await tipOf(entry, token, ref),
-    });
+    const commit = await make(
+      run,
+      first ? null : await tipOf(entry, token, ref),
+    );
     try {
       await pushBranch(run, entry.url, commit, branch);
     } catch (error) {
@@ -1139,7 +1401,7 @@ async function readDates(entry: Clone, head: string): Promise<Dates> {
 
 async function remove(entry: Clone) {
   clones.delete(entry.url);
-  await entry.queue;
+  await Promise.allSettled([entry.queue, entry.history, entry.search]);
   await rm(entry.dir, { recursive: true, force: true });
 }
 
@@ -1264,6 +1526,52 @@ const server = createServer(async (request, response) => {
         response,
         200,
         await commitWrite(relayFor(request), url.searchParams, request),
+      );
+    else if (route === "GET /buzz-files/history")
+      send(
+        response,
+        200,
+        await historyRead(
+          relayFor(request),
+          url.searchParams,
+          request.headers.authorization,
+        ),
+      );
+    else if (route === "GET /buzz-files/change")
+      send(
+        response,
+        200,
+        await changeRead(
+          relayFor(request),
+          url.searchParams,
+          request.headers.authorization,
+        ),
+      );
+    else if (
+      route === "GET /buzz-files/search" ||
+      route === "GET /buzz-files/search/lines"
+    )
+      send(
+        response,
+        200,
+        await searchRead(
+          relayFor(request),
+          url.searchParams,
+          request.headers.authorization,
+          route.endsWith("/lines")
+            ? url.searchParams.getAll("path")
+            : undefined,
+        ),
+      );
+    else if (route === "GET /buzz-files/undo")
+      send(
+        response,
+        200,
+        await undoRead(
+          relayFor(request),
+          url.searchParams,
+          request.headers.authorization,
+        ),
       );
     else if (route === "GET /buzz-files/commit/progress")
       send(response, 200, {
