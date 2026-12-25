@@ -6,7 +6,7 @@
  * Delete. Everything goes through the folder server (folders.ts); nothing is
  * kept in the browser.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
   FileZipExportIcon,
@@ -17,6 +17,7 @@ import {
   FolderOpenIcon,
   FolderPlusIcon,
   PencilSimpleIcon,
+  PlusIcon,
   TrashIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
@@ -40,8 +41,6 @@ import {
   archiveEntryUrl,
   archiveListUrl,
   cancelExtract,
-  countItems,
-  deleteItem,
   downloadUrl,
   extractArchive,
   type FolderItem,
@@ -80,6 +79,7 @@ import { SectionHeader } from "./RepoParts";
 import type { Change, Sort } from "./sort";
 import { folderFilesBeside } from "./shown-file";
 import styles from "./Files.module.css";
+import { DeleteFolderItem } from "./DeleteFolderItem";
 import { Destination, destinationParts } from "./Destination";
 import { NameField } from "./NameField";
 import { FileDrop, type Progress, UploadCard } from "./Uploading";
@@ -190,13 +190,19 @@ function FolderFileView({
   channelId,
   context,
   folder,
+  onEdit,
   path,
+  size,
   steps,
 }: {
   channelId: string | undefined;
   context: FolderMediaContext;
   folder: string;
+  /** Opens a text file in the editor. */
+  onEdit: (() => void) | undefined;
   path: string;
+  /** In bytes, once the listing is read. */
+  size: number | undefined;
   /** To the image or video before and after this one in its folder. */
   steps: MediaSteps;
 }) {
@@ -250,6 +256,8 @@ function FolderFileView({
           download={downloadUrl(folder, path)}
           name={name}
           beside={folderFilesBeside(folder, path)}
+          onEdit={onEdit}
+          size={size}
           url={(type) => itemUrl(folder, path, type)}
         />
       )}
@@ -355,92 +363,6 @@ function MoveDialog({
   );
 }
 
-function DeleteItemDialog({
-  entry,
-  folder,
-  onClose,
-  onDeleted,
-}: {
-  entry: Entry | null;
-  folder: string;
-  onClose(): void;
-  onDeleted(): void;
-}) {
-  const [files, setFiles] = useState<number>();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    setFiles(undefined);
-    setError(undefined);
-    if (entry?.type !== "directory") return;
-    let live = true;
-    countItems(folder, entry.path).then(
-      (counted) => live && setFiles(counted.files),
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, [entry, folder]);
-  if (!entry) return null;
-  const inside =
-    files === undefined
-      ? "everything inside it"
-      : files === 1
-        ? "the 1 file inside it"
-        : `all ${files} files inside it`;
-  const description =
-    entry.type === "directory"
-      ? `Are you sure you want to delete ${entry.name}? ${files === 0 ? "The folder" : `The folder and ${inside}`} will be permanently erased. They can only be restored from a backup if one exists.`
-      : `Are you sure you want to delete ${entry.name}? It will be permanently erased. It can only be restored from a backup if one exists.`;
-  return (
-    <Dialog
-      size="compact"
-      open
-      dismissOnOutsideClick
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose();
-      }}
-      title={entry.type === "directory" ? "Delete folder?" : "Delete file?"}
-      description={description}
-      actions={
-        <>
-          <Button type="button" disabled={pending} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant="prominent"
-            data-zerox-confirm=""
-            loading={pending}
-            disabled={pending}
-            onClick={async () => {
-              setPending(true);
-              setError(undefined);
-              try {
-                await deleteItem(folder, entry.path.replace(/\/$/, ""));
-                onDeleted();
-              } catch (failure) {
-                setError(message(failure));
-              } finally {
-                setPending(false);
-              }
-            }}
-          >
-            {pending ? "Deleting…" : "Delete"}
-          </Button>
-        </>
-      }
-    >
-      {error ? (
-        <p className={`text-body ${styles.error}`} role="alert">
-          {error}
-        </p>
-      ) : null}
-    </Dialog>
-  );
-}
-
 type Upload = { file: File; name: string };
 
 const PROGRESS_MS = 700;
@@ -472,6 +394,8 @@ const newBatch = (): Batch => ({
   failed: [],
   renamed: [],
 });
+
+const EditFolderFile = lazy(() => import("./EditFolderFile"));
 
 export function FolderPage({
   back,
@@ -511,6 +435,15 @@ export function FolderPage({
   const [renaming, setRenaming] = useState<string | null>(null);
   const [moving, setMoving] = useState<Entry | null>(null);
   const [deleting, setDeleting] = useState<Entry | null>(null);
+  /** The file in the editor, or a new one. */
+  const [editing, setEditing] = useState<{ file: string | undefined } | null>(
+    null,
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the editor closes with the place it was opened in
+  useEffect(
+    () => () => setEditing(null),
+    [route.path, route.file, route.archive],
+  );
   const [progress, setProgress] = useState<Progress | null>(null);
   const notify = useToastNotification();
   const fail = (text: string) => notify(text, "error");
@@ -871,6 +804,47 @@ export function FolderPage({
     session,
     subject,
   });
+  /** What keeps a new file here from being called `name`; what is deeper than
+   * this folder's own listing the server checks. */
+  const newNameProblem = (name: string) => {
+    const [first = "", ...deeper] = name.split("/");
+    if (![first, ...deeper].every(validItemName))
+      return "Names cannot be empty or start with a dot.";
+    const holder = byName.get(first);
+    if (!holder || (deeper.length && holder.type === "dir")) return undefined;
+    return deeper.length
+      ? `${first} is a file, not a folder.`
+      : `A ${holder.type === "dir" ? "folder" : "file"} with this name already exists.`;
+  };
+  const folderIcon = (
+    <FolderSimpleIcon
+      aria-hidden="true"
+      className={styles.pathFolderIcon}
+      size={16}
+    />
+  );
+  const making = editing !== null && editing.file === undefined;
+  const crumbs = (
+    <Crumbs
+      count={meta && !route.file && !making ? counted.length : undefined}
+      items={[
+        {
+          key: "",
+          label: route.folder,
+          onClick: dir || route.file || making ? () => at("") : undefined,
+          heading: true,
+        },
+        ...folderTrail(dir).map((crumb) => ({
+          key: crumb.path,
+          label: crumb.name,
+          onClick: () => at(crumb.path),
+        })),
+        ...(route.file
+          ? [{ key: route.file, label: fileName(route.file) }]
+          : []),
+      ]}
+    />
+  );
   return (
     <div className={styles.repoSplit} data-chat={side.shown} ref={side.ref}>
       <div className={styles.repository}>
@@ -906,28 +880,47 @@ export function FolderPage({
                   ...(inner ? { path: inner } : {}),
                 })
               }
-              icon={
-                <FolderSimpleIcon
-                  aria-hidden="true"
-                  className={styles.pathFolderIcon}
-                  size={16}
-                />
-              }
+              icon={folderIcon}
               key={archive}
               listUrl={archiveListUrl(route.folder, archive)}
               path={dir}
               rootLabel={route.folder}
             />
+          ) : editing ? (
+            <Suspense
+              fallback={
+                <p className={`text-body ${styles.filesBody}`} role="status">
+                  <LoadingSpinner />
+                  Loading…
+                </p>
+              }
+            >
+              <EditFolderFile
+                crumbs={crumbs}
+                folder={route.folder}
+                icon={folderIcon}
+                into={dir}
+                onClose={() => setEditing(null)}
+                onSaved={(path, leave) => {
+                  refresh();
+                  if (!leave) return;
+                  setEditing(null);
+                  if (path !== route.file)
+                    go({
+                      folder: route.folder,
+                      ...(folderOf(path) ? { path: folderOf(path) } : {}),
+                      file: path,
+                    });
+                }}
+                path={editing.file}
+                problemWith={newNameProblem}
+                taken={taken}
+              />
+            </Suspense>
           ) : (
             <>
               <SectionHeader
-                icon={
-                  <FolderSimpleIcon
-                    aria-hidden="true"
-                    className={styles.pathFolderIcon}
-                    size={16}
-                  />
-                }
+                icon={folderIcon}
                 plain
                 trailing={
                   meta && route.file ? (
@@ -955,6 +948,14 @@ export function FolderPage({
                             <FolderPlusIcon size={14} aria-hidden="true" /> New
                             folder
                           </Button>
+                          <Button
+                            variant="outline-subtle"
+                            size="sm"
+                            disabled={items === null}
+                            onClick={() => setEditing({ file: undefined })}
+                          >
+                            <PlusIcon size={14} aria-hidden="true" /> New file
+                          </Button>
                           <input
                             hidden
                             multiple
@@ -973,27 +974,7 @@ export function FolderPage({
                 }
                 trailingRef={setToolbarSlot}
               >
-                <Crumbs
-                  count={meta && !route.file ? counted.length : undefined}
-                  items={[
-                    {
-                      key: "",
-                      label: route.folder,
-                      onClick: dir || route.file ? () => at("") : undefined,
-                      heading: true,
-                    },
-                    ...folderTrail(route.file ? folderOf(route.file) : dir).map(
-                      (crumb) => ({
-                        key: crumb.path,
-                        label: crumb.name,
-                        onClick: () => at(crumb.path),
-                      }),
-                    ),
-                    ...(route.file
-                      ? [{ key: route.file, label: fileName(route.file) }]
-                      : []),
-                  ]}
-                />
+                {crumbs}
               </SectionHeader>
               <ToolbarSlot value={toolbarSlot}>
                 {folders.status === "ready" && !meta ? (
@@ -1010,7 +991,13 @@ export function FolderPage({
                       channelId={meta?.channel}
                       context={{ session }}
                       folder={route.folder}
+                      onEdit={
+                        writable
+                          ? () => setEditing({ file: route.file })
+                          : undefined
+                      }
                       path={route.file}
+                      size={byName.get(fileName(route.file))?.size}
                       steps={{
                         previous: stepTo(around.previous),
                         next: stepTo(around.next),
@@ -1088,15 +1075,19 @@ export function FolderPage({
             refresh();
           }}
         />
-        <DeleteItemDialog
-          entry={deleting}
-          folder={route.folder}
-          onClose={() => setDeleting(null)}
-          onDeleted={() => {
-            setDeleting(null);
-            refresh();
-          }}
-        />
+        {deleting ? (
+          <DeleteFolderItem
+            entry={deleting}
+            folder={route.folder}
+            item={byName.get(deleting.name)}
+            onChanged={refresh}
+            onClose={() => setDeleting(null)}
+            onDeleted={() => {
+              setDeleting(null);
+              refresh();
+            }}
+          />
+        ) : null}
       </div>
       {side.side}
     </div>

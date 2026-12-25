@@ -1615,6 +1615,15 @@ div:is(.iconTile, .detailRow) {
   overflow: auto;
   padding-inline: 1rem;
 }
+/* Below the dialog's question. */
+.deleteError {
+  margin: var(--space-3) 0 0;
+}
+/* As large as the dialog's own text. */
+.mergeForm > .commitError {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+}
 .commitFile {
   display: flex;
   align-items: center;
