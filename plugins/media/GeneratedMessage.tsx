@@ -125,9 +125,10 @@ function fitted(
     BOX.height / dimensions.height,
     1,
   );
+  // Not a height, which would stay when a narrow pane takes some of the width.
   return {
     width: Math.round(dimensions.width * scale),
-    height: Math.round(dimensions.height * scale),
+    aspectRatio: `${dimensions.width} / ${dimensions.height}`,
   };
 }
 
