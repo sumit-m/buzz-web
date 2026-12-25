@@ -43,6 +43,7 @@ import {
   mediaNeighbours,
   folderTrail,
   imageMimeForPath,
+  isHidden,
   NAME,
   videoMimeForPath,
 } from "./paths";
@@ -143,7 +144,7 @@ export type FoldersListRoute = { list: "folders" };
 const FOLDER_PATH = (value: unknown) =>
   typeof value === "string" &&
   value.length <= 4096 &&
-  !value.split("/").some((part) => part === ".." || part.startsWith("."));
+  !value.split("/").some((part) => isHidden(part));
 
 export function parseFolderRoute(
   params: JsonValue | undefined,

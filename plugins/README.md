@@ -257,6 +257,8 @@ views:
   file's size and when it changed), as wide as a column of the images and
   videos below, which sit in a masonry grid that keeps each one's shape, videos with a play badge, the
   sidecars hidden;
+- folders starting with a dot left out, but for `.agents`, which holds the skills
+  of a repository or Folder;
 - thumbnails drawn in the browser from the file's bytes (an image on a
   canvas, a video's first frame), two at a time as tiles scroll near the
   view, and kept in memory by blob id (the latest 500), never on disk;

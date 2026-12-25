@@ -10,18 +10,19 @@ import {
 
 const file = (path: string) => ({ path, hash: "0".repeat(40), size: 1 });
 
-test("a folder's entries: folders first, hidden folders left out", () => {
+test("a folder's entries: folders first, hidden folders left out but for the skills'", () => {
   const files = [
     file("README.md"),
     file("b.png"),
     file("a/x.png"),
     file("a/deep/y.png"),
     file(".sources/abc.png"),
+    file(".agents/skills/titles/SKILL.md"),
     file("a10.png"),
     file("a2.png"),
   ];
   expect(folderEntries(files, "").map((e) => `${e.type[0]} ${e.path}`)).toEqual(
-    ["d a/", "f a2.png", "f a10.png", "f b.png", "f README.md"],
+    ["d .agents/", "d a/", "f a2.png", "f a10.png", "f b.png", "f README.md"],
   );
   expect(folderEntries(files, "a/").map((e) => e.path)).toEqual([
     "a/deep/",
