@@ -76,7 +76,10 @@ async function call<T>(
       new Error(
         typeof message === "string" ? message : "The Folder server failed",
       ),
-      { status: response.status },
+      {
+        status: response.status,
+        changed: (value as { changed?: unknown }).changed === true,
+      },
     );
   }
   return value as T;
@@ -109,8 +112,16 @@ export const listItems = (folder: string, path: string, signal?: AbortSignal) =>
     signal ? { signal } : {},
   ).then((r) => r.entries);
 
+/** The files and bytes at `path`, and a `version` any change to them changes. */
 export const countItems = (folder: string, path: string) =>
-  call<{ files: number; bytes: number }>("GET", "count", { folder, path });
+  call<{ files: number; bytes: number; version: string }>("GET", "count", {
+    folder,
+    path,
+  });
+
+/** A listed file's version, as the server has it (`versionOf` there). */
+export const versionOf = ({ size, modified }: FolderItem) =>
+  `${size}@${modified}`;
 
 export const listDirs = (folder: string) =>
   call<{ dirs: string[] }>("GET", "dirs", { folder }).then((r) => r.dirs);
@@ -123,18 +134,33 @@ export const downloadUrl = (folder: string, path: string) =>
   url("blob", { folder, path, download: "" });
 
 /** Uploads one file; `job` names it for `uploadProgress` and `cancelUpload`.
- * A cancelled upload fails with `cancelled` set. */
+ * A cancelled upload fails with `cancelled` set. `was`, the SHA-256 of the file
+ * it replaces, has it fail with `changed` set when that is no longer there;
+ * `create` makes the folders of `path` that are missing. */
 export const uploadFile = (
   folder: string,
   path: string,
   file: Blob,
   name: string,
-  { job, replace }: { job?: string; replace?: boolean } = {},
+  {
+    create,
+    job,
+    replace,
+    was,
+  }: { create?: boolean; job?: string; replace?: boolean; was?: string } = {},
 ) =>
   call<{ name: string; size: number }>(
     "POST",
     "upload",
-    { folder, path, name, job, ...(replace ? { replace: "" } : {}) },
+    {
+      folder,
+      path,
+      name,
+      job,
+      was,
+      ...(replace ? { replace: "" } : {}),
+      ...(create ? { create: "" } : {}),
+    },
     { body: file },
   ).catch((failure: { status?: number }) => {
     throw failure.status === 499
@@ -160,8 +186,10 @@ export const moveItem = (
 ) =>
   call("POST", "move", { folder, from, to, ...(create ? { create: "" } : {}) });
 
-export const deleteItem = (folder: string, path: string) =>
-  call("POST", "delete", { folder, path });
+/** Deletes what is at `path`; with `was`, its version, it fails with `changed`
+ * set when that is no longer what is there. */
+export const deleteItem = (folder: string, path: string, was?: string) =>
+  call("POST", "delete", { folder, path, was });
 
 /** An archive in the Folder: its entries, or one of them as `type`. */
 export const archiveListUrl = (folder: string, path: string) =>

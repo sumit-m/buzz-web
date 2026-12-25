@@ -175,7 +175,7 @@ export function CommitDialog({
           </Field>
         ) : null}
         {error ? (
-          <p className={styles.error} role="alert">
+          <p className={`${styles.error} ${styles.commitError}`} role="alert">
             {error}
           </p>
         ) : null}

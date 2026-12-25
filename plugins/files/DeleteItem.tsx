@@ -3,6 +3,7 @@ import { useState } from "react";
 import { FolderSimpleIcon } from "../../src/shared/design-system/icons/index";
 import { SmallFileIcon } from "../shared/FileIcon";
 import { type CommitChoice, CommitDialog } from "./CommitDialog";
+import { deletionRefused } from "./deletion";
 import styles from "./Files.module.css";
 import { type Entry, filesOfItem, type RepoFile } from "./paths";
 import type { Repository } from "./relocate";
@@ -51,6 +52,7 @@ export function DeleteItem({
     if (made && choice.branch) onClose();
   };
   const count = shown.doomed.length;
+  const gone = commit.changed && !count;
   return (
     <CommitDialog
       action="Delete"
@@ -59,14 +61,17 @@ export function DeleteItem({
       described={false}
       destructive
       error={
-        commit.changed
-          ? `${entry.name} changed on ${committing.branch}. Delete again if you still want to.`
-          : commit.error
+        gone
+          ? `${entry.name} is already gone.`
+          : commit.changed
+            ? deletionRefused(entry.name)
+            : commit.error
       }
       message={`Delete ${entry.name}`}
       onClose={onClose}
       onCommit={(choice) => void send(choice)}
       pending={commit.pending}
+      ready={!gone}
       taken={committing.taken}
       title={folder ? "Delete folder?" : "Delete file?"}
     >

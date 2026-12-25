@@ -2,13 +2,17 @@
 // a path can't leave its Folder. The relay's membership answer is stubbed;
 // files are real, in a temporary root.
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
@@ -426,3 +430,81 @@ it("never reads, lists or writes through a folder swapped for a link while it wo
   expect(readdirSync(outside)).toEqual(["secret.txt"]);
   rmSync(outside, { recursive: true, force: true });
 }, 30_000);
+
+it("saves over a file only while it is what was opened, and keeps a script a script", async () => {
+  const alice = () => as(ALICE);
+  await alice()("POST", `folders/create?name=edited&channel=${CHANNEL}`);
+  const save = (query: string, body: string) =>
+    alice()("POST", `folder/upload?folder=edited&${query}`, body);
+  const hash = (text: string) =>
+    createHash("sha256").update(text).digest("hex");
+  const folder = join(root, "srv", "community.example", "edited");
+  const at = join(folder, "run.sh");
+  await save("path=&name=run.sh", "one");
+  chmodSync(at, 0o770);
+
+  expect(
+    (await save(`path=&name=run.sh&was=${hash("one")}`, "two")).status,
+  ).toBe(200);
+  expect(readFileSync(at, "utf8")).toBe("two");
+  expect(statSync(at).mode & 0o110).toBe(0o110);
+
+  const late = await save(`path=&name=run.sh&was=${hash("one")}`, "three");
+  expect(late.status).toBe(409);
+  expect(await late.text()).toMatch(/changed since/);
+  expect(readFileSync(at, "utf8")).toBe("two");
+  const gone = await save(`path=&name=gone.sh&was=${hash("one")}`, "x");
+  expect(await gone.text()).toMatch(/changed since/);
+
+  expect((await save("path=docs/new&name=a.md", "a")).status).toBe(404);
+  expect((await save("path=docs/new&name=a.md&create", "a")).status).toBe(200);
+  expect(readFileSync(join(folder, "docs/new/a.md"), "utf8")).toBe("a");
+  expect((await save("path=docs/new&name=a.md&create", "b")).status).toBe(409);
+});
+
+it("deletes only what the member saw, a folder with everything in it", async () => {
+  const alice = as(ALICE);
+  await alice("POST", `folders/create?name=seen&channel=${CHANNEL}`);
+  const save = (path: string, name: string, body: string) =>
+    alice(
+      "POST",
+      `folder/upload?folder=seen&path=${path}&name=${name}&replace&create`,
+      body,
+    );
+  const remove = async (path: string, was: string) =>
+    (
+      await alice(
+        "POST",
+        `folder/delete?${new URLSearchParams({ folder: "seen", path, was })}`,
+      )
+    ).status;
+  const version = async (path: string) =>
+    (await (await alice("GET", `folder/count?folder=seen&path=${path}`)).json())
+      .version;
+  const listed = async (name: string) => {
+    const { entries } = await (
+      await alice("GET", "folder/list?folder=seen&path=")
+    ).json();
+    const found = entries.find(
+      (entry: { name: string }) => entry.name === name,
+    );
+    return `${found.size}@${found.modified}`;
+  };
+
+  await save("", "a.txt", "one");
+  const seen = await listed("a.txt");
+  expect(await version("a.txt")).toBe(seen);
+  await save("", "a.txt", "other");
+  expect(await remove("a.txt", seen)).toBe(409);
+  expect(await remove("a.txt", await listed("a.txt"))).toBe(200);
+  expect(await remove("a.txt", seen)).toBe(404);
+
+  await save("box/in", "b.txt", "b");
+  const before = await version("box");
+  await save("box/in", "c.txt", "c");
+  expect(await remove("box", before)).toBe(409);
+  const after = await version("box");
+  await alice("POST", "folder/mkdir?folder=seen&path=box/empty");
+  expect(await remove("box", after)).toBe(409);
+  expect(await remove("box", await version("box"))).toBe(200);
+});
