@@ -6,7 +6,13 @@
  * chooses the branch or tag that Overview, Files, Commits and Contributors
  * show (Branches.tsx).
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  type ComponentProps,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type { NavigationScope } from "../../src/features/navigation/targets";
 import { useChannelList } from "../../src/features/relay/react";
@@ -46,6 +52,9 @@ import {
   type SnapshotState,
   useLiveSnapshot,
 } from "./Browser";
+import type { OpenedFile } from "./EditFile";
+import { UploadFiles } from "./UploadFiles";
+import type { Committing } from "./useCommit";
 import { PreviewsProvider, useFileEyes, usePreviewTabs } from "./PreviewTabs";
 import styles from "./Files.module.css";
 import { parseCommit, useCommit } from "./commit";
@@ -57,6 +66,7 @@ import {
   branchRef,
   deleteBranch,
   protectionOf,
+  pushBlocked,
   type RefsState,
   type RepoRef,
   shortRef,
@@ -674,7 +684,10 @@ export function RepositoryPage({
     `${route.owner}/${route.dtag}`,
   );
   const branch = listed?.branch ?? announced;
-  const profiles = useProfiles(session, [route.owner]);
+  const profiles = useProfiles(session, [
+    route.owner,
+    ...(viewer ? [viewer] : []),
+  ]);
   const [changes, setChanges] = useState(0);
   const [rulesRead, setRulesRead] = useState(0);
   const detail = useDetail(session, route, undefined, rulesRead);
@@ -702,6 +715,15 @@ export function RepositoryPage({
   const rules =
     detail.status === "ready" ? detail.detail.entity.event.tags : undefined;
   const [reviewing, setReviewing] = useState<RepoRef>();
+  const [opened, setOpened] = useState<OpenedFile>();
+  const [picked, setPicked] = useState<
+    ComponentProps<typeof UploadFiles>["picked"] & { folder: string }
+  >();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the editor closes with the page it was opened on
+  useEffect(
+    () => () => setOpened(undefined),
+    [tab, route.ref, route.path, route.archive],
+  );
   const [actions, setActions] = useState<HTMLSpanElement | null>(null);
   const counts = tabCounts(
     refs,
@@ -726,6 +748,42 @@ export function RepositoryPage({
       ? shown
       : undefined;
   const shownRef = route.ref ?? (branch ? branchRef(branch) : undefined);
+  const openedReview = (id: string) => {
+    setChanges((n) => n + 1);
+    go({
+      owner: route.owner,
+      dtag: route.dtag,
+      tab: "review",
+      item: id,
+    });
+  };
+  // A repository with no commit yet has no branch either; its first makes
+  // `main`.
+  const ontoRef = shownRef ?? branchRef("main");
+  const onto = shortRef(ontoRef);
+  const committing: Committing | undefined =
+    access.canPush &&
+    viewer &&
+    listed &&
+    onto.kind === "branch" &&
+    state.status === "ready"
+      ? {
+          at: state.snapshot.head,
+          author: profileName(profiles, viewer),
+          branch: onto.name,
+          blocked: pushBlocked(rules ?? [], ontoRef, role),
+          taken: (name) =>
+            listed?.branches.some((known) => known.name === name) === true,
+          onBranch: (name) => {
+            reloadRefs();
+            go({ ...route, ref: branchRef(name) });
+          },
+          onReview: (id) => {
+            reloadRefs();
+            openedReview(id);
+          },
+        }
+      : undefined;
   const view = useMemo<RepoView>(
     () => ({
       owner: route.owner,
@@ -848,7 +906,7 @@ export function RepositoryPage({
                 route={route}
                 tags={rules}
               />
-            ) : gone && follows ? (
+            ) : gone && follows && !opened ? (
               <div className={styles.note} role="status">
                 <p className="text-body">
                   The {gone.kind} {gone.name} is no longer in {repository.name}.
@@ -866,7 +924,17 @@ export function RepositoryPage({
               <Overview state={state} open={open} scope={scope} />
             ) : tab === "files" ? (
               <FilesTab
+                committing={committing}
                 go={go}
+                opened={opened}
+                onOpen={setOpened}
+                onUpload={
+                  committing && !picked
+                    ? (chosen, folder) =>
+                        chosen.length &&
+                        setPicked({ committing, files: chosen, folder })
+                    : undefined
+                }
                 reload={reload}
                 repository={repository}
                 route={route}
@@ -927,6 +995,17 @@ export function RepositoryPage({
               />
             )}
           </div>
+          {picked ? (
+            <UploadFiles
+              committing={committing}
+              files={state.status === "ready" ? state.snapshot.files : []}
+              folder={picked.folder}
+              onClose={() => setPicked(undefined)}
+              picked={picked}
+              reload={reload}
+              repository={repository}
+            />
+          ) : null}
           {reviewing && viewer ? (
             <OpenReviewDialog
               branch={reviewing}
@@ -934,13 +1013,7 @@ export function RepositoryPage({
               onClose={() => setReviewing(undefined)}
               onOpened={(id) => {
                 setReviewing(undefined);
-                setChanges((n) => n + 1);
-                go({
-                  owner: route.owner,
-                  dtag: route.dtag,
-                  tab: "review",
-                  item: id,
-                });
+                openedReview(id);
               }}
               route={route}
               viewer={viewer}

@@ -1,5 +1,7 @@
-// A file added to a repository's branch with its `.json` sidecar beside it,
-// as one commit built without a work tree; nothing already there is replaced.
+// Commits to a repository's branch built without a work tree: a file added
+// with its `.json` sidecar beside it, where nothing already there is replaced,
+// and files changed, added and removed, where each is still as the member saw
+// it.
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,6 +27,18 @@ async function text(
       detail: err,
     });
   return out.toString("utf8").trim();
+}
+
+/** Every file in commit `head` by its path: its mode and blob. */
+async function filesIn(git: Git, head: string) {
+  const listed = await text(git, ["ls-tree", "-r", "-z", head]);
+  return new Map(
+    listed.split("\0").flatMap((line) => {
+      const [, mode, blob, path] =
+        line.match(/^(\d{6}) blob ([0-9a-f]{40,64})\t([\s\S]+)$/) ?? [];
+      return mode && blob && path ? [[path, { mode, blob }] as const] : [];
+    }),
+  );
 }
 
 /** One step of a path git can hold: no `.`/`..`, nothing named `.git`, no
@@ -81,21 +95,104 @@ export async function addFiles(
     (await text(git, ["ls-tree", "--name-only", head, "--", first.path]))
   )
     throw refused("A file with this name already exists", { exists: true });
+  return commitFiles(git, { head, files, message, person });
+}
+
+/** A file's new contents, or its removal when it has none. `was` is the blob
+ * the change was made on, null for a file that is new. */
+export type Change = Readonly<{
+  path: string;
+  was: string | null;
+  bytes?: Uint8Array;
+}>;
+
+/** The commit that makes `changes` to `head` (a first commit when `head` is
+ * null), each file's mode kept. Nothing is pushed. Refused, with `changed`,
+ * when a file is no longer what its change was made on. */
+export async function changeFiles(
+  git: Git,
+  {
+    head,
+    changes,
+    message,
+    person,
+  }: {
+    head: string | null;
+    changes: readonly Change[];
+    message: string;
+    person: Person;
+  },
+) {
+  const there: Awaited<ReturnType<typeof filesIn>> = head
+    ? await filesIn(git, head)
+    : new Map();
+  for (const { path, was } of changes) {
+    const parts = path.split("/");
+    if (was === null && (parts.length > 33 || !parts.every(isSegment)))
+      throw invalid("Invalid name");
+    if ((there.get(path)?.blob ?? null) !== was)
+      throw refused("The file changed since you opened it", { changed: true });
+  }
+  return commitFiles(git, {
+    head,
+    files: changes.flatMap(({ path, bytes }) =>
+      bytes ? [{ path, bytes, mode: there.get(path)?.mode ?? "100644" }] : [],
+    ),
+    removed: changes.flatMap(({ path, was, bytes }) =>
+      was && !bytes ? [{ path, was }] : [],
+    ),
+    message,
+    person,
+  });
+}
+
+/** `head` without `removed` and with `files` written over it, as one commit. */
+async function commitFiles(
+  git: Git,
+  {
+    head,
+    files,
+    removed = [],
+    message,
+    person,
+  }: {
+    head: string | null;
+    files: readonly (SavedFile & { mode?: string })[];
+    removed?: readonly { path: string; was: string }[];
+    message: string;
+    person: Person;
+  },
+) {
   const scratch = await mkdtemp(join(tmpdir(), "buzz-files-save-"));
   const env = { GIT_INDEX_FILE: join(scratch, "index") };
   try {
     await text(git, ["read-tree", head ?? "--empty"], { env });
+    if (removed.length)
+      await text(git, ["update-index", "-z", "--index-info"], {
+        env,
+        input: new TextEncoder().encode(
+          removed.map(({ path, was }) => `0 ${was}\t${path}\0`).join(""),
+        ),
+      });
     for (const file of files) {
       const blob = await text(git, ["hash-object", "-w", "--stdin"], {
         input: file.bytes,
       });
       const added = await git(
-        ["update-index", "--add", "--cacheinfo", `100644,${blob},${file.path}`],
+        [
+          "update-index",
+          "--add",
+          "--cacheinfo",
+          `${file.mode ?? "100644"},${blob},${file.path}`,
+        ],
         { env },
       );
-      if (added.code) throw refused("A file is in the way of that folder");
+      if (added.code)
+        throw refused(`Another file or folder is in the way of ${file.path}`);
     }
     const tree = await text(git, ["write-tree"], { env });
+    if (head && tree === (await text(git, ["rev-parse", `${head}^{tree}`])))
+      throw refused("Nothing changed: the files there are the same");
     return await text(
       git,
       ["commit-tree", tree, ...(head ? ["-p", head] : []), "-m", message],

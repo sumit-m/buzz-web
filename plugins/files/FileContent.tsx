@@ -9,14 +9,19 @@ import {
   DocumentView,
   FileTooLarge,
   FileToolbar,
+  Rendered,
   UnsupportedFile,
+  useSvgImage,
 } from "../viewer/DocumentView";
 import {
+  MAX_EDIT_BYTES,
   MAX_TEXT_BYTES,
   readTextFile,
   type TextRead,
+  type TextView,
   textView,
 } from "../viewer/document";
+import type { ImageResolver } from "../viewer/MarkdownFile";
 import { Media } from "../viewer/Media";
 import {
   type FilesBeside,
@@ -131,16 +136,57 @@ function usePage(html: string | undefined, beside: FilesBeside | undefined) {
   return page?.html === html ? page?.made : undefined;
 }
 
+const besideImage =
+  (beside: FilesBeside | undefined): ImageResolver =>
+  (target) => {
+    const found = beside?.(target);
+    const type = found && imageMimeForPath(found.path);
+    return found && type ? found.url(type) : null;
+  };
+
+/** `text` as the file's own view draws it, before it is saved. */
+export function TextPreview({
+  beside,
+  kind,
+  name,
+  text,
+}: {
+  beside: FilesBeside | undefined;
+  kind: TextView;
+  name: string;
+  text: string;
+}) {
+  const colorMode = useColorMode();
+  const page = usePage(kind === "html" ? text : undefined, beside);
+  const image = useSvgImage(kind, text);
+  if ((kind === "html" && page === undefined) || (kind === "svg" && !image))
+    return <Loading />;
+  return (
+    <div className={viewerStyles.document} data-color-mode={colorMode}>
+      <Rendered
+        image={image}
+        kind={kind}
+        name={name}
+        page={page}
+        resolveImage={besideImage(beside)}
+        text={text}
+      />
+    </div>
+  );
+}
+
 function Text({
   beside,
   download,
   name,
+  onEdit,
   size,
   url,
 }: {
   beside: FilesBeside | undefined;
   download: string | undefined;
   name: string;
+  onEdit: (() => void) | undefined;
   size: number | undefined;
   url: FileUrl;
 }) {
@@ -171,12 +217,11 @@ function Text({
         image={kind === "svg" ? url("image/svg+xml") : undefined}
         kind={kind}
         name={name}
+        onEdit={
+          size !== undefined && size <= MAX_EDIT_BYTES ? onEdit : undefined
+        }
         page={page}
-        resolveImage={(target) => {
-          const found = beside?.(target);
-          const type = found && imageMimeForPath(found.path);
-          return found && type ? found.url(type) : null;
-        }}
+        resolveImage={besideImage(beside)}
         text={shown.text}
       />
     );
@@ -202,6 +247,7 @@ export function FileContent({
   beside,
   download,
   name,
+  onEdit,
   size,
   url,
 }: {
@@ -209,6 +255,8 @@ export function FileContent({
   beside?: FilesBeside | undefined;
   download: string | undefined;
   name: string;
+  /** Opens a text file in the editor. */
+  onEdit?: (() => void) | undefined;
   size?: number | undefined;
   url: FileUrl;
 }) {
@@ -226,6 +274,7 @@ export function FileContent({
         beside={beside}
         download={download}
         name={name}
+        onEdit={onEdit}
         size={size}
         url={url}
       />

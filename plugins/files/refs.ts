@@ -35,6 +35,32 @@ export const validBranchName = (name: string) =>
     .split("/")
     .every((part) => !part.startsWith(".") && !/\.(?:lock)?$/.test(part));
 
+/** What is wrong with `name` for a new branch, if anything. */
+export const branchNameProblem = (
+  name: string,
+  taken: (name: string) => boolean,
+) =>
+  taken(name)
+    ? "A branch with this name already exists."
+    : validBranchName(name)
+      ? undefined
+      : "Use letters, digits, and / _ . - only.";
+
+/** A free branch name for a change: `update-hours` for `Update hours.html`. */
+export function newBranchFor(change: string, taken: (name: string) => boolean) {
+  const wanted =
+    change
+      .replace(/(?<=[^\s.])\.[^.\s]*$/, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60)
+      .replace(/-+$/, "") || "changes";
+  let free = wanted;
+  for (let n = 2; taken(free); n++) free = `${wanted}-${n}`;
+  return free;
+}
+
 export function shortRef(ref: string) {
   return ref.startsWith(TAG)
     ? ({ kind: "tag", name: ref.slice(TAG.length) } as const)
@@ -154,6 +180,22 @@ export function protectionOf(
     patchOnly: rules.includes("require-patch"),
     ...(push ? { push } : {}),
   };
+}
+
+/** Why a member of channel role `role` can't push to `ref` themselves, when a
+ * rule says so. */
+export function pushBlocked(
+  tags: readonly (readonly string[])[],
+  ref: string,
+  role: string | undefined,
+) {
+  const { patchOnly, push } = protectionOf(tags, ref);
+  if (patchOnly) return "This branch only takes changes through a review.";
+  if (push && RANK.indexOf(role ?? "") < RANK.indexOf(push))
+    return push === "owner"
+      ? "Only the channel's owner can commit to this branch."
+      : "Only channel admins can commit to this branch.";
+  return undefined;
 }
 
 /** The rule repositories were announced with before: no branch, default or

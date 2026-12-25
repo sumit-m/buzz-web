@@ -92,6 +92,7 @@ import {
 } from "./anchored";
 import { MEMBERSHIPS } from "./memberships";
 import { failure, send } from "./reply";
+import { cancelUpload, JOB, takeUpload, uploadedBytes } from "./uploads";
 
 const env = process.env;
 const REGISTRY = env.BUZZ_FOLDERS;
@@ -692,26 +693,6 @@ async function* fileFrom(handle: FileHandle, start: number) {
   }) as AsyncIterable<Buffer>;
 }
 
-/** Uploads under way, by user and job: the bytes taken so far, for the
- * page's progress, and their Cancel. */
-const uploads = new Map<
-  string,
-  { bytes: number; controller: AbortController }
->();
-/** Jobs cancelled before their upload arrived (the browser hands the whole
- * file to its broker first), by when; the upload is refused as it starts. */
-const cancelledEarly = new Map<string, number>();
-const CANCEL_KEPT_MS = 10 * 60 * 1000;
-
-function cancelUpload(key: string) {
-  const running = uploads.get(key);
-  if (running) return running.controller.abort();
-  const now = Date.now();
-  for (const [job, at] of cancelledEarly)
-    if (now - at > CANCEL_KEPT_MS) cancelledEarly.delete(job);
-  cancelledEarly.set(key, now);
-}
-
 async function upload(
   dir: string,
   query: URLSearchParams,
@@ -732,40 +713,21 @@ async function upload(
       (await lstat(target)).isDirectory()
     )
       throw await nameTaken(target);
-    const declared = Number(request.headers["content-length"] ?? 0);
-    if (declared > MAX_UPLOAD) throw failure("The file is too large", 413);
     const temporary = via(parent.handle, `.buzz-upload-${randomUUID()}`);
     const job = query.get("job") ?? "";
     const key = JOB.test(job) ? `${viewer}:${job}` : null;
-    if (key && cancelledEarly.delete(key))
-      throw failure("The upload was cancelled", 499);
-    const state = { bytes: 0, controller: new AbortController() };
-    if (key) uploads.set(key, state);
-    try {
-      await pipeline(
-        request,
-        async function* (source) {
-          for await (const chunk of source as AsyncIterable<Buffer>) {
-            state.bytes += chunk.length;
-            if (state.bytes > MAX_UPLOAD)
-              throw failure("The file is too large", 413);
-            yield chunk;
-          }
-        },
-        createWriteStream(temporary, { flags: "wx", mode: 0o660 }),
-        { signal: state.controller.signal },
-      );
-      if (!replace && (await exists(target))) throw await nameTaken(target);
-      await rename(temporary, target);
-    } catch (error) {
-      await rm(temporary, { force: true });
-      if (state.controller.signal.aborted)
-        throw failure("The upload was cancelled", 499);
-      throw error;
-    } finally {
-      if (key) uploads.delete(key);
-    }
-    return { name, size: state.bytes };
+    return takeUpload(key, request, MAX_UPLOAD, async (body, signal) => {
+      try {
+        const file = createWriteStream(temporary, { flags: "wx", mode: 0o660 });
+        await pipeline(body, file, { signal });
+        if (!replace && (await exists(target))) throw await nameTaken(target);
+        await rename(temporary, target);
+        return { name, size: file.bytesWritten };
+      } catch (error) {
+        await rm(temporary, { force: true });
+        throw error;
+      }
+    });
   });
 }
 
@@ -864,7 +826,6 @@ async function remove(dir: string, path: string | null) {
 
 /** Unpackings under way, by user and job, for Cancel. */
 const jobs = new Map<string, AbortController>();
-const JOB = /^[\w-]{8,64}$/;
 
 /** The archive at `path` in the Folder, open, with its name and the folder
  * it is in, both through their handles; `close` lets both go. */
@@ -1053,7 +1014,7 @@ export async function folders(
       return true;
     case "GET /buzz-files/folder/upload/progress":
       send(response, 200, {
-        bytes: uploads.get(`${you.viewer}:${query.get("job")}`)?.bytes ?? null,
+        bytes: uploadedBytes(`${you.viewer}:${query.get("job")}`),
       });
       return true;
     case "POST /buzz-files/folder/upload/cancel":

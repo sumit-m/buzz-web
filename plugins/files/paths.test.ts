@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import {
+  filesOfItem,
+  newFileProblem,
   relativePath,
   folderEntries,
   folderTrail,
@@ -87,4 +89,31 @@ test("stepping from an image reaches the next image or video, past other files",
     previous: "art/b.mp4",
     next: null,
   });
+});
+
+test("a new file takes a free path, through folders that may be new", () => {
+  const files = ["README.md", "docs/plan.md"].map((path) => ({
+    path,
+    hash: "a",
+    size: 1,
+  }));
+  const problem = (name: string, folder = "") =>
+    newFileProblem(files, folder, name);
+  for (const name of ["notes.md", "docs/new/notes.md", ".gitignore"])
+    expect(problem(name)).toBeNull();
+  expect(problem("README.md", "docs/")).toBeNull();
+  for (const name of ["README.md", "docs", "README.md/x"])
+    expect(problem(name)).toMatch(/already exists|not a folder/);
+  for (const name of ["", "docs/", "/x", "../x", ".git/config", "a\\b"])
+    expect(problem(name)).toBe("This name can't be used.");
+});
+
+test("deleting takes all of a folder, and a picture's sidecar with it", () => {
+  const files = ["art/fox.png", "art/fox.json", "art/b.txt", "artist.md"].map(
+    (path) => ({ path, hash: "a", size: 1 }),
+  );
+  const paths = (path: string) => filesOfItem(files, path).map((f) => f.path);
+  expect(paths("art/")).toEqual(["art/fox.png", "art/fox.json", "art/b.txt"]);
+  expect(paths("art/fox.png")).toEqual(["art/fox.png", "art/fox.json"]);
+  expect(paths("art/b.txt")).toEqual(["art/b.txt"]);
 });

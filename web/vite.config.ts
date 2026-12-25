@@ -90,6 +90,10 @@ const APP_HOOKS: Record<string, Record<string, string>> = {
   [at("../src/app/Settings.tsx")]: {
     "../bundled/readmes": at("./app/readmes.ts"),
   },
+  // A page of ours can ask before it is left with unsaved work.
+  [at("../src/features/navigation/service.ts")]: {
+    "./controller": at("./app/departure.ts"),
+  },
   // The fold notes the link preview snapshots a message carries
   // (plugins/link-previews).
   [at("../src/features/relay/fold.ts")]: {

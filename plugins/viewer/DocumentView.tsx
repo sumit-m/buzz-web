@@ -16,8 +16,10 @@ import {
   DownloadIcon,
   EyeIcon,
   FileUnknownIcon,
+  PencilSimpleIcon,
 } from "../../src/shared/design-system/icons/index";
 import { EmptyState } from "../../src/shared/design-system/ui/EmptyState";
+import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { formatFileSize } from "../../src/features/messages/FileAttachment";
 import { useColorMode } from "../../src/shared/color-mode";
 import { saveFile } from "../shared/save-file";
@@ -38,7 +40,8 @@ import { Media } from "./Media";
 import { PdfFromUrl } from "./Pdf";
 import { SegmentedToggle } from "../shared/SegmentedToggle";
 
-const RENDERED_LABEL: Partial<Record<TextView, string>> = {
+/** The text views that draw the file as something else than its text. */
+export const RENDERED_LABEL: Partial<Record<TextView, string>> = {
   html: "Page",
   markdown: "Preview",
   csv: "Table",
@@ -114,7 +117,7 @@ function Table({ text, delimiter }: { text: string; delimiter: string }) {
   );
 }
 
-function Rendered({
+export function Rendered({
   image,
   kind,
   name,
@@ -244,6 +247,7 @@ export function DocumentView({
   image,
   kind,
   name,
+  onEdit,
   page,
   resolveImage,
   text,
@@ -254,6 +258,8 @@ export function DocumentView({
   image?: string | undefined;
   kind: TextView;
   name: string;
+  /** Opens the file in the editor, for a member who may change it. */
+  onEdit?: (() => void) | undefined;
   /** For HTML: the page with its own files put into it, shown for `text`. */
   page?: string | undefined;
   resolveImage?: ImageResolver | undefined;
@@ -287,6 +293,16 @@ export function DocumentView({
               },
             ]}
             value={source ? "source" : "rendered"}
+          />
+        ) : null}
+        {onEdit ? (
+          <IconButton
+            aria-label={`Edit ${name}`}
+            icon={<PencilSimpleIcon size={16} aria-hidden="true" />}
+            onClick={onEdit}
+            size="sm"
+            title="Edit"
+            variant="ghost"
           />
         ) : null}
       </FileToolbar>
@@ -329,7 +345,7 @@ export function DocumentFromUrl({
 
 /** An SVG's text as an image URL, for its picture beside the code: shown in
  * an image, where its scripts never run. */
-function useSvgImage(kind: TextView, text: string | undefined) {
+export function useSvgImage(kind: TextView, text: string | undefined) {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
     if (kind !== "svg" || text === undefined) return;
