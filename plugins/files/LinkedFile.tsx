@@ -152,11 +152,13 @@ export function LinkedFileCard({
           ? { key: ready.version, url: ready.url(media) }
           : undefined
       }
-      canPreview={
-        !!ready && fileFormat(name) !== "binary" && opener.canOpen(target)
-      }
+      loading={!ready}
       shown={shown}
-      onPreview={() => opener.open(target)}
+      onPreview={
+        fileFormat(name) !== "binary" && opener.canOpen(target)
+          ? () => opener.open(target)
+          : undefined
+      }
     />
   );
 }

@@ -31,3 +31,17 @@
 .tinted[data-kind="archive"] {
   --tint: var(--zx-tint-orange);
 }
+.small {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.3125rem;
+}
+/* A tab gives its icon 16px. */
+:global(.buzz-tabs-icon):has(> .small) {
+  flex-basis: 1.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+}
