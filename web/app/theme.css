@@ -1105,6 +1105,45 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
 .buzz-tabs[data-variant="navigation"] .navigation-item[data-selected] {
   background: var(--zx-muted);
 }
+/* A side pane's first tab is 8px from its edge, as in Channel Tasks' panel. */
+#main-content
+  [data-panel-workspace]
+  > header.panel-header:has([role="tablist"]),
+#main-content header.panel-header:has([aria-label="Panel tabs"]) {
+  padding-inline-start: 0.5rem;
+}
+/* A side pane's tabs are as small as the ones in Channel Tasks' panel beside
+   them, grey until selected. A pane without a tab strip has its one title in
+   "Panel tabs". The centre's own keep the page headers' size. */
+#main-content
+  :is([data-panel-workspace], .panel-header:has([aria-label="Panel tabs"]))
+  .buzz-tabs[data-variant="navigation"] {
+  /* On the line of the buttons beside them. */
+  .buzz-tabs-list {
+    align-items: center;
+    padding-block: 0;
+  }
+  .navigation-item {
+    gap: 0.375rem;
+    min-height: 1.75rem;
+    padding-block: 0.25rem;
+    padding-inline-start: 0.625rem;
+    border-radius: 0.5rem;
+    color: var(--text-metadata);
+  }
+  .navigation-item:is([data-selected], :hover) {
+    color: var(--text-standard);
+  }
+  .navigation-item-label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    letter-spacing: normal;
+  }
+  .navigation-item:not(.buzz-tabs-item[data-closable] > *) {
+    padding-inline-end: 0.625rem;
+  }
+}
 /* A profile's buttons (Restart, Disable, Message) as other grey buttons, not
    upstream's selected fill. */
 [class*="_hero_"] [class*="_actions_"] {
