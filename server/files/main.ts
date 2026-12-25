@@ -33,7 +33,8 @@
 //        body: `plan` bytes of JSON {changes, at,     files changed, added
 //        message, name[, ref][, branch]}, then the    and removed as one
 //        changed files' bytes in turn; a change is    commit, on the branch
-//        {path, was[, size]}, no size for a removal   shown or on a new one
+//        {path, was} with the size of its bytes, or   shown or on a new one
+//        its new path `to`, or neither for a removal
 //   GET  /buzz-files/commit/progress?job              bytes taken so far
 //   POST /buzz-files/commit/cancel?job                (uploads.ts)
 //   GET  /buzz-files/archive/list?owner&dtag&oid&name  an archive's entries
@@ -719,17 +720,19 @@ function changesOf(listed: unknown, body: Buffer): Change[] {
   if (!Array.isArray(listed) || !listed.length)
     throw failure("Invalid commit", 400);
   let at = 0;
-  const changes = listed.map(({ path, was = null, size }): Change => {
+  const changes = listed.map(({ path, was = null, size, to }): Change => {
     if (
       typeof path !== "string" ||
       !path ||
       (was !== null && !gitHash.test(String(was))) ||
       (size === undefined
         ? was === null
-        : !Number.isSafeInteger(size) || size < 0)
+        : !Number.isSafeInteger(size) || size < 0 || to !== undefined) ||
+      (to !== undefined && typeof to !== "string")
     )
       throw failure("Invalid commit", 400);
-    if (size === undefined) return { path, was };
+    if (size === undefined)
+      return { path, was, ...(to === undefined ? {} : { to }) };
     at += size;
     return { path, was, bytes: body.subarray(at - size, at) };
   });

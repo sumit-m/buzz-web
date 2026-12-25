@@ -330,14 +330,77 @@ export function newFileProblem(
     : `${fileName(taken.path)} is a file, not a folder.`;
 }
 
-/** The files that go with the item at `path` when it is deleted: everything in
- * a folder (`path/`), or the file and, for an image or video, its sidecar. */
+/** Where the details of the image or video at `path` are kept. */
+const sidecarOf = (path: string) => path.replace(/\.[^./]+$/, ".json");
+
+/** The files that go with the item at `path` when it is moved or deleted:
+ * everything in a folder (`path/`), or the file and, for an image or video, its
+ * sidecar. */
 export function filesOfItem(files: readonly RepoFile[], path: string) {
   if (path.endsWith("/"))
     return files.filter((file) => file.path.startsWith(path));
   const media = imageMimeForPath(path) ?? videoMimeForPath(path);
-  const sidecar = media ? `${path.replace(/\.[^./]*$/, "")}.json` : null;
+  const sidecar = media ? sidecarOf(path) : null;
   return files.filter((file) => file.path === path || file.path === sidecar);
+}
+
+/** The changes that give the item at `path` the path `to` (without a closing
+ * slash), a folder with everything in it and a picture with its sidecar; or
+ * why it can't have it. */
+export function movedItem(
+  files: readonly RepoFile[],
+  path: string,
+  to: string,
+): {
+  moves: { path: string; was: string; to: string }[];
+  problem: string | undefined;
+} {
+  const refused = (problem: string) => ({ moves: [], problem });
+  if (path.endsWith("/") && `${to}/`.startsWith(path))
+    return refused("Cannot move folder into itself or one of its subfolders.");
+  const taken = newFileProblem(files, "", to);
+  if (taken) return refused(taken);
+  const sidecarTo = sidecarOf(to);
+  const moves = filesOfItem(files, path).flatMap((file) => {
+    const target = path.endsWith("/")
+      ? `${to}/${file.path.slice(path.length)}`
+      : file.path === path
+        ? to
+        : // A name without an extension has no sidecar of its own to take.
+          sidecarTo !== to
+          ? sidecarTo
+          : null;
+    return target === null
+      ? []
+      : [{ path: file.path, was: file.hash, to: target }];
+  });
+  const clash = moves.find(
+    (move) => move.to !== to && files.some((file) => file.path === move.to),
+  );
+  return clash
+    ? refused(`${fileName(clash.to)}, for its details, already exists.`)
+    : { moves, problem: undefined };
+}
+
+/** Every folder that has files, by path, but for hidden ones. */
+export function foldersIn(files: readonly RepoFile[]) {
+  const folders = new Set<string>();
+  for (const { path } of files) {
+    const parts = path.split("/").slice(0, -1);
+    const hidden = parts.findIndex(isHidden);
+    const shown = hidden < 0 ? parts : parts.slice(0, hidden);
+    shown.forEach((_, at) => {
+      folders.add(shown.slice(0, at + 1).join("/"));
+    });
+  }
+  return [...folders].sort((a, b) => {
+    const left = a.split("/");
+    const right = b.split("/");
+    const at = left.findIndex((part, index) => part !== right[index]);
+    return at < 0
+      ? left.length - right.length
+      : (left[at] ?? "").localeCompare(right[at] ?? "");
+  });
 }
 
 /** The folder itself while it still has files, else its nearest ancestor
