@@ -1,4 +1,4 @@
-// Built from github.com/sumit-m/buzz-tasks at 915e5d8 by update.sh: change it there.
+// Built from github.com/sumit-m/buzz-tasks at 6e912f3 by update.sh: change it there.
 // biome-ignore-all lint: built
 // biome-ignore-all format: built
 const load = (React) => {
@@ -2279,6 +2279,20 @@ react = __toESM(react);
 		dues: []
 	};
 	const isFiltered = (filters) => Object.values(filters).some((chosen) => chosen.length > 0);
+	function startsUnder(filters, viewer, today) {
+		const { assignees, dues, kinds, labels, modules, priorities } = filters;
+		const one = (chosen, usual) => chosen.includes(usual) ? usual : chosen[0] ?? usual;
+		const who = one(assignees, assignees.includes(viewer) ? viewer : "");
+		const due = dues.includes("none") ? void 0 : dues.includes("today") ? today : dues.includes("week") ? addDays(today, 7) : void 0;
+		return {
+			kind: one(kinds, NEW_TASK.kind),
+			priority: one(priorities, NEW_TASK.priority),
+			module: modules[0],
+			labels: labels.slice(0, 1),
+			assignees: who ? [who] : [],
+			due
+		};
+	}
 	const toggled = (values, value) => values.includes(value) ? values.filter((other) => other !== value) : [...values, value];
 	function isFound(task, search) {
 		const words = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -6897,17 +6911,40 @@ react = __toESM(react);
 		}));
 	}
 	function AddTask({ lane, onClose, starts }) {
-		const { board } = usePage();
-		const { attempt } = useChanges();
+		const { board, channel, today, ui, viewer } = usePage();
+		const { attempt, tell } = useChanges();
+		const [{ filters, search }, setView] = useView(channel);
 		const [title, setTitle] = react$1.useState("");
 		const add = async () => {
 			if (!title.trim()) return onClose();
 			setTitle("");
-			if (!await attempt(() => board.addTask({
-				...starts,
-				title,
-				lane: lane.id
-			}))) setTitle((typed) => typed || title);
+			const finished = !isUnfinished(lane);
+			const { due, labels = [], ...shown } = startsUnder(filters, viewer, today);
+			if (!await attempt(async () => {
+				const task = await board.addTask({
+					...shown,
+					due: finished ? void 0 : due,
+					...starts,
+					labels: [.../* @__PURE__ */ new Set([...labels, ...starts?.labels ?? []])],
+					title,
+					lane: lane.id
+				});
+				tell(task, task.assignees);
+				const found = (words) => matches(task, filters, words, {
+					finished,
+					today
+				});
+				if (!found(search ?? "")) ui.toast({
+					message: `#${task.number} added, but the ${found("") ? "search hides" : "filters hide"} it.`,
+					action: {
+						label: "Show all",
+						onClick: () => setView({
+							filters: NO_FILTERS,
+							search: void 0
+						})
+					}
+				});
+			})) setTitle((typed) => typed || title);
 		};
 		return /* @__PURE__ */ react$1.createElement("input", {
 			"aria-label": `New task in ${lane.name}`,
@@ -10784,14 +10821,8 @@ react = __toESM(react);
 			useSplit
 		}));
 	}
-	const suggested = (filters) => ({
-		...filters.kinds.length === 1 ? { kind: filters.kinds[0] } : {},
-		...filters.priorities.length === 1 ? { priority: filters.priorities[0] } : {},
-		...filters.modules.length === 1 ? { module: filters.modules[0] } : {},
-		labels: filters.labels
-	});
 	function Pages$1({ boards, useSplit }) {
-		const { board, channel, openTask, session, state, today, ui } = usePage();
+		const { board, channel, openTask, session, state, today, ui, viewer } = usePage();
 		const [view, setView] = useView(channel);
 		const [display, setDisplay] = useDisplay();
 		const { overview } = display;
@@ -10954,7 +10985,7 @@ react = __toESM(react);
 			onAsk,
 			task: pointed
 		})) : null, dialog?.kind === "new" ? /* @__PURE__ */ react$1.createElement(NewTask, {
-			from: suggested(overview ? NO_FILTERS : view.filters),
+			from: startsUnder(overview ? NO_FILTERS : view.filters, viewer, today),
 			onClose: close
 		}) : null, dialog?.kind === "archived" ? /* @__PURE__ */ react$1.createElement(ArchivedTasks, { onClose: close }) : null, dialog?.kind === "permissions" ? /* @__PURE__ */ react$1.createElement(PermissionsDialog, { onClose: close }) : null, dialog?.kind === "delete" ? /* @__PURE__ */ react$1.createElement(DeleteTask, {
 			onClose: close,
