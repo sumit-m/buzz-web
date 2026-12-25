@@ -20,6 +20,9 @@ export type ChatHost = Readonly<{
   useSplit: Panels["ui"]["useSplit"];
 }>;
 
+/** What can take the chat's place, by how wide it opens. */
+const OVER = { preview: 560, history: 480, search: 480 } as const;
+
 const OPEN_KEY = "buzz-web.files.chat.open";
 const readOpen = () => {
   try {
@@ -56,15 +59,17 @@ export function useChatSide({
   empty: string;
   /** Shown in the chat's place, which stays as it is underneath, until the
    * chat is asked for. */
-  over?: Readonly<{ pane: ReactNode; close(): void }> | undefined;
+  over?:
+    | Readonly<{ kind: keyof typeof OVER; pane: ReactNode; close(): void }>
+    | undefined;
   session: RelaySession;
   subject: ChatSubject;
 }) {
   // Each keeps its own width.
   const split = chat.useSplit(
     session.scope,
-    over ? "buzz-web.files.preview" : "buzz-web.files.chat",
-    over ? 560 : 416,
+    `buzz-web.files.${over?.kind ?? "chat"}`,
+    over ? OVER[over.kind] : 416,
     320,
   );
   const [open, setOpen] = useState(readOpen);
@@ -79,7 +84,7 @@ export function useChatSide({
   const chatting = open && can;
   return {
     ref: split.ref,
-    shown: over ? "preview" : chatting ? "chat" : undefined,
+    shown: over ? over.kind : chatting ? "chat" : undefined,
     toggle: can ? (
       <span className={styles.chatToggle}>
         <IconButton

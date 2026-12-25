@@ -12,6 +12,7 @@ import {
 import { LazyDiffViewer as DiffViewer } from "../../src/bundled/diffs/LazyDiffViewer";
 import { type FileData, parsePatch } from "../../src/bundled/diffs/parse";
 import {
+  ArrowRightIcon,
   DownloadIcon,
   LayoutColumnsIcon,
   LayoutRowsIcon,
@@ -27,7 +28,12 @@ function patchColumns(files: FileData[] | undefined) {
   let text = 0;
   let line = 0;
   for (const file of files ?? []) {
-    text = Math.max(text, file.newPath.length + 8);
+    // A moved file is headed by both its paths.
+    const heading =
+      file.type === "rename"
+        ? file.oldPath.length + file.newPath.length + 12
+        : file.newPath.length + 8;
+    text = Math.max(text, heading);
     for (const hunk of file.hunks)
       for (const change of hunk.changes) {
         text = Math.max(text, change.content.replaceAll("\t", "    ").length);
@@ -220,7 +226,15 @@ export function PatchView({
       </header>
       {rest.map((file) => (
         <p className={styles.fileRow} key={file.path}>
-          <span className={styles.fileName}>{file.path}</span>
+          <span className={styles.fileName}>
+            {file.from ? (
+              <>
+                <span className={styles.fileFrom}>{file.from}</span>{" "}
+                <ArrowRightIcon size={14} aria-label="to" />{" "}
+              </>
+            ) : null}
+            {file.path}
+          </span>
           {fileAction?.(file.path)}
           <span className={styles.fileChange}>{file.change}</span>
         </p>
