@@ -289,7 +289,8 @@ are cards under its text (`files/Attached.tsx`).
   the viewer lets a page load nothing;
 - text views (`viewer/DocumentView.tsx`, shared with the viewer): Markdown
   rendered (web links in a new tab, images beside the file loaded from the
-  same repository or Folder, raw HTML left out), CSV and TSV as a table
+  same repository or Folder, HTML in it as the Markdown it stands for,
+  `viewer/markdown-html.ts`, titles as GitHub's), CSV and TSV as a table
   (first 1,000 rows), SVG as its picture, HTML as in the viewer, each with
   a Source toggle; JSON highlighted; anything else as code with line
   numbers, coloured by the diff viewer's Shiki worker (`@pierre/diffs`
@@ -403,7 +404,8 @@ subject (`view.ts`): its id, its tags and what Preview lists.
 
 ## Document viewer (`viewer/`)
 
-An attachment the viewer opens (by name or type, `viewKind` in
+An attachment the viewer opens (by its name, else its type, as the relay calls
+Markdown that starts with HTML a page; `viewKind` in
 `viewer/document.ts`: the agents post JSON as `application/octet-stream`)
 shows as 0.X's file card (icon, name, size and an eye), and the eye opens it
 beside the conversation, as a dialog or a side tab. The tab is titled with
