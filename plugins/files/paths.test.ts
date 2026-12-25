@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
 import {
   filesOfItem,
+  foldersIn,
   newFileProblem,
   relativePath,
   folderEntries,
   folderTrail,
   formatSize,
   mediaNeighbours,
+  movedItem,
   splitTileEntries,
 } from "./paths";
 
@@ -116,4 +118,39 @@ test("deleting takes all of a folder, and a picture's sidecar with it", () => {
   expect(paths("art/")).toEqual(["art/fox.png", "art/fox.json", "art/b.txt"]);
   expect(paths("art/fox.png")).toEqual(["art/fox.png", "art/fox.json"]);
   expect(paths("art/b.txt")).toEqual(["art/b.txt"]);
+});
+
+test("a move takes a folder's files along, and a picture's sidecar under its new name", () => {
+  const files = [
+    "art/fox.png",
+    "art/fox.json",
+    "art/old/a.txt",
+    "docs/fox.json",
+    "z.md",
+  ].map((path) => ({ path, hash: path, size: 1 }));
+  const moved = (path: string, to: string) =>
+    movedItem(files, path, to).moves.map((move) => [move.path, move.to]);
+  const problem = (path: string, to: string) =>
+    movedItem(files, path, to).problem;
+  expect(moved("art/", "docs/art")).toEqual([
+    ["art/fox.png", "docs/art/fox.png"],
+    ["art/fox.json", "docs/art/fox.json"],
+    ["art/old/a.txt", "docs/art/old/a.txt"],
+  ]);
+  expect(moved("art/fox.png", "art/vixen.png")).toEqual([
+    ["art/fox.png", "art/vixen.png"],
+    ["art/fox.json", "art/vixen.json"],
+  ]);
+  expect(moved("art/fox.png", "art/fox")).toEqual([["art/fox.png", "art/fox"]]);
+  expect(problem("art/fox.png", "docs/fox.png")).toMatch(/fox\.json/);
+  expect(problem("art/", "art/old/art")).toMatch(/into itself/);
+  expect(problem("z.md", "art")).toMatch(/already exists/);
+  expect(problem("z.md", "art/old/z.md")).toBeUndefined();
+});
+
+test("the folders to move to are every one with files but hidden ones", () => {
+  const files = ["b/c/x", "b-1/x", ".git-hooks/x", "a/.cache/x", ".agents/s/x"];
+  expect(
+    foldersIn(files.map((path) => ({ path, hash: "a", size: 1 }))),
+  ).toEqual([".agents", ".agents/s", "a", "b", "b/c", "b-1"]);
 });

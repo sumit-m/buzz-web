@@ -26,9 +26,11 @@ export function CommitDialog({
   blocked,
   branch,
   children,
+  described = true,
   destructive = false,
   error,
   first = false,
+  focusMessage = true,
   message,
   onClose,
   onCommit,
@@ -45,12 +47,16 @@ export function CommitDialog({
   branch: string;
   /** What changes, above the message. */
   children: ReactNode;
-  /** Removes something: a red button, and no description. */
+  /** Asks for a description too. */
+  described?: boolean;
+  /** Removes something: a red button. */
   destructive?: boolean;
   /** Why the last try was refused. */
   error: string | undefined;
   /** The repository's first commit: there is no other branch to offer. */
   first?: boolean;
+  /** The message takes the keyboard as it opens. */
+  focusMessage?: boolean;
   /** Written for the member, who may change it. */
   message: string;
   onClose(): void;
@@ -111,13 +117,13 @@ export function CommitDialog({
         {children}
         <Field label="Message">
           <Input
-            autoFocus
+            autoFocus={focusMessage}
             value={subject}
             disabled={pending}
             onChange={(event) => setEdited(event.target.value)}
           />
         </Field>
-        {destructive ? null : (
+        {described ? (
           <Field label="Description" optional>
             <Textarea
               rows={3}
@@ -127,7 +133,7 @@ export function CommitDialog({
               onChange={(event) => setDescription(event.target.value)}
             />
           </Field>
-        )}
+        ) : null}
         {first ? null : (
           <Field label="Where to commit" labelVisibility="hidden">
             <RadioGroup

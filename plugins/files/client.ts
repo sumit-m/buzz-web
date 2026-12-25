@@ -215,12 +215,13 @@ export function watchHeads(
   void follow();
 }
 
-/** A file's new contents, or its removal when it has none; `was` is the blob
- * the member saw, null for a new file. */
+/** A file's new contents, its new path, or its removal when it has neither;
+ * `was` is the blob the member saw, null for a new file. */
 export type FileChange = Readonly<{
   path: string;
   was: string | null;
   content?: Blob;
+  to?: string;
 }>;
 
 /** Commits `changes` as one commit by the viewer (`author`). `at` is the commit
@@ -249,10 +250,11 @@ export async function commitFiles(
     JSON.stringify({
       ...plan,
       name: author,
-      changes: changes.map(({ path, was, content }) => ({
+      changes: changes.map(({ path, was, content, to }) => ({
         path,
         was,
         size: content?.size,
+        to,
       })),
     }),
   ]);

@@ -9,6 +9,12 @@ import type { Git, Person } from "./review";
 
 export type SavedFile = { path: string; bytes: Uint8Array };
 
+/** A file as a commit writes it: its bytes, or a blob the repository has. */
+type Written = { path: string; mode?: string } & (
+  | { bytes: Uint8Array }
+  | { blob: string }
+);
+
 const refused = (message: string, extra: object = {}) =>
   Object.assign(new Error(message), { status: 409, ...extra });
 
@@ -98,17 +104,19 @@ export async function addFiles(
   return commitFiles(git, { head, files, message, person });
 }
 
-/** A file's new contents, or its removal when it has none. `was` is the blob
- * the change was made on, null for a file that is new. */
+/** A file's new contents, its new path, or its removal when it has neither.
+ * `was` is the blob the change was made on, null for a file that is new. */
 export type Change = Readonly<{
   path: string;
   was: string | null;
   bytes?: Uint8Array;
+  to?: string;
 }>;
 
 /** The commit that makes `changes` to `head` (a first commit when `head` is
  * null), each file's mode kept. Nothing is pushed. Refused, with `changed`,
- * when a file is no longer what its change was made on. */
+ * when a file is no longer what its change was made on, or when a moved one
+ * would land on another. */
 export async function changeFiles(
   git: Git,
   {
@@ -126,18 +134,28 @@ export async function changeFiles(
   const there: Awaited<ReturnType<typeof filesIn>> = head
     ? await filesIn(git, head)
     : new Map();
-  for (const { path, was } of changes) {
-    const parts = path.split("/");
-    if (was === null && (parts.length > 33 || !parts.every(isSegment)))
+  const leaving = new Set(
+    changes.flatMap(({ path, bytes }) => (bytes ? [] : [path])),
+  );
+  for (const { path, was, to } of changes) {
+    const parts = (to ?? path).split("/");
+    if (
+      (was === null || to !== undefined) &&
+      (parts.length > 33 || !parts.every(isSegment))
+    )
       throw invalid("Invalid name");
     if ((there.get(path)?.blob ?? null) !== was)
       throw refused("The file changed since you opened it", { changed: true });
+    if (to !== undefined && there.has(to) && !leaving.has(to))
+      throw refused(`${to} already exists`);
   }
   return commitFiles(git, {
     head,
-    files: changes.flatMap(({ path, bytes }) =>
-      bytes ? [{ path, bytes, mode: there.get(path)?.mode ?? "100644" }] : [],
-    ),
+    files: changes.flatMap(({ path, was, bytes, to }): Written[] => {
+      const mode = there.get(path)?.mode ?? "100644";
+      if (bytes) return [{ path, bytes, mode }];
+      return was && to !== undefined ? [{ path: to, blob: was, mode }] : [];
+    }),
     removed: changes.flatMap(({ path, was, bytes }) =>
       was && !bytes ? [{ path, was }] : [],
     ),
@@ -145,6 +163,9 @@ export async function changeFiles(
     person,
   });
 }
+
+/** Files given to one git call: paths take up to 4 KB each of its arguments. */
+const ENTRIES_AT_ONCE = 200;
 
 /** `head` without `removed` and with `files` written over it, as one commit. */
 async function commitFiles(
@@ -157,7 +178,7 @@ async function commitFiles(
     person,
   }: {
     head: string | null;
-    files: readonly (SavedFile & { mode?: string })[];
+    files: readonly Written[];
     removed?: readonly { path: string; was: string }[];
     message: string;
     person: Person;
@@ -174,21 +195,28 @@ async function commitFiles(
           removed.map(({ path, was }) => `0 ${was}\t${path}\0`).join(""),
         ),
       });
+    const entries: string[] = [];
     for (const file of files) {
-      const blob = await text(git, ["hash-object", "-w", "--stdin"], {
-        input: file.bytes,
-      });
+      const blob =
+        "blob" in file
+          ? file.blob
+          : await text(git, ["hash-object", "-w", "--stdin"], {
+              input: file.bytes,
+            });
+      entries.push(`${file.mode ?? "100644"},${blob},${file.path}`);
+    }
+    for (let at = 0; at < entries.length; at += ENTRIES_AT_ONCE) {
+      const some = entries.slice(at, at + ENTRIES_AT_ONCE);
       const added = await git(
         [
           "update-index",
           "--add",
-          "--cacheinfo",
-          `${file.mode ?? "100644"},${blob},${file.path}`,
+          ...some.flatMap((one) => ["--cacheinfo", one]),
         ],
         { env },
       );
       if (added.code)
-        throw refused(`Another file or folder is in the way of ${file.path}`);
+        throw refused("Another file or folder is in the way of that path");
     }
     const tree = await text(git, ["write-tree"], { env });
     if (head && tree === (await text(git, ["rev-parse", `${head}^{tree}`])))

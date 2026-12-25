@@ -56,6 +56,7 @@ export function DeleteItem({
       action="Delete"
       blocked={committing.blocked}
       branch={committing.branch}
+      described={false}
       destructive
       error={
         commit.changed
