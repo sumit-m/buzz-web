@@ -38,10 +38,9 @@ function Attachment(props: AttachmentRendererProps) {
           ? formatFileSize(attachment.size)
           : undefined
       }
-      canPreview={!!source}
       picture={source ? { key: source, url: source } : undefined}
       shown={shown}
-      onPreview={() => props.open(target)}
+      onPreview={source ? () => props.open(target) : undefined}
     />
   );
 }
