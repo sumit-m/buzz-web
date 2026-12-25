@@ -3,7 +3,7 @@
  * repository announcement nor its deletion. */
 import { useChannelList } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
-import { inCommunity } from "../../web/app/community";
+import { communityOrigin, inCommunity } from "../../web/app/community";
 
 async function post(route: string, body: unknown, failed: string) {
   const response = await fetch(inCommunity(`/api/web/repo/${route}`), {
@@ -54,6 +54,10 @@ async function postItem(
 
 type Coordinate = Readonly<{ owner: string; dtag: string }>;
 const address = ({ owner, dtag }: Coordinate) => `30617:${owner}:${dtag}`;
+
+/** Where git clones a repository of the community on screen. */
+export const cloneUrl = ({ owner, dtag }: Coordinate) =>
+  `${communityOrigin()}/git/${owner}/${dtag}.git`;
 
 /** A task, as 0.X's Create task wrote one (NIP-34 kind 1621). */
 export const createTask = (

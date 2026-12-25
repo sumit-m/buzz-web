@@ -3,7 +3,7 @@
  * repository's folders as tiles or details, and its files. The browser
  * counterpart of 0.X's repository Files tab with its tiles view.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type {
   JsonValue,
@@ -13,7 +13,13 @@ import type { PageProps } from "../../src/features/pages/service";
 import type { GitSnapshot } from "../../src/features/repos/git";
 import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
-import { FolderSimpleIcon } from "../../src/shared/design-system/icons/index";
+import {
+  CloudUploadIcon,
+  FolderSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+} from "../../src/shared/design-system/icons/index";
+import { MenuItem } from "../../src/shared/design-system/ui/Menu";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { FullPageSurface } from "../../src/shared/design-system/ui/FullPageSurface";
 import { PanelHeader } from "../../src/shared/design-system/ui/PanelHeader";
@@ -29,6 +35,10 @@ import {
   watchHeads,
 } from "./client";
 import { ToolbarSlot } from "../viewer/DocumentView";
+import type { Committing } from "./useCommit";
+import { DeleteItem } from "./DeleteItem";
+import type { OpenedFile } from "./EditFile";
+import { FileDrop } from "./Uploading";
 import { FileView } from "./FileView";
 import { FolderList, useFolders } from "./FolderList";
 import { channelTints } from "./ListCards";
@@ -366,17 +376,30 @@ function useDates(route: FilesRoute, head: string | null | undefined) {
   return dates;
 }
 
+const EditFile = lazy(() => import("./EditFile"));
+
 /** The repository's Files tab: its folders as tiles or details, and its
  * files, under 0.X's section header. */
 export function FilesTab({
+  committing,
   go,
+  opened,
+  onOpen,
+  onUpload,
   reload,
   repository,
   route,
   session,
   state,
 }: {
+  /** For a member who can push to the branch shown. */
+  committing: Committing | undefined;
   go(route: FilesRoute | null): void;
+  /** The file in the editor. */
+  opened: OpenedFile | undefined;
+  onOpen(file: OpenedFile | undefined): void;
+  /** Adds files to `folder`; absent while others are on their way. */
+  onUpload: ((files: readonly File[], folder: string) => void) | undefined;
   reload(): void;
   repository: Repository;
   route: FilesRoute;
@@ -416,6 +439,8 @@ export function FilesTab({
     go({ owner: route.owner, dtag: route.dtag, ...(path ? { path } : {}) });
   const { previous, next } = mediaNeighbours(entries, file?.path ?? "");
   const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [deleting, setDeleting] = useState<Entry | null>(null);
   const archive = route.archive
     ? files.find((candidate) => candidate.path === route.archive)
     : undefined;
@@ -455,6 +480,52 @@ export function FilesTab({
       />
     );
 
+  const making = opened && "folder" in opened ? opened : undefined;
+  const inFile =
+    opened && "file" in opened ? opened.file : making ? null : file;
+  const inFolder = inFile ? folderOf(inFile.path) : (making?.folder ?? folder);
+  const crumbs = (
+    <Crumbs
+      count={ready && !inFile && !making ? counted.length : undefined}
+      items={[
+        {
+          key: "",
+          label: "/",
+          onClick: inFolder || inFile || making ? () => at("") : undefined,
+          heading: true,
+        },
+        ...folderTrail(inFolder).map((crumb) => ({
+          key: crumb.path,
+          label: crumb.name,
+          onClick: () => at(crumb.path),
+        })),
+        ...(inFile ? [{ key: inFile.path, label: fileName(inFile.path) }] : []),
+      ]}
+    />
+  );
+  if (opened)
+    return (
+      <Suspense
+        fallback={
+          <p className={`text-body ${styles.filesBody}`} role="status">
+            <LoadingSpinner />
+            Loading…
+          </p>
+        }
+      >
+        <EditFile
+          committing={committing ?? opened.committing}
+          crumbs={crumbs}
+          files={files}
+          onClose={() => onOpen(undefined)}
+          onCreated={(path) => at(path)}
+          opened={opened}
+          reload={reload}
+          repository={repository}
+        />
+      </Suspense>
+    );
+  const upload = committing && !file ? onUpload : undefined;
   return (
     <>
       <SectionHeader
@@ -463,34 +534,48 @@ export function FilesTab({
           ready ? (
             <>
               <CopyLinkButton route={route} />
+              {committing && !file ? (
+                <>
+                  <Button
+                    variant="outline-subtle"
+                    size="sm"
+                    disabled={!upload}
+                    onClick={() => picker.current?.click()}
+                  >
+                    <CloudUploadIcon size={14} aria-hidden="true" /> Upload
+                  </Button>
+                  <Button
+                    variant="outline-subtle"
+                    size="sm"
+                    onClick={() => onOpen({ committing, folder })}
+                  >
+                    <PlusIcon size={14} aria-hidden="true" /> New file
+                  </Button>
+                  <input
+                    hidden
+                    multiple
+                    onChange={(event) => {
+                      upload?.([...(event.target.files ?? [])], folder);
+                      event.target.value = "";
+                    }}
+                    ref={picker}
+                    type="file"
+                  />
+                </>
+              ) : null}
               {file ? null : controls}
             </>
           ) : null
         }
         trailingRef={setToolbarSlot}
       >
-        <Crumbs
-          count={ready && !file ? counted.length : undefined}
-          items={[
-            {
-              key: "",
-              label: "/",
-              onClick: folder || file ? () => at("") : undefined,
-              heading: true,
-            },
-            ...folderTrail(folder).map((crumb) => ({
-              key: crumb.path,
-              label: crumb.name,
-              onClick: () => at(crumb.path),
-            })),
-            ...(file
-              ? [{ key: file.path, label: file.path.slice(folder.length) }]
-              : []),
-          ]}
-        />
+        {crumbs}
       </SectionHeader>
       <ToolbarSlot value={toolbarSlot}>
-        <div className={styles.filesBody}>
+        <FileDrop
+          into={folder ? fileName(folder.slice(0, -1)) : repository.name}
+          onFiles={upload && ((dropped) => upload(dropped, folder))}
+        >
           {state.status === "loading" ? (
             <p className="text-body" role="status">
               <LoadingSpinner />
@@ -508,6 +593,9 @@ export function FilesTab({
               file={file}
               files={files}
               key={file.path}
+              onEdit={
+                committing ? () => onOpen({ committing, file }) : undefined
+              }
               repository={repository}
               session={session}
               steps={{
@@ -528,7 +616,11 @@ export function FilesTab({
           {state.status !== "ready" || file ? null : !files.length ? (
             <EmptyState
               title="No files yet"
-              text="Files pushed to this repository will appear here."
+              text={
+                committing
+                  ? "Upload some, or drop them here."
+                  : "Files pushed to this repository will appear here."
+              }
             />
           ) : (
             <FolderItems
@@ -536,14 +628,31 @@ export function FilesTab({
               empty="This folder is empty."
               entries={entries}
               menu={(entry) => (
-                <CopyLinkItem route={{ ...routeTo(entry), ...onBranch }} />
+                <>
+                  <CopyLinkItem route={{ ...routeTo(entry), ...onBranch }} />
+                  {committing ? (
+                    <MenuItem onClick={() => setDeleting(entry)}>
+                      <TrashIcon size={16} aria-hidden="true" /> Delete
+                    </MenuItem>
+                  ) : null}
+                </>
               )}
               mode={mode}
               onOpen={openEntry}
               thumbnailUrl={(file, type) => blobUrl(repository, file, type)}
             />
           )}
-        </div>
+        </FileDrop>
+        {deleting && committing ? (
+          <DeleteItem
+            committing={committing}
+            entry={deleting}
+            files={files}
+            onClose={() => setDeleting(null)}
+            reload={reload}
+            repository={repository}
+          />
+        ) : null}
       </ToolbarSlot>
     </>
   );

@@ -63,6 +63,15 @@
   --diffs-font-family: var(--font-mono);
   --diffs-font-size: var(--text-mono);
 }
+/* The editor fills its container; its colour goes on below the last line. */
+.editor {
+  height: 100%;
+  background: var(--viewer-code-surface, var(--surface-inset));
+}
+.editorScroll {
+  height: 100%;
+  overflow: auto;
+}
 .markdown {
   min-width: 0;
   padding: var(--space-3) var(--space-4);

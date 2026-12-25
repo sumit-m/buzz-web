@@ -8,7 +8,6 @@
  */
 import {
   type CSSProperties,
-  type DragEvent,
   useEffect,
   useMemo,
   useRef,
@@ -28,7 +27,6 @@ import {
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
-import { Meter } from "../../src/shared/design-system/ui/Meter";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { Input } from "../../src/shared/design-system/ui/Input";
@@ -84,13 +82,13 @@ import {
   videoMimeForPath,
   withoutSidecars,
   failureText,
-  formatSize,
 } from "./paths";
 import { Crumbs, FolderItems, useViewPrefs } from "./listing";
 import { SectionHeader } from "./RepoParts";
 import type { Change, Sort } from "./sort";
 import { folderFilesBeside } from "./shown-file";
 import styles from "./Files.module.css";
+import { FileDrop, type Progress, UploadCard } from "./Uploading";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { downloadThroughFrame } from "../shared/save-file";
 import { type ChatHost, useChatSide } from "./chat/side";
@@ -576,60 +574,6 @@ const newBatch = (): Batch => ({
   renamed: [],
 });
 
-/** What the upload card shows: the file under way and the batch so far. */
-type Progress = {
-  index: number;
-  count: number;
-  name: string;
-  size: number;
-  sent: number;
-  done: number;
-  total: number;
-};
-
-function UploadCard({
-  onCancel,
-  progress,
-}: {
-  onCancel(): void;
-  progress: Progress;
-}) {
-  const title = `Uploading ${progress.index} of ${progress.count}`;
-  return (
-    <section aria-label="Uploads" className={styles.uploadCard}>
-      <div className={styles.uploadHead}>
-        <CloudUploadIcon
-          aria-hidden="true"
-          className={styles.uploadPulse}
-          size={20}
-        />
-        <span className={`text-body-strong ${styles.uploadTitle}`}>
-          {title}
-        </span>
-        <Button size="sm" variant="outline-subtle" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-      <Meter
-        label={title}
-        max={Math.max(progress.total, 1)}
-        value={progress.done}
-        valueText={`${formatSize(progress.done)} of ${formatSize(progress.total)}`}
-      />
-      <div className={`text-caption ${styles.uploadFile}`}>
-        <span className={styles.uploadName} title={progress.name}>
-          {progress.name}
-        </span>
-        {progress.count > 1 ? (
-          <span className={styles.uploadSize}>
-            {formatSize(progress.sent)} of {formatSize(progress.size)}
-          </span>
-        ) : null}
-      </div>
-    </section>
-  );
-}
-
 export function FolderPage({
   back,
   chat,
@@ -672,7 +616,6 @@ export function FolderPage({
   const notify = useToastNotification();
   const fail = (text: string) => notify(text, "error");
   const note = (text: string) => notify(text, "info");
-  const [dropping, setDropping] = useState(false);
   const queue = useRef<Upload[]>([]);
   const batch = useRef<Batch>(newBatch());
   /** The folder the running uploads go to, while they run. */
@@ -876,12 +819,6 @@ export function FolderPage({
       uploading.current = place;
       void next();
     }
-  };
-  const dropFiles = (event: DragEvent) => {
-    if (!canUpload || !event.dataTransfer.types.includes("Files")) return;
-    event.preventDefault();
-    setDropping(false);
-    upload([...event.dataTransfer.files]);
   };
 
   /** Unpacks an archive into a new folder named after it, or beside it,
@@ -1174,83 +1111,59 @@ export function FolderPage({
                     />
                   </div>
                 ) : (
-                  <>
-                    {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target for files, with Upload as its button */}
-                    <div
-                      className={styles.filesBody}
-                      data-dropping={dropping || undefined}
-                      onDragOver={(event) => {
-                        if (
-                          !canUpload ||
-                          !event.dataTransfer.types.includes("Files")
-                        )
-                          return;
-                        event.preventDefault();
-                        setDropping(true);
-                      }}
-                      onDragLeave={(event) => {
-                        if (event.currentTarget === event.target)
-                          setDropping(false);
-                      }}
-                      onDrop={dropFiles}
-                    >
-                      {dropping ? (
-                        <p className={styles.dropHint}>
-                          <CloudUploadIcon size={16} aria-hidden="true" /> Drop
-                          files to upload them into{" "}
-                          {dir ? fileName(dir.slice(0, -1)) : route.folder}
-                        </p>
-                      ) : null}
-                      {unpacking ? (
-                        <p
-                          className={`text-body ${styles.unpacking}`}
-                          role="status"
+                  <FileDrop
+                    into={dir ? fileName(dir.slice(0, -1)) : route.folder}
+                    onFiles={canUpload ? upload : undefined}
+                  >
+                    {unpacking ? (
+                      <p
+                        className={`text-body ${styles.unpacking}`}
+                        role="status"
+                      >
+                        <LoadingSpinner />
+                        Extracting {unpacking.name}… {unpacking.files}{" "}
+                        {unpacking.files === 1 ? "file" : "files"}
+                        <Button
+                          size="sm"
+                          variant="outline-subtle"
+                          onClick={() =>
+                            void cancelExtract(route.folder, unpacking.job)
+                          }
                         >
-                          <LoadingSpinner />
-                          Extracting {unpacking.name}… {unpacking.files}{" "}
-                          {unpacking.files === 1 ? "file" : "files"}
-                          <Button
-                            size="sm"
-                            variant="outline-subtle"
-                            onClick={() =>
-                              void cancelExtract(route.folder, unpacking.job)
-                            }
-                          >
-                            Cancel
-                          </Button>
-                        </p>
-                      ) : null}
-                      {failed ? (
-                        <div role="alert">
-                          <p className="text-body">{failed}</p>
-                          <Button onClick={refresh}>Retry</Button>
-                        </div>
-                      ) : items === null ? (
-                        <p className="text-body" role="status">
-                          <LoadingSpinner />
-                          Loading folder…
-                        </p>
-                      ) : (
-                        <FolderItems
-                          changes={changes}
-                          empty={
-                            dir
-                              ? "This folder is empty."
-                              : writable
-                                ? "No files yet. Upload some, or drop them here."
-                                : "No files yet."
-                          }
-                          entries={entries}
-                          mode={mode}
-                          onOpen={open}
-                          thumbnailUrl={(file, type) =>
-                            itemUrl(route.folder, file.path, type)
-                          }
-                          {...extras}
-                        />
-                      )}
-                    </div>
-                  </>
+                          Cancel
+                        </Button>
+                      </p>
+                    ) : null}
+                    {failed ? (
+                      <div role="alert">
+                        <p className="text-body">{failed}</p>
+                        <Button onClick={refresh}>Retry</Button>
+                      </div>
+                    ) : items === null ? (
+                      <p className="text-body" role="status">
+                        <LoadingSpinner />
+                        Loading folder…
+                      </p>
+                    ) : (
+                      <FolderItems
+                        changes={changes}
+                        empty={
+                          dir
+                            ? "This folder is empty."
+                            : writable
+                              ? "No files yet. Upload some, or drop them here."
+                              : "No files yet."
+                        }
+                        entries={entries}
+                        mode={mode}
+                        onOpen={open}
+                        thumbnailUrl={(file, type) =>
+                          itemUrl(route.folder, file.path, type)
+                        }
+                        {...extras}
+                      />
+                    )}
+                  </FileDrop>
                 )}
               </ToolbarSlot>
             </>

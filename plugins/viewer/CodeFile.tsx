@@ -3,39 +3,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
-import {
-  getFiletypeFromFileName,
-  getHighlighterIfLoaded,
-  preloadHighlighter,
-} from "@pierre/diffs";
+import { getHighlighterIfLoaded, preloadHighlighter } from "@pierre/diffs";
 import { File as PierreFile, WorkerPoolContext } from "@pierre/diffs/react";
-import { bundledLanguages } from "../../src/bundled/diffs/grammars";
 import { useHighlightWorker } from "../../src/bundled/diffs/highlight-worker";
 import { useColorMode } from "../../src/shared/color-mode";
+import { BACKGROUND, languageFor, MAX_LINE_HIGHLIGHTED, theme } from "./code";
 import styles from "./Viewer.module.css";
-
-const theme = { light: "pierre-light", dark: "pierre-dark" } as const;
-
-/** The colour behind the code, in place of the theme's own black or white,
- * which an ancestor in the shadow root computes for the code to inherit:
- * `--viewer-code-surface` when a container sets it, else the inset colour. */
-const BACKGROUND =
-  "pre { --diffs-bg: var(--viewer-code-surface, var(--surface-inset)) !important; }";
 
 /** Bigger files show as plain text: every line is drawn at once, and
  * highlighting grows with size. */
 const MAX_LINES_DRAWN = 20_000;
 const MAX_CHARS_HIGHLIGHTED = 1024 * 1024;
-
-/** Extensions @pierre/diffs doesn't map, as a grammar it has. */
-const LANGUAGE_BY_EXTENSION: Record<string, string> = { svg: "xml" };
-
-function languageFor(name: string) {
-  const extension = name.toLowerCase().split(".").pop() ?? "";
-  const language =
-    LANGUAGE_BY_EXTENSION[extension] ?? getFiletypeFromFileName(name);
-  return Object.hasOwn(bundledLanguages, language) ? language : "text";
-}
 
 export function CodeFile({ name, text }: { name: string; text: string }) {
   const lang = useMemo(() => languageFor(name), [name]);
@@ -92,7 +70,7 @@ export function CodeFile({ name, text }: { name: string; text: string }) {
             themeType,
             disableFileHeader: true,
             overflow: lang === "text" ? "wrap" : "scroll",
-            tokenizeMaxLineLength: 2_000,
+            tokenizeMaxLineLength: MAX_LINE_HIGHLIGHTED,
             unsafeCSS: BACKGROUND,
           }}
         />

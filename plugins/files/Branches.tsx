@@ -42,17 +42,17 @@ import {
 import { SearchField } from "../../src/shared/design-system/ui/SearchField";
 import { Select } from "../../src/shared/design-system/ui/Select";
 import { Textarea } from "../../src/shared/design-system/ui/Textarea";
-import { communityOrigin } from "../../web/app/community";
 import { TagIcon } from "../shared/icons";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { CommitPill } from "../shared/PatchView";
 import { SegmentedToggle } from "../shared/SegmentedToggle";
 import type { FilesRoute, RepoMove } from "./Browser";
 import styles from "./Files.module.css";
-import { openReview, setItemStatus } from "./manage";
+import { cloneUrl, openReview, setItemStatus } from "./manage";
 import { EmptyState } from "./RepoParts";
 import {
   allowBranchDelete,
+  branchNameProblem,
   branchRef,
   createBranch,
   deleteBranch,
@@ -442,14 +442,11 @@ function NewBranchDialog({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const wanted = name.trim();
-  const taken = refs.branches.some((branch) => branch.name === wanted);
-  const problem = !wanted
-    ? undefined
-    : taken
-      ? "A branch with this name already exists."
-      : validBranchName(wanted)
-        ? undefined
-        : "Use letters, digits, and / _ . - only.";
+  const problem = wanted
+    ? branchNameProblem(wanted, (known) =>
+        refs.branches.some((branch) => branch.name === known),
+      )
+    : undefined;
   const create = async () => {
     setPending(true);
     setError(undefined);
@@ -720,7 +717,7 @@ export function OpenReviewDialog({
         commit: branch.commit,
         branch: branch.name,
         base: compared.base,
-        clone: `${communityOrigin()}/git/${route.owner}/${route.dtag}.git`,
+        clone: cloneUrl(route),
       });
     } catch (failure) {
       setError(message(failure));
