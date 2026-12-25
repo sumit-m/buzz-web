@@ -8,8 +8,9 @@ import {
   ContextMenuTrigger,
   MenuItem,
   MenuPopup,
+  MenuSection,
 } from "./Menu";
-import { XIcon } from "../icons";
+import { PencilSimpleIcon, XIcon } from "../icons";
 import { useScrollEdges } from "./useScrollEdges";
 import {
   useLayoutEffect,
@@ -35,7 +36,12 @@ import {
 } from "../plugin-props";
 
 /** A host action in a tab's menu. */
-export type TabAction = { label: string; run(): void };
+export type TabAction = {
+  label: string;
+  /** LOCAL DIVERGENCE (buzz-web): drawn before the label. */
+  icon?: ReactNode;
+  run(): void;
+};
 
 export type TabItem<Value extends string> = {
   value: Value;
@@ -369,6 +375,9 @@ function SegmentedIndicator({
   );
 }
 
+/** LOCAL DIVERGENCE (buzz-web): the tabs' own X on what closes them. */
+const CLOSE_ICON = <XIcon size="1rem" aria-hidden="true" />;
+
 /** One shared menu composes host actions and tab naming with close actions. */
 function TabMenu({
   label,
@@ -461,29 +470,57 @@ function TabMenu({
               ) ?? false)
         }
       >
-        {actions?.map((action) => (
-          <MenuItem
-            key={action.label}
-            onClick={() => {
-              afterClose.current = action.run;
-            }}
-          >
-            {action.label}
-          </MenuItem>
-        ))}
-        {onRename && <MenuItem onClick={onRename}>Rename tab</MenuItem>}
-        {closeOthers && (
-          <MenuItem onClick={closeOthers}>Close other tabs</MenuItem>
-        )}
-        {closeAll && (
-          <MenuItem
-            onClick={() => {
-              closingAll.current = closeAll();
-            }}
-          >
-            Close all tabs
-          </MenuItem>
-        )}
+        {/* LOCAL DIVERGENCE (buzz-web): sections, for a divider above the
+            close entries, and an icon on each entry. */}
+        <MenuSection>
+          {actions?.map((action) => (
+            <MenuItem
+              key={action.label}
+              onClick={() => {
+                afterClose.current = action.run;
+              }}
+            >
+              {action.icon}
+              {action.label}
+            </MenuItem>
+          ))}
+          {onRename && (
+            <MenuItem onClick={onRename}>
+              <PencilSimpleIcon size="1rem" aria-hidden="true" />
+              Rename tab
+            </MenuItem>
+          )}
+        </MenuSection>
+        <MenuSection>
+          {/* LOCAL DIVERGENCE (buzz-web): upstream closes one by its X only. It
+            runs from its tab, whose owner then moves focus on. */}
+          {onClose && (
+            <MenuItem
+              onClick={() => {
+                afterClose.current = onClose;
+              }}
+            >
+              {CLOSE_ICON}
+              Close tab
+            </MenuItem>
+          )}
+          {closeOthers && (
+            <MenuItem onClick={closeOthers}>
+              {CLOSE_ICON}
+              Close other tabs
+            </MenuItem>
+          )}
+          {closeAll && (
+            <MenuItem
+              onClick={() => {
+                closingAll.current = closeAll();
+              }}
+            >
+              {CLOSE_ICON}
+              Close all tabs
+            </MenuItem>
+          )}
+        </MenuSection>
       </MenuPopup>
     </ContextMenuRoot>
   );

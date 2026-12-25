@@ -646,7 +646,14 @@ function DocPanelContents({
     [openInDocs, initial],
   );
   const tabActions = useMemo(
-    () => [{ label: "Open in Docs", run: showInDocs }],
+    () => [
+      {
+        label: "Open in Docs",
+        // LOCAL DIVERGENCE (buzz-web): this entry's icon.
+        icon: <NoteIcon size="1rem" aria-hidden="true" />,
+        run: showInDocs,
+      },
+    ],
     [showInDocs],
   );
   useDocsUi().panels.useTabTitle?.(title, undefined, tabActions);

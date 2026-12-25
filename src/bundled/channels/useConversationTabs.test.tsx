@@ -2171,11 +2171,13 @@ it.each([
     fireEvent.contextMenu(target);
     expect(
       (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
-    ).toEqual(
-      kept === "First"
-        ? ["Rename tab", "Close other tabs", "Close all tabs"]
-        : ["Close other tabs", "Close all tabs"],
-    );
+    ).toEqual([
+      ...(kept === "First" ? ["Rename tab"] : []),
+      // LOCAL DIVERGENCE (buzz-web): Close tab, on a tab that can be closed.
+      ...(kept === "Channel settings" ? [] : ["Close tab"]),
+      "Close other tabs",
+      "Close all tabs",
+    ]);
     await user.click(
       screen.getByRole("menuitem", { name: "Close other tabs" }),
     );

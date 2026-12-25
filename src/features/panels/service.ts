@@ -24,7 +24,8 @@ export type PanelWorkspaceItem = Pick<
 >;
 export type PanelWorkspaceProps = Pick<
   HostPanelWorkspaceProps,
-  "value" | "select" | "actions" | "label" | "focusOnMount"
+  // LOCAL DIVERGENCE (buzz-web): `tabMenu`, for the tabs' right-click menu.
+  "value" | "select" | "actions" | "label" | "focusOnMount" | "tabMenu"
 > & { items: PanelWorkspaceItem[] };
 
 export type PanelContext = Readonly<{

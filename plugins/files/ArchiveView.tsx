@@ -77,11 +77,11 @@ function ArchiveFile({
       <FileContent
         download={download(file.path)}
         name={name}
-        resolveImage={(target) => {
-          const path = relativePath(file.path, target);
-          const found = path && files.find((item) => item.path === path);
-          const type = found && imageMimeForPath(found.path);
-          return found && type ? entryUrl(found.path, type) : null;
+        beside={(target, from = file.path) => {
+          const path = relativePath(from, target);
+          return path && files.some((item) => item.path === path)
+            ? { path, url: (type) => entryUrl(path, type) }
+            : null;
         }}
         size={file.size}
         url={(type) => entryUrl(file.path, type)}

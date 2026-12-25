@@ -29,15 +29,9 @@ import {
   ArrowsDownUpIcon,
   ArrowUpIcon,
   CheckIcon,
-  FileCodeIcon,
-  FileTextIcon,
-  FileZipIcon,
-  FolderSimpleIcon,
-  ImageIcon,
   ListBulletsIcon,
   PlayFilledIcon,
   SquaresFourIcon,
-  VideoCameraIcon,
 } from "../../src/shared/design-system/icons/index";
 import {
   type Entry,
@@ -57,6 +51,8 @@ import {
 } from "./sort";
 import { type Thumbnail, thumbnail } from "./thumbnails";
 import styles from "./Files.module.css";
+import { FileIcon, fileKind } from "../shared/FileIcon";
+import kinds from "../shared/FileIcon.module.css";
 import { SegmentedToggle } from "../shared/SegmentedToggle";
 
 export function ViewModeToggle({
@@ -175,43 +171,12 @@ export function SortMenu({
 }
 
 /** The kind of entry, for its icon and 0.X's tint in the details. */
-function entryKind(entry: Entry) {
-  if (entry.type === "directory") return "folder";
-  if (videoMimeForPath(entry.name)) return "video";
-  if (imageMimeForPath(entry.name)) return "image";
-  if (/\.(json|js|ts|tsx|html|css|md|ya?ml|toml|py|sh)$/i.test(entry.name))
-    return "code";
-  if (
-    /\.(zip|tar|tgz|gz|7z|rar|xz|bz2|tbz2?|txz|zst|tzst|lz4|iso|cab|cpio|lzh|lha)$/i.test(
-      entry.name,
-    )
-  )
-    return "archive";
-  return "file";
-}
+const entryKind = (entry: Entry) =>
+  entry.type === "directory" ? "folder" : fileKind(entry.name);
 
-export function EntryIcon({
-  entry,
-  size = 18,
-}: {
-  entry: Entry;
-  size?: number;
-}) {
-  switch (entryKind(entry)) {
-    case "folder":
-      return <FolderSimpleIcon size={size} aria-hidden="true" />;
-    case "video":
-      return <VideoCameraIcon size={size} aria-hidden="true" />;
-    case "image":
-      return <ImageIcon size={size} aria-hidden="true" />;
-    case "code":
-      return <FileCodeIcon size={size} aria-hidden="true" />;
-    case "archive":
-      return <FileZipIcon size={size} aria-hidden="true" />;
-    default:
-      return <FileTextIcon size={size} aria-hidden="true" />;
-  }
-}
+export const EntryIcon = ({ entry, size }: { entry: Entry; size?: number }) => (
+  <FileIcon kind={entryKind(entry)} {...(size ? { size } : {})} />
+);
 
 /** A file's size and when it changed; a folder's count, which leaves out
  * the sidecars tiles hide. */
@@ -370,7 +335,10 @@ function IconTile({
 }) {
   const content = (
     <>
-      <span className={styles.iconTileIcon} data-kind={entryKind(entry)}>
+      <span
+        className={`${styles.iconTileIcon} ${kinds.tinted}`}
+        data-kind={entryKind(entry)}
+      >
         <EntryIcon entry={entry} />
       </span>
       <span className={styles.iconTileText}>
@@ -547,7 +515,10 @@ function DetailCells({
 }) {
   return (
     <>
-      <span className={styles.detailIcon} data-kind={entryKind(entry)}>
+      <span
+        className={`${styles.detailIcon} ${kinds.tinted}`}
+        data-kind={entryKind(entry)}
+      >
         <EntryIcon entry={entry} size={14} />
       </span>
       {nameField || (

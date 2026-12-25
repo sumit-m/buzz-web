@@ -3,7 +3,7 @@
  * a Folder: the host's split, whether the pane is open (remembered), and no
  * chat where the bound channel is a DM, since neither is reached from one.
  */
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Conversation } from "../../../src/features/conversation/service";
 import type { Panels } from "../../../src/features/panels/service";
 import type { RelaySession } from "../../../src/features/relay/session";
@@ -13,9 +13,10 @@ import styles from "../Files.module.css";
 import { ChatPane } from "./ChatPane";
 import type { ChatSubject } from "./view";
 
-/** What the chat needs from the host. */
+/** What the chat and the previews beside a page need from the host. */
 export type ChatHost = Readonly<{
   conversation: Conversation;
+  Workspace: Panels["ui"]["Workspace"];
   useSplit: Panels["ui"]["useSplit"];
 }>;
 
@@ -36,13 +37,14 @@ const writeOpen = (open: boolean) => {
   }
 };
 
-/** `ref` and `chatting` go on the page's split container (`repoSplit`, with
+/** `ref` and `shown` go on the page's split container (`repoSplit`, with
  * `data-chat`), `toggle` at the end of its header, `side` after its content. */
 export function useChatSide({
   chat,
   channelId,
   channelName,
   empty,
+  over,
   session,
   subject,
 }: {
@@ -52,10 +54,19 @@ export function useChatSide({
   channelName: string;
   /** What the pane says before the first question. */
   empty: string;
+  /** Shown in the chat's place, which stays as it is underneath, until the
+   * chat is asked for. */
+  over?: Readonly<{ pane: ReactNode; close(): void }> | undefined;
   session: RelaySession;
   subject: ChatSubject;
 }) {
-  const split = chat.useSplit(session.scope, "buzz-web.files.chat", 416, 320);
+  // Each keeps its own width.
+  const split = chat.useSplit(
+    session.scope,
+    over ? "buzz-web.files.preview" : "buzz-web.files.chat",
+    over ? 560 : 416,
+    320,
+  );
   const [open, setOpen] = useState(readOpen);
   const show = (shown: boolean) => {
     writeOpen(shown);
@@ -68,14 +79,17 @@ export function useChatSide({
   const chatting = open && can;
   return {
     ref: split.ref,
-    chatting,
+    shown: over ? "preview" : chatting ? "chat" : undefined,
     toggle: can ? (
       <span className={styles.chatToggle}>
         <IconButton
           aria-label="Agent chat"
-          aria-pressed={chatting}
+          aria-pressed={chatting && !over}
           icon={<ChatCircleIcon size={16} aria-hidden="true" />}
-          onClick={() => show(!open)}
+          onClick={() => {
+            show(!!over || !open);
+            over?.close();
+          }}
           size="sm"
           title="Agent chat"
           variant="ghost"
@@ -83,21 +97,26 @@ export function useChatSide({
       </span>
     ) : null,
     side:
-      chatting && channelId ? (
+      chatting || over ? (
         <div className={styles.chatSide}>
           {split.handle}
-          <ChatPane
-            channelId={channelId}
-            channelName={channelName}
-            conversation={chat.conversation}
-            empty={empty}
-            // One Folder's or repository's chat never shows as another's.
-            key={subject.id}
-            onClose={() => show(false)}
-            session={session}
-            solo={type === "solo"}
-            subject={subject}
-          />
+          {over?.pane}
+          {chatting && channelId ? (
+            <div className={styles.chatUnder} hidden={!!over}>
+              <ChatPane
+                channelId={channelId}
+                channelName={channelName}
+                conversation={chat.conversation}
+                empty={empty}
+                // One Folder's or repository's chat never shows as another's.
+                key={subject.id}
+                onClose={() => show(false)}
+                session={session}
+                solo={type === "solo"}
+                subject={subject}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null,
   };

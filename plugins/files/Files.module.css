@@ -78,8 +78,6 @@
   width: 2.5rem;
   height: 2.5rem;
   border-radius: var(--radius-row);
-  background: color-mix(in srgb, var(--tint) 20%, transparent);
-  color: var(--tint);
 }
 .iconTileText {
   display: flex;
@@ -200,25 +198,6 @@
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 0.375rem;
-  background: color-mix(in srgb, var(--tint) 20%, transparent);
-  color: var(--tint);
-}
-/* A tint per kind, as 0.X, on the details' icons and the tiles'. */
-.detailIcon,
-.iconTileIcon {
-  --tint: var(--zx-muted-foreground);
-}
-[data-kind="folder"]:is(.detailIcon, .iconTileIcon) {
-  --tint: var(--zx-tint-blue);
-}
-[data-kind="code"]:is(.detailIcon, .iconTileIcon) {
-  --tint: var(--zx-tint-yellow);
-}
-[data-kind="image"]:is(.detailIcon, .iconTileIcon) {
-  --tint: var(--zx-tint-pink);
-}
-[data-kind="video"]:is(.detailIcon, .iconTileIcon) {
-  --tint: var(--zx-tint-purple);
 }
 .detailName {
   font-weight: 500;
@@ -1435,6 +1414,12 @@ div:is(.iconTile, .detailRow) {
       var(--secondary-panel-width, 26rem)
     );
 }
+.repoSplit[data-chat="preview"] {
+  grid-template-columns: minmax(0, 1fr) minmax(
+      20rem,
+      var(--secondary-panel-width, 35rem)
+    );
+}
 .repoSplit > .repository {
   min-width: 0;
 }
@@ -1447,6 +1432,18 @@ div:is(.iconTile, .detailRow) {
   min-width: 0;
   min-height: 0;
   border-inline-start: 1px solid var(--border-standard);
+}
+.chatUnder {
+  height: 100%;
+}
+.chatUnder[hidden] {
+  display: none;
+}
+.previewPane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
 }
 .chatPane {
   position: relative;
@@ -1572,4 +1569,15 @@ div:is(.iconTile, .detailRow) {
   display: block;
   width: 1em;
   height: 1em;
+}
+/* Files attached to a review, under its text; under a pushed commit's line. */
+.attached {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.timelineEvent > .attached {
+  flex-basis: 100%;
+  margin-top: 0;
 }

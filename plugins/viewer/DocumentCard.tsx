@@ -1,26 +1,62 @@
-/** A file the viewer opens, as 0.X's chat shows one: its icon, name and size,
- * and an eye that opens it in the conversation's side tab. */
-import { EyeIcon, FileTextIcon } from "../../src/shared/design-system/icons";
+/** A file in a chat or a review: its icon by type, or a small picture of it,
+ * its name and a line on it, and an eye that opens it at the right. */
+import { useEffect, useState } from "react";
+import { EyeIcon } from "../../src/shared/design-system/icons";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
+import { thumbnail } from "../files/thumbnails";
+import { FileIcon, fileKind } from "../shared/FileIcon";
+import kinds from "../shared/FileIcon.module.css";
 import styles from "./Viewer.module.css";
+
+/** Where a card's small picture is drawn from: the picture's or video's own
+ * bytes, and a key that changes when they do. */
+export type CardPicture = Readonly<{ key: string; url: string }>;
+
+function useThumbnail(
+  picture: CardPicture | undefined,
+  kind: "image" | "video" | undefined,
+) {
+  const { key, url } = picture ?? {};
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    setSrc(undefined);
+    if (!key || !url || !kind) return;
+    let live = true;
+    void thumbnail(key, url, kind).then((made) => live && setSrc(made?.src));
+    return () => {
+      live = false;
+    };
+  }, [key, url, kind]);
+  return src;
+}
 
 export function DocumentCard({
   name,
   detail,
+  picture,
   canPreview,
+  shown = false,
   onPreview,
   testId,
 }: {
   name: string;
   detail?: string | undefined;
+  picture?: CardPicture | undefined;
   canPreview: boolean;
+  /** Its preview is the one open. */
+  shown?: boolean;
   onPreview(): void;
   testId: string;
 }) {
+  const kind = fileKind(name);
+  const small = useThumbnail(
+    picture,
+    kind === "image" || kind === "video" ? kind : undefined,
+  );
   return (
     <div className={styles.card} data-testid={testId}>
-      <span className={styles.cardIcon}>
-        <FileTextIcon size={18} aria-hidden="true" />
+      <span className={`${styles.cardIcon} ${kinds.tinted}`} data-kind={kind}>
+        {small ? <img alt="" src={small} /> : <FileIcon kind={kind} />}
       </span>
       <span className={styles.cardText}>
         <span className={styles.cardName} title={name}>
@@ -32,6 +68,7 @@ export function DocumentCard({
         size="sm"
         shape="round"
         aria-label={`Preview ${name}`}
+        aria-pressed={shown}
         title="Preview"
         icon={<EyeIcon size={18} aria-hidden="true" />}
         disabled={!canPreview}

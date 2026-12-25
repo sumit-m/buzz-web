@@ -1,5 +1,6 @@
 import {
   type ComponentProps,
+  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
@@ -118,6 +119,7 @@ export function DiffViewer({
   splitLabels,
   selectedLines,
   scrollToSelected = false,
+  fileAction,
 }: {
   content: string;
   files: FileData[] | undefined;
@@ -129,6 +131,8 @@ export function DiffViewer({
   selectedLines?: SelectedLineRange | undefined;
   /** Scroll the first selected line into view once the diff renders. */
   scrollToSelected?: boolean;
+  /** LOCAL DIVERGENCE (buzz-web): a control after a file's name, by its path. */
+  fileAction?: ((path: string) => ReactNode) | undefined;
 }) {
   if (!files) return <RawDiff content={content} />;
   if (!files.length) return <p className="text-body-sm">No diff content</p>;
@@ -146,6 +150,7 @@ export function DiffViewer({
       splitLabels={splitLabels}
       selectedLines={selectedLines}
       scrollToSelected={scrollToSelected}
+      fileAction={fileAction}
     />
   );
 }
@@ -160,6 +165,7 @@ function ParsedDiff({
   splitLabels,
   selectedLines,
   scrollToSelected,
+  fileAction,
 }: {
   content: string;
   files: FileData[];
@@ -170,6 +176,7 @@ function ParsedDiff({
   splitLabels: Readonly<{ old: string; new: string }> | undefined;
   selectedLines?: SelectedLineRange | undefined;
   scrollToSelected: boolean;
+  fileAction: ((path: string) => ReactNode) | undefined;
 }) {
   const parsed = useMemo(() => {
     try {
@@ -247,6 +254,7 @@ function ParsedDiff({
           visible={visible}
           selectedLines={selectedLines}
           scrollToSelected={scrollToSelected}
+          fileAction={fileAction}
         />
       ))}
     </div>
@@ -265,6 +273,7 @@ function PierreFile({
   visible,
   selectedLines,
   scrollToSelected,
+  fileAction,
 }: {
   file: FileDiffMetadata;
   /** The same file as parsed for the strict gate, to size its placeholder. */
@@ -278,6 +287,7 @@ function PierreFile({
   visible: boolean;
   selectedLines?: SelectedLineRange | undefined;
   scrollToSelected: boolean;
+  fileAction: ((path: string) => ReactNode) | undefined;
 }) {
   // A long diff draws only the files near view; the rest hold their place
   // until the first render completes so WebKit never clamps scrollTop on a
@@ -377,6 +387,9 @@ function PierreFile({
         <ReactFileDiff
           fileDiff={file}
           selectedLines={selectedLines ?? null}
+          {...(fileAction && {
+            renderHeaderFilenameSuffix: () => fileAction(file.name),
+          })}
           options={{
             theme,
             themeType,

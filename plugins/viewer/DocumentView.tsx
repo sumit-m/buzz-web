@@ -34,6 +34,7 @@ import {
 import { type ImageResolver, MarkdownFile } from "./MarkdownFile";
 import styles from "./Viewer.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { Media } from "./Media";
 import { PdfFromUrl } from "./Pdf";
 import { SegmentedToggle } from "../shared/SegmentedToggle";
 
@@ -117,12 +118,14 @@ function Rendered({
   image,
   kind,
   name,
+  page,
   resolveImage,
   text,
 }: {
   image: string | undefined;
   kind: TextView;
   name: string;
+  page: string | undefined;
   resolveImage: ImageResolver | undefined;
   text: string;
 }) {
@@ -134,7 +137,7 @@ function Rendered({
           data-testid="viewer-html"
           referrerPolicy="no-referrer"
           sandbox="allow-scripts"
-          srcDoc={viewerPage(text)}
+          srcDoc={viewerPage(page ?? text)}
           title={name}
         />
       );
@@ -241,6 +244,7 @@ export function DocumentView({
   image,
   kind,
   name,
+  page,
   resolveImage,
   text,
 }: {
@@ -250,6 +254,8 @@ export function DocumentView({
   image?: string | undefined;
   kind: TextView;
   name: string;
+  /** For HTML: the page with its own files put into it, shown for `text`. */
+  page?: string | undefined;
   resolveImage?: ImageResolver | undefined;
   text: string;
 }) {
@@ -291,6 +297,7 @@ export function DocumentView({
           image={image}
           kind={kind}
           name={name}
+          page={page}
           resolveImage={resolveImage}
           text={text}
         />
@@ -309,11 +316,15 @@ export function DocumentFromUrl({
   name: string;
   source: string;
 }) {
-  return kind === "pdf" ? (
-    <PdfFromUrl name={name} source={source} />
-  ) : (
-    <TextFromUrl kind={kind} name={name} source={source} />
-  );
+  if (kind === "pdf") return <PdfFromUrl name={name} source={source} />;
+  if (kind === "image" || kind === "video")
+    return (
+      <div className={styles.document}>
+        <FileToolbar download={source} name={name} />
+        <Media kind={kind} name={name} source={source} />
+      </div>
+    );
+  return <TextFromUrl kind={kind} name={name} source={source} />;
 }
 
 /** An SVG's text as an image URL, for its picture beside the code: shown in

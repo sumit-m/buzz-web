@@ -91,3 +91,25 @@
   align-items: center;
   gap: var(--space-1);
 }
+/* A file without lines to compare, as tall as the diff's own file headings. */
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0 1rem;
+  background: var(--surface-inset);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+}
+.fileName {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fileChange {
+  margin-inline-start: auto;
+  color: var(--text-subtle);
+}
