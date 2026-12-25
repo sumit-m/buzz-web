@@ -1,4 +1,4 @@
-// Built from github.com/sumit-m/buzz-tasks at 378df7b by update.sh: change it there.
+// Built from github.com/sumit-m/buzz-tasks at 915e5d8 by update.sh: change it there.
 // biome-ignore-all lint: built
 // biome-ignore-all format: built
 const load = (React) => {
@@ -1172,7 +1172,12 @@ react = __toESM(react);
 		TYPE.label,
 		TYPE.module
 	];
-	const hasTasks = (channelType) => channelType === "stream" || channelType === "forum";
+	const hasTasks = (channelType) => [
+		"stream",
+		"forum",
+		"solo"
+	].includes(channelType ?? "");
+	const SOLO = "buzz.solo";
 	const ATTEMPTS = 8;
 	const NUMBERS_AT_ONCE = 200;
 	const SAVE_MS = 2e4;
@@ -1210,7 +1215,8 @@ react = __toESM(react);
 			roster: /* @__PURE__ */ new Map(),
 			role: void 0,
 			archived: false,
-			hasTasks: true
+			hasTasks: true,
+			solo: false
 		};
 		const set = (change) => {
 			if (closed.signal.aborted) return;
@@ -1402,7 +1408,8 @@ react = __toESM(react);
 				roster,
 				role: roster.get(viewer),
 				archived: !!about && tag(about, "archived") === "true",
-				hasTasks: hasTasks((about && tag(about, "t")) ?? "stream")
+				hasTasks: hasTasks((about && tag(about, "t")) ?? "stream"),
+				solo: !!about?.tags.some(([name, value]) => name === "t" && value === SOLO)
 			});
 		}
 		let retrying;
@@ -2141,7 +2148,7 @@ react = __toESM(react);
 						content,
 						tags: [
 							["h", channel],
-							...to ? [[
+							...to?.root ? [[
 								"e",
 								to.root,
 								"",
@@ -2188,9 +2195,10 @@ react = __toESM(react);
 		return thread && await board.hasMessage(thread) ? thread : newChat(board, channel, task, post);
 	}
 	async function tell$1(board, channel, task, people, message, post) {
-		return post(message, {
+		const mentions = people.map(({ pubkey }) => pubkey);
+		return board.snapshot().solo ? post(message, { mentions }) : post(message, {
 			root: await chatOf(board, channel, task, post),
-			mentions: people.map(({ pubkey }) => pubkey)
+			mentions
 		});
 	}
 	const tellAssigned = (board, channel, task, people, post) => tell$1(board, channel, task, people, assignedMessage(people.map(({ handle }) => handle), task, channel), post);
@@ -2606,17 +2614,17 @@ react = __toESM(react);
 		const everyone = [...people, ...waits ? [toldOf(waits)] : []];
 		const told = [...new Set(everyone.map(({ handle }) => handle))].join(", ");
 		try {
-			const thread = await chatOf(board, channel, task, post);
-			const chatting = {
+			const { solo } = board.snapshot();
+			const chatting = solo ? task : {
 				...task,
-				thread
+				thread: await chatOf(board, channel, task, post)
 			};
 			if (people.length) await tellAssigned(board, channel, chatting, people, post);
 			if (waits) {
 				const who = toldOf(waits);
 				await tellWaiting(board, channel, chatting, before.waiting, who, post);
 			}
-			return `Told ${told} in the task's chat.`;
+			return `Told ${told} in ${solo ? "this chat" : "the task's chat"}.`;
 		} catch {
 			return `Saved, but the message to ${told} couldn't be sent.`;
 		}
@@ -2984,7 +2992,7 @@ react = __toESM(react);
 			if (status === "clash") throw new Error("That item is gone: someone else changed the checklist in the meantime.");
 		});
 		const post = async (content, to) => {
-			const id = to ? session.messages?.reply(channel, to.root, content, to.mentions) : session.messages?.send(channel, content);
+			const id = to?.root ? session.messages?.reply(channel, to.root, content, to.mentions) : session.messages?.send(channel, content, to?.mentions);
 			if (!id) throw new Error("The message couldn't be sent.");
 			return id;
 		};
@@ -3014,11 +3022,14 @@ react = __toESM(react);
 			const { waiting } = task;
 			if (!waiting) return;
 			const asker = person(waiting.by);
-			const sent = await tell$1(board, channel, task, [asker], `@${asker.handle} ${text}`, post);
+			const sent = await tell$1(board, channel, task, [asker], `@${asker.handle} ${text}${state.solo ? `\n${linkTo({
+				channel,
+				task: task.id
+			})}` : ""}`, post);
 			if (!await board.messageArrives(sent)) throw new Error("The message couldn't be sent.");
 			const over = { waiting: void 0 };
 			if (board.can("editTasks")) settle(await board.editTask(task, over), over);
-			ui.toast({ message: "Replied in the task's chat." });
+			ui.toast({ message: state.solo ? "Replied in the chat." : "Replied in the task's chat." });
 		});
 		const archive = async (task, archived) => {
 			if (archived) closeTask(task.id);
@@ -7508,6 +7519,7 @@ react = __toESM(react);
 		return page;
 	}
 	const TINTS = COLORS.filter((color) => color !== "gray" && color !== "red");
+	const iconOf = (channelType = "stream", visibility = "open") => channelType === "solo" ? "chat" : visibility === "private" ? "lock" : "hash";
 	function useChannels() {
 		const { session, state } = useHomePage();
 		const tints = react$1.useMemo(() => {
@@ -7523,15 +7535,16 @@ react = __toESM(react);
 			const about = session.channels.get?.(id);
 			return {
 				name: about?.name ?? (state.channels.get(id)?.name || "a channel"),
-				hidden: about?.visibility === "private",
+				icon: iconOf(about?.channelType, about?.visibility),
+				solo: about?.channelType === "solo",
 				tint: tints.get(id) ?? "gray"
 			};
 		};
 	}
 	function ChannelName({ id, size = 12 }) {
-		const { hidden, name } = useChannels()(id);
+		const { icon, name } = useChannels()(id);
 		return /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Icon, {
-			name: hidden ? "lock" : "hash",
+			name: icon,
 			size
 		}), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, name));
 	}
@@ -7757,7 +7770,8 @@ react = __toESM(react);
 					name: about?.name ?? "",
 					joined: joined.includes(id),
 					lanes: (laid && lanesOf(laid)) ?? DEFAULT_LANES,
-					can: (action) => !about?.archived && may(roster.get(viewer), action, permissions)
+					can: (action) => !about?.archived && may(roster.get(viewer), action, permissions),
+					isAgent: (pubkey) => roster.get(pubkey) === "bot"
 				}];
 			}));
 		}
@@ -8093,7 +8107,14 @@ react = __toESM(react);
 		const today = useToday();
 		const viewer = session.viewer ?? "";
 		const people = react$1.useMemo(() => [...new Set(state.tasks.flatMap(({ task }) => [...task.assignees, ...[task.waiting?.by, task.waiting?.person].filter((pubkey) => pubkey !== void 0)]))].sort(), [state.tasks]);
-		const person = usePeople(session, people);
+		const known = usePeople(session, people);
+		const person = (pubkey) => {
+			const found = known(pubkey);
+			return [...state.channels.values()].some((channel) => channel.isAgent(pubkey)) ? {
+				...found,
+				agent: true
+			} : found;
+		};
 		if (!home) return error ? { error } : {};
 		const owned = (pubkey) => session.profiles.snapshot().get(pubkey)?.ownerPubkey === viewer;
 		return { found: {
@@ -8157,7 +8178,7 @@ react = __toESM(react);
 		const { state } = useHomePage();
 		const about = useChannels();
 		const { into } = useHomeView();
-		const all = [...state.channels.values()].filter(({ can, joined }) => joined && can("addTasks")).map(({ id }) => id).sort((a, b) => about(a).name.localeCompare(about(b).name));
+		const all = [...state.channels.values()].filter(({ can, joined }) => joined && can("addTasks")).map(({ id }) => id).sort((a, b) => Number(about(a).solo) - Number(about(b).solo) || about(a).name.localeCompare(about(b).name));
 		const count = (channel) => state.tasks.filter((one) => one.channel === channel).length;
 		const busiest = [...all].sort((a, b) => count(b) - count(a))[0];
 		return {
@@ -8311,7 +8332,7 @@ react = __toESM(react);
 		}, "Unassigned") : null, others.length ? /* @__PURE__ */ react$1.createElement(MenuLine, null) : null, group("People", others.filter(({ agent }) => !agent)), group("Agents", others.filter(({ agent }) => agent)), found.length ? null : /* @__PURE__ */ react$1.createElement(MenuTitle, null, "No one by that name"));
 	}
 	function AssignChoices({ task }) {
-		const { ui } = usePage();
+		const { state, ui } = usePage();
 		const { edit, tell } = useChanges();
 		const [quietly, setQuietly] = react$1.useState(false);
 		const before = react$1.useRef(task.assignees);
@@ -8325,11 +8346,11 @@ react = __toESM(react);
 			value: task.assignees
 		}), /* @__PURE__ */ react$1.createElement(MenuLine, null), /* @__PURE__ */ react$1.createElement("div", { className: "cht-box" }, /* @__PURE__ */ react$1.createElement(ui.Checkbox, {
 			checked: quietly,
-			label: QUIETLY,
+			label: quietLabel(state),
 			onCheckedChange: setQuietly
 		})));
 	}
-	const QUIETLY = "Assign without notifying in channel";
+	const quietLabel = ({ solo }) => `Assign without notifying in ${solo ? "chat" : "channel"}`;
 	function EditNamed({ item, kind, onDone }) {
 		const { board, state, ui } = usePage();
 		const { attempt } = useChanges();
@@ -8752,7 +8773,7 @@ react = __toESM(react);
 			value: task.due
 		}))), others ? /* @__PURE__ */ react$1.createElement(ui.Checkbox, {
 			checked: quietly,
-			label: QUIETLY,
+			label: quietLabel(state),
 			onCheckedChange: setQuietly
 		}) : null));
 	}
@@ -9842,7 +9863,7 @@ react = __toESM(react);
 		});
 	}
 	function WaitForm({ onClose, task }) {
-		const { ui, viewer } = usePage();
+		const { state, ui, viewer } = usePage();
 		const { person } = useMembers();
 		const { wait } = useChanges();
 		const [who, setWho] = react$1.useState(task.waiting?.person);
@@ -9891,7 +9912,7 @@ react = __toESM(react);
 			loading: saving,
 			size: "sm",
 			type: "submit"
-		}, task.waiting ? "Save" : "Set")), /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, !who ? "Pick the channel member it's waiting on. Leave empty if it's waiting on something outside the channel." : who === viewer ? "The task shows in red for you." : `${person(who).name} is asked in the task's chat.`));
+		}, task.waiting ? "Save" : "Set")), /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, !who ? "Pick the channel member it's waiting on. Leave empty if it's waiting on something outside the channel." : who === viewer ? "The task shows in red for you." : `${person(who).name} is asked in the ${state.solo ? "" : "task's "}chat.`));
 	}
 	function WaitingNote({ task }) {
 		const { state, ui, viewer } = usePage();
@@ -10249,8 +10270,9 @@ react = __toESM(react);
 		return () => void watching.delete(changed);
 	};
 	function TaskPanel({ filling, handle, onAsk, onFill, showNumber, task }) {
-		const { openTask } = usePage();
-		const tab = react$1.useSyncExternalStore(watchTab, () => current);
+		const { openTask, state } = usePage();
+		const chosen = react$1.useSyncExternalStore(watchTab, () => current);
+		const tab = state.solo && chosen === "Chat" ? "Details" : chosen;
 		const close = () => openTask(void 0);
 		return /* @__PURE__ */ react$1.createElement("aside", {
 			"aria-label": `Task #${task.number}`,
@@ -10261,7 +10283,7 @@ react = __toESM(react);
 			className: "cht-back",
 			onClick: close,
 			type: "button"
-		}, /* @__PURE__ */ react$1.createElement(Icon, { name: "arrow" }), "Tasks"), TABS.map(({ icon, name }) => /* @__PURE__ */ react$1.createElement("button", {
+		}, /* @__PURE__ */ react$1.createElement(Icon, { name: "arrow" }), "Tasks"), TABS.filter(({ name }) => name !== "Chat" || !state.solo).map(({ icon, name }) => /* @__PURE__ */ react$1.createElement("button", {
 			"aria-pressed": tab === name,
 			key: name,
 			onClick: () => showTab(name),
@@ -10872,7 +10894,7 @@ react = __toESM(react);
 			onClick: () => void board.retry(),
 			type: "button"
 		}, "Try again")) : null, state.partial ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-banner" }, "This channel has too many tasks to show all: finished ones are left out.") : null, nothing && narrowed && !kanban && !overview ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-banner" }, "No task matches.") : null, !shown.length && (overview || !wide) ? /* @__PURE__ */ react$1.createElement(ui.EmptyState, {
-			description: board.can("addTasks") ? "Add what needs doing. Everyone in the channel sees it." : void 0,
+			description: board.can("addTasks") ? `Add what needs doing. Everyone in the ${state.solo ? "chat" : "channel"} sees it.` : void 0,
 			frame: "none",
 			icon: /* @__PURE__ */ react$1.createElement(Icon, {
 				name: "board",
