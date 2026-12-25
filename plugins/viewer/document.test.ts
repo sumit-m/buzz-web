@@ -122,7 +122,10 @@ test("links to this server's files open in the viewer", () => {
     name: "notes.md",
     kind: "markdown",
   });
-  expect(linkedDocument(`${origin}/media/photo.png`, origin)).toBeNull();
+  expect(linkedDocument(`${origin}/media/photo.png`, origin)).toEqual({
+    name: "photo.png",
+    kind: "image",
+  });
   expect(linkedDocument("not a url", origin)).toBeNull();
 });
 

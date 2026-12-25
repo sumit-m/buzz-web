@@ -39,6 +39,7 @@ import {
 } from "../../features/conversation/ConfirmedChannel";
 import {
   BrowserIcon,
+  ArrowUpRightIcon,
   SidebarBottomIcon,
   ThreadIcon,
   InfoIcon,
@@ -1093,12 +1094,22 @@ export function useConversationTabs({
         ? () => closeConversationTab(tab.id, true)
         : undefined;
     const actions = [
-      ...(moveInline ? [{ label: "Move inline", run: moveInline }] : []),
+      // LOCAL DIVERGENCE (buzz-web): these entries' icons.
+      ...(moveInline
+        ? [
+            {
+              label: "Move inline",
+              icon: <SidebarBottomIcon size="1rem" aria-hidden="true" />,
+              run: moveInline,
+            },
+          ]
+        : []),
       ...(openChannel
         ? [
             {
               label:
                 target?.channelType === "dm" ? "Open in DM" : "Open in channel",
+              icon: <ArrowUpRightIcon size="1rem" aria-hidden="true" />,
               run: openChannel,
             },
           ]

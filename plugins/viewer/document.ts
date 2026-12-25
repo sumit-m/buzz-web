@@ -5,6 +5,8 @@
  * `htmlDocumentPanel`). Pure: no React.
  */
 
+import { imageMimeForPath, videoMimeForPath } from "../files/paths";
+
 export type DocumentKind = "html" | "json";
 
 export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
@@ -117,8 +119,8 @@ export function documentKind(
   return null;
 }
 
-/** How a file opens in the side tab: as Files shows it, or as a PDF. */
-export type ViewKind = TextView | "pdf";
+/** How a file opens in the side tab: as Files shows it. */
+export type ViewKind = TextView | "pdf" | "image" | "video";
 
 const VIEW_KINDS: ReadonlySet<string> = new Set<ViewKind>([
   "html",
@@ -129,6 +131,8 @@ const VIEW_KINDS: ReadonlySet<string> = new Set<ViewKind>([
   "svg",
   "code",
   "pdf",
+  "image",
+  "video",
 ]);
 
 const isViewKind = (kind: string): kind is ViewKind => VIEW_KINDS.has(kind);
@@ -159,6 +163,8 @@ export function viewKind(
   const base = (name ?? "").toLowerCase().split("/").pop() ?? "";
   const extension = base.includes(".") ? (base.split(".").pop() ?? "") : "";
   if (mime === "application/pdf" || extension === "pdf") return "pdf";
+  if (videoMimeForPath(base)) return "video";
+  if (extension !== "svg" && imageMimeForPath(base)) return "image";
   if (["md", "markdown", "csv", "tsv", "svg"].includes(extension))
     return textView(base);
   if (mime === "text/markdown") return "markdown";
@@ -285,21 +291,35 @@ export function parseViewTarget(
   return { source: url.href, name: name || "Document", kind };
 }
 
+const UPLOAD = /^\/media\/[0-9a-f]{64}(?:\.([a-z0-9]{1,8}))?$/;
+
 /** A link in message text to a file on this server (where the relay keeps
  * its media) that the side tab shows: its name and kind, or null. Other
- * servers' files can't be read from here. */
+ * servers' files can't be read from here. An upload's address holds no name,
+ * and `.bin` for most text, so `called`, what the link says, names it. */
 export function linkedDocument(
   url: string,
   origin: string,
+  called?: string,
 ): { name: string; kind: ViewKind } | null {
   let parsed: URL;
+  let last: string;
   try {
     parsed = new URL(url);
+    last = decodeURIComponent(parsed.pathname.split("/").pop() ?? "");
   } catch {
     return null;
   }
   if (parsed.origin !== origin) return null;
-  const name = decodeURIComponent(parsed.pathname.split("/").pop() ?? "");
-  const kind = viewKind(name, undefined);
-  return kind && name ? { name, kind } : null;
+  const upload = UPLOAD.exec(parsed.pathname);
+  if (!upload) {
+    const kind = viewKind(last, undefined);
+    return kind && last ? { name: last, kind } : null;
+  }
+  const type = upload[1] === "bin" ? undefined : upload[1];
+  const named = called && /\.[a-z0-9]{1,8}$/i.test(called);
+  const kind =
+    (named ? viewKind(called, undefined) : null) ??
+    (type ? viewKind(`.${type}`, undefined) : named ? null : "code");
+  return kind && { name: called ?? (type ? `File.${type}` : "File"), kind };
 }

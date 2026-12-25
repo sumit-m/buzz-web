@@ -249,6 +249,16 @@ with a Tiles/Details toggle (0.X's `localStorage` key, tiles by default).
 Beside the path: the folder's item count. The `dates` read runs in both
 views:
 
+**Previews in a review** (and on a commit's page): an eye after each changed
+file's name opens it as it is in that version, in tabs at the right
+(`files/PreviewTabs.tsx`, the host's own tab row), over the chat, which comes back
+when they close. Their right-click menu is a chat's side tabs' (`tabMenu`, which
+`panels.ui.Workspace` takes as a LOCAL DIVERGENCE), with a Close tab upstream
+lacks (a LOCAL DIVERGENCE in `ui/Tabs.tsx`). `DiffViewer`'s `fileAction` is a LOCAL DIVERGENCE; a file without
+a diff, such as a picture, gets a row (`shared/patch-files.ts`). Files attached to
+a review or an update (`buzz pr open|update --file`, `imeta` tags as a message's)
+are cards under its text (`files/Attached.tsx`).
+
 - details: 0.X's rows, each with a tinted icon, its latest commit (subject ·
   author; a folder's is its newest file's), the size and when it changed; the
   repository server's `dates` read returns each file's latest commit;
@@ -274,6 +284,9 @@ views:
   `<object>`; any other file read as
   text unless it is a known binary type, holds a NUL byte or passes 5 MB,
   which download instead;
+- the stylesheets, scripts and pictures an HTML page names beside itself are read
+  from the same Folder or version and written into it (`viewer/page-files.ts`), as
+  the viewer lets a page load nothing;
 - text views (`viewer/DocumentView.tsx`, shared with the viewer): Markdown
   rendered (web links in a new tab, images beside the file loaded from the
   same repository or Folder, raw HTML left out), CSV and TSV as a table
@@ -421,9 +434,20 @@ Zip and other archives and SQLite open only in Files, which reads them on
 the file server; attachments live with the relay.
 
 A link in message text to such a file on this server (where
-the relay keeps media) gets the same card under the message, and clicking
+the relay keeps media) gets the same card under the message, pictures and
+videos too, and clicking
 the link opens the file there too: the document panel claims the link, as
-the file needs the signed-in session a plain browser tab lacks.
+the file needs the signed-in session a plain browser tab lacks. An upload's
+address holds a hash and, for most text, `.bin`, so its name comes from what a
+message calls it (`viewer/link-names.ts`, fed by `web/app/fold-hooks.ts`).
+
+A link to one file of a Folder or repository gets a card as well
+(`files/LinkedFile.tsx`), whose eye opens it beside the chat; the link itself
+opens Files. One to a folder, an archive's inside or a file that is gone has none.
+
+Cards (`viewer/DocumentCard.tsx`) and Files' tiles and details share the icon and
+tint of a type of file (`shared/FileIcon.tsx`; three icons are a LOCAL DIVERGENCE
+in `icons/index.ts`); a picture's or video's card shows it small.
 
 Generated media's sidecars stay hidden: `media/` claims them first.
 

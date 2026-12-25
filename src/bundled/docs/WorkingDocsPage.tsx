@@ -675,7 +675,14 @@ function DocPanelContents({
     [openInDocs, initial, currentEdit],
   );
   const tabActions = useMemo(
-    () => [{ label: "Open in Docs", run: showInDocs }],
+    () => [
+      {
+        label: "Open in Docs",
+        // LOCAL DIVERGENCE (buzz-web): this entry's icon.
+        icon: <NoteIcon size="1rem" aria-hidden="true" />,
+        run: showInDocs,
+      },
+    ],
     [showInDocs],
   );
   // The sheet keeps its Docs label above the editable document heading.

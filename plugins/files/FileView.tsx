@@ -23,10 +23,10 @@ import {
   fileName,
   imageMimeForPath,
   type RepoFile,
-  relativePath,
   videoMimeForPath,
 } from "./paths";
 import type { FileLocation, Repository } from "./relocate";
+import { repositoryFilesBeside } from "./shown-file";
 import { type MediaSteps, SteppedMedia } from "./SteppedMedia";
 import styles from "./Files.module.css";
 
@@ -178,12 +178,7 @@ export function FileView({
         <FileContent
           download={url}
           name={name}
-          resolveImage={(target) => {
-            const path = relativePath(file.path, target);
-            const found = path && files.find((item) => item.path === path);
-            const type = found && imageMimeForPath(found.path);
-            return found && type ? blobUrl(repository, found, type) : null;
-          }}
+          beside={repositoryFilesBeside(repository, files, file.path)}
           size={file.size}
           url={(type) => blobUrl(repository, file, type)}
         />

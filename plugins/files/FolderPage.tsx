@@ -81,7 +81,6 @@ import {
   folderTrail,
   imageMimeForPath,
   isHidden,
-  relativePath,
   videoMimeForPath,
   withoutSidecars,
   failureText,
@@ -90,6 +89,7 @@ import {
 import { Crumbs, FolderItems, useViewPrefs } from "./listing";
 import { SectionHeader } from "./RepoParts";
 import type { Change, Sort } from "./sort";
+import { folderFilesBeside } from "./shown-file";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { downloadThroughFrame } from "../shared/save-file";
@@ -257,11 +257,7 @@ function FolderFileView({
         <FileContent
           download={downloadUrl(folder, path)}
           name={name}
-          resolveImage={(target) => {
-            const found = relativePath(path, target);
-            const type = found && imageMimeForPath(found);
-            return found && type ? itemUrl(folder, found, type) : null;
-          }}
+          beside={folderFilesBeside(folder, path)}
           url={(type) => itemUrl(folder, path, type)}
         />
       )}
@@ -1032,11 +1028,7 @@ export function FolderPage({
     subject,
   });
   return (
-    <div
-      className={styles.repoSplit}
-      data-chat={side.chatting ? "" : undefined}
-      ref={side.ref}
-    >
+    <div className={styles.repoSplit} data-chat={side.shown} ref={side.ref}>
       <div className={styles.repository}>
         <div className={styles.tabs}>
           <button

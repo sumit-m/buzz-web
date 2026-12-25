@@ -1,0 +1,33 @@
+/* A tint per type of file, behind its icon and on it. */
+.tinted {
+  --tint: var(--zx-muted-foreground);
+  background: color-mix(in srgb, var(--tint) 20%, transparent);
+  color: var(--tint);
+}
+.tinted[data-kind="folder"] {
+  --tint: var(--zx-tint-blue);
+}
+.tinted[data-kind="image"] {
+  --tint: var(--zx-tint-pink);
+}
+.tinted[data-kind="video"] {
+  --tint: var(--zx-tint-purple);
+}
+.tinted[data-kind="audio"] {
+  --tint: var(--zx-tint-teal);
+}
+.tinted[data-kind="pdf"] {
+  --tint: var(--zx-tint-red);
+}
+.tinted[data-kind="table"] {
+  --tint: var(--zx-tint-green);
+}
+.tinted[data-kind="document"] {
+  --tint: var(--zx-tint-indigo);
+}
+.tinted[data-kind="code"] {
+  --tint: var(--zx-tint-yellow);
+}
+.tinted[data-kind="archive"] {
+  --tint: var(--zx-tint-orange);
+}
