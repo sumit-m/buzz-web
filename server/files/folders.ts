@@ -357,7 +357,11 @@ async function folder(
   return { entry, dir: real };
 }
 
-/** A path inside a Folder: plain segments only, none hidden. */
+/** What Files leaves out, in step with its `paths.ts`: names starting with a
+ * dot, but for the folder that holds a Folder's skills. */
+const isHidden = (name: string) => name.startsWith(".") && name !== ".agents";
+
+/** A path inside a Folder: plain segments only. */
 function segments(path: string | null) {
   const parts = (path ?? "").split("/").filter(Boolean);
   for (const part of parts)
@@ -506,7 +510,7 @@ async function describe(parent: FileHandle, name: string, dir: string) {
     const info = await child.stat();
     const names = info.isDirectory()
       ? (await readdir(via(child)).catch(() => [] as string[])).filter(
-          (entry) => !entry.startsWith("."),
+          (entry) => !isHidden(entry),
         )
       : undefined;
     return { info, names };
@@ -545,7 +549,7 @@ async function dirs(dir: string) {
   const walk = async (where: FileHandle, prefix: string) => {
     const entries = await readdir(via(where), { withFileTypes: true });
     for (const item of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (!item.isDirectory() || item.name.startsWith(".")) continue;
+      if (!item.isDirectory() || isHidden(item.name)) continue;
       if (found.length >= 2000) return;
       const path = prefix ? `${prefix}/${item.name}` : item.name;
       const sub = await openChild(where, item.name, true);
@@ -574,7 +578,7 @@ async function summarize(dir: string) {
   const media: { path: string; changed: number }[] = [];
   const walk = async (where: FileHandle, prefix: string) => {
     const entries = (await readdir(via(where), { withFileTypes: true })).filter(
-      (item) => !item.name.startsWith("."),
+      (item) => !isHidden(item.name),
     );
     const shown = new Set(withoutSidecars(entries.map((item) => item.name)));
     for (const item of entries) {
