@@ -677,7 +677,7 @@ function admit(viewer: string) {
   const now = Date.now();
   const recent = (reads.get(viewer) ?? []).filter((at) => now - at < 60_000);
   if (recent.length >= PER_MINUTE)
-    throw failure("Too many link previews; try again in a minute", 429);
+    throw failure("Too many link previews. Try again in a minute.", 429);
   recent.push(now);
   reads.set(viewer, recent);
   if (reads.size > 1000)

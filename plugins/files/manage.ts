@@ -15,7 +15,7 @@ async function post(route: string, body: unknown, failed: string) {
     error?: string;
   };
   if (!response.ok)
-    throw new Error(answer.error ?? `${failed} (${response.status})`);
+    throw new Error(answer.error ?? `${failed} (error ${response.status})`);
 }
 
 /** A new repository `dtag` for `channelId`, whose members get access. */
@@ -23,7 +23,7 @@ export const createRepository = (
   dtag: string,
   name: string,
   channelId: string,
-) => post("announce", { dtag, name, channelId }, "Creating failed");
+) => post("announce", { dtag, name, channelId }, "Couldn't create it");
 
 /** Moves a repository, history and all, to `channelId`: announced again with
  * its current `tags`, bound there. */
@@ -31,7 +31,7 @@ export const moveRepository = (
   dtag: string,
   tags: readonly (readonly string[])[],
   channelId: string,
-) => post("announce", { dtag, tags, channelId }, "Moving failed");
+) => post("announce", { dtag, tags, channelId }, "Couldn't move it");
 
 async function postItem(
   kind: number,
@@ -48,7 +48,7 @@ async function postItem(
     id?: string;
   };
   if (!response.ok || !answer.id)
-    throw new Error(answer.error ?? `Saving failed (${response.status})`);
+    throw new Error(answer.error ?? `Couldn't save (error ${response.status})`);
   return answer.id;
 }
 
@@ -130,7 +130,7 @@ export const commentOn = (
  * (buzz-relay `handlers/repo_delete.rs`). `owner` for a repository of an
  * agent the viewer owns, which the relay lets its owner delete. */
 export const deleteRepository = (dtag: string, owner?: string) =>
-  post("delete", { dtag, ...(owner ? { owner } : {}) }, "Deleting failed");
+  post("delete", { dtag, ...(owner ? { owner } : {}) }, "Couldn't delete it");
 
 /** Whether the viewer already announced a repository `dtag`; announcing it
  * again would move that one rather than start a new one. */

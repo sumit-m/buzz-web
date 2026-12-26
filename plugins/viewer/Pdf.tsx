@@ -86,7 +86,7 @@ export function PdfFromUrl({ name, source }: { name: string; source: string }) {
       <FileToolbar download={source} name={name} />
       {shown === "error" ? (
         <p className="text-body" role="alert">
-          This file could not be read.
+          Couldn't load this file.
         </p>
       ) : shown ? (
         <PdfBlob

@@ -176,7 +176,7 @@ async function relayCall(route: string, payload: unknown) {
       new Error(
         typeof result.error === "string"
           ? result.error
-          : `The relay answered ${response.status}`,
+          : `The relay returned an error (${response.status})`,
       ),
       { status: response.status },
     );
@@ -187,7 +187,7 @@ async function relayCall(route: string, payload: unknown) {
 async function claim(code: string) {
   const result = await relayCall("claim", { code });
   if (result.status !== "joined" && result.status !== "already_member")
-    throw new Error("Membership was not confirmed");
+    throw new Error("Couldn't confirm that you joined. Try again.");
 }
 
 /** The relay refuses a non-member's reads; anything else (a slow network) is

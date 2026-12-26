@@ -63,7 +63,7 @@ async function switchAgent(
   enable: boolean,
 ) {
   const signal = AbortSignal.timeout(60_000);
-  if (!session) throw new Error("Connect to its community first");
+  if (!session) throw new Error("Open the agent's community first");
   const { archives } = session;
   if (enable) {
     if (archives.supported) {
@@ -155,7 +155,7 @@ function ServerAgentActions({
         variant="prominent"
         disabled={blocked}
         loading={pending === "toggle"}
-        title={runtime?.disabled ? "Enable it first" : undefined}
+        title={runtime?.disabled ? "Enable the agent to start it" : undefined}
         onClick={() => act(live ? "stop" : "start")}
       >
         {live ? (
@@ -232,7 +232,7 @@ function duration(seconds: number) {
 function statusLine(runtime: Runtime) {
   const { status } = runtime;
   if (runtime.disabled)
-    return "Disabled: off on the server and offered nowhere until enabled.";
+    return "Disabled. The agent is stopped, and hidden from member lists and mention suggestions until you enable it.";
   const parts: string[] = [];
   if (status.state === "running" && status.since)
     parts.push(
@@ -370,7 +370,7 @@ function HarnessLog({
           {state.error}
         </p>
       ) : !state.lines ? (
-        <p className="text-body-sm text-secondary">Reading the log…</p>
+        <p className="text-body-sm text-secondary">Loading the log…</p>
       ) : !state.lines.length ? (
         <p className="text-body-sm text-secondary">The log is empty.</p>
       ) : (
@@ -571,8 +571,7 @@ function RuntimeTab({
         </Button>
       </div>
     );
-  if (!runtime)
-    return <p className="text-body-sm text-secondary">Reading the server…</p>;
+  if (!runtime) return <p className="text-body-sm text-secondary">Loading…</p>;
   const { status } = runtime;
   const failed = status.state === "failed" || !!status.last_exit;
   return (
@@ -596,7 +595,7 @@ function RuntimeTab({
                   {runtime.disabled ? "Disabled" : STATES[status.state]}
                 </Badge>
                 <IconButton
-                  aria-label="Read the status again"
+                  aria-label="Refresh the status"
                   icon={<ArrowClockwiseIcon aria-hidden="true" />}
                   onClick={reload}
                 />
@@ -643,7 +642,7 @@ function RuntimeTab({
           <TextRow
             title="About"
             value={runtime.about ?? ""}
-            placeholder="What it shows in its profile"
+            placeholder="Shown on the agent's profile"
             save={(about) =>
               editAgent(
                 agent.relay,
@@ -658,7 +657,9 @@ function RuntimeTab({
             value={runtime.memoryMax ?? ""}
             placeholder="None"
             check={(text) =>
-              text && !SIZE.test(text) ? "A size such as 512M or 4G" : undefined
+              text && !SIZE.test(text)
+                ? "Enter a size, such as 512M or 4G"
+                : undefined
             }
             save={(memoryMax) =>
               editAgent(

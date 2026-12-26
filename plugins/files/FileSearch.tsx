@@ -247,7 +247,7 @@ function Card({
             search.opened.has(path) || !lines.length ? (
               <p className={styles.foundNote}>
                 {lines.length
-                  ? `${left.toLocaleString()} more in the file.`
+                  ? `${left.toLocaleString()} more ${left === 1 ? "match" : "matches"} in this file.`
                   : "The file is too large to show its matches here."}
               </p>
             ) : (
@@ -376,9 +376,9 @@ export function FileSearch({
         ) : null}
         {status === "failed" ? (
           <div className={styles.foundHint} role="alert">
-            The search didn't work.
+            The search failed.
             <Button size="sm" onClick={search.retry}>
-              Try again
+              Retry
             </Button>
           </div>
         ) : null}

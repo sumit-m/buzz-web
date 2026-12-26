@@ -430,8 +430,8 @@ export function FolderList({
                     }
                     note={
                       folder.owner
-                        ? `Made by ${ownerName(folder.owner)}`
-                        : "Made on the server"
+                        ? `Created by ${ownerName(folder.owner)}`
+                        : "Created on the server"
                     }
                     onOpen={() => open(folder.name)}
                     tint={tint(folder.channel)}

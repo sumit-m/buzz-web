@@ -57,7 +57,7 @@ export async function callServer<T>(
     throw new ServerError(
       typeof reason === "string" && reason
         ? reason
-        : `The server answered ${response.status}`,
+        : `The server returned an error (${response.status})`,
       response.status,
     );
   }

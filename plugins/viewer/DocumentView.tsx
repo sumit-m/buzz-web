@@ -109,8 +109,8 @@ function Table({ text, delimiter }: { text: string; delimiter: string }) {
       </table>
       {body.length > shown.length ? (
         <p className={`text-body ${styles.tableNote}`}>
-          The first {shown.length.toLocaleString()} of{" "}
-          {body.length.toLocaleString()} rows. Source shows them all.
+          Showing the first {shown.length.toLocaleString()} of{" "}
+          {body.length.toLocaleString()} rows. Switch to Source to see them all.
         </p>
       ) : null}
     </div>

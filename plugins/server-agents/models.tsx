@@ -288,11 +288,11 @@ export function ProviderConfiguration({
       {error ? (
         <PreferenceRow title="Provider" subtitle={error} />
       ) : !harnesses ? (
-        <Spinner title="Reading the server…" />
+        <Spinner title="Loading…" />
       ) : !harness ? (
         <PreferenceRow
           title="Provider"
-          subtitle="This server runs no harnesses yet."
+          subtitle="No providers are set up on this server yet."
         />
       ) : (
         <>
@@ -306,7 +306,7 @@ export function ProviderConfiguration({
             <DefaultModel />
           ) : first.error ? (
             <PreferenceRow
-              title="Couldn't ask the harness"
+              title="Couldn't load the models"
               subtitle={first.error}
               trailing={
                 <Button size="sm" onClick={first.retry}>

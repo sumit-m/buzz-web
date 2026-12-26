@@ -3,7 +3,8 @@ import type { BrokerRequest } from "./bridge.ts";
 
 /** The error a locked broker answers every request with, so a page can tell
  * it apart from what a server answered. */
-export const LOCKED_ERROR = "The Buzz key is locked";
+export const LOCKED_ERROR =
+  "Buzz is locked. Reload the page and enter your password.";
 
 export type BrokerState = {
   /** Public key of the key stored in this browser, if any. */

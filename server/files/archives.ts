@@ -67,7 +67,7 @@ const CHUNK = 256 * 1024;
 
 const tooSlow = () => failure("This archive takes too long to read", 413);
 const unreadable = (detail?: string) =>
-  Object.assign(failure("The archive could not be read", 422), {
+  Object.assign(failure("Couldn't read the archive", 422), {
     ...(detail ? { detail } : {}),
   });
 
@@ -1129,9 +1129,9 @@ export async function clashes(file: string, name: string, into: string) {
 export type Progress = { files: number; bytes: number; skipped: number };
 
 const tooMany = () =>
-  failure(`The archive holds more than ${MAX_FILES} files`, 413);
+  failure(`The archive has more than ${MAX_FILES} files`, 413);
 const tooManyDirs = () =>
-  failure(`The archive makes more than ${MAX_DIRS} folders`, 413);
+  failure(`The archive has more than ${MAX_DIRS} folders`, 413);
 const diskFull = () => failure("Extraction Paused: Low Disk Space.", 507);
 
 /** Whether the disk holding `path` has less free space than unpackings
@@ -1180,7 +1180,10 @@ async function turn(signal: AbortSignal) {
   };
 }
 const tooBig = () =>
-  failure(`The archive unpacks to more than ${MAX_UNPACKED / GB} GB`, 413);
+  failure(
+    `The archive is larger than ${MAX_UNPACKED / GB} GB when extracted`,
+    413,
+  );
 const skippable = (error: unknown) => {
   const code = (error as NodeJS.ErrnoException).code;
   return code === "ENAMETOOLONG" || code === "EINVAL" || code === "EILSEQ";
@@ -1264,7 +1267,10 @@ async function unpack(
   const stop = () => {
     if (signal.aborted) throw failure("Cancelled", 499);
     if (Date.now() > deadline)
-      throw failure(`Unpacking took longer than ${MAX_MINUTES} minutes`, 413);
+      throw failure(
+        `Extracting took longer than ${MAX_MINUTES} minutes, so it was stopped`,
+        413,
+      );
   };
   if (format === "bsdtar")
     return extractWithBsdtar(file, name, into, clash, {
@@ -1460,7 +1466,10 @@ function unpackWithBsdtar(
         reject(
           signal.aborted
             ? failure("Cancelled", 499)
-            : failure(`Unpacking took longer than ${MAX_MINUTES} minutes`, 413),
+            : failure(
+                `Extracting took longer than ${MAX_MINUTES} minutes, so it was stopped`,
+                413,
+              ),
         );
       else if (code !== 0 && !seen.files) reject(unreadable(stderr.trim()));
       else resolve();
@@ -1554,9 +1563,7 @@ export async function streamExtract(
     if (!status) console.warn(`unpacking failed: ${(error as Error).message}`);
     line({
       ...((error as { progress?: Progress }).progress ?? {}),
-      error: status
-        ? (error as Error).message
-        : "The archive could not be unpacked",
+      error: status ? (error as Error).message : "Couldn't extract the archive",
       ...(status === 499 ? { cancelled: true } : {}),
     });
   } finally {

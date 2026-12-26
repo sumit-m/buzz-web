@@ -202,7 +202,7 @@ export function RepoPicker({
       <>
         {heading}
         <p className={`${styles.folderNote} ${styles.repoList}`}>
-          No repositories or Folders are bound to this channel.
+          This channel has no repositories or Folders.
         </p>
       </>
     );
