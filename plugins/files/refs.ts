@@ -83,7 +83,7 @@ export async function readRefs(
   const response = await fetch(inCommunity(`/api/web/repo/refs?${query}`), {
     signal,
   });
-  if (!response.ok) throw new Error("Branches could not be read");
+  if (!response.ok) throw new Error("Couldn't load the branches");
   return response.json();
 }
 
@@ -99,7 +99,7 @@ async function write(route: string, body: unknown, failed: string) {
   };
   if (!response.ok)
     throw Object.assign(
-      new Error(answer.error ?? `${failed} (${response.status})`),
+      new Error(answer.error ?? `${failed} (error ${response.status})`),
       { stale: answer.stale === true },
     );
 }
@@ -113,7 +113,7 @@ export const createBranch = (
   write(
     "branch",
     { owner: repository.owner, dtag: repository.dtag, name, from },
-    "Creating the branch failed",
+    "Couldn't create the branch",
   );
 
 /** Deletes branch `name`, still at `commit`; `stale` when it moved first. */
@@ -125,7 +125,7 @@ export const deleteBranch = (
   write(
     "branch/delete",
     { owner: repository.owner, dtag: repository.dtag, name, commit },
-    "Deleting the branch failed",
+    "Couldn't delete the branch",
   );
 
 /** Announces the viewer's repository again with the rule that lets channel
@@ -134,7 +134,7 @@ export const allowBranchDelete = (
   dtag: string,
   tags: readonly (readonly string[])[],
   branch: string,
-) => write("protect", { dtag, tags, branch }, "Changing the rule failed");
+) => write("protect", { dtag, tags, branch }, "Couldn't change the rule");
 
 /** Whether rule pattern `pattern` covers `ref`, as the relay matches them:
  * part by part, `*` any one part, a closing `**` one or more. */

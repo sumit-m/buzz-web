@@ -69,7 +69,9 @@ export async function mergeReview(
   };
   if (!response.ok || !answer.commit || !answer.branch)
     throw Object.assign(
-      new Error(answer.error ?? `Merging failed (${response.status})`),
+      new Error(
+        answer.error ?? `The server returned an error (${response.status})`,
+      ),
       { stale: answer.stale === true },
     );
   return { commit: answer.commit, branch: answer.branch };

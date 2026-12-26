@@ -1,5 +1,5 @@
-/** "Clear channel…" in a channel's menu, in the sidebar and the channel header
- * alike, for its owners and admins, and "Clear conversation…" in a DM's, for
+/** "Clear channel" in a channel's menu, in the sidebar and the channel header
+ * alike, for its owners and admins, and "Clear conversation" in a DM's, for
  * any of its people: a confirmation dialog with 0.X's wording
  * (`ClearChannelDialog.tsx`), then the relay removes every message in the
  * channel and keeps the channel and its members.
@@ -53,7 +53,9 @@ async function clearChannel(channelId: string) {
     error?: string;
   };
   if (!response.ok)
-    throw new Error(body.error ?? `Clearing failed (${response.status})`);
+    throw new Error(
+      body.error ?? `Couldn't clear it (error ${response.status})`,
+    );
 }
 
 function ClearChannelDialog() {
@@ -155,8 +157,8 @@ export const apply: PluginModule["apply"] = (ctx) => {
               id: "clear",
               label:
                 row.channel.channelType === "dm"
-                  ? "Clear conversation…"
-                  : "Clear channel…",
+                  ? "Clear conversation"
+                  : "Clear channel",
               // Marks the item red, as 0.X's is (web/app/theme.css).
               icon: <EraserIcon size={14} data-menu-tone="danger" />,
               onSelect: () => requestClear(row.channel),

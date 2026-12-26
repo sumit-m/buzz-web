@@ -388,7 +388,7 @@ export function RefStrip({
             }`
           )
         ) : comparison.status === "error" ? (
-          `Could not compare with ${main}`
+          `Couldn't compare with ${main}`
         ) : (
           `Comparing with ${main}…`
         )}
@@ -522,7 +522,8 @@ function NewBranchDialog({
           onValueChange={setStart}
         />
         <p className={styles.subtle}>
-          {tip ? `Starts at ${tip.slice(0, 7)}. ` : ""}Pushed as you.
+          {tip ? `Starts at ${tip.slice(0, 7)}. ` : ""}The branch is created in
+          your name.
         </p>
         {error ? (
           <p className={styles.error} role="alert">
@@ -585,7 +586,7 @@ function DeleteBranchDialog({
           ? `Everything on this branch is already in ${main}. You cannot undo this action.`
           : compared?.commits.length
             ? `${plural(compared.commits.length, "commit")} on this branch ${compared.commits.length === 1 ? "isn't" : "aren't"} in ${main} and will be lost. You cannot undo this action.`
-            : "Commits only this branch holds will be lost. You cannot undo this action."
+            : "Commits that exist only on this branch will be lost. You cannot undo this action."
       }
       actions={
         <>
@@ -635,7 +636,7 @@ function CompareLine({
   if (comparison.status === "error")
     return line(
       <WarningCircleIcon {...icon} className={styles.stateWarning} />,
-      `Could not compare with ${main}.`,
+      `Couldn't compare with ${main}.`,
     );
   if (comparison.status !== "ready")
     return line(<LoadingSpinner />, `Comparing with ${main}…`);
@@ -730,7 +731,7 @@ export function OpenReviewDialog({
       onOpened(id);
     } catch {
       setOpened(id);
-      setError("The review is open, but marking it a draft failed.");
+      setError("The review is open, but couldn't be marked as a draft.");
       setPending(false);
     }
   };
@@ -839,10 +840,10 @@ function ruleText(tags: readonly (readonly string[])[], ref: string) {
     rule.patchOnly
       ? "changes by review only"
       : rule.push && rule.push !== "member"
-        ? `${rule.push}s push`
+        ? `only ${rule.push === "owner" ? "the owner" : "admins"} can push`
         : null,
-    rule.noRewrite ? "no rewrite" : null,
-    rule.noDelete ? "no delete" : null,
+    rule.noRewrite ? "no force pushes" : null,
+    rule.noDelete ? "no deleting" : null,
   ].filter((part): part is string => part !== null);
   const text = parts.join(", ");
   return text ? `${text[0]?.toUpperCase()}${text.slice(1)}` : "";
@@ -902,7 +903,7 @@ export function BranchesTab({
   if (state.status === "error")
     return (
       <div className={styles.note} role="alert">
-        <p className="text-body">The branches could not be read.</p>
+        <p className="text-body">Couldn't load the branches.</p>
         <Button onClick={onChanged}>Retry</Button>
       </div>
     );
@@ -961,10 +962,10 @@ export function BranchesTab({
         <div className={styles.refNotice}>
           <LockIcon className={styles.refIcon} size={16} aria-hidden="true" />
           <span className={styles.rowMain}>
-            <span>No branch here can be deleted, by anyone.</span>
+            <span>Branches in this repository can't be deleted.</span>
             <span className={styles.rowNote}>
-              Allowing it lets this channel's admins delete branches other than{" "}
-              {main}. Rewriting stays off.
+              If you allow it, this channel's admins can delete any branch
+              except {main}. Force pushes stay blocked.
             </span>
             {error ? (
               <span className={styles.error} role="alert">

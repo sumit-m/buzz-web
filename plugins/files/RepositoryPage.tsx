@@ -189,7 +189,7 @@ function Loading({ state }: { state: SnapshotState }) {
 function Failed({ retry }: { retry?: () => void }) {
   return (
     <div className={styles.note} role="alert">
-      <p className="text-body">This repository could not be read.</p>
+      <p className="text-body">Couldn't load this repository.</p>
       {retry ? <Button onClick={retry}>Retry</Button> : null}
     </div>
   );

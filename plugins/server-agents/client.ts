@@ -179,7 +179,7 @@ export async function createAgent(
     signal,
     creation,
   );
-  if (!made) throw new Error("The server made no agent");
+  if (!made) throw new Error("The server didn't create the agent. Try again.");
   return made;
 }
 
@@ -205,7 +205,7 @@ export async function offer(
     harnessRoute(community, `/${harness}/offer`, model ? { model } : {}),
     signal,
   );
-  if (!found) throw new Error("The harness answered nothing");
+  if (!found) throw new Error("The provider didn't respond. Try again.");
   return found;
 }
 
@@ -218,7 +218,7 @@ export async function runtime(
     route(community, `/${pubkey}/runtime`),
     signal,
   );
-  if (!found) throw new Error("The server sent no runtime");
+  if (!found) throw new Error("The server sent no details about this agent.");
   return found;
 }
 

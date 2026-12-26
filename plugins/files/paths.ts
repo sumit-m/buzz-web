@@ -399,7 +399,9 @@ export function movedItem(
     (move) => move.to !== to && files.some((file) => file.path === move.to),
   );
   return clash
-    ? refused(`${fileName(clash.to)}, for its details, already exists.`)
+    ? refused(
+        `A details file named ${fileName(clash.to)} already exists there.`,
+      )
     : { moves, problem: undefined };
 }
 

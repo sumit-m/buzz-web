@@ -230,9 +230,11 @@ export function createCheckIns(relay: RelayData, agents: Agents) {
         const nextInterest = interest ?? found.get(id)?.value.interest;
         const nextTimer = timer ?? found.get(id)?.value.timer;
         if (nextInterest?.type !== "interest" || nextTimer?.type !== "timer")
-          throw new Error("Only timers run on the server");
+          throw new Error("Server agents only support timed check-ins");
         if (!nextTimer.channel)
-          throw new Error("A check-in needs your DM with the agent");
+          throw new Error(
+            "Start a direct message with the agent first. Check-ins arrive there.",
+          );
         await settled(
           live.workflows,
           live.workflows.save({

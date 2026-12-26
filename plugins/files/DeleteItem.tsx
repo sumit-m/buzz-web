@@ -62,7 +62,7 @@ export function DeleteItem({
       destructive
       error={
         gone
-          ? `${entry.name} is already gone.`
+          ? `${entry.name} no longer exists.`
           : commit.changed
             ? deletionRefused(entry.name)
             : commit.error

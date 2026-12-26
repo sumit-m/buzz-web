@@ -818,9 +818,15 @@ async function mergeWrite(relay: string, request: IncomingMessage) {
     await ready(entry, token, true);
     if (!entry.head) throw failure("The repository is empty", 404);
     if (entry.head !== seen)
-      throw Object.assign(failure("The branch has moved; look again", 409), {
-        stale: true,
-      });
+      throw Object.assign(
+        failure(
+          "The branch changed in the meantime. Check it, then try again.",
+          409,
+        ),
+        {
+          stale: true,
+        },
+      );
     await fetchReview(entry, token, tip);
     const run = reviewGit(entry, token);
     const commit = await buildMerge(run, {
@@ -1170,9 +1176,15 @@ async function branchWrite(
     if (ref === branchRef(entry.branch))
       throw failure("The default branch can't be deleted", 400);
     if (tips.get(ref) !== seen)
-      throw Object.assign(failure("The branch changed; look again", 409), {
-        stale: true,
-      });
+      throw Object.assign(
+        failure(
+          "The branch changed in the meantime. Check it, then try again.",
+          409,
+        ),
+        {
+          stale: true,
+        },
+      );
     await deleteBranch(run, entry.url, String(body.name), seen);
     tips.delete(ref);
     return { name: body.name };
@@ -1642,7 +1654,7 @@ const server = createServer(async (request, response) => {
       send(response, status, {
         error:
           status === 500
-            ? "The repository could not be read"
+            ? "Couldn't load the repository"
             : (error as Error).message,
         ...((error as { stale?: boolean }).stale ? { stale: true } : {}),
         ...((error as { exists?: boolean }).exists ? { exists: true } : {}),

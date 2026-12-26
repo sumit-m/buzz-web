@@ -40,7 +40,7 @@ import {
 
 type Shown = { status: "loading" } | { status: "error" } | TextRead;
 
-const UNREADABLE = "The file could not be read.";
+const UNREADABLE = "Couldn't load the file.";
 
 function Note({ alert, children }: { alert?: boolean; children: ReactNode }) {
   return (
@@ -94,7 +94,7 @@ function BlobPdf({ name, url }: { name: string; url: FileUrl }) {
       name={name}
       testId="files-pdf"
       url={shown}
-      fallback={<Note>Unable to preview PDF in this browser.</Note>}
+      fallback={<Note>This browser cannot view PDFs.</Note>}
     />
   );
 }

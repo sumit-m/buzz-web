@@ -10,6 +10,7 @@
 //   clearing a channel (kind 9010).
 // One socket per community's relay, open only while something needs it.
 import { type Event, type EventTemplate, finalizeEvent } from "nostr-tools";
+import { LOCKED_ERROR } from "./protocol.ts";
 
 const KIND_REPO_STATE = 30618;
 const RETRY_MS = [1_000, 5_000, 15_000, 30_000];
@@ -40,7 +41,7 @@ let serial = 0;
 let signer: (() => Uint8Array) | undefined;
 
 function sign(template: EventTemplate) {
-  if (!signer) throw new Error("The Buzz key is locked");
+  if (!signer) throw new Error(LOCKED_ERROR);
   const key = signer();
   try {
     return finalizeEvent(template, key);
@@ -229,8 +230,7 @@ function link(relay: string) {
 export function configureRelaySocket(key: (() => Uint8Array) | undefined) {
   signer = key;
   if (!key)
-    for (const each of links.values())
-      each.fail(new Error("The Buzz key is locked"));
+    for (const each of links.values()) each.fail(new Error(LOCKED_ERROR));
 }
 
 /** A stream of the repository's new heads on `relay` until the reader

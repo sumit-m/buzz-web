@@ -13,7 +13,7 @@ import {
 export * from "../../src/features/agents/native";
 
 const refuse = async (): Promise<never> => {
-  throw new Error("Agents run only in the desktop app");
+  throw new Error("Local agents run only in the desktop app");
 };
 
 const keyless: AgentsNative = {
