@@ -764,6 +764,10 @@ button.row {
   font-size: var(--text-caption);
   line-height: var(--text-caption--line-height);
 }
+.rowNote svg {
+  display: inline;
+  vertical-align: -0.125em;
+}
 .branch {
   display: inline-flex;
   flex: none;
