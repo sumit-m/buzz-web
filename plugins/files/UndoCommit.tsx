@@ -40,7 +40,7 @@ function Refused({
   const here = new Set(files.map((file) => file.path));
   const gone = conflicts.filter((path) => !here.has(path));
   const description = !first
-    ? `None of its changes are on ${branch} now.`
+    ? `None of this commit's changes are on ${branch} any more.`
     : gone.length
       ? `Newer commits moved or deleted ${named(gone)}.`
       : conflicts.length === 1
@@ -109,7 +109,7 @@ export function UndoCommit({
     setUndo("reading");
     readUndo(repository, { commit: hash, ref: refName }).then(setUndo, () => {
       close();
-      notify("The commit could not be checked. Try again.", "error");
+      notify("Couldn't check this commit. Try again.", "error");
     });
   };
   const send = async (choice: CommitChoice) => {

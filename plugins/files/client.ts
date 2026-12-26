@@ -55,7 +55,7 @@ export async function readText(
   file: Pick<RepoFile, "hash">,
 ) {
   const response = await fetch(blobUrl(repository, file, "text/plain"));
-  if (!response.ok) throw new Error("The file could not be read");
+  if (!response.ok) throw new Error("Couldn't load the file");
   return response.text();
 }
 
@@ -76,7 +76,7 @@ export async function readRepository(
     const response = await fetch(inCommunity(`${ROUTES}/snapshot?${query}`), {
       signal,
     });
-    if (!response.ok) throw new Error("The branch could not be read");
+    if (!response.ok) throw new Error("Couldn't load the branch");
     return response.json();
   }
   if (!session.projectGit) throw new Error("Repository reads are unavailable");
@@ -141,8 +141,7 @@ export async function findLocation(
       next();
     },
   );
-  if (found === undefined)
-    throw new Error("Some repositories could not be read");
+  if (found === undefined) throw new Error("Couldn't load some repositories");
   return found;
 }
 
@@ -284,7 +283,7 @@ export async function commitFiles(
   };
   if (!response.ok || !answer.commit || !answer.branch)
     throw Object.assign(
-      new Error(answer.error ?? `The commit failed (${response.status})`),
+      new Error(answer.error ?? `Couldn't commit (error ${response.status})`),
       {
         changed: answer.changed === true,
         cancelled: response.status === 499,
@@ -346,7 +345,9 @@ export async function saveToRepository(
   };
   if (!response.ok)
     throw Object.assign(
-      new Error(answer.error ?? `The save failed (${response.status})`),
+      new Error(
+        answer.error ?? `The server returned an error (${response.status})`,
+      ),
       { exists: answer.exists === true },
     );
 }

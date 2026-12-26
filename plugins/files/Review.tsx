@@ -180,6 +180,7 @@ export function MergeLine({
   refusal,
   route,
   state,
+  unmarked,
 }: {
   branch: string;
   canMerge: boolean;
@@ -192,6 +193,8 @@ export function MergeLine({
   refusal: string | undefined;
   route: FilesRoute;
   state: "open" | "done" | "closed" | "draft";
+  /** The commit a merge here made, when the review couldn't be marked. */
+  unmarked: string | undefined;
 }) {
   const icon = { size: 16, "aria-hidden": true as const };
   const target = <span className={styles.branch}>{branch}</span>;
@@ -227,13 +230,23 @@ export function MergeLine({
       </Line>
     );
   }
+  if (unmarked)
+    return (
+      <Line
+        icon={<WarningCircleIcon {...icon} className={styles.stateWarning} />}
+      >
+        Merged into {target} as {unmarked.slice(0, 7)}, but the review couldn't
+        be marked as merged.
+      </Line>
+    );
   if (ready?.merged)
     return (
       <Line
         icon={<GitMergeIcon {...icon} className={styles.stateDone} />}
         note={
           <p className={styles.subtle}>
-            Its changes reached {branch} without being marked merged here.
+            The changes are in {branch}, but this review was never marked as
+            merged.
           </p>
         }
       >
@@ -262,7 +275,7 @@ export function MergeLine({
         icon={<XCircleIcon {...icon} className={styles.error} />}
         note={<p className={styles.subtle}>{refusal}</p>}
       >
-        The merge was refused. Nothing changed.
+        Couldn't merge. Nothing changed.
       </Line>
     );
   if (comparison.status === "none")
@@ -270,7 +283,7 @@ export function MergeLine({
       <Line
         icon={<WarningCircleIcon {...icon} className={styles.stateClosed} />}
       >
-        This review names no commit, so there is nothing to merge.
+        This review has no commits, so there is nothing to merge.
       </Line>
     );
   if (comparison.status === "loading")
@@ -286,7 +299,7 @@ export function MergeLine({
       <Line
         icon={<WarningCircleIcon {...icon} className={styles.stateClosed} />}
       >
-        Could not check whether this merges into {target}
+        Couldn't check whether this merges into {target}
       </Line>
     );
   if (!ready.base)
@@ -295,11 +308,12 @@ export function MergeLine({
         icon={<WarningCircleIcon {...icon} className={styles.stateClosed} />}
         note={
           <p className={styles.subtle}>
-            It left {branch} too long ago to compare here. Merge it with git.
+            The branch split from {branch} too long ago. Merge it with git on
+            your computer.
           </p>
         }
       >
-        Shares no recent history with {target}
+        Can't compare with {target}
       </Line>
     );
   if (ready.conflicts.length)
@@ -315,7 +329,7 @@ export function MergeLine({
                 : null}
             </p>
             <p className={styles.subtle}>
-              Push an update to the review's branch that resolves them.
+              Resolve them on the review's branch, then push.
             </p>
           </>
         }
@@ -500,8 +514,8 @@ export function MergeDialog({
           {method === "ff"
             ? `${comparison.branch} moves to the review's last commit as it is.`
             : method === "squash"
-              ? `Committed by ${name}. The author is the review's author when all its commits share one, otherwise ${name}.`
-              : `Commits as ${name}. The review's commits keep their authors.`}
+              ? `Committed by ${name}. If one person wrote all the commits, they stay the author. Otherwise it's ${name}.`
+              : `The merge commit is by ${name}. The review's commits keep their authors.`}
         </p>
         {offerRemove ? (
           <Checkbox
@@ -598,9 +612,9 @@ export function ReviewChanges({
             {comparison.status === "loading"
               ? "Loading changes…"
               : comparison.status === "error"
-                ? "The changes could not be read."
+                ? "Couldn't load the changes."
                 : ready && !ready.base
-                  ? "The changes can't be shown without shared history."
+                  ? `The changes can't be shown because the branch split from ${ready.branch} too long ago.`
                   : ready && ready.diff === null
                     ? "The changes are too large to show here."
                     : "No changes."}

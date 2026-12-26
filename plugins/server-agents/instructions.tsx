@@ -58,10 +58,10 @@ export function createInstructionsTab(agents: Agents) {
         <InlineHeader
           title="Instructions"
           level={4}
-          subtitle="What the agent follows in every conversation, kept on the server. Saving restarts it if it is running, which ends a turn in progress."
+          subtitle="The agent follows these in every conversation. They are stored on the server. Saving restarts a running agent and ends the turn it's working on."
         />
         {base === undefined && !state.error ? (
-          <p className="text-body-sm text-secondary">Reading the server…</p>
+          <p className="text-body-sm text-secondary">Loading…</p>
         ) : (
           <Textarea
             aria-label="Instructions"
@@ -82,7 +82,7 @@ export function createInstructionsTab(agents: Agents) {
               disabled={!!state.saving}
               onClick={() => setReads((count) => count + 1)}
             >
-              {changed ? "Discard" : "Read again"}
+              {changed ? "Discard" : "Retry"}
             </Button>
           )}
           <Button

@@ -107,7 +107,7 @@ function AddServerAgents({ agents, type }: { agents: Agents; type: string }) {
       </p>
     );
   if (!server.agents)
-    return <p className="text-body-sm text-secondary">Reading the server…</p>;
+    return <p className="text-body-sm text-secondary">Loading…</p>;
   if (!server.agents.length)
     return (
       <p className="text-body-sm text-secondary">
@@ -199,7 +199,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
           );
           if (!found)
             throw new Error(
-              "That agent does not run on this community's server",
+              "This agent is no longer on this community's server",
             );
           return { pubkey: wanted.pubkey };
         }

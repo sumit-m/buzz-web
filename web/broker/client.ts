@@ -36,12 +36,12 @@ async function boot() {
   defaultAppearance();
   if (!("serviceWorker" in navigator) || typeof SharedWorker === "undefined") {
     fatal(
-      "This browser lacks service workers or shared workers, which Buzz needs. Use a current Chrome, Edge or Firefox.",
+      "This browser can't run Buzz. Use a current version of Chrome, Edge or Firefox.",
     );
     return;
   }
   if (!window.isSecureContext) {
-    fatal("Open Buzz over HTTPS.");
+    fatal("Buzz needs a secure connection. Open this page with https://.");
     return;
   }
   const broker = connectBroker();

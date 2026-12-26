@@ -341,7 +341,7 @@ function TipChanges({
         {state.status === "loading"
           ? "Loading changes…"
           : state.status === "error"
-            ? "The changes could not be read."
+            ? "Couldn't load the changes."
             : "No changes."}
       </p>
     </div>
@@ -410,7 +410,7 @@ function ItemView({
     return (
       <div className={styles.note} role="alert">
         <p className="text-body">
-          This {kind === "prs" ? "review" : "task"} could not be read.
+          Couldn't load this {kind === "prs" ? "review" : "task"}.
         </p>
         <Button onClick={back}>Back</Button>
       </div>
@@ -692,13 +692,10 @@ function ItemPage({
             go={go}
             last={last}
             profileName={profileName}
-            refusal={
-              unmarked
-                ? `It is in ${target} as ${unmarked.commit.slice(0, 7)}, but marking it merged failed.`
-                : refusal
-            }
+            refusal={refusal}
             route={route}
             state={current}
+            unmarked={unmarked?.commit}
           />
         </div>
       ) : null}
@@ -987,7 +984,7 @@ export function WorkItems({
         </p>
       ) : state.status === "error" ? (
         <p className={styles.note} role="alert">
-          This repository could not be read.
+          Couldn't load this repository.
         </p>
       ) : !items.length ? (
         kind === "issues" ? (
@@ -998,7 +995,7 @@ export function WorkItems({
         ) : (
           <EmptyState
             title="No reviews yet"
-            text="Pull requests opened for this repository will appear here."
+            text="Reviews opened for this repository will appear here."
           />
         )
       ) : (

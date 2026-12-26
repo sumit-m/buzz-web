@@ -2,7 +2,7 @@
  * A Folder: the repository file browser without commits, tasks, reviews or
  * branches. Tiles or details with sort and thumbnails, the viewer, and what
  * members do with files: Upload (button or drop), New folder, and each item's
- * Download, Rename (in place), Move to… (or dragging onto a subfolder) and
+ * Download, Rename (in place), Move (or dragging onto a subfolder) and
  * Delete. Everything goes through the folder server (folders.ts); nothing is
  * kept in the browser.
  */
@@ -265,7 +265,7 @@ function FolderFileView({
   );
 }
 
-/** Move to…: all the Folder's subfolders, and a box to type any destination;
+/** Move: all the Folder's subfolders, and a box to type any destination;
  * one that doesn't exist is made. */
 function MoveDialog({
   entry,
@@ -633,14 +633,14 @@ export function FolderPage({
     // another one wait until they finish.
     if (uploading.current !== null && uploading.current !== place) {
       fail(
-        "Uploads to another folder are still running; add these when they finish.",
+        "Files are still uploading to another folder. Add these when that's done.",
       );
       return;
     }
     const skipped = files.filter((file) => !validItemName(file.name));
     if (skipped.length)
       note(
-        `Not uploaded: ${skipped.map((file) => file.name).join(", ")}. ${skipped.every((file) => isHidden(file.name)) ? "Names starting with a dot stay hidden in Folders." : "Names cannot start with a dot, contain slashes or be longer than 255 characters."}`,
+        `Not uploaded: ${skipped.map((file) => file.name).join(", ")}. ${skipped.every((file) => isHidden(file.name)) ? "Folders don't accept names that start with a dot." : "Names cannot start with a dot, contain slashes or be longer than 255 characters."}`,
       );
     const started = uploading.current === null;
     const added = files.filter((file) => validItemName(file.name));
@@ -735,7 +735,7 @@ export function FolderPage({
               <PencilSimpleIcon size={16} aria-hidden="true" /> Rename
             </MenuItem>
             <MenuItem onClick={() => setMoving(entry)}>
-              <FolderOpenIcon size={16} aria-hidden="true" /> Move to…
+              <FolderOpenIcon size={16} aria-hidden="true" /> Move
             </MenuItem>
             <MenuItem onClick={() => setDeleting(entry)}>
               <TrashIcon size={16} aria-hidden="true" /> Delete

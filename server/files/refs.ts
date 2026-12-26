@@ -126,7 +126,10 @@ async function push(git: Git, url: string, lease: string, refspec: string) {
   if (!code) return;
   const detail = `${err}\n${out.toString("utf8")}`;
   if (/stale info/i.test(detail))
-    throw refused("The branch changed; look again", { stale: true });
+    throw refused(
+      "The branch changed in the meantime. Check it, then try again.",
+      { stale: true },
+    );
   throw refused(refusal(detail) ?? "The server refused the push");
 }
 

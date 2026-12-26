@@ -240,11 +240,11 @@ async function commitFiles(
         { env },
       );
       if (added.code)
-        throw refused("Another file or folder is in the way of that path");
+        throw refused("That path is already taken by another file or folder");
     }
     const tree = await text(git, ["write-tree"], { env });
     if (head && tree === (await text(git, ["rev-parse", `${head}^{tree}`])))
-      throw refused("Nothing changed: the files there are the same");
+      throw refused("Nothing to commit: the files there are already the same");
     return await text(
       git,
       ["commit-tree", tree, ...(head ? ["-p", head] : []), "-m", message],

@@ -63,8 +63,7 @@ function Change({
         Loading…
       </Note>
     );
-  if (read === "failed")
-    return <Note alert>This change could not be read.</Note>;
+  if (read === "failed") return <Note alert>Couldn't load this change.</Note>;
   const { patch } = read;
   if (patch === null)
     return <Note>There are too many changes to show here.</Note>;
@@ -146,7 +145,7 @@ export function FileHistory({
       <div className={styles.historyBody}>
         {history.failed && !history.ready ? (
           <div className={styles.note}>
-            <Note alert>The history could not be read.</Note>
+            <Note alert>Couldn't load the history.</Note>
             <Button size="sm" onClick={history.retry}>
               Retry
             </Button>
@@ -261,7 +260,7 @@ export function OlderCommits({
   if (!ready || !more) return null;
   return (
     <div className={styles.olderCommits}>
-      {failed ? <Note alert>The older commits could not be read.</Note> : null}
+      {failed ? <Note alert>Couldn't load the older commits.</Note> : null}
       <Button
         disabled={loading}
         loading={loading}

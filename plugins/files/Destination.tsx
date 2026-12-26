@@ -1,4 +1,4 @@
-/** Where Move to… puts an item, in a Folder and a repository alike: every
+/** Where Move puts an item, in a Folder and a repository alike: every
  * folder there is, and a box to type any other, which is then made. */
 import type { CSSProperties } from "react";
 import { FolderOpenIcon } from "../../src/shared/design-system/icons/index";

@@ -1,4 +1,4 @@
-// Built from github.com/sumit-m/buzz-tasks at ff9bac9 by update.sh: change it there.
+// Built from github.com/sumit-m/buzz-tasks at 2cd9232 by update.sh: change it there.
 // biome-ignore-all lint: built
 // biome-ignore-all format: built
 const load = (React) => {
@@ -631,7 +631,7 @@ react = __toESM(react);
 			return found;
 		};
 		const having = (lanes, moved = current.moved) => {
-			if (!hasWhatItNeeds(lanes)) throw new Error("Keep one lane for finished tasks and one for others.");
+			if (!hasWhatItNeeds(lanes)) throw new Error("Keep at least one lane for finished tasks and one for open tasks.");
 			return {
 				lanes,
 				moved
@@ -1078,7 +1078,7 @@ react = __toESM(react);
 			archived: task.archived || void 0,
 			finishedAt: task.finishedAt
 		};
-		if (bytes(block) > EXTENSION_BYTES) throw new Error("This task has too much in it. Shorten its fields.");
+		if (bytes(block) > EXTENSION_BYTES) throw new Error("This task is too large to save. Shorten its fields or remove some links.");
 		const content = {
 			...was,
 			version: 1,
@@ -1447,7 +1447,7 @@ react = __toESM(react);
 			if (refusal === "conflict") return false;
 			if (refusal === "denied") throw new Error("You can't change tasks in this channel.");
 			if (refusal === "unsent") throw new Error("Not saved. Check your connection and try again.");
-			if (refusal === "unknown" && (await readHead(recordOf(event)))?.id !== event.id) throw new Error("No answer from the server. Check whether it was saved.");
+			if (refusal === "unknown" && (await readHead(recordOf(event)))?.id !== event.id) throw new Error("The server didn't respond. Check whether your change was saved.");
 			if (refusal && refusal !== "unknown") throw new Error(message ?? "The server refused this change.");
 			const id = recordOf(event);
 			const prev = tag(event, "prev");
@@ -1461,7 +1461,7 @@ react = __toESM(react);
 			return event;
 		}
 		const current = async (id) => heads().get(id) ?? await readHead(id);
-		const lost = () => /* @__PURE__ */ new Error("Others keep changing this. Try again.");
+		const lost = () => /* @__PURE__ */ new Error("Someone else is changing this too. Try again.");
 		async function change(id, next) {
 			let head = await current(id);
 			for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
@@ -1620,7 +1620,7 @@ react = __toESM(react);
 		async function restoreTask(id) {
 			check("deleteTasks");
 			const last = (await readRevisions(id)).findLast((event) => !isDeletion(event));
-			if (!last) throw new Error("This task is no longer kept.");
+			if (!last) throw new Error("This task can no longer be restored.");
 			await change(id, (head) => head && isDeletion(head) ? restoration(head, last) : void 0);
 		}
 		const hasMessage = async (id) => (await read({
@@ -2992,7 +2992,7 @@ react = __toESM(react);
 			const { fields, task } = result;
 			const what = fields.map((field) => FIELD_NAME$1[field] ?? field).join(", ");
 			ui.toast({
-				message: `Someone else changed the ${what} of #${task.number} meanwhile.`,
+				message: `Someone else just changed the ${what} of #${task.number}.`,
 				action: {
 					label: "Use mine",
 					onClick: () => void edit(task, changes)
@@ -6538,7 +6538,7 @@ react = __toESM(react);
 			name: "cht-lane-type",
 			onChange: () => setType(each),
 			type: "radio"
-		}), /* @__PURE__ */ react$1.createElement(LaneMark, { type: each }), LANE_TYPE_NAME[each]))), /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, "Type sets the lane icon and whether tasks count as finished.")));
+		}), /* @__PURE__ */ react$1.createElement(LaneMark, { type: each }), LANE_TYPE_NAME[each]))), /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, "The type sets the lane's icon and whether its tasks count as finished.")));
 	}
 	function DeleteLane({ lane, onClose }) {
 		const { board, state, ui } = usePage();
@@ -7304,7 +7304,7 @@ react = __toESM(react);
 		return {
 			...task ? { task } : {},
 			...state ? { state } : {},
-			missing: loading ? "Loading task…" : state.status === "error" ? "A task you can't see" : state.partial ? "A finished task" : "A task that isn't there any more, or that you can't see",
+			missing: loading ? "Loading task…" : state.status === "error" ? "A task you can't see" : state.partial ? "A finished task" : "This task was deleted, or you can't see it",
 			person: (pubkey) => ({
 				...known(pubkey),
 				...state?.roster.get(pubkey) === "bot" ? { agent: true } : {}
@@ -7608,7 +7608,7 @@ react = __toESM(react);
 		};
 		const edit = async (one, change) => {
 			const result = await home.edit(one, change);
-			if (result.status === "clash") throw new Error(`Someone else changed #${one.task.number} meanwhile. Try again.`);
+			if (result.status === "clash") throw new Error(`Someone else just changed #${one.task.number}. Try again.`);
 			return {
 				...one,
 				task: result.task
@@ -8403,7 +8403,7 @@ react = __toESM(react);
 			}) : board.editLabel(item.id, { name }))) onDone();
 		};
 		const remove = () => attempt(() => kind === "label" ? board.deleteLabel(item.id) : board.deleteModule(item.id)).then((done) => done && onDone());
-		if (deleting) return /* @__PURE__ */ react$1.createElement("div", { className: "cht-ask" }, /* @__PURE__ */ react$1.createElement("p", null, "Delete ", item.name, "?", " ", uses ? `${uses === 1 ? "1 task has" : `${uses} tasks have`} this ${kind}. ${uses === 1 ? "It stays" : "They stay"}, without it.` : "No task has it."), /* @__PURE__ */ react$1.createElement(ui.Button, {
+		if (deleting) return /* @__PURE__ */ react$1.createElement("div", { className: "cht-ask" }, /* @__PURE__ */ react$1.createElement("p", null, "Delete ", item.name, "?", " ", uses ? `${uses === 1 ? "1 task uses" : `${uses} tasks use`} this ${kind}. ${uses === 1 ? "The task stays" : "They stay"}, but without it.` : "No task uses it."), /* @__PURE__ */ react$1.createElement(ui.Button, {
 			onClick: () => setDeleting(false),
 			size: "sm",
 			variant: "subtle"
@@ -8908,7 +8908,7 @@ react = __toESM(react);
 			onClick: () => void archive(task, false),
 			size: "sm",
 			variant: "subtle"
-		}, "Restore") : null)), tasks.length ? null : /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, "Nothing archived."), state.partial ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, "This channel has too many tasks to show finished ones here.") : null);
+		}, "Restore") : null)), tasks.length ? null : /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, "No archived tasks."), state.partial ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, "This channel has too many tasks to show finished ones here.") : null);
 	}
 	function Deleted() {
 		const { board, today, ui } = usePage();
@@ -8933,7 +8933,7 @@ react = __toESM(react);
 			ui.toast({ message: `#${number} restored.` });
 		};
 		if (!tasks) return /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, error ?? "Loading…");
-		if (!tasks.length) return /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, "Nothing deleted.");
+		if (!tasks.length) return /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, "No deleted tasks.");
 		return tasks.map(({ at, by, task }) => /* @__PURE__ */ react$1.createElement("div", {
 			className: "cht-archived-task",
 			key: task.id
@@ -9206,7 +9206,7 @@ react = __toESM(react);
 				size: "sm",
 				variant: "prominent"
 			}, "Start chat") : void 0,
-			description: mayStart ? "Starting a chat will post this task to the channel, without notifying anyone." : "Whoever may edit tasks can start one.",
+			description: mayStart ? "Starting a chat will post this task to the channel, without notifying anyone." : "Anyone who can edit tasks can start a chat.",
 			frame: "none",
 			icon: /* @__PURE__ */ react$1.createElement(Icon, {
 				name: "chat",
@@ -9949,7 +9949,7 @@ react = __toESM(react);
 			loading: saving,
 			size: "sm",
 			type: "submit"
-		}, task.waiting ? "Save" : "Set")), /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, !who ? "Pick the channel member it's waiting on. Leave empty if it's waiting on something outside the channel." : who === viewer ? "The task shows in red for you." : `${person(who).name} is asked in the ${state.solo ? "" : "task's "}chat.`));
+		}, task.waiting ? "Save" : "Set")), /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, !who ? "Pick the channel member it's waiting on. Leave empty if it's waiting on something outside the channel." : who === viewer ? "The task shows in red for you." : `${person(who).name} will be asked in the ${state.solo ? "" : "task's "}chat.`));
 	}
 	function WaitingNote({ task }) {
 		const { state, ui, viewer } = usePage();
@@ -10075,7 +10075,7 @@ react = __toESM(react);
 			key: other.id,
 			onClick: () => toTask(other.id),
 			type: "button"
-		}, /* @__PURE__ */ react$1.createElement(KindMark, { kind: other.kind }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, names.task(other.id)))), found.length ? null : /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, "No task matches.")));
+		}, /* @__PURE__ */ react$1.createElement(KindMark, { kind: other.kind }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, names.task(other.id)))), found.length ? null : /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, "No matching tasks.")));
 	}
 	function Links({ adding, onAdding, task }) {
 		const { conversation, openTask, session, state } = usePage();
@@ -10119,7 +10119,7 @@ react = __toESM(react);
 				className: "cht-link-task",
 				onClick: () => openTask(id),
 				type: "button"
-			}, name) : /* @__PURE__ */ react$1.createElement("span", { className: "cht-none" }, state.partial ? "A task not shown" : "A deleted task"), () => {
+			}, name) : /* @__PURE__ */ react$1.createElement("span", { className: "cht-none" }, state.partial ? "A finished task" : "A deleted task"), () => {
 				for (const { links, task: from } of unlinked(task, relation, state.tasks)) edit(from, { links });
 			});
 		}), task.refs.map((ref) => {
@@ -10924,8 +10924,8 @@ react = __toESM(react);
 			className: "cht-plain",
 			onClick: () => void board.retry(),
 			type: "button"
-		}, "Try again")) : null, state.partial ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-banner" }, "This channel has too many tasks to show all: finished ones are left out.") : null, nothing && narrowed && !kanban && !overview ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-banner" }, "No task matches.") : null, !shown.length && (overview || !wide) ? /* @__PURE__ */ react$1.createElement(ui.EmptyState, {
-			description: board.can("addTasks") ? `Add what needs doing. Everyone in the ${state.solo ? "chat" : "channel"} sees it.` : void 0,
+		}, "Try again")) : null, state.partial ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-banner" }, "This channel has too many tasks to show them all, so finished ones are hidden.") : null, nothing && narrowed && !kanban && !overview ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-banner" }, "No matching tasks.") : null, !shown.length && (overview || !wide) ? /* @__PURE__ */ react$1.createElement(ui.EmptyState, {
+			description: board.can("addTasks") ? `Add what needs to be done. Everyone in the ${state.solo ? "chat" : "channel"} can see it.` : void 0,
 			frame: "none",
 			icon: /* @__PURE__ */ react$1.createElement(Icon, {
 				name: "board",

@@ -312,7 +312,7 @@ are cards under its text (`files/Attached.tsx`).
 
 - a Folder's file operations ask as little as they can: New folder makes
   `New Folder` (or `New Folder (2)`) and names it in place; an upload or an
-  Extract Here onto a taken name keeps both; only Move to… and Delete open
+  Extract Here onto a taken name keeps both; only Move and Delete open
   a dialog. Failures and notices are toasts. Uploads show a card over the
   page's corner with the batch's progress and Cancel; the bytes come from
   the file server (`upload/progress`), since the broker hands it the whole
@@ -455,10 +455,10 @@ Generated media's sidecars stay hidden: `media/` claims them first.
 
 ## Clear channel (`channel-admin/`)
 
-"Clear channel…" in red in a channel's menu, in the sidebar and the
+"Clear channel" in red in a channel's menu, in the sidebar and the
 channel header alike (a `sidebarRows` menu item, with `EraserIcon` added to
 the icon gateway as a LOCAL DIVERGENCE), for its owners and admins; in a
-DM's menu it is "Clear conversation…", for any of its people (our relay
+DM's menu it is "Clear conversation", for any of its people (our relay
 lets any DM member clear the DM). It opens
 0.X's confirmation dialog, with 0.X's wording, from a host the plugin mounts
 once (the menu unmounts as it closes). After a

@@ -128,7 +128,7 @@ export default function RestoreFile({
       described={false}
       error={
         back
-          ? `${name} is already back.`
+          ? `${name} has already been restored.`
           : commit.changed
             ? `${name} has just changed. Press Restore again to replace the new version.`
             : commit.error

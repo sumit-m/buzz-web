@@ -248,7 +248,7 @@ export function EditorPage({
                 Loading…
               </>
             ) : "failed" in read ? (
-              "The file could not be read."
+              "Couldn't load the file."
             ) : (
               "This file isn't UTF-8 text, so it can't be edited here."
             )}

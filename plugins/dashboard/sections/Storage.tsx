@@ -95,7 +95,7 @@ export function StorageSection({ dashboard }: { dashboard: Dashboard }) {
           }
         />
         <Tile
-          label="Days left at that rate"
+          label="Days until the disk is full"
           value={
             storage.daysLeft === null
               ? grew

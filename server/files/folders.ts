@@ -173,9 +173,9 @@ async function ask(relay: string, token: string, viewer: string) {
   if (response.status === 403)
     throw failure("You are not a member of this community", 403);
   if (response.status === 429)
-    throw failure("Too many requests to the relay; try again in a moment", 429);
+    throw failure("Too many requests. Try again in a moment.", 429);
   if (!response.ok)
-    throw failure("The relay could not check your channels", 502);
+    throw failure("Couldn't check which channels you're in. Try again.", 502);
   const answer = (await response.json()) as {
     event?: { kind?: number; content?: string };
   };
@@ -186,10 +186,10 @@ async function ask(relay: string, token: string, viewer: string) {
   try {
     content = JSON.parse(answer.event?.content ?? "");
   } catch {
-    throw failure("The relay could not check your channels", 502);
+    throw failure("Couldn't check which channels you're in. Try again.", 502);
   }
   if (answer.event?.kind !== 39008 || content.viewer !== viewer)
-    throw failure("The relay could not check your channels", 502);
+    throw failure("Couldn't check which channels you're in. Try again.", 502);
   return {
     viewer,
     channels: new Map(
@@ -807,7 +807,8 @@ async function makeParents(dir: string, parts: string[]) {
   const last = await closing(root.handle, () =>
     openFolders(root.handle, parts, true),
   );
-  if (!last) throw failure("A file is in the way of that destination", 409);
+  if (!last)
+    throw failure("That path is already taken by another file or folder", 409);
   await last.close();
 }
 

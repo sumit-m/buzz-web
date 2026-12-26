@@ -133,7 +133,7 @@ export function UploadFiles({
           commit.changed
             ? `Some of these files changed on ${to.branch}. Check the list, then commit again.`
             : total > MAX_BYTES
-              ? `One commit takes up to ${formatSize(MAX_BYTES)}. Leave some files out.`
+              ? `A commit can hold up to ${formatSize(MAX_BYTES)}. Remove some files.`
               : commit.error
         }
         first={to.at === null}
@@ -173,13 +173,13 @@ export function UploadFiles({
               </span>
               {kept.length > 1 ? (
                 <IconButton
-                  aria-label={`Leave out ${file.name}`}
+                  aria-label={`Remove ${file.name}`}
                   icon={<XIcon size={14} aria-hidden="true" />}
                   onClick={() =>
                     setKept((was) => was.filter((one) => one !== file))
                   }
                   size="compact"
-                  title="Leave out"
+                  title="Remove"
                   variant="ghost"
                 />
               ) : null}

@@ -226,7 +226,7 @@ function Info({
     setSaving(true);
     const read = (url: string) =>
       fetch(url).then((response) => {
-        if (!response.ok) throw new Error("The file could not be read");
+        if (!response.ok) throw new Error("The file couldn't be loaded");
         return response.blob();
       });
     Promise.all([read(download.url), read(sidecarUrl)])
@@ -244,7 +244,7 @@ function Info({
       .then((saved) =>
         saved
           ? notify(`Saved to ${place}`, "success")
-          : notify(`Already exists in ${place}`, "info"),
+          : notify(`This file is already in ${place}`, "info"),
       )
       .catch((error: unknown) =>
         notify(`Couldn't save: ${failureText(error)}`, "error"),
@@ -268,7 +268,7 @@ function Info({
         edit: () => {
           const key = editTarget(message.channelId, message.threadRootId);
           if (!key) {
-            setNotice("Open the message box to edit this");
+            setNotice("Open this conversation's message box first, then edit");
             return;
           }
           setNotice(edit(key, request, saved()));

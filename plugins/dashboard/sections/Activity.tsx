@@ -155,7 +155,7 @@ export function ActivitySection({ figures }: { figures: Figures | null }) {
           values={now.map((day) => day[4])}
         />
         <Trend
-          label="Agent first reply"
+          label="Agent reply time"
           value={reply === null ? "—" : formatDuration(reply)}
           change={
             <Change percent={changePercent(reply, replyBefore)} lowerIsBetter />

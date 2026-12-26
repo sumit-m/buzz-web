@@ -618,12 +618,12 @@ export function FilesTab({
             <p className="text-body" role="status">
               <LoadingSpinner />
               {state.attempt
-                ? "Downloading repository… large repositories take a moment to load on your first visit."
+                ? "Still downloading the repository. A first visit to a large repository takes a while…"
                 : "Loading repository…"}
             </p>
           ) : state.status === "error" ? (
             <div role="alert">
-              <p className="text-body">This repository could not be read.</p>
+              <p className="text-body">Couldn't load this repository.</p>
               <Button onClick={reload}>Retry</Button>
             </div>
           ) : file ? (
@@ -711,7 +711,7 @@ export function FilesTab({
                       <MenuItem
                         onClick={() => setMoving({ action: "Move", entry })}
                       >
-                        <FolderOpenIcon size={16} aria-hidden="true" /> Move to…
+                        <FolderOpenIcon size={16} aria-hidden="true" /> Move
                       </MenuItem>
                       <MenuItem onClick={() => setDeleting(entry)}>
                         <TrashIcon size={16} aria-hidden="true" /> Delete

@@ -333,8 +333,8 @@ export function AgentSettings({
       ) : null}
       {who === "anyone" ? (
         <Warning>
-          Anyone in its channels can use this agent to act on the server as it,
-          including its files, accounts and connected tools.
+          Anyone in the agent's channels can make it act on the server, using
+          its files, accounts and connected tools.
         </Warning>
       ) : null}
       <PreferenceRow

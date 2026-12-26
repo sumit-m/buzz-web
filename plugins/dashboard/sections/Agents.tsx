@@ -76,7 +76,13 @@ function CostCell({ agent }: { agent: AgentRow }) {
     return <span className={styles.muted}>Unknown</span>;
   if (!cost.known) return <span className={styles.muted}>—</span>;
   return (
-    <span title={cost.partial ? "Some tokens have no list price" : undefined}>
+    <span
+      title={
+        cost.partial
+          ? "Some tokens have no known price, so the real cost is higher"
+          : undefined
+      }
+    >
       {cost.partial ? "≥ " : ""}
       {formatUsd(cost.usd)}
     </span>
@@ -126,7 +132,13 @@ function UsageTiles({
       <Tile
         label="Est. cost, 30 days"
         value={
-          <span title={partial ? "Some tokens have no list price" : undefined}>
+          <span
+            title={
+              partial
+                ? "Some tokens have no known price, so the real cost is higher"
+                : undefined
+            }
+          >
             {partial ? "≥ " : ""}
             {formatUsd(cost)}
           </span>
@@ -292,8 +304,8 @@ export function AgentsSection({
               </tfoot>
             </table>
             <p className={`${styles.muted} text-caption`}>
-              Est. cost is what the API would charge for these tokens.
-              Subscriptions are not billed per token.
+              Estimated from API prices. Agents on a subscription are not billed
+              per token.
             </p>
           </div>
         </>

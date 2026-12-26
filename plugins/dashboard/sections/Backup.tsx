@@ -292,7 +292,7 @@ export function BackupSection({
                           tone="danger"
                           onClick={() => act("restore", snapshot)}
                         >
-                          Restore…
+                          Restore
                         </MenuItem>
                       </MenuPopup>
                     </MenuRoot>
@@ -313,14 +313,14 @@ export function BackupSection({
             onClick={() => setShowAll(!showAll)}
           >
             {showAll
-              ? "Show the newest"
+              ? "Show only the newest"
               : `Show all ${snapshots.length} snapshots`}
           </Button>
         )}
         <span className={styles.listActionEnd}>
           <Button size="sm" variant="outline" onClick={pickFile}>
             <BoxArrowUpIcon size={16} aria-hidden="true" />
-            Restore from file…
+            Restore from file
           </Button>
         </span>
         <input

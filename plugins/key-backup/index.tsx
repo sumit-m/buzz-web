@@ -58,7 +58,7 @@ function KeyBackup({ reveal }: { reveal: Reveal }) {
       },
       () =>
         setError(
-          "The browser did not allow the copy. Show the key and copy it yourself, or download it.",
+          "Your browser blocked the copy. Show the key and copy it yourself, or download it.",
         ),
     );
   }

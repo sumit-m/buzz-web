@@ -64,7 +64,7 @@ export function DeleteFolderItem({
         onChanged();
       } else if (why.status === 404) {
         setGone(true);
-        setError(`${entry.name} is already gone.`);
+        setError(`${entry.name} no longer exists.`);
         onChanged();
       } else setError(failureText(failure));
     }

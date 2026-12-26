@@ -559,7 +559,7 @@ export function sendBlockReason(
   const { max } = imageRules(state, spec);
   if (max && state.images > max.count) {
     const images = max.count === 1 ? "1 image" : `${max.count} images`;
-    return `${max.label} takes up to ${images}; remove ${state.images - max.count}`;
+    return `${max.label} takes up to ${images}. Remove ${state.images - max.count} to send.`;
   }
   if (state.videos > 0 && shortestVideo !== null) {
     const picked = Object.values(resolvePanel(state, spec).options);

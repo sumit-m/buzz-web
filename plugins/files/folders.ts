@@ -74,7 +74,9 @@ async function call<T>(
     const message = (value as { error?: unknown }).error;
     throw Object.assign(
       new Error(
-        typeof message === "string" ? message : "The Folder server failed",
+        typeof message === "string"
+          ? message
+          : "Something went wrong on the Folder server. Try again.",
       ),
       {
         status: response.status,
@@ -241,7 +243,9 @@ export async function extractArchive(
   if (!response.ok || !response.body) {
     const body = await response.json().catch(() => ({}));
     throw new Error(
-      typeof body.error === "string" ? body.error : "The Folder server failed",
+      typeof body.error === "string"
+        ? body.error
+        : "Something went wrong on the Folder server. Try again.",
     );
   }
   const lines = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -264,7 +268,7 @@ export async function extractArchive(
       progress(line as Unpacked);
     }
   }
-  throw new Error("The Folder server stopped answering");
+  throw new Error("The Folder server stopped responding. Try again.");
 }
 
 export const cancelExtract = (folder: string, job: string) =>

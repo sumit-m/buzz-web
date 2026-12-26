@@ -271,13 +271,18 @@ export function uploadBackup(
       } catch {}
       reject(
         new ServerError(
-          reason || `The server answered ${request.status}`,
+          reason || `The server returned an error (${request.status})`,
           request.status,
         ),
       );
     };
     request.onerror = () =>
-      reject(new ServerError("The upload stopped; check the connection", 0));
+      reject(
+        new ServerError(
+          "The upload stopped. Check your connection and try again.",
+          0,
+        ),
+      );
     request.onabort = () => reject(new ServerError("Upload cancelled", 0));
     signal?.addEventListener("abort", () => request.abort(), { once: true });
     request.send(file);
