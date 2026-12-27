@@ -1,4 +1,4 @@
-// Built from github.com/sumit-m/buzz-tasks at 7f2a906 by update.sh: change it there.
+// Built from github.com/sumit-m/buzz-tasks at 68190b6 by update.sh: change it there.
 // biome-ignore-all lint: built
 // biome-ignore-all format: built
 const load = (React) => {
@@ -486,6 +486,432 @@ react = __toESM(react);
 		});
 	}
 
+// src/checklist.ts
+	const BOX = /^[\s>]*(?:[-*+]|\d{1,9}[.)])\s+\[([ xX])\]\s+(?=\S)/;
+	const FENCE = /^[\s>]*(?:[-*+]\s+)?(`{3,}|~{3,})(.*)/;
+	function itemsIn(notes) {
+		const items = [];
+		let code = "";
+		let start = 0;
+		for (const line of notes.split("\n")) {
+			const [, fence = "", after = ""] = FENCE.exec(line) ?? [];
+			const box = BOX.exec(line);
+			if (code) {
+				if (fence.startsWith(code) && !after.trim()) code = "";
+			} else if (fence && !after.includes("`")) code = fence;
+			else if (box) items.push({
+				text: line.slice(box[0].length).trim(),
+				done: box[1] !== " ",
+				at: start + box[0].indexOf("[") + 1
+			});
+			start += line.length + 1;
+		}
+		return items;
+	}
+	const ticked = (notes, { at }, done) => notes.slice(0, at) + (done ? "x" : " ") + notes.slice(at + 1);
+	const unticked = (notes) => itemsIn(notes).reduce((text, item) => ticked(text, item, false), notes);
+	function ticksBetween(before, after) {
+		const [was, now] = [itemsIn(before), itemsIn(after)];
+		if (unticked(before) !== unticked(after)) return void 0;
+		return now.flatMap(({ done, text }, index) => done === was[index]?.done ? [] : [{
+			text,
+			nth: now.slice(0, index).filter((one) => one.text === text).length,
+			done
+		}]);
+	}
+	function withTicks(notes, ticks) {
+		let next = notes;
+		for (const { done, nth, text } of ticks) {
+			const alike = itemsIn(next).filter((item) => item.text === text);
+			const item = alike[nth] ?? alike.at(-1);
+			if (!item) return void 0;
+			next = ticked(next, item, done);
+		}
+		return next;
+	}
+	function mergedNotes(base, mine, theirs) {
+		const [my, their] = [ticksBetween(base, mine), ticksBetween(base, theirs)];
+		return (my && withTicks(theirs, my)) ?? (their && withTicks(mine, their));
+	}
+	const LIST_LINE = /^([\s>]*)([-*+]|\d{1,9}[.)])\s+(\[[ xX]\](?:\s+|$))?/;
+	const EMPTY_ITEM = /(?:^|\n)[\s>]*(?:[-*+]|\d{1,9}[.)])\s+\[ \]\s*$/;
+	function itemUnder(line) {
+		const [, indent, marker] = LIST_LINE.exec(line) ?? [];
+		return marker === void 0 ? void 0 : `\n${indent}${marker.replace(/\d+/, (number) => `${Number(number) + 1}`)} [ ] `;
+	}
+	function withNewItem(notes) {
+		const text = notes.trimEnd();
+		if (!text) return "- [ ] ";
+		return text + (itemUnder(text.slice(text.lastIndexOf("\n") + 1)) ?? "\n\n- [ ] ");
+	}
+	const withoutEmptyItem = (notes) => notes.replace(EMPTY_ITEM, "");
+	function onEnter(notes, caret) {
+		const start = caret && notes.lastIndexOf("\n", caret - 1) + 1;
+		const [line = ""] = notes.slice(start).split("\n", 1);
+		const [head, , , box] = LIST_LINE.exec(line) ?? [];
+		if (!head || !box || caret < start + head.length) return void 0;
+		return line.slice(head.length).trim() ? {
+			from: caret,
+			to: caret,
+			text: itemUnder(line) ?? ""
+		} : {
+			from: start,
+			to: start + line.length,
+			text: start ? "\n" : ""
+		};
+	}
+
+// src/dates.ts
+	const pad = (value) => String(value).padStart(2, "0");
+	const dayOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+	function dateOf$1(day, days = 0) {
+		const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
+		return new Date(year, month - 1, date + days);
+	}
+	const addDays = (day, days) => dayOf(dateOf$1(day, days));
+	const addMonths = (day, months) => {
+		const date = dateOf$1(day);
+		return dayOf(new Date(date.getFullYear(), date.getMonth() + months, 1));
+	};
+	const weekdayOf = (day) => dateOf$1(day).getDay();
+	const daysBetween = (from, to) => Math.round((dateOf$1(to).getTime() - dateOf$1(from).getTime()) / 864e5);
+	function monthDays(day) {
+		const first = addMonths(day, 0);
+		const start = addDays(first, -dateOf$1(first).getDay());
+		const past = addMonths(day, 1);
+		const days = [];
+		for (let at = start; at < past || days.length % 7; at = addDays(at, 1)) days.push(at);
+		return days;
+	}
+	const WEEKDAYS = monthDays("2026-02-01").slice(0, 7).map((day) => dateOf$1(day).toLocaleDateString(void 0, { weekday: "short" }));
+	const monthLabel = (day) => dateOf$1(day).toLocaleDateString(void 0, {
+		month: "long",
+		year: "numeric"
+	});
+	const longDay = (day) => dateOf$1(day).toLocaleDateString(void 0, { dateStyle: "full" });
+	function dayLabel(day, today) {
+		if (day === today) return "Today";
+		if (day === addDays(today, 1)) return "Tomorrow";
+		if (day === addDays(today, -1)) return "Yesterday";
+		return dateLabel(day, today);
+	}
+	function dateLabel(day, today) {
+		return dateOf$1(day).toLocaleDateString(void 0, {
+			day: "numeric",
+			month: "short",
+			...isNear(day, today) ? {} : { year: "numeric" }
+		});
+	}
+	const isNear = (day, today) => day.slice(0, 4) === today.slice(0, 4) || day > addDays(today, -90) && day < addDays(today, 90);
+	function clockLabel(seconds) {
+		const at = /* @__PURE__ */ new Date(seconds * 1e3);
+		const { hour12 } = new Intl.DateTimeFormat(void 0, { hour: "numeric" }).resolvedOptions();
+		return at.toLocaleTimeString(void 0, {
+			hour: "numeric",
+			...hour12 && !at.getMinutes() ? {} : { minute: "2-digit" }
+		});
+	}
+	const momentLabel = (seconds, today) => `${dayLabel(dayOf(/* @__PURE__ */ new Date(seconds * 1e3)), today)}, ${clockLabel(seconds)}`;
+	const pastMoment = (seconds) => `${dateLabel(dayOf(/* @__PURE__ */ new Date(seconds * 1e3)), dayOf(/* @__PURE__ */ new Date()))}, ${clockLabel(seconds)}`;
+	const momentAt = (day, clock) => Math.floor((/* @__PURE__ */ new Date(`${day}T${clock}`)).getTime() / 1e3);
+	const clockOf = (seconds) => {
+		const at = /* @__PURE__ */ new Date(seconds * 1e3);
+		return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+	};
+	const START_CLOCK = "09:00";
+	const zoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+	const wallAt = (seconds, zone) => (/* @__PURE__ */ new Date(seconds * 1e3)).toLocaleString("sv-SE", { timeZone: zone }).slice(0, 16).replace(" ", "T");
+	function momentIn$1(day, clock, zone) {
+		const read = (wall) => Date.parse(`${wall}Z`) / 1e3;
+		const wanted = read(`${day}T${clock}`);
+		return [0, 1].reduce((at) => at + wanted - read(wallAt(at, zone)), wanted);
+	}
+
+// src/repeat.ts
+	const COPIED = [
+		"title",
+		"notes",
+		"doneWhen",
+		"kind",
+		"priority",
+		"labels",
+		"module",
+		"assignees"
+	];
+	function* datesAfter(rule, after, first = addDays(after, 1)) {
+		const sunday = addDays(after, -weekdayOf(after));
+		for (let at = 0;; at += rule.every) {
+			const month = addMonths(after, at);
+			const end = addDays(addMonths(month, 1), -1);
+			const dates = rule.unit === "week" ? rule.days.map((day) => addDays(sunday, at * 7 + day)) : [rule.day === "last" || rule.day > Number(end.slice(8)) ? end : addDays(month, rule.day - 1)];
+			for (const date of dates.sort()) if (date > after && date >= first) yield date;
+		}
+	}
+	function comingDates(repeat, most) {
+		const dates = [];
+		for (const date of datesAfter(repeat, repeat.for)) {
+			if (dates.length >= most || repeat.until && date > repeat.until) break;
+			dates.push(date);
+		}
+		return dates;
+	}
+	function nextDate(repeat, now) {
+		for (const date of datesAfter(repeat, repeat.for)) {
+			if (repeat.until && date > repeat.until) return void 0;
+			if (repeat.skip.includes(date)) continue;
+			if (momentIn$1(date, repeat.clock, repeat.zone) > now) return date;
+		}
+	}
+	const firstDate = (rule, from) => datesAfter({
+		...rule,
+		every: 1
+	}, addDays(from, -1)).next().value;
+	const still = (repeat, dates) => dates.filter((date) => datesAfter(repeat, repeat.for, date).next().value === date);
+	function repeating(rule, { due, start }, now, { chosen = true, zone = zoneHere() } = {}) {
+		const [day = "", clock = START_CLOCK] = start ? wallAt(start, zone).split("T") : [];
+		const today = wallAt(now, zone).slice(0, 10);
+		const soonest = momentIn$1(today, clock, zone) > now ? today : addDays(today, 1);
+		const date = firstDate(rule, chosen && day ? day : soonest);
+		const dueAfter = due && day ? daysBetween(day, due) : void 0;
+		const repeat = {
+			...rule,
+			for: date,
+			clock,
+			zone,
+			dueAfter,
+			skip: []
+		};
+		return {
+			repeat: {
+				...repeat,
+				skip: still(repeat, rule.skip ?? [])
+			},
+			start: date === day && start ? start : momentIn$1(date, clock, zone),
+			due: dueAfter !== void 0 ? addDays(date, dueAfter) : due && due < date ? date : due
+		};
+	}
+	function repeatingFrom(rule, { due, start }, now, zone = zoneHere()) {
+		const [day = "", clock = ""] = wallAt(start ?? now, zone).split("T");
+		const repeat = {
+			...rule,
+			for: day,
+			clock: start ? clock : START_CLOCK,
+			zone,
+			dueAfter: start && due ? daysBetween(day, due) : void 0,
+			skip: []
+		};
+		return {
+			...repeat,
+			skip: still(repeat, rule.skip ?? [])
+		};
+	}
+	function movedTo(rule, start) {
+		const day = dayOf(/* @__PURE__ */ new Date(start * 1e3));
+		if (rule.unit === "week") return rule.days.length > 1 ? rule : {
+			...rule,
+			days: [weekdayOf(day)]
+		};
+		return rule.day === "last" ? rule : {
+			...rule,
+			day: Number(day.slice(8))
+		};
+	}
+	function newestOf(task, tasks) {
+		const seen = /* @__PURE__ */ new Set();
+		let newest = task;
+		while (newest?.next && !seen.has(newest)) {
+			seen.add(newest);
+			const { id } = newest;
+			newest = tasks.find(({ previous }) => previous === id);
+		}
+		return newest;
+	}
+	const comesAgain = ({ next, repeat }) => !next && !!repeat && comingDates(repeat, repeat.skip.length + 1).some((date) => !repeat.skip.includes(date));
+	const same$1 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+	const differs = (field, a, b) => field === "notes" ? unticked(a.notes) !== unticked(b.notes) : !same$1(a[field], b[field]);
+	function forNext(changes, now) {
+		const copied = Object.fromEntries(COPIED.flatMap((field) => field in changes ? [[field, changes[field]]] : []));
+		if (!Object.keys(copied).length) return void 0;
+		const { assignees, notes } = copied;
+		return {
+			...copied,
+			...notes !== void 0 && { notes: unticked(notes) },
+			...assignees && { asked: now }
+		};
+	}
+	function laterOf(was, now, revision, forAll) {
+		const { repeat } = now;
+		if (!repeat || !was.repeat) return {
+			repeat,
+			later: {}
+		};
+		if (was.next) return {
+			repeat,
+			later: was.later
+		};
+		const later = { ...now.later };
+		for (const field of COPIED) {
+			if (!differs(field, was, now)) continue;
+			if (forAll) delete later[field];
+			else later[field] ??= revision;
+		}
+		const moved = was.start !== now.start || was.due !== now.due;
+		if (!forAll || !moved || !now.start || !same$1(was.repeat, repeat)) return {
+			repeat,
+			later
+		};
+		const [day = "", clock = ""] = wallAt(now.start, repeat.zone).split("T");
+		const dueAfter = now.due ? daysBetween(day, now.due) : void 0;
+		return {
+			repeat: {
+				...repeat,
+				clock,
+				dueAfter
+			},
+			later
+		};
+	}
+	function followerOf(task, { for: day }, repeat, revisions, now) {
+		const { clock, dueAfter, skip, zone } = repeat;
+		const kept = (field) => (revisions.get(task.later[field] ?? "") ?? task)[field];
+		return {
+			title: kept("title"),
+			notes: unticked(kept("notes")),
+			doneWhen: kept("doneWhen"),
+			kind: kept("kind"),
+			priority: kept("priority"),
+			labels: kept("labels"),
+			module: kept("module"),
+			assignees: kept("assignees"),
+			start: momentIn$1(day, clock, zone),
+			asked: now,
+			due: dueAfter === void 0 ? void 0 : addDays(day, dueAfter),
+			repeat: {
+				...repeat,
+				for: day,
+				skip: skip.filter((date) => date > day)
+			},
+			previous: task.id
+		};
+	}
+	const nameOfDay = (day, weekday, locale) => new Date(2026, 1, 1 + day).toLocaleDateString(locale, { weekday });
+	const listed$1 = (names) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+	const ORDINALS = new Intl.PluralRules("en", { type: "ordinal" });
+	const ENDING = {
+		one: "st",
+		two: "nd",
+		few: "rd"
+	};
+	const ordinal = (day) => `${day}${ENDING[ORDINALS.select(day)] ?? "th"}`;
+	function ruleText(rule, locale) {
+		const { every } = rule;
+		if (rule.unit === "month") {
+			const day = rule.day === "last" ? "last day" : ordinal(rule.day);
+			return every === 1 ? rule.day === "last" ? "on the last day of every month" : `every month on the ${day}` : `every ${every} months on the ${day}`;
+		}
+		const days = rule.days;
+		const names = listed$1(days.map((day) => nameOfDay(day, days.length > 2 ? "short" : "long", locale)));
+		if (every > 1) return `every ${every} weeks on ${names}`;
+		if (days.length === 7) return "every day";
+		return `every ${String(days) === "1,2,3,4,5" ? "weekday" : names}`;
+	}
+	const ruleName = (rule) => {
+		const text = ruleText(rule).replace(/^on the /, "");
+		return text.charAt(0).toUpperCase() + text.slice(1);
+	};
+	const SHOWN = 3;
+	function againText(repeat, today) {
+		const dates = comingDates(repeat, 4 + repeat.skip.length).filter((date) => !repeat.skip.includes(date)).map((date) => dateLabel(date, today));
+		if (!dates.length) return "This is the last one";
+		return dates.length > SHOWN ? `Again on ${dates.slice(0, SHOWN).join(", ")}…` : `Again on ${listed$1(dates)}, then it ends`;
+	}
+	const DAYS = [
+		"sun",
+		"mon",
+		"tue",
+		"wed",
+		"thu",
+		"fri",
+		"sat"
+	];
+	function ruleIn(words, from) {
+		const text = words.toLowerCase().trim();
+		const every = Number(/\b(\d+)[ -]?(?:weeks?|months?)\b/.exec(text)?.[1] ?? 1);
+		if (every < 1 || every > 99) return void 0;
+		if (/\bmonth/.test(text)) {
+			if (/\blast\b/.test(text)) return {
+				every,
+				unit: "month",
+				day: "last"
+			};
+			const [, day = from.slice(8)] = /\bmonth(?:s|ly)?\b\D*(\d+)/.exec(text) ?? [];
+			return Number(day) >= 1 && Number(day) <= 31 ? {
+				every,
+				unit: "month",
+				day: Number(day)
+			} : void 0;
+		}
+		const week = (days) => ({
+			every,
+			unit: "week",
+			days
+		});
+		if (/\bweekdays?\b/.test(text)) return week([
+			1,
+			2,
+			3,
+			4,
+			5
+		]);
+		if (/^(?:daily|every ?day)$/.test(text)) return week([
+			0,
+			1,
+			2,
+			3,
+			4,
+			5,
+			6
+		]);
+		const named = DAYS.flatMap((name, day) => new RegExp(`\\b${name}[a-z]*\\b`).test(text) ? [day] : []);
+		if (named.length) return week(named);
+		return /^(?:weekly|every (?:\d+ )?weeks?)$/.test(text) ? week([weekdayOf(from)]) : void 0;
+	}
+	const DAY$1 = /^\d{4}-\d{2}-\d{2}$/;
+	const isDay = (value) => typeof value === "string" && DAY$1.test(value);
+	const isZone = (value) => {
+		try {
+			return !!value && !!new Intl.DateTimeFormat("en", { timeZone: String(value) });
+		} catch {
+			return false;
+		}
+	};
+	const isWhole = (value, from, to) => Number.isInteger(value) && value >= from && value <= to;
+	function repeatOf(value) {
+		const { clock, day, days, dueAfter, every, skip, unit, until, zone } = value;
+		if (!isWhole(every, 1, 99) || !isDay(value.for)) return void 0;
+		const rest = {
+			for: value.for,
+			clock: /^\d{2}:\d{2}$/.test(String(clock)) ? String(clock) : START_CLOCK,
+			zone: isZone(zone) ? zone : zoneHere(),
+			dueAfter: isWhole(dueAfter, 0, 9999) ? dueAfter : void 0,
+			until: isDay(until) ? until : void 0,
+			skip: Array.isArray(skip) ? skip.filter(isDay) : []
+		};
+		if (unit === "month") return day === "last" || isWhole(day, 1, 31) ? {
+			every,
+			unit,
+			day,
+			...rest
+		} : void 0;
+		const on = (Array.isArray(days) ? days : []).filter((one) => isWhole(one, 0, 6));
+		return unit === "week" && on.length ? {
+			every,
+			unit,
+			days: [...new Set(on)].sort(),
+			...rest
+		} : void 0;
+	}
+
 // src/roles.ts
 	const ACTIONS = [
 		"addTasks",
@@ -717,79 +1143,86 @@ react = __toESM(react);
 		...fields
 	});
 
-// src/checklist.ts
-	const BOX = /^[\s>]*(?:[-*+]|\d{1,9}[.)])\s+\[([ xX])\]\s+(?=\S)/;
-	const FENCE = /^[\s>]*(?:[-*+]\s+)?(`{3,}|~{3,})(.*)/;
-	function itemsIn(notes) {
-		const items = [];
-		let code = "";
-		let start = 0;
-		for (const line of notes.split("\n")) {
-			const [, fence = "", after = ""] = FENCE.exec(line) ?? [];
-			const box = BOX.exec(line);
-			if (code) {
-				if (fence.startsWith(code) && !after.trim()) code = "";
-			} else if (fence && !after.includes("`")) code = fence;
-			else if (box) items.push({
-				text: line.slice(box[0].length).trim(),
-				done: box[1] !== " ",
-				at: start + box[0].indexOf("[") + 1
-			});
-			start += line.length + 1;
-		}
-		return items;
+// src/start.ts
+	const PATIENCE_S = 300;
+	const seconds = () => Math.floor(Date.now() / 1e3);
+	const isUnstarted = (task, lanes) => !task.archived && !isStarted(task, lanes);
+	const isStarted = (task, lanes) => !["backlog", "todo"].includes(laneFor(lanes, task).type);
+	const isDeferred = (task, lanes) => task.start !== void 0 && isUnstarted(task, lanes);
+	const withoutTimer = ({ assignees, scheduled, start }, isAgent) => assignees.filter((pubkey) => isAgent(pubkey) && !scheduled.some((timer) => timer.by === pubkey && timer.for === start));
+	const scheduledBy = ({ assignees, scheduled, start }, by) => start === void 0 ? [] : [...scheduled.filter((timer) => timer.for === start && timer.by !== by && assignees.includes(timer.by)), {
+		by,
+		for: start
+	}];
+	const startDay = (start) => dayOf(/* @__PURE__ */ new Date(start * 1e3));
+	const isBeside = (day, today) => day >= addDays(today, -1) && day <= addDays(today, 1);
+	const dayText = (day, today) => isBeside(day, today) ? dayLabel(day, today).toLowerCase() : dayLabel(day, today);
+	const isPutOff = (start, today) => start !== void 0 && startDay(start) > today;
+	function lookOf(task, isAgent, today) {
+		if (startDay(task.start) < today) return "missed";
+		if (!task.assignees.some(isAgent)) return "plain";
+		return withoutTimer(task, isAgent).length ? "unset" : "set";
 	}
-	const ticked = (notes, { at }, done) => notes.slice(0, at) + (done ? "x" : " ") + notes.slice(at + 1);
-	function ticksBetween(before, after) {
-		const [was, now] = [itemsIn(before), itemsIn(after)];
-		const unticked = (notes, items) => items.reduce((text, item) => ticked(text, item, false), notes);
-		if (unticked(before, was) !== unticked(after, now)) return void 0;
-		return now.flatMap(({ done, text }, index) => done === was[index]?.done ? [] : [{
-			text,
-			nth: now.slice(0, index).filter((one) => one.text === text).length,
-			done
-		}]);
+	function startText({ start }, today) {
+		const day = startDay(start);
+		return day < today ? "Missed start" : `Starts ${dayText(day, today)}`;
 	}
-	function withTicks(notes, ticks) {
-		let next = notes;
-		for (const { done, nth, text } of ticks) {
-			const alike = itemsIn(next).filter((item) => item.text === text);
-			const item = alike[nth] ?? alike.at(-1);
-			if (!item) return void 0;
-			next = ticked(next, item, done);
-		}
-		return next;
+	function startHint(task, isAgent, name, today) {
+		const at = startDay(task.start);
+		const day = dayText(at, today);
+		const look = lookOf(task, isAgent, today);
+		if (look === "missed") return `Should have started ${isBeside(at, today) ? "" : "on "}${day}`;
+		if (look === "plain") return `Starts ${day}, ${clockLabel(task.start)}`;
+		const missing = withoutTimer(task, isAgent);
+		const have = task.assignees.filter((pubkey) => isAgent(pubkey) && !missing.includes(pubkey));
+		const named = (some) => some.map(name).join(" and ");
+		if (!missing.length) return `${named(have)} set a timer for ${day}`;
+		const verb = missing.length === 1 ? "hasn’t" : "haven’t";
+		return have.length ? `${named(have)} set a timer for ${day}, ${named(missing)} ${verb} yet` : `${named(missing)} ${verb} set a timer for ${day} yet`;
 	}
-	function mergedNotes(base, mine, theirs) {
-		const [my, their] = [ticksBetween(base, mine), ticksBetween(base, theirs)];
-		return (my && withTicks(theirs, my)) ?? (their && withTicks(mine, their));
-	}
-	const LIST_LINE = /^([\s>]*)([-*+]|\d{1,9}[.)])\s+(\[[ xX]\](?:\s+|$))?/;
-	const EMPTY_ITEM = /(?:^|\n)[\s>]*(?:[-*+]|\d{1,9}[.)])\s+\[ \]\s*$/;
-	function itemUnder(line) {
-		const [, indent, marker] = LIST_LINE.exec(line) ?? [];
-		return marker === void 0 ? void 0 : `\n${indent}${marker.replace(/\d+/, (number) => `${Number(number) + 1}`)} [ ] `;
-	}
-	function withNewItem(notes) {
-		const text = notes.trimEnd();
-		if (!text) return "- [ ] ";
-		return text + (itemUnder(text.slice(text.lastIndexOf("\n") + 1)) ?? "\n\n- [ ] ");
-	}
-	const withoutEmptyItem = (notes) => notes.replace(EMPTY_ITEM, "");
-	function onEnter(notes, caret) {
-		const start = caret && notes.lastIndexOf("\n", caret - 1) + 1;
-		const [line = ""] = notes.slice(start).split("\n", 1);
-		const [head, , , box] = LIST_LINE.exec(line) ?? [];
-		if (!head || !box || caret < start + head.length) return void 0;
-		return line.slice(head.length).trim() ? {
-			from: caret,
-			to: caret,
-			text: itemUnder(line) ?? ""
-		} : {
-			from: start,
-			to: start + line.length,
-			text: start ? "\n" : ""
+	function startLine(task, who, now) {
+		const { asked = 0, assignees, start } = task;
+		const today = dayOf(/* @__PURE__ */ new Date(now * 1e3));
+		const look = lookOf(task, who.isAgent, today);
+		const agents = assignees.filter(who.isAgent);
+		const missing = withoutTimer(task, who.isAgent);
+		const [first = ""] = missing;
+		const several = (one) => missing.length === 1 ? who.name(first) ?? "You" : one;
+		const lately = (since) => now - since < PATIENCE_S;
+		if (look === "missed" || agents.length && start <= now && !lately(start)) return {
+			look,
+			text: notStarted(agents.length ? agents : assignees, who)
 		};
+		if (!missing.length) return {
+			look,
+			text: agents.length ? "Scheduled" : `Starts ${inDays(start, now)}`
+		};
+		if (start <= now) return {
+			look,
+			starting: true,
+			text: `Asked ${several(`${missing.length} agents`)} to start now`
+		};
+		if (lately(asked)) return {
+			look,
+			text: `Asked ${several(`${missing.length} agents`)} to set a timer`
+		};
+		return {
+			look,
+			again: true,
+			text: missing.length < agents.length ? `${several(`${missing.length} agents`)} ${missing.length === 1 ? "has" : "have"} no timer.` : agents.length === 1 ? "No timer yet." : "No timers yet."
+		};
+	}
+	function notStarted(people, { name }) {
+		const [first] = people;
+		if (!first || people.length > 1) return "Nobody has started yet";
+		const called = name(first);
+		return called ? `${called} hasn’t started yet` : "You haven’t started yet";
+	}
+	function inDays(start, now) {
+		const noon = (at) => (/* @__PURE__ */ new Date(`${startDay(at)}T12:00`)).getTime();
+		const days = Math.round((noon(start) - noon(now)) / 864e5);
+		if (days <= 0) return "today";
+		return days === 1 ? "tomorrow" : `in ${days} days`;
 	}
 
 // src/files.ts
@@ -964,6 +1397,10 @@ react = __toESM(react);
 		start: void 0,
 		asked: void 0,
 		scheduled: [],
+		repeat: void 0,
+		later: {},
+		next: void 0,
+		previous: void 0,
 		labels: [],
 		module: void 0,
 		assignees: [],
@@ -977,6 +1414,7 @@ react = __toESM(react);
 		archived: false
 	};
 	const unplaced = (number) => `z${(Number(number) || 0).toString(36).padStart(5, "0")}`;
+	const DAY = /^\d{4}-\d{2}-\d{2}$/;
 	const text$2 = (value) => typeof value === "string" ? value : "";
 	const optional = (value) => text$2(value) || void 0;
 	const time = (value) => typeof value === "number" && value > 0 ? value : void 0;
@@ -995,6 +1433,20 @@ react = __toESM(react);
 			by: text$2(by)
 		};
 	}
+	function nextIn(value) {
+		if (!isObject(value) || !Number.isInteger(value.number)) return void 0;
+		const day = text$2(value.for);
+		return DAY.test(day) ? {
+			number: value.number,
+			for: day,
+			lane: optional(value.lane),
+			order: optional(value.order)
+		} : void 0;
+	}
+	const laterIn = (value) => Object.fromEntries(COPIED.flatMap((field) => {
+		const revision = isObject(value) && text$2(value[field]);
+		return revision ? [[field, revision]] : [];
+	}));
 	function taskOf(event) {
 		const content = contentOf(event);
 		const title = text$2(content?.title).trim() || tag(event, "title");
@@ -1017,13 +1469,17 @@ react = __toESM(react);
 			order: text$2(ours.order) || unplaced(ours.number),
 			kind: oneOf$1(KINDS, ours.kind, "task"),
 			priority: oneOf$1(PRIORITIES, ours.priority, "none"),
-			due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : void 0,
+			due: DAY.test(due) ? due : void 0,
 			start: time(ours.start),
 			asked: time(ours.asked),
 			scheduled: list$1(ours.scheduled).flatMap((timer) => isObject(timer) && text$2(timer.by) && time(timer.for) ? [{
 				by: text$2(timer.by),
 				for: time(timer.for)
 			}] : []),
+			repeat: isObject(ours.repeat) ? repeatOf(ours.repeat) : void 0,
+			later: laterIn(ours.later),
+			next: nextIn(ours.next),
+			previous: optional(ours.previous),
 			labels: list$1(ours.labels).filter((id) => typeof id === "string"),
 			module: optional(ours.module),
 			assignees: people(content).filter(isAssignee).map(({ pubkey }) => pubkey),
@@ -1081,6 +1537,10 @@ react = __toESM(react);
 			start: task.start,
 			asked: task.asked,
 			scheduled: task.scheduled.length ? task.scheduled : void 0,
+			repeat: task.repeat,
+			later: Object.keys(task.later).length ? task.later : void 0,
+			next: task.next,
+			previous: task.previous,
 			labels: task.labels,
 			module: task.module,
 			doneWhen: task.doneWhen.trim() || void 0,
@@ -1212,7 +1672,8 @@ react = __toESM(react);
 		4800
 	];
 	const READ_LIMIT = 500;
-	function openBoard(port, now = () => Math.floor(Date.now() / 1e3)) {
+	const NEXT_S = 60;
+	function openBoard(port, { now = () => Math.floor(Date.now() / 1e3), onNext, tends = false } = {}) {
 		const { channel, viewer } = port;
 		const closed = new AbortController();
 		const listeners = /* @__PURE__ */ new Set();
@@ -1389,6 +1850,7 @@ react = __toESM(react);
 				labels: of(TYPE.label, labelOf).sort(byName),
 				modules: of(TYPE.module, moduleOf).sort(byName)
 			});
+			lookForOwed();
 		}
 		let stopViews = () => {};
 		function open(partial) {
@@ -1475,8 +1937,8 @@ react = __toESM(react);
 		}
 		const current = async (id) => heads().get(id) ?? await readHead(id);
 		const lost = () => /* @__PURE__ */ new Error("Someone else is changing this too. Try again.");
-		async function change(id, next) {
-			let head = await current(id);
+		async function change(id, next, first) {
+			let head = first ?? await current(id);
 			for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
 				const template = next(head);
 				if (!template) return head;
@@ -1485,6 +1947,21 @@ react = __toESM(react);
 				head = await readHead(id);
 			}
 			throw lost();
+		}
+		const owes = (task) => task.next ? !known.some(({ previous }) => previous === task.id) : !task.archived && isStarted(task, state.lanes) && !!task.repeat && !!nextDate(task.repeat, now());
+		const owed = /* @__PURE__ */ new Map();
+		function lookForOwed() {
+			if (!tends || !can("addTasks") || !can("editTasks")) return;
+			for (const task of known) {
+				const { id, next, updatedAt } = task;
+				const key = `${id} ${next?.number ?? ""}`;
+				if (task.newer || owed.has(key) || !owes(task)) continue;
+				const wait = Math.max(0, updatedAt + NEXT_S - now()) + Math.random() * 5;
+				owed.set(key, setTimeout(() => {
+					const still = known.find((other) => other.id === id);
+					if (still && owes(still)) (still.next ? addNext(still) : editTask(still, {})).catch(() => owed.delete(key));
+				}, wait * 1e3));
+			}
 		}
 		const placed = (fields) => {
 			const lane = laneFor(state.lanes, {
@@ -1511,39 +1988,95 @@ react = __toESM(react);
 				};
 			}
 		}
+		const highest = () => Math.max(0, ...state.tasks.map((other) => other.number ?? 0));
+		async function create(fields, number) {
+			const { lane, status } = placed(fields);
+			const at = now();
+			const event = await save(revision({
+				channel,
+				type: TYPE.task,
+				id: derivedId(channel, TYPE.task, String(number))
+			}, void 0, taskSnapshot({
+				...fields,
+				number,
+				lane,
+				status,
+				order: fields.order || endOf(lane),
+				createdBy: viewer,
+				createdAt: at,
+				finishedAt: status === "done" || status === "canceled" ? at : void 0
+			}, at)));
+			return event ? taskOf(event) : void 0;
+		}
 		async function addTask(fields) {
 			check("addTasks");
 			const task = {
 				...NEW_TASK,
 				...fields
 			};
-			const { lane, status } = placed(task);
-			const at = now();
-			let number = Math.max(0, ...state.tasks.map((other) => other.number ?? 0)) + 1;
+			let number = highest() + 1;
 			for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-				const id = derivedId(channel, TYPE.task, String(number));
-				const snapshot = taskSnapshot({
-					...task,
-					number,
-					lane,
-					status,
-					order: task.order || endOf(lane),
-					createdBy: viewer,
-					createdAt: at,
-					finishedAt: status === "done" || status === "canceled" ? at : void 0
-				}, at);
-				const event = await save(revision({
-					channel,
-					type: TYPE.task,
-					id
-				}, void 0, snapshot));
-				if (event) return taskOf(event);
+				const added = await create(task, number);
+				if (added) {
+					if (owes(added)) await editTask(added, {});
+					return added;
+				}
 				number = (await numbered(number)).free;
 			}
 			throw lost();
 		}
+		async function laterFrom({ later }) {
+			const ids = [...new Set(Object.values(later))];
+			if (!ids.length) return /* @__PURE__ */ new Map();
+			const events = await read({
+				ids,
+				kinds: [RECORD_KIND],
+				"#h": [channel],
+				limit: ids.length
+			});
+			return new Map(events.flatMap((event) => {
+				const task = taskOf(event);
+				return task ? [[event.id, task]] : [];
+			}));
+		}
+		async function addNext(started) {
+			const revisions = await laterFrom(started);
+			let task = started;
+			for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+				const { next, repeat } = task;
+				if (!next || !repeat) return void 0;
+				const follower = followerOf(task, next, repeat, revisions, now());
+				const lane = state.lanes.lanes.find(({ id }) => id === next.lane);
+				const added = await create({
+					...NEW_TASK,
+					...follower,
+					assignees: (follower.assignees ?? []).filter((pubkey) => state.roster.has(pubkey)),
+					...lane && ["backlog", "todo"].includes(lane.type) && {
+						lane: lane.id,
+						order: next.order ?? ""
+					}
+				}, next.number);
+				if (added) {
+					onNext?.(added);
+					return added;
+				}
+				const taken = (await readRevisions(derivedId(channel, TYPE.task, String(next.number)))).findLast((event) => !isDeletion(event));
+				if (taken && taskOf(taken)?.previous === task.id) return void 0;
+				const { free } = await numbered(next.number);
+				const event = await change(task.id, (head) => {
+					const now = head && !isDeletion(head) ? taskOf(head) : void 0;
+					return now?.next?.number === next.number ? resaved(now, { next: {
+						...next,
+						number: free
+					} }) : void 0;
+				}, await readHead(task.id));
+				task = event && !isDeletion(event) ? taskOf(event) : void 0;
+				if (!task) return void 0;
+			}
+			throw lost();
+		}
 		const queues = /* @__PURE__ */ new Map();
-		async function editTask(base, changes) {
+		async function editTask(base, changes, forAll = false) {
 			check("editTasks");
 			const { id } = base;
 			const { lane } = changes;
@@ -1556,7 +2089,7 @@ react = __toESM(react);
 				...wanted
 			});
 			set({ tasks: shown() });
-			const saving = (queues.get(id) ?? Promise.resolve()).then(() => saveEdit(base, wanted));
+			const saving = (queues.get(id) ?? Promise.resolve()).then(() => saveEdit(base, wanted, forAll));
 			const settled = saving.then(refresh, refresh).then(() => {
 				if (queues.get(id) !== settled) return;
 				queues.delete(id);
@@ -1564,9 +2097,54 @@ react = __toESM(react);
 				set({ tasks: shown() });
 			});
 			queues.set(id, settled);
-			return saving;
+			return saving.then(async (result) => {
+				const { next } = result.task;
+				if (result.status === "saved" && next && !base.next && can("addTasks")) await addNext(result.task).catch(() => {});
+				return result;
+			});
 		}
-		async function saveEdit(base, changes) {
+		function promised(was, task) {
+			if (task.next || task.archived || !isStarted(task, state.lanes)) return task.next;
+			const date = task.repeat && nextDate(task.repeat, now());
+			if (!date) return void 0;
+			const promise = {
+				number: highest() + 1,
+				for: date
+			};
+			return isStarted(was, state.lanes) ? promise : {
+				...promise,
+				lane: laneFor(state.lanes, was).id,
+				order: was.order
+			};
+		}
+		function resaved(task, changes, forAll = false) {
+			const { head, id } = task;
+			const next = {
+				...task,
+				...changes
+			};
+			const lane = laneFor(state.lanes, next);
+			const status = STATUS_OF[lane.type];
+			const finished = status === "done" || status === "canceled";
+			const at = now();
+			const series = {
+				...next,
+				...laterOf(task, next, head.id, forAll),
+				lane: lane.id,
+				status
+			};
+			return revision({
+				channel,
+				type: TYPE.task,
+				id
+			}, head, taskSnapshot({
+				...series,
+				next: promised(task, series),
+				waiting: finished ? void 0 : next.waiting,
+				finishedAt: finished ? status === task.status ? task.finishedAt ?? at : at : void 0
+			}, at, head), TASK_TAGS);
+		}
+		async function saveEdit(base, changes, forAll) {
 			let clash;
 			const event = await change(base.id, (head) => {
 				const task = head && !isDeletion(head) ? taskOf(head) : void 0;
@@ -1581,25 +2159,7 @@ react = __toESM(react);
 					};
 					return;
 				}
-				const next = {
-					...task,
-					...rebased.changes
-				};
-				const lane = laneFor(state.lanes, next);
-				const status = STATUS_OF[lane.type];
-				const finished = status === "done" || status === "canceled";
-				const at = now();
-				return revision({
-					channel,
-					type: TYPE.task,
-					id: base.id
-				}, head, taskSnapshot({
-					...next,
-					lane: lane.id,
-					status,
-					waiting: finished ? void 0 : next.waiting,
-					finishedAt: finished ? status === task.status ? task.finishedAt ?? at : at : void 0
-				}, at, head), TASK_TAGS);
+				return resaved(task, rebased.changes, forAll);
 			});
 			return clash ?? {
 				status: "saved",
@@ -1736,6 +2296,7 @@ react = __toESM(react);
 			close() {
 				closed.abort();
 				clearTimeout(retrying);
+				for (const timer of owed.values()) clearTimeout(timer);
 				stopViews();
 				stopChannel();
 				listeners.clear();
@@ -1868,7 +2429,7 @@ react = __toESM(react);
 
 // src/boards.ts
 	const LINGER_MS$1 = 3e4;
-	function createBoards() {
+	function createBoards(announce) {
 		const held = /* @__PURE__ */ new Map();
 		const drop = (channel) => {
 			const entry = held.get(channel);
@@ -1883,8 +2444,12 @@ react = __toESM(react);
 				if (held.get(channel)?.session !== session) drop(channel);
 				let entry = held.get(channel);
 				if (!entry) {
+					const board = openBoard(portOf(session, channel), {
+						onNext: (task) => announce(session, board, channel, task),
+						tends: true
+					});
 					entry = {
-						board: openBoard(portOf(session, channel)),
+						board,
 						session,
 						uses: 0
 					};
@@ -2017,63 +2582,6 @@ react = __toESM(react);
 		} : void 0;
 	}
 
-// src/dates.ts
-	const pad = (value) => String(value).padStart(2, "0");
-	const dayOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-	function dateOf$1(day, days = 0) {
-		const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
-		return new Date(year, month - 1, date + days);
-	}
-	const addDays = (day, days) => dayOf(dateOf$1(day, days));
-	const addMonths = (day, months) => {
-		const date = dateOf$1(day);
-		return dayOf(new Date(date.getFullYear(), date.getMonth() + months, 1));
-	};
-	function monthDays(day) {
-		const first = addMonths(day, 0);
-		const start = addDays(first, -dateOf$1(first).getDay());
-		const past = addMonths(day, 1);
-		const days = [];
-		for (let at = start; at < past || days.length % 7; at = addDays(at, 1)) days.push(at);
-		return days;
-	}
-	const WEEKDAYS = monthDays("2026-02-01").slice(0, 7).map((day) => dateOf$1(day).toLocaleDateString(void 0, { weekday: "short" }));
-	const monthLabel = (day) => dateOf$1(day).toLocaleDateString(void 0, {
-		month: "long",
-		year: "numeric"
-	});
-	const longDay = (day) => dateOf$1(day).toLocaleDateString(void 0, { dateStyle: "full" });
-	function dayLabel(day, today) {
-		if (day === today) return "Today";
-		if (day === addDays(today, 1)) return "Tomorrow";
-		if (day === addDays(today, -1)) return "Yesterday";
-		return dateLabel(day, today);
-	}
-	function dateLabel(day, today) {
-		return dateOf$1(day).toLocaleDateString(void 0, {
-			day: "numeric",
-			month: "short",
-			...isNear(day, today) ? {} : { year: "numeric" }
-		});
-	}
-	const isNear = (day, today) => day.slice(0, 4) === today.slice(0, 4) || day > addDays(today, -90) && day < addDays(today, 90);
-	function clockLabel(seconds) {
-		const at = /* @__PURE__ */ new Date(seconds * 1e3);
-		const { hour12 } = new Intl.DateTimeFormat(void 0, { hour: "numeric" }).resolvedOptions();
-		return at.toLocaleTimeString(void 0, {
-			hour: "numeric",
-			...hour12 && !at.getMinutes() ? {} : { minute: "2-digit" }
-		});
-	}
-	const momentLabel = (seconds, today) => `${dayLabel(dayOf(/* @__PURE__ */ new Date(seconds * 1e3)), today)}, ${clockLabel(seconds)}`;
-	const pastMoment = (seconds) => `${dateLabel(dayOf(/* @__PURE__ */ new Date(seconds * 1e3)), dayOf(/* @__PURE__ */ new Date()))}, ${clockLabel(seconds)}`;
-	const momentAt = (day, clock) => Math.floor((/* @__PURE__ */ new Date(`${day}T${clock}`)).getTime() / 1e3);
-	const clockOf = (seconds) => {
-		const at = /* @__PURE__ */ new Date(seconds * 1e3);
-		return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
-	};
-	const START_CLOCK = "09:00";
-
 // src/agent.ts
 	const PAGE = 200;
 	const MOST = 4096;
@@ -2171,7 +2679,8 @@ react = __toESM(react);
 		if (!relay) throw new Error("Tasks aren't available in this community.");
 		const signal = AbortSignal.any([AbortSignal.timeout(most), ...client.signal ? [client.signal] : []]);
 		signal.throwIfAborted();
-		const board = openBoard(agentPort(client, relay, channel, signal));
+		const added = [];
+		const board = openBoard(agentPort(client, relay, channel, signal), { onNext: (task) => added.push(task) });
 		signal.addEventListener("abort", board.close);
 		try {
 			await new Promise((ready, fail) => {
@@ -2193,6 +2702,7 @@ react = __toESM(react);
 				viewer: client.pubkey,
 				today: dayOf(/* @__PURE__ */ new Date()),
 				read,
+				added,
 				async names(pubkeys) {
 					const authors = [...new Set(pubkeys)];
 					const names = /* @__PURE__ */ new Map();
@@ -2250,87 +2760,6 @@ react = __toESM(react);
 			signal.removeEventListener("abort", board.close);
 			board.close();
 		}
-	}
-
-// src/start.ts
-	const PATIENCE_S = 300;
-	const seconds = () => Math.floor(Date.now() / 1e3);
-	const isUnstarted = (task, lanes) => !task.archived && ["backlog", "todo"].includes(laneFor(lanes, task).type);
-	const isDeferred = (task, lanes) => task.start !== void 0 && isUnstarted(task, lanes);
-	const withoutTimer = ({ assignees, scheduled, start }, isAgent) => assignees.filter((pubkey) => isAgent(pubkey) && !scheduled.some((timer) => timer.by === pubkey && timer.for === start));
-	const scheduledBy = ({ assignees, scheduled, start }, by) => start === void 0 ? [] : [...scheduled.filter((timer) => timer.for === start && timer.by !== by && assignees.includes(timer.by)), {
-		by,
-		for: start
-	}];
-	const startDay = (start) => dayOf(/* @__PURE__ */ new Date(start * 1e3));
-	const isBeside = (day, today) => day >= addDays(today, -1) && day <= addDays(today, 1);
-	const dayText = (day, today) => isBeside(day, today) ? dayLabel(day, today).toLowerCase() : dayLabel(day, today);
-	const isPutOff = (start, today) => start !== void 0 && startDay(start) > today;
-	function lookOf(task, isAgent, today) {
-		if (startDay(task.start) < today) return "missed";
-		if (!task.assignees.some(isAgent)) return "plain";
-		return withoutTimer(task, isAgent).length ? "unset" : "set";
-	}
-	function startText({ start }, today) {
-		const day = startDay(start);
-		return day < today ? "Missed start" : `Starts ${dayText(day, today)}`;
-	}
-	function startHint(task, isAgent, name, today) {
-		const at = startDay(task.start);
-		const day = dayText(at, today);
-		const look = lookOf(task, isAgent, today);
-		if (look === "missed") return `Should have started ${isBeside(at, today) ? "" : "on "}${day}`;
-		if (look === "plain") return "";
-		const missing = withoutTimer(task, isAgent);
-		const have = task.assignees.filter((pubkey) => isAgent(pubkey) && !missing.includes(pubkey));
-		const named = (some) => some.map(name).join(" and ");
-		if (!missing.length) return `${named(have)} set a timer for ${day}`;
-		const verb = missing.length === 1 ? "hasn’t" : "haven’t";
-		return have.length ? `${named(have)} set a timer for ${day}, ${named(missing)} ${verb} yet` : `${named(missing)} ${verb} set a timer for ${day} yet`;
-	}
-	function startLine(task, who, now) {
-		const { asked = 0, assignees, start } = task;
-		const today = dayOf(/* @__PURE__ */ new Date(now * 1e3));
-		const look = lookOf(task, who.isAgent, today);
-		const agents = assignees.filter(who.isAgent);
-		const missing = withoutTimer(task, who.isAgent);
-		const [first = ""] = missing;
-		const several = (one) => missing.length === 1 ? who.name(first) ?? "You" : one;
-		const lately = (since) => now - since < PATIENCE_S;
-		if (look === "missed" || agents.length && start <= now && !lately(start)) return {
-			look,
-			text: notStarted(agents.length ? agents : assignees, who)
-		};
-		if (!missing.length) return {
-			look,
-			text: agents.length ? "Scheduled" : `Starts ${inDays(start, now)}`
-		};
-		if (start <= now) return {
-			look,
-			starting: true,
-			text: `Asked ${several(`${missing.length} agents`)} to start now`
-		};
-		if (lately(asked)) return {
-			look,
-			text: `Asked ${several(`${missing.length} agents`)} to set a timer`
-		};
-		return {
-			look,
-			again: true,
-			text: missing.length < agents.length ? `${several(`${missing.length} agents`)} ${missing.length === 1 ? "has" : "have"} no timer.` : agents.length === 1 ? "No timer yet." : "No timers yet."
-		};
-	}
-	function notStarted(people, { name }) {
-		const [first] = people;
-		if (!first || people.length > 1) return "Nobody has started yet";
-		const called = name(first);
-		return called ? `${called} hasn’t started yet` : "You haven’t started yet";
-	}
-	function inDays(start, now) {
-		const noon = (at) => (/* @__PURE__ */ new Date(`${startDay(at)}T12:00`)).getTime();
-		const days = Math.round((noon(start) - noon(now)) / 864e5);
-		if (days <= 0) return "today";
-		return days === 1 ? "tomorrow" : `in ${days} days`;
 	}
 
 // src/chat.ts
@@ -2626,9 +3055,48 @@ react = __toESM(react);
 			by: desk.viewer
 		};
 	}
+	const inEnglish = (rule) => ruleText(rule, "en-GB");
+	function repeatIn({ board }, args, was, now) {
+		const words = text$1(args, "repeat");
+		const end = text$1(args, "repeat_until");
+		if (!words && !end) return {};
+		if (words && sameName(words, "never")) return { repeat: void 0 };
+		const { due, lane, start } = {
+			...was,
+			...now
+		};
+		const today = dayOf(/* @__PURE__ */ new Date((start ?? seconds()) * 1e3));
+		const rule = words ? ruleIn(words, today) : was.repeat;
+		if (!rule) throw new Error(words ? `Can't read the repeat "${words}". Write it as "every wednesday", "every 2 weeks on mon, thu", "every month on 30" or "every month on the last day". "never" stops it.` : "This task doesn't repeat yet. Give repeat too.");
+		const until = !end ? was.repeat?.until : sameName(end, "never") ? void 0 : dayIn(end);
+		const given = {
+			...rule,
+			until,
+			skip: was.repeat?.skip ?? []
+		};
+		const again = was.next && { next: void 0 };
+		if (isStarted({
+			lane,
+			status: "open"
+		}, board.snapshot().lanes)) return {
+			...again,
+			repeat: repeatingFrom(given, {
+				due,
+				start
+			}, seconds())
+		};
+		const first = repeating(given, {
+			due,
+			start
+		}, seconds());
+		if (until && until < first.repeat.for) throw new Error(`repeat_until (${until}) can't be before the first start date (${first.repeat.for}).`);
+		return {
+			...again,
+			...first
+		};
+	}
 	function startIn({ viewer }, args, was, now) {
-		const given = text$1(args, "start");
-		const start = given ? momentIn(given) : "start" in now ? now.start : was.start;
+		const start = "start" in now ? now.start : was.start;
 		const { assignees = was.assignees } = now;
 		const due = "due" in now ? now.due : was.due;
 		const marks = args.scheduled === true;
@@ -2637,12 +3105,11 @@ react = __toESM(react);
 			return {};
 		}
 		if (due && dayOf(/* @__PURE__ */ new Date(start * 1e3)) > due) throw new Error(`The start date can't be after the due date (${due}).`);
-		if (args.without_notifying === true && (given || now.assignees)) throw new Error("Not saved: a task with a start date is always announced, so that its agents know to set a timer. Remove without_notifying and try again.");
+		const moves = start !== was.start;
+		if (args.without_notifying === true && (moves || now.assignees)) throw new Error("Not saved: a task with a start date is always announced, so that its agents know to set a timer. Remove without_notifying and try again.");
 		if (marks && !assignees.includes(viewer)) throw new Error("You can't mark this task as scheduled, as it isn't assigned to you.");
-		const asks = start !== was.start || !!now.assignees;
 		return {
-			...given && { start },
-			...asks && { asked: seconds() },
+			...(moves || now.assignees) && { asked: seconds() },
 			...marks && { scheduled: scheduledBy({
 				...was,
 				assignees,
@@ -2661,6 +3128,7 @@ react = __toESM(react);
 		const kind = text$1(args, "type");
 		const priority = text$1(args, "priority");
 		const due = text$1(args, "due");
+		const start = text$1(args, "start");
 		const labelNames = texts$1(args, "labels");
 		const module = text$1(args, "module");
 		const assigned = texts$1(args, "assigned_to");
@@ -2685,6 +3153,7 @@ react = __toESM(react);
 			...kind && { kind: oneOf("type", KINDS, kind) },
 			...priority && { priority: oneOf("priority", PRIORITIES, priority) },
 			...due && { due: dayIn(due) },
+			...start && { start: momentIn(start) },
 			...labelNames && { labels: labelNames.map((name) => byName("label", labels, name).id) },
 			...module && { module: byName("module", modules.filter(({ archived }) => !archived), module).id },
 			...assigned && { assignees: await membersNamed(desk, assigned) },
@@ -2694,9 +3163,13 @@ react = __toESM(react);
 			...refs && { refs: [...was.refs, ...refs.filter(({ key }) => !was.refs.some((ref) => ref.key === key))] },
 			...typeof args.archived === "boolean" && { archived: args.archived }
 		};
-		return {
+		const dated = {
 			...changes,
-			...startIn(desk, args, was, changes),
+			...repeatIn(desk, args, was, changes)
+		};
+		return {
+			...dated,
+			...startIn(desk, args, was, dated),
 			...await filesIn(desk, args, was.files)
 		};
 	}
@@ -2712,6 +3185,7 @@ react = __toESM(react);
 			task.due ? `due ${task.due}` : "",
 			task.due && task.due < today && isUnfinished(lane) ? "overdue" : "",
 			task.start && isUnstarted(task, lanes) ? startsOf(task.start, today) : "",
+			task.repeat && isUnstarted(task, lanes) ? `repeats ${inEnglish(task.repeat)}` : "",
 			blockedTasks(tasks, lanes).has(task.id) ? "blocked" : "",
 			task.waiting ? person ? waitsFor(task.waiting, person) : "waiting" : "",
 			task.archived ? "archived" : ""
@@ -2769,6 +3243,14 @@ react = __toESM(react);
 		blocks: "Blocks",
 		relates: "Related to"
 	};
+	function repeatsOf(repeat) {
+		const { skip, until } = repeat;
+		return `${[
+			inEnglish(repeat),
+			...until ? [`until ${until}`] : [],
+			...skip.length ? [`but not on ${listed(skip)}`] : []
+		].join(", ")}. The next one is added when this one starts.`;
+	}
 	const dayAt = (seconds) => (/* @__PURE__ */ new Date(seconds * 1e3)).toISOString().slice(0, 10);
 	const show = async (desk, args) => {
 		const { board, channel, opener, read } = desk;
@@ -2783,10 +3265,13 @@ react = __toESM(react);
 		]));
 		const nameOf = (id, all) => all.find((one) => one.id === id)?.name;
 		const relations = relationsOf(task, tasks);
+		const next = tasks.find(({ previous }) => previous === task.id);
 		const lines = [
 			["Assigned to", task.assignees.map(person).join(", ") || "nobody"],
 			["Waiting for", waiting && `${waiting.person ? `${person(waiting.person)}: ` : ""}${waiting.reason} (asked by ${person(waiting.by)})`],
 			["Start date", task.start && `${momentOf(task.start)}${task.start > seconds() ? `, in ${secondsTo(task.start)} seconds. Don't start before then.` : ""}`],
+			["Repeats", task.repeat && !task.next && repeatsOf(task.repeat)],
+			["Next one", next && lineOf(desk, next)],
 			["Timers set by", task.scheduled.filter((timer) => timer.for === task.start).map(({ by }) => person(by)).join(", ")],
 			["Done when", task.doneWhen],
 			["Why it's done", task.evidence],
@@ -2880,6 +3365,25 @@ react = __toESM(react);
 		if (args.scheduled === true) return `#${number} starts in ${secondsTo(start)} seconds. If your timer counts seconds, make sure it has that many left.`;
 		return withoutTimer(task, (pubkey) => pubkey === viewer).length ? `#${number} is assigned to you and starts on ${momentOf(start)}, in ${secondsTo(start)} seconds. Don't start yet: set a timer for that time, then mark it as scheduled.` : "";
 	}
+	function aboutNextTimer({ board, viewer }, task, next, isNew) {
+		const { number, start = 0 } = next;
+		if (start <= seconds() || !isUnstarted(next, board.snapshot().lanes)) return "";
+		if (!withoutTimer(next, (pubkey) => pubkey === viewer).length) return "";
+		const when = `It starts on ${momentOf(start)}, in ${secondsTo(start)} seconds, and nobody starts it without a timer.`;
+		return isNew ? `#${number} is assigned to you as well. ${when} Before you go on with #${task.number}, set a timer for that time and mark #${number} as scheduled.` : `You haven't set a timer for #${number}, the next one, yet. ${when} Set one for that time now and mark #${number} as scheduled.`;
+	}
+	async function nextUp(desk, task, before) {
+		const isNext = ({ previous }) => previous === task.id;
+		const added = desk.added.find(isNext);
+		if (added) return [
+			`Added the next one: ${lineOf(desk, added)}`,
+			await tell(desk, {}, added, NEW_TASK),
+			aboutNextTimer(desk, task, added, true)
+		];
+		if (task.next && !before?.next) return ["The next one couldn't be added yet. That happens by itself when someone opens the channel's tasks."];
+		const next = desk.board.snapshot().tasks.find(isNext);
+		return next ? [aboutNextTimer(desk, task, next, false)] : [];
+	}
 	const add$1 = async (desk, args) => {
 		allow(desk, "addTasks");
 		const title = named$1(required(args, "title", "what has to be done."));
@@ -2897,7 +3401,8 @@ react = __toESM(react);
 			}),
 			filesLeft(args, task),
 			await tell(desk, args, task, NEW_TASK),
-			aboutTimer(desk, args, task)
+			aboutTimer(desk, args, task),
+			...await nextUp(desk, task)
 		].filter(Boolean).join("\n");
 	};
 	const FIELD = {
@@ -2906,7 +3411,7 @@ react = __toESM(react);
 		start: "start date",
 		waiting: "waiting for"
 	};
-	async function save(desk, task, changesTo, onlyTicks = false) {
+	async function save(desk, task, changesTo, { forAll = false, onlyTicks = false } = {}) {
 		const { board, read } = desk;
 		const seen = read.get(task.id) ?? task;
 		const base = {
@@ -2916,7 +3421,7 @@ react = __toESM(react);
 		};
 		const changes = await changesTo(base);
 		if (!Object.keys(changes).length) throw new Error("Nothing to change: give the fields to change.");
-		const result = await board.editTask(base, changes);
+		const result = await board.editTask(base, changes, forAll);
 		if (result.status === "saved") {
 			const notes = onlyTicks ? mergedNotes(task.notes, changes.notes ?? "", seen.notes) : void 0;
 			if (read.has(task.id)) read.set(task.id, {
@@ -2924,7 +3429,10 @@ react = __toESM(react);
 				...changes,
 				...onlyTicks && { notes: notes ?? seen.notes }
 			});
-			return result.task;
+			return {
+				task: result.task,
+				changes
+			};
 		}
 		const { fields, task: theirs } = result;
 		read.set(task.id, {
@@ -2939,15 +3447,55 @@ react = __toESM(react);
 			"Work that into yours, then try again."
 		].join("\n"));
 	}
+	async function changeNext(desk, started, next, changes) {
+		const copied = forNext(changes, seconds());
+		if (!copied) return [];
+		const { task } = await save(desk, next, async () => copied, { forAll: true });
+		return [
+			`Changed in #${task.number} too, and with it in all later ones.`,
+			await tell(desk, {}, task, next),
+			aboutNextTimer(desk, started, task, false)
+		];
+	}
+	const REPEATS = ["repeat", "repeat_until"];
 	const edit = async (desk, args) => {
 		allow(desk, "editTasks");
+		const { lanes, tasks } = desk.board.snapshot();
 		const before = taskGiven(desk, args);
-		const task = await save(desk, before, (base) => fieldsIn(desk, args, base), isTicking(args) && !text$1(args, "notes"));
+		const newest = newestOf(before, tasks);
+		const next = newest && newest !== before && isUnstarted(newest, lanes) ? newest : void 0;
+		if (next && REPEATS.some((name) => text$1(args, name))) {
+			const [repeat, repeat_until] = REPEATS.map((name) => args[name]);
+			const its = {
+				repeat,
+				repeat_until,
+				task: String(next.number)
+			};
+			const rest = {
+				...args,
+				repeat: void 0,
+				repeat_until: void 0
+			};
+			const changed = await edit(desk, its);
+			const more = Object.entries(rest).some(([name, value]) => !["task", "channel"].includes(name) && (value === true || texts$1({ value }, "value")));
+			return [
+				`#${before.number} has already started, so its repeat was changed on the next one:`,
+				changed,
+				...more ? [await edit(desk, rest)] : []
+			].join("\n");
+		}
+		const forAll = args.later_too === true;
+		if (forAll && !next && !before.repeat && !text$1(args, "repeat")) throw new Error("This task doesn't repeat, so there are no later ones. Leave out later_too.");
+		const { changes, task } = await save(desk, before, (base) => fieldsIn(desk, args, base), {
+			forAll,
+			onlyTicks: isTicking(args) && !text$1(args, "notes")
+		});
 		return [
 			`Saved ${lineOf(desk, task)}`,
 			filesLeft(args, task),
 			await tell(desk, args, task, before),
-			aboutTimer(desk, args, task)
+			aboutTimer(desk, args, task),
+			...forAll && next ? await changeNext(desk, task, next, changes) : await nextUp(desk, task, before)
 		].filter(Boolean).join("\n");
 	};
 	const finish = async (desk, args) => {
@@ -2957,7 +3505,7 @@ react = __toESM(react);
 		const evidence = named$1(required(args, "evidence", "one line on why it's done."));
 		const done = lanes.lanes.find(({ type }) => type === "done");
 		const isDone = laneFor(lanes, before).type === "done";
-		const task = await save(desk, before, async ({ files }) => ({
+		const { task } = await save(desk, before, async ({ files }) => ({
 			evidence,
 			...!isDone && done && { lane: done.id },
 			...await filesIn(desk, args, files)
@@ -2966,7 +3514,8 @@ react = __toESM(react);
 		return [
 			`Finished ${lineOf(desk, task)}`,
 			filesLeft(args, task),
-			open.length ? `Still unticked in the task's checklist: ${listed(open.map((item) => item.text))}` : ""
+			open.length ? `Still unticked in the task's checklist: ${listed(open.map((item) => item.text))}` : "",
+			...await nextUp(desk, task, before)
 		].filter(Boolean).join("\n");
 	};
 	const remove = async (desk, args) => {
@@ -3007,6 +3556,8 @@ react = __toESM(react);
 		priority: choice(PRIORITIES),
 		due: text("A day, as 2026-12-31."),
 		start: text("When work should start, and not before: 2026-12-31, which starts at 9:00, or with a time, 2026-12-31T14:00Z. Assigned agents are asked to set a timer."),
+		repeat: text("Makes the task repeat: \"every wednesday\", \"every 2 weeks on mon, thu\", \"every month on 30\" or \"every month on the last day\". Starting one adds the next by itself, so don't add those yourself. \"never\" stops it."),
+		repeat_until: text("The last day one may start on, as 2026-12-31, or \"never\". Leave out to go on without end."),
 		labels: texts("Names of the channel's labels. Replaces those it has."),
 		module: text("Its name."),
 		assigned_to: texts("Names of channel members, or \"me\". Replaces who it's assigned to now."),
@@ -3066,6 +3617,7 @@ react = __toESM(react);
 				items: choice(Object.keys(EMPTIED)),
 				description: "Fields to empty."
 			},
+			later_too: yes("For a repeating task: make these changes in all later ones too, as when someone says \"from now on\". Otherwise only this one changes."),
 			scheduled: yes("true once you've set a timer for the task's start date. Don't use waiting_reason for that."),
 			archived: yes("true archives it, false brings it back.")
 		}, ["task"], edit),
@@ -3105,8 +3657,31 @@ react = __toESM(react);
 		});
 	}
 
+// src/ui/announce.ts
+	const postIn = ({ messages }, channel) => async (content, to) => {
+		const id = to?.root ? messages?.reply(channel, to.root, content, to.mentions) : messages?.send(channel, content, to?.mentions);
+		if (!id) throw new Error("The message couldn't be sent.");
+		return id;
+	};
+	async function announceNext(session, board, channel, task) {
+		const { profiles, viewer } = session;
+		const others = task.assignees.filter((pubkey) => pubkey !== viewer);
+		if (!others.length) return;
+		await profiles.ensure(others).catch(() => {});
+		const { roster } = board.snapshot();
+		const people = others.map((pubkey) => {
+			const profile = profiles.snapshot().get(pubkey);
+			return {
+				pubkey,
+				handle: profile?.name ?? pubkey.slice(0, 8),
+				agent: roster.get(pubkey) === "bot" || !!profile?.isAgent
+			};
+		});
+		await tellAssigned(board, channel, task, people, postIn(session, channel)).catch(() => {});
+	}
+
 // src/ui/styles.css
-	var styles_default = "/* Colours of our own in the app's light and dark; the rest follows its theme. */\n.cht {\n  --cht-blue: light-dark(#2f74e6, #61afef);\n  --cht-green: light-dark(#3f9142, #98c379);\n  --cht-yellow: light-dark(#b88600, #e5c07b);\n  --cht-red: light-dark(#d93a3f, #e06c75);\n  --cht-teal: light-dark(#0b8f94, #4fbdba);\n  --cht-purple: light-dark(#9b3fc0, #c678dd);\n  --cht-orange: light-dark(#d2691e, #e0905a);\n  --cht-pink: light-dark(#d6388f, #f17fb5);\n  --cht-indigo: light-dark(#5a50d8, #8b93f8);\n  --cht-gray: light-dark(#7b7e87, #9198a4);\n  --cht-accent: var(--affordance-accent-prominent, #527ff3);\n  --cht-panel: var(--surface-panel, Canvas);\n  --cht-line: color-mix(in srgb, var(--text-standard) 13%, transparent);\n  --cht-hover: color-mix(in srgb, var(--text-standard) 8%, transparent);\n  --cht-lane: light-dark(\n    #f1f1f1,\n    color-mix(in srgb, black 16%, var(--cht-panel))\n  );\n  --cht-card: light-dark(\n    #fff,\n    color-mix(in srgb, var(--text-standard) 6%, var(--cht-panel))\n  );\n  --cht-fill: var(--interaction-fill, var(--cht-hover));\n  --cht-fill-hover: var(--interaction-hover, var(--cht-line));\n  --cht-radius: var(--radius-control, 0.625rem);\n  --cht-menu: light-dark(\n    #fff,\n    color-mix(in srgb, var(--text-standard) 9%, var(--cht-panel))\n  );\n  color: var(--text-standard);\n  font-size: 0.875rem;\n}\n.cht * {\n  box-sizing: border-box;\n}\n.cht [data-color=\"blue\"] {\n  --tint: var(--cht-blue);\n}\n.cht [data-color=\"green\"] {\n  --tint: var(--cht-green);\n}\n.cht [data-color=\"yellow\"] {\n  --tint: var(--cht-yellow);\n}\n.cht [data-color=\"red\"] {\n  --tint: var(--cht-red);\n}\n.cht [data-color=\"teal\"] {\n  --tint: var(--cht-teal);\n}\n.cht [data-color=\"purple\"] {\n  --tint: var(--cht-purple);\n}\n.cht [data-color=\"orange\"] {\n  --tint: var(--cht-orange);\n}\n.cht [data-color=\"pink\"] {\n  --tint: var(--cht-pink);\n}\n.cht [data-color=\"indigo\"] {\n  --tint: var(--cht-indigo);\n}\n.cht [data-color=\"gray\"] {\n  --tint: var(--cht-gray);\n}\n\n/* Our own buttons; the app's have their own look. */\n.cht button[class^=\"cht-\"],\n.cht-item button,\n.cht-layouts button,\n.cht-tabs button,\n.cht-days button,\n.cht-colors button {\n  border: 0;\n  background: none;\n  color: inherit;\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n}\n.cht :focus-visible {\n  outline: 2px solid var(--cht-accent);\n  outline-offset: 1px;\n}\n.cht .cht-icon {\n  display: block;\n  flex: none;\n}\n.cht-cut {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.cht-space {\n  flex: 1;\n}\n.cht-hint {\n  margin: 0.5rem 0 0;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n  line-height: 1.1875rem;\n}\n.cht-none {\n  color: var(--text-metadata);\n}\n\n/* The tab. */\n.cht-root {\n  display: flex;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n}\n.cht-center {\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 0.75rem;\n  padding: 1.5rem;\n  color: var(--text-metadata);\n  text-align: center;\n}\n.cht-center p {\n  margin: 0;\n}\n.cht-pages {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  min-height: 0;\n}\n.cht-work {\n  display: flex;\n  flex: 1;\n  min-width: 0;\n  min-height: 0;\n}\n.cht-head,\n.cht-row {\n  display: flex;\n  flex: none;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.375rem;\n  padding: 0.5rem 0.75rem;\n}\n.cht-head {\n  flex-wrap: nowrap;\n  align-items: start;\n  container: cht-head / inline-size;\n}\n/* The filters, out in a narrow tab, take room from the tools beside them. */\n@container cht-head (max-width: 30rem) {\n  .cht [aria-expanded=\"true\"] ~ .cht-tools {\n    gap: 0.1875rem;\n  }\n  .cht [aria-expanded=\"true\"] ~ .cht-tools button {\n    width: 1.75rem;\n  }\n  .cht [aria-expanded=\"true\"] ~ .cht-tools button.cht-new {\n    justify-content: center;\n    margin-left: 0;\n    padding: 0;\n  }\n  .cht [aria-expanded=\"true\"] ~ .cht-tools .cht-new > span {\n    display: none;\n  }\n}\n/* So they do beside the swimlanes' buttons in a narrow Kanban. */\n@container cht-head (max-width: 43rem) {\n  .cht .cht-layouts + .cht-layouts ~ [aria-expanded=\"true\"] ~ .cht-tools {\n    button.cht-new {\n      justify-content: center;\n      width: 2rem;\n      padding: 0;\n    }\n    .cht-new > span {\n      display: none;\n    }\n  }\n}\n/* More of them than fit beside the tools go to a row of their own. */\n.cht-filters {\n  display: flex;\n  flex: 1;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n  margin: 0;\n  /* As tall as the tools with one row of them. */\n  padding: 0.125rem 0;\n  border: 0;\n  container: cht-filters / inline-size;\n}\n.cht-filters[data-closed] {\n  display: none;\n}\n.cht-filters[data-slides] {\n  clip-path: inset(-0.25rem);\n  transition:\n    display 180ms allow-discrete,\n    clip-path 180ms ease-out,\n    opacity 180ms ease-out,\n    translate 180ms ease-out;\n}\n.cht-filters[data-slides][data-closed] {\n  clip-path: inset(-0.25rem 100% -0.25rem 0);\n  opacity: 0;\n  translate: -1rem 0;\n}\n@starting-style {\n  .cht-filters[data-slides]:not([data-closed]) {\n    clip-path: inset(-0.25rem 100% -0.25rem 0);\n    opacity: 0;\n    translate: -1rem 0;\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .cht-filters[data-slides] {\n    transition: none;\n  }\n}\n.cht button.cht-filters-button {\n  position: relative;\n}\n.cht-filters-button[data-on]::after {\n  position: absolute;\n  top: 0.25rem;\n  right: 0.25rem;\n  width: 0.4375rem;\n  height: 0.4375rem;\n  border-radius: 50%;\n  background: var(--cht-accent);\n  content: \"\";\n}\n.cht-filter-icon {\n  display: none;\n}\n/* Names where all six fit on the row, else icons (`data-bare`, below). */\n@container cht-filters (max-width: 33rem) {\n  .cht .cht-filter button.cht-pill {\n    padding: 0 0.4375rem;\n  }\n  /* With one chosen, its own button clears all. */\n  .cht-filter .cht-filter-icon ~ .cht-icon,\n  .cht-filters:not(:has([data-on] ~ [data-on])) .cht-clear-all {\n    display: none;\n  }\n}\n.cht-tools {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.375rem;\n  margin-left: auto;\n}\n.cht-row {\n  padding-block: 0 0.5rem;\n}\n.cht-banner {\n  flex: none;\n  margin: 0 0.75rem 0.5rem;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n}\n.cht button.cht-tool,\n.cht button.cht-small-tool {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 2rem;\n  height: 2rem;\n  padding: 0;\n  border-radius: 0.5rem;\n}\n.cht button.cht-small-tool {\n  width: 1.5rem;\n  height: 1.5rem;\n  border-radius: 0.375rem;\n  color: var(--text-metadata);\n}\n.cht button.cht-tool:hover,\n.cht button.cht-tool[aria-pressed=\"true\"],\n.cht button.cht-tool[aria-expanded=\"true\"],\n.cht button.cht-small-tool:hover,\n.cht button.cht-small-tool[aria-expanded=\"true\"] {\n  background: var(--cht-hover);\n  color: var(--text-standard);\n}\n.cht button.cht-new {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.25rem;\n  height: 2rem;\n  margin-left: 0.25rem;\n  padding: 0 0.75rem 0 0.625rem;\n  border-radius: 0.625rem;\n  background: var(--cht-accent);\n  color: #fff;\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht button.cht-new:hover {\n  background: color-mix(in srgb, black 10%, var(--cht-accent));\n}\n.cht-layouts {\n  display: inline-flex;\n  gap: 0.125rem;\n  height: 2rem;\n  margin-right: 0.25rem;\n  padding: 0.125rem;\n  border-radius: 0.5rem;\n  background: var(--surface-inset);\n}\n.cht .cht-layouts button {\n  display: grid;\n  place-items: center;\n  width: 1.75rem;\n  padding: 0;\n  border-radius: 0.375rem;\n  color: var(--text-subtle);\n}\n.cht .cht-layouts button[aria-pressed=\"true\"] {\n  background: color-mix(in srgb, var(--text-standard) 14%, transparent);\n  color: var(--text-standard);\n}\n.cht button.cht-plain {\n  padding: 0.25rem 0.375rem;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n}\n.cht button.cht-plain:hover {\n  color: var(--text-standard);\n}\n.cht button.cht-pill,\n.cht-filter[data-on] {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n  max-width: 100%;\n  height: 1.75rem;\n  padding: 0 0.625rem;\n  border-radius: 0.5rem;\n  background: var(--surface-inset);\n  font-size: 0.8125rem;\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht button.cht-pill:hover {\n  background: color-mix(in srgb, var(--text-standard) 6%, var(--surface-inset));\n}\n.cht-filter {\n  display: inline-flex;\n  min-width: 0;\n  max-width: 100%;\n}\n.cht-filter[data-on] {\n  gap: 0;\n  padding: 0;\n}\n.cht button.cht-clear {\n  padding: 0 0.5rem 0 0;\n  color: var(--text-metadata);\n}\n\n.cht-input {\n  margin-top: 0.375rem;\n}\n\n/* Marks. */\n.cht-mark {\n  display: inline-flex;\n  flex: none;\n  color: var(--text-subtle);\n}\n.cht-mark[data-lane-type=\"doing\"],\n.cht-mark[data-priority=\"high\"] {\n  color: var(--cht-orange);\n}\n.cht-mark[data-lane-type=\"done\"],\n:is(.cht-mark, .cht-tile)[data-kind=\"improvement\"] {\n  color: var(--cht-green);\n}\n:is(.cht-mark, .cht-tile)[data-kind=\"task\"],\n.cht-mark[data-priority=\"low\"] {\n  color: var(--cht-blue);\n}\n:is(.cht-mark, .cht-tile)[data-kind=\"bug\"],\n.cht-mark[data-priority=\"urgent\"] {\n  color: var(--cht-red);\n}\n:is(.cht-mark, .cht-tile)[data-kind=\"feature\"] {\n  color: var(--cht-indigo);\n}\n.cht-mark[data-priority=\"medium\"] {\n  color: var(--cht-yellow);\n}\n.cht-tile {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  height: 1.25rem;\n  border-radius: 0.3125rem;\n  background: color-mix(in srgb, currentcolor 16%, transparent);\n}\n.cht-dot {\n  flex: none;\n  width: 0.5rem;\n  height: 0.5rem;\n  border-radius: 50%;\n  background: var(--tint);\n}\n.cht-count {\n  flex: none;\n  padding: 0 0.4375rem;\n  border-radius: 0.625rem;\n  background: var(--cht-line);\n  color: var(--text-subtle);\n  font-size: 0.75rem;\n  font-weight: 500;\n  line-height: 1.25rem;\n}\n.cht-chips {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.3125rem;\n  min-width: 0;\n}\n.cht-chip {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.3125rem;\n  max-width: 100%;\n  height: 1.375rem;\n  padding: 0 0.4375rem;\n  border: 1px solid var(--cht-line);\n  border-radius: 0.375rem;\n  color: var(--text-subtle);\n  font-size: 0.75rem;\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht-chip[data-late] {\n  color: var(--cht-red);\n}\n.cht-chip[data-start=\"set\"] {\n  border-color: color-mix(in srgb, var(--cht-green) 45%, transparent);\n  background: color-mix(in srgb, var(--cht-green) 14%, transparent);\n  color: var(--cht-green);\n}\n.cht-chip[data-start=\"unset\"] {\n  border-style: dashed;\n}\n.cht-face {\n  display: inline-grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  height: 1.25rem;\n  overflow: hidden;\n  border-radius: 50%;\n  background: var(--tint, var(--cht-gray));\n  color: light-dark(#fff, #1c1e24);\n  font-size: 0.6875rem;\n  font-weight: 600;\n}\n.cht-face[data-agent] {\n  border-radius: 0.375rem;\n}\n.cht-face img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n.cht-faces {\n  display: inline-flex;\n  flex: none;\n}\n.cht-faces > * + * {\n  margin-left: -0.375rem;\n}\n.cht-who {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n}\n.cht-id {\n  display: flex;\n  align-items: center;\n  gap: 0.4375rem;\n  min-width: 0;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n  font-weight: 500;\n  line-height: 1.25rem;\n}\n.cht-id .cht-id {\n  flex: none;\n}\n/* Digits sit this much above the middle of their line. */\n.cht-id .cht-mark {\n  translate: 0 -0.03em;\n}\n.cht-top {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.5rem;\n  min-height: 1.25rem;\n}\n.cht-title {\n  font-weight: 500;\n  line-height: 1.25rem;\n  overflow-wrap: anywhere;\n}\n\n.cht-title[data-done] {\n  color: var(--text-metadata);\n}\n.cht-card .cht-title {\n  display: -webkit-box;\n  overflow: hidden;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 3;\n}\n/* What a task waits for: on a card, in a row, over a task's fields. Red only\n * for whom it waits for. */\n.cht-waits {\n  display: flex;\n  flex-direction: column;\n  gap: 0.125rem;\n  color: var(--text-subtle);\n  font-size: 0.8125rem;\n  line-height: 1.125rem;\n}\n.cht-waits strong {\n  font-weight: 500;\n}\n.cht-waits > span {\n  display: -webkit-box;\n  overflow: hidden;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  overflow-wrap: anywhere;\n}\n.cht-waits-line {\n  display: flex;\n  flex: 0 1 auto;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 1rem;\n  max-width: 55%;\n  color: var(--text-subtle);\n  font-size: 0.8125rem;\n}\n.cht [data-waiting] :is(strong, h3, .cht-waits-line) {\n  color: var(--cht-red);\n}\n/* The Overview: cards of numbers, lists and bars. */\n.cht-overview {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  align-items: center;\n  gap: 1rem;\n  min-width: 0;\n  min-height: 0;\n  padding: 0.25rem 0.75rem 1.25rem;\n  overflow-y: auto;\n}\n.cht-overview > * {\n  flex: none;\n  width: 100%;\n  max-width: 68.75rem;\n}\n.cht-group,\n.cht button.cht-number {\n  border-radius: 0.75rem;\n  background: var(--cht-card);\n  box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 8%), transparent);\n}\n.cht-group {\n  display: flex;\n  flex-direction: column;\n  gap: 0.75rem;\n  min-width: 0;\n  padding: 1rem;\n}\n.cht-group h2 {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  margin: 0;\n  font-size: 0.9375rem;\n  font-weight: 600;\n}\n.cht-group > p {\n  margin: 0;\n}\n.cht-numbers {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));\n  gap: 0.75rem;\n}\n.cht button.cht-number {\n  display: flex;\n  flex-direction: column;\n  gap: 0.375rem;\n  padding: 0.875rem;\n}\n.cht button.cht-number:hover {\n  background: color-mix(in srgb, var(--text-standard) 4%, var(--cht-card));\n}\n.cht-number > span {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  color: var(--text-subtle);\n  font-size: 0.8125rem;\n  font-weight: 500;\n}\n.cht-number > [data-tone=\"doing\"] {\n  color: var(--cht-orange);\n}\n.cht-number > [data-tone=\"overdue\"] {\n  color: var(--cht-red);\n}\n.cht-number > [data-tone=\"done\"] {\n  color: var(--cht-green);\n}\n.cht-number > strong {\n  font-size: 1.625rem;\n  font-weight: 600;\n  line-height: 2rem;\n}\n.cht-progress {\n  display: flex;\n  gap: 2px;\n  height: 0.625rem;\n  overflow: hidden;\n  border-radius: 0.3125rem;\n  background: var(--cht-line);\n}\n.cht-progress > span,\n.cht-legend > span::before {\n  background: color-mix(in srgb, var(--cht-gray) 50%, transparent);\n}\n.cht-progress > [data-lane-type=\"todo\"],\n.cht-legend > [data-lane-type=\"todo\"]::before {\n  background: var(--cht-gray);\n}\n.cht-progress > [data-lane-type=\"doing\"],\n.cht-legend > [data-lane-type=\"doing\"]::before {\n  background: var(--cht-orange);\n}\n.cht-progress > [data-lane-type=\"done\"],\n.cht-legend > [data-lane-type=\"done\"]::before {\n  background: var(--cht-green);\n}\n.cht-legend {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.25rem 1rem;\n  color: var(--text-subtle);\n  font-size: 0.8125rem;\n}\n.cht-legend > span {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.375rem;\n}\n.cht-legend > span::before {\n  width: 0.5rem;\n  height: 0.5rem;\n  border-radius: 50%;\n  content: \"\";\n}\n.cht-legend > strong {\n  margin-left: auto;\n  color: var(--text-standard);\n  font-weight: 500;\n}\n.cht-pair {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));\n  align-items: start;\n  gap: 1rem;\n}\n/* What is pressed in a card reaches past its text, which stays in line. */\n.cht-rows,\n.cht-loads {\n  margin: 0 -0.375rem;\n}\n.cht-rows {\n  display: flex;\n  flex-direction: column;\n}\n.cht-row-id {\n  flex: none;\n  min-width: 1.75rem;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n  font-weight: 500;\n}\n.cht button.cht-part,\n.cht button.cht-load {\n  min-width: 0;\n  padding: 0.375rem;\n  border-radius: 0.375rem;\n  font-weight: 500;\n}\n.cht button.cht-part:hover,\n.cht button.cht-load:hover {\n  background: var(--cht-hover);\n}\n.cht button.cht-part {\n  display: flex;\n  flex-direction: column;\n  gap: 0.25rem;\n}\n.cht-part > span {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n}\n.cht-overview small {\n  margin-left: auto;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: nowrap;\n}\n.cht-part > i {\n  height: 0.375rem;\n  overflow: hidden;\n  border-radius: 0.1875rem;\n  background: color-mix(in srgb, var(--text-metadata) 22%, transparent);\n}\n.cht-part b {\n  display: block;\n  height: 100%;\n  border-radius: inherit;\n  background: var(--cht-accent);\n}\n/* Two columns at most, in line with the pairs of cards. */\n.cht-loads {\n  display: grid;\n  grid-template-columns: repeat(\n      auto-fit,\n      minmax(min(100%, max(21rem, 40%)), 1fr)\n    );\n  gap: 0 2.25rem;\n}\n.cht button.cht-load {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  min-height: 2.25rem;\n}\n.cht-load small {\n  display: inline-flex;\n  gap: 0.625rem;\n}\n.cht-load em {\n  color: var(--cht-red);\n  font-style: normal;\n}\n.cht-load strong {\n  flex: none;\n  min-width: 3.25rem;\n  font-size: 0.8125rem;\n  font-weight: 500;\n  text-align: right;\n}\n.cht-nobody {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  height: 1.25rem;\n  border: 1px dashed var(--cht-line);\n  border-radius: 50%;\n  color: var(--text-metadata);\n}\n\n/* Lanes and cards. */\n.cht-board {\n  display: flex;\n  flex: 1;\n  gap: 0.75rem;\n  min-height: 0;\n  padding: 0.25rem 0.75rem 0.75rem;\n  overflow: auto hidden;\n}\n.cht-board[data-density=\"compact\"],\n.cht-lifted[data-density=\"compact\"] {\n  --card-gap: 0.25rem;\n  --card-padding: 0.4375rem 0.625rem;\n}\n.cht-lane {\n  display: flex;\n  flex: 1 0 15rem;\n  flex-direction: column;\n  max-width: 18.75rem;\n  border-radius: 0.75rem;\n  background: var(--cht-lane);\n}\n.cht-lane-head {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.5rem;\n  min-height: 2.5rem;\n}\n.cht-lane .cht-lane-head {\n  min-height: 2.75rem;\n  padding: 0.25rem 0.5rem 0 0.875rem;\n}\n.cht-lane-head h3 {\n  display: flex;\n  flex: 1;\n  min-width: 0;\n  margin: 0;\n  font-size: 0.875rem;\n  font-weight: 600;\n}\n.cht-lane-head h3[data-movable] {\n  cursor: grab;\n  user-select: none;\n}\n.cht-lane-name {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n}\n.cht button.cht-lane-name {\n  margin: 0 -0.375rem;\n  padding: 0.25rem 0.375rem;\n  border-radius: 0.5rem;\n}\n.cht button.cht-lane-name:hover {\n  background: var(--cht-hover);\n}\n/* A folded lane, all of it a button. */\n.cht button.cht-strip {\n  display: flex;\n  flex: 0 0 2.75rem;\n  flex-direction: column;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n  padding: 0.75rem 0;\n  border-radius: 0.75rem;\n  background: var(--cht-lane);\n}\n.cht button.cht-strip:hover {\n  background: color-mix(in srgb, var(--text-standard) 5%, var(--cht-lane));\n}\n.cht button.cht-strip[data-over] {\n  outline: 1.5px dashed color-mix(in srgb, var(--cht-accent) 70%, transparent);\n  outline-offset: -1.5px;\n  background: color-mix(in srgb, var(--cht-accent) 14%, var(--cht-lane));\n}\n.cht-strip > b {\n  overflow: hidden;\n  font-size: 0.875rem;\n  font-weight: 600;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  writing-mode: vertical-rl;\n}\n.cht-lane-head .cht-small-tool + span {\n  margin-left: -0.375rem;\n}\n.cht-cards {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  gap: var(--card-gap, 0.5rem);\n  min-height: 0;\n  padding: 0.25rem 0.5rem 0.5rem;\n  overflow-y: auto;\n  scrollbar-width: thin;\n}\n.cht-card {\n  display: flex;\n  flex: none;\n  flex-direction: column;\n  gap: 0.375rem;\n  padding: var(--card-padding, 0.6875rem 0.75rem);\n  border-radius: 0.625rem;\n  background: var(--cht-card);\n  box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 8%), transparent);\n  cursor: pointer;\n  user-select: none;\n}\n.cht-card:hover {\n  background: color-mix(in srgb, var(--text-standard) 4%, var(--cht-card));\n}\n.cht-card[data-waiting],\n.cht-waiting-note[data-waiting] {\n  outline: 1px solid color-mix(in srgb, var(--cht-red) 55%, transparent);\n  outline-offset: -1px;\n  background: color-mix(in srgb, var(--cht-red) 12%, var(--cht-card));\n}\n.cht-card[data-waiting]:hover {\n  background: color-mix(in srgb, var(--cht-red) 18%, var(--cht-card));\n}\n.cht-card[data-selected] {\n  box-shadow: 0 0 0 2px var(--cht-accent);\n}\n.cht-card[data-dragged] {\n  opacity: 0.4;\n}\n.cht-card[data-hidden] {\n  display: none;\n}\n.cht-lifted {\n  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 30%);\n  cursor: grabbing;\n  rotate: 1.5deg;\n}\n.cht-gap {\n  flex: none;\n  border: 1.5px dashed color-mix(in srgb, var(--cht-accent) 70%, transparent);\n  border-radius: 0.625rem;\n  background: color-mix(in srgb, var(--cht-accent) 8%, transparent);\n}\n/* A dragged lane is out of its place, which shows where it would land. */\n.cht .cht-board [data-lane-id][data-lifted] {\n  position: relative;\n  background: none;\n}\n.cht [data-lane-id][data-lifted] > :not(.cht-gap),\n.cht [data-lifted]:not([data-lane-id]) {\n  opacity: 0;\n}\n[data-lane-id] > .cht-gap {\n  position: absolute;\n  inset: 0 0 auto;\n  border-radius: 0.75rem;\n}\n.cht-lane.cht-lifted > .cht-cards {\n  overflow: hidden;\n}\n.cht-older {\n  margin: 0;\n  padding: 0.25rem 0.375rem;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n\n/* Swimlanes: the lanes' heads stay above, the rows scroll as one. */\n.cht-board[data-swimlanes] {\n  padding-top: 0;\n  overflow: auto;\n}\n.cht-swimlanes {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  gap: 0.75rem;\n  width: max-content;\n  height: max-content;\n  padding-bottom: 0.75rem;\n}\n.cht-swimlane-heads {\n  position: sticky;\n  z-index: 1;\n  top: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 0.5rem;\n  padding-block: 0.25rem;\n  background: var(--cht-panel);\n}\n.cht-cells {\n  display: flex;\n  gap: 0.75rem;\n  padding-inline: 0.625rem;\n}\n.cht-cells > .cht-lane,\n.cht-cell {\n  flex: 0 0 16.25rem;\n  min-width: 0;\n}\n.cht-cell {\n  display: flex;\n  flex-direction: column;\n  gap: var(--card-gap, 0.5rem);\n}\n.cht-cell[data-folded] {\n  flex-basis: 2.75rem;\n}\n.cht .cht-cells > button.cht-strip {\n  color: var(--text-subtle);\n  font-size: 0.75rem;\n  font-weight: 500;\n}\n.cht .cht-swimlane button.cht-strip:not([data-over]) {\n  background: color-mix(in srgb, var(--text-standard) 4%, transparent);\n}\n.cht .cht-swimlane button.cht-strip:not([data-over]):hover {\n  background: var(--cht-hover);\n}\n.cht .cht-swimlane-heads button.cht-strip {\n  justify-content: center;\n  gap: 0;\n  padding: 0;\n}\n.cht-swimlane {\n  padding-bottom: 0.625rem;\n  border-radius: 0.75rem;\n  background: var(--cht-lane);\n}\n.cht-swimlane:has(> [aria-expanded=\"false\"]) {\n  padding-bottom: 0;\n}\n.cht button.cht-swimlane-name {\n  position: sticky;\n  left: 0;\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  max-width: 100%;\n  padding: 0.5625rem 0.75rem;\n  font-weight: 600;\n}\n.cht button.cht-add {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.5rem;\n  padding: 0.3125rem 0.375rem;\n  border-radius: 0.5rem;\n  color: var(--text-metadata);\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht button.cht-add:hover {\n  color: var(--text-standard);\n}\n.cht button.cht-add-lane {\n  margin-top: 0.375rem;\n  background: var(--surface-inset);\n}\n.cht-empty {\n  display: grid;\n  flex: none;\n  place-items: center;\n  min-height: 4rem;\n  margin: 0;\n  border: 1px dashed var(--cht-line);\n  border-radius: 0.625rem;\n  color: var(--text-metadata);\n}\n.cht-list {\n  flex: 1;\n  min-height: 0;\n  padding: 0 0.75rem 1rem;\n  overflow-y: auto;\n}\n.cht-list section {\n  margin-bottom: 0.75rem;\n}\n.cht-list .cht-lane-head {\n  border-bottom: 1px solid var(--cht-line);\n}\n:is(.cht-list, .cht-overview) .cht-task-row {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  min-height: 2.4375rem;\n  padding: 0 0.375rem;\n  border-bottom: 1px solid color-mix(in srgb, var(--cht-line) 55%, transparent);\n  cursor: pointer;\n}\n.cht-overview .cht-task-row {\n  min-height: 2.25rem;\n  border: 0;\n  border-radius: 0.375rem;\n}\n.cht-list[data-density=\"compact\"] .cht-task-row {\n  min-height: 1.9375rem;\n}\n.cht-task-row:hover,\n.cht-task-row[data-selected] {\n  background: var(--cht-hover);\n}\n.cht-task-row[data-waiting] {\n  /* Square, so the bar is straight. */\n  border-radius: 0;\n  background: color-mix(in srgb, var(--cht-red) 12%, transparent);\n  box-shadow: inset 3px 0 0 var(--cht-red);\n}\n.cht-task-row[data-waiting]:hover,\n.cht-task-row[data-waiting][data-selected] {\n  background: color-mix(in srgb, var(--cht-red) 20%, transparent);\n}\n.cht-task-row .cht-title {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.cht-task-row .cht-chips {\n  flex-wrap: nowrap;\n}\n.cht-list {\n  container: cht-list / inline-size;\n}\n.cht-all-waiting {\n  container: cht-waiting / inline-size;\n}\n/* Below the title where there is no room beside it. */\n@container cht-waiting (max-width: 34rem) {\n  .cht-task-row {\n    flex-wrap: wrap;\n    row-gap: 0;\n    padding-block: 0.375rem;\n  }\n  .cht-waits-line {\n    order: 1;\n    flex-basis: 100%;\n    max-width: none;\n  }\n}\n/* With little room, only what needs someone. */\n@container cht-list (max-width: 34rem) {\n  .cht-list .cht-waits-line > .cht-cut {\n    position: absolute;\n    width: 1px;\n    clip-path: inset(50%);\n  }\n  .cht-list .cht-waits-line {\n    position: relative;\n  }\n  .cht-task-row\n    :is(\n      .cht-chip:not([data-blocked], [data-late]),\n      .cht-chips:not(:has([data-blocked], [data-late]))\n    ) {\n    display: none;\n  }\n  .cht-task-row .cht-chip[data-blocked] {\n    position: relative;\n    padding: 0;\n    border: 0;\n  }\n  .cht-task-row .cht-chip[data-blocked] > span {\n    position: absolute;\n    width: 1px;\n    overflow: hidden;\n    clip-path: inset(50%);\n  }\n}\n\n/* A task. */\n.cht .cht-panel:focus-visible {\n  outline: none;\n}\n/* A card as tall as the lanes. */\n.cht-panel {\n  display: flex;\n  position: relative;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  margin: 0.25rem 0.75rem calc(0.75rem + var(--cht-scrollbar, 0px));\n  border: 1px solid var(--cht-line);\n  border-radius: 0.75rem;\n}\n.cht-panel[data-beside] {\n  /* Set by the app as its edge is dragged. */\n  flex: 0 0 var(--secondary-panel-width, 22.5rem);\n}\n/* Lanes scroll away before the task's edge, not under it. */\n.cht-work[data-beside] > :is(.cht-board, .cht-list, .cht-overview) {\n  padding-right: 0;\n}\n.cht-panel-head {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.25rem;\n  min-height: 3rem;\n  padding: 0 0.75rem 0 0.5rem;\n  container: cht-panel-head / inline-size;\n}\n/* Names say more than icons where both don't fit. */\n@container cht-panel-head (max-width: 20.25rem) {\n  .cht-tabs .cht-icon {\n    display: none;\n  }\n}\n.cht-tabs {\n  display: inline-flex;\n  gap: 0.25rem;\n}\n.cht .cht-tabs button {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.375rem;\n  padding: 0.3125rem 0.625rem;\n  border-radius: 0.5rem;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n  font-weight: 500;\n}\n.cht .cht-tabs button:hover {\n  color: var(--text-standard);\n}\n.cht .cht-tabs button[aria-pressed=\"true\"] {\n  background: var(--cht-fill);\n  color: var(--text-standard);\n}\n.cht-panel-body {\n  flex: 1;\n  min-height: 0;\n  overflow-y: auto;\n  border-radius: 0 0 0.6875rem 0.6875rem;\n}\n/* The chat scrolls itself, above its reply box. */\n.cht-panel-body:has(> :is(.cht-chat, .cht-no-chat)) {\n  display: flex;\n  overflow: hidden;\n}\n.cht-chat {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  min-height: 0;\n}\n.cht-no-chat {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  justify-content: center;\n  min-width: 0;\n  padding: 1.125rem;\n}\n.cht-details {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  box-sizing: border-box;\n  min-height: 100%;\n  padding: 0.25rem 1.125rem 1.125rem;\n}\n.cht-field {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.5rem;\n  min-height: 2.625rem;\n  padding: 0.25rem 0;\n  border-bottom: 1px solid var(--cht-line);\n}\n.cht-field[data-below] {\n  border-bottom: 0;\n}\n.cht-field-name {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.625rem;\n  color: var(--text-subtle);\n}\n.cht-value {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 0.25rem;\n  min-width: 0;\n}\n.cht-value.cht-one-line {\n  flex-wrap: nowrap;\n}\n.cht button.cht-control {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n  max-width: 100%;\n  min-height: 2rem;\n  padding: 0.25rem 1rem;\n  border-radius: var(--cht-radius);\n  background: var(--cht-fill);\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht button.cht-control:hover,\n.cht button.cht-control[aria-expanded=\"true\"] {\n  background: var(--cht-fill-hover);\n}\n.cht button.cht-plus {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  height: 1.25rem;\n  padding: 0;\n  border-radius: 0.375rem;\n  background: var(--surface-inset);\n}\n.cht button.cht-plus:hover,\n.cht button.cht-plus[aria-expanded=\"true\"] {\n  background: var(--cht-fill);\n}\n.cht-field .cht-face {\n  width: 1rem;\n  height: 1rem;\n  font-size: 0.5625rem;\n}\n.cht-section {\n  padding-top: 0.875rem;\n}\n.cht-section > header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 1.75rem;\n}\n.cht-section h3 {\n  margin: 0;\n  font-size: 0.875rem;\n  font-weight: 600;\n}\n.cht-waiting-note {\n  margin-bottom: 0.5rem;\n  padding: 0.625rem 0.75rem 0.75rem;\n  border-radius: 0.625rem;\n  background: var(--surface-inset);\n  line-height: 1.25rem;\n}\n.cht-waiting-note h3 {\n  margin: 0;\n  font-size: 0.875rem;\n  font-weight: 500;\n}\n.cht-waiting-note[data-waiting] h3 {\n  color: var(--cht-red);\n}\n.cht-waiting-note p {\n  margin: 0.125rem 0 0;\n  overflow-wrap: anywhere;\n}\n.cht-waiting-note form {\n  margin-top: 0.625rem;\n}\n.cht-text,\n.cht-notes {\n  display: block;\n  width: calc(100% + 0.75rem);\n  min-width: 0;\n  margin: 0 -0.375rem;\n  padding: 0.25rem 0.375rem;\n  overflow: hidden;\n  border: 0;\n  border-radius: 0.375rem;\n  background: none;\n  color: inherit;\n  font: inherit;\n  line-height: 1.375rem;\n  overflow-wrap: anywhere;\n  resize: none;\n}\n.cht-text:is(textarea):hover,\n.cht-text:is(textarea):focus,\n.cht-notes[role=\"button\"]:hover {\n  background: var(--cht-hover);\n}\n.cht-notes[role=\"button\"] {\n  cursor: text;\n}\n.cht-notes input:enabled {\n  cursor: pointer;\n}\n.cht-notes li:has(> input, > p > input) {\n  list-style: none;\n}\n.cht-text::placeholder {\n  color: var(--text-metadata);\n}\n.cht-text-title {\n  margin-block: 0.25rem 0.5rem;\n  font-size: 1.125rem;\n  font-weight: 600;\n  line-height: 1.5rem;\n}\n.cht-text-notes,\n.cht-notes {\n  min-height: 4rem;\n}\n.cht-pictures {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));\n  gap: 0.5rem;\n  padding: 0.25rem 0;\n}\n.cht-picture {\n  position: relative;\n  aspect-ratio: 4 / 3;\n}\n.cht button.cht-picture-open {\n  display: block;\n  width: 100%;\n  height: 100%;\n  padding: 0;\n  overflow: hidden;\n  border-radius: 0.5rem;\n  background: var(--surface-inset);\n  box-shadow: inset 0 0 0 1px var(--cht-line);\n}\n.cht-picture-open img {\n  display: block;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n.cht-picture-tools {\n  position: absolute;\n  top: 0.25rem;\n  right: 0.25rem;\n  display: flex;\n  gap: 0.25rem;\n}\n.cht .cht-picture-tools > .cht-small-tool,\n.cht .cht-picture-tools > .cht-small-tool:hover {\n  background: var(--cht-card);\n}\n@media (hover: hover) {\n  .cht-picture:not(:hover, :focus-within) .cht-picture-tools {\n    opacity: 0;\n  }\n}\n.cht-file {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.25rem;\n}\n.cht .cht-file-link {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n  min-height: 2rem;\n  margin-left: -0.375rem;\n  padding: 0 0.375rem;\n  border-radius: 0.375rem;\n  color: inherit;\n  text-decoration: none;\n}\n.cht button.cht-file-link:hover {\n  background: var(--cht-hover);\n}\n.cht button[class^=\"cht-\"][aria-busy=\"true\"] {\n  opacity: 0.5;\n  cursor: progress;\n}\n.cht-file-size {\n  flex: none;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-file > p {\n  flex-basis: 100%;\n  margin: 0 0 0.375rem 1.5rem;\n  color: var(--cht-red);\n  font-size: 0.8125rem;\n  line-height: 1.1875rem;\n}\n.cht-drop {\n  position: absolute;\n  z-index: 1;\n  inset: 0.25rem 0.5rem 0.5rem;\n  border: 1.5px dashed color-mix(in srgb, var(--cht-accent) 70%, transparent);\n  border-radius: 0.625rem;\n  background: color-mix(in srgb, var(--cht-accent) 14%, var(--cht-panel));\n  opacity: 0.94;\n  pointer-events: none;\n}\n.cht-drop p {\n  position: sticky;\n  top: 40%;\n  margin: 0;\n  padding: 1.5rem;\n  font-weight: 600;\n  text-align: center;\n}\n.cht-link-row {\n  display: flex;\n  align-items: center;\n  gap: 0.25rem;\n  padding: 0.25rem 0;\n}\n.cht-link-row > div {\n  flex: 1;\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n.cht-link-kind {\n  display: block;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht button.cht-link-task {\n  max-width: 100%;\n  padding: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.cht button.cht-link-task:hover {\n  text-decoration: underline;\n}\n.cht-created {\n  margin: 0.75rem 0 0;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-history {\n  display: flex;\n  flex-direction: column;\n  gap: 0.875rem;\n  margin: 0;\n  padding: 0.5rem 1.125rem 1.125rem;\n  list-style: none;\n}\n.cht-history li {\n  display: flex;\n  gap: 0.625rem;\n}\n.cht-history li > div {\n  min-width: 0;\n}\n.cht-history b {\n  font-weight: 600;\n}\n.cht-history time {\n  margin-left: 0.25rem;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-change {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0 0.25rem;\n  min-height: 1.5rem;\n  color: var(--text-subtle);\n  overflow-wrap: anywhere;\n}\n.cht-change p {\n  flex: 1;\n  margin: 0;\n}\n.cht-change del,\n.cht-change ins {\n  display: -webkit-box;\n  width: 100%;\n  overflow: hidden;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 4;\n  color: var(--text-metadata);\n  white-space: pre-line;\n}\n.cht-change ins {\n  color: inherit;\n  text-decoration: none;\n}\n@media (hover: hover) {\n  .cht-change button {\n    opacity: 0;\n  }\n  .cht-change:hover button,\n  .cht-change button:focus-visible {\n    opacity: 1;\n  }\n}\n\n/* Menus, in the browser's top layer. */\n.cht-menu {\n  --cht-fill: var(--affordance-floating-control, var(--cht-line));\n  --cht-fill-hover: var(--affordance-floating-control-hover, var(--cht-hover));\n  position: fixed;\n  inset: auto;\n  width: max-content;\n  min-width: 11.5rem;\n  max-width: min(20rem, calc(100vw - 1rem));\n  max-height: min(28rem, calc(100vh - 1rem));\n  margin: 0;\n  padding: 0.25rem;\n  overflow-y: auto;\n  border: 1px solid transparent;\n  border-radius: var(--radius-container, 0.75rem);\n  outline: none;\n  background: var(--surface-elevated-glass, var(--cht-menu));\n  backdrop-filter: blur(8px);\n  box-shadow: var(--shadow-popover, 0 0.75rem 2rem rgb(0 0 0 / 25%));\n  color: var(--text-standard);\n  font-size: 0.875rem;\n  font-weight: 400;\n  scrollbar-width: thin;\n}\n.cht-item {\n  display: flex;\n  align-items: center;\n  border-radius: calc(var(--radius-container, 0.75rem) - 0.3125rem);\n}\n.cht-item:hover,\n.cht-item:focus-within {\n  background: var(--cht-hover);\n}\n.cht-item > button[role] {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n  min-height: 2rem;\n  padding: 0 0.75rem;\n  outline: none;\n  white-space: nowrap;\n}\n.cht-item[data-tone=\"danger\"] {\n  color: var(--cht-red);\n}\n.cht-more {\n  margin-left: auto;\n  padding-left: 0.75rem;\n  color: var(--text-metadata);\n}\n.cht button.cht-edit {\n  flex: none;\n  padding: 0.375rem 0.5rem;\n  color: var(--text-metadata);\n}\n.cht button.cht-edit:hover {\n  color: var(--text-standard);\n}\n.cht-rule {\n  height: 1px;\n  margin: 0.25rem -0.25rem;\n  border: 0;\n  background: var(--cht-line);\n}\n.cht-caption {\n  padding: 0.375rem 0.75rem 0.125rem;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-box {\n  padding: 0.375rem 0.75rem;\n}\n.cht-input {\n  display: block;\n  width: 100%;\n  height: 2rem;\n  padding: 0 0.625rem;\n  border: 1px solid var(--cht-line);\n  border-radius: 0.5rem;\n  background: var(--cht-panel);\n  color: inherit;\n  font: inherit;\n}\n.cht .cht-search:focus-visible {\n  outline: none;\n}\n.cht-input::placeholder,\n.cht-new-title::placeholder,\n.cht-new-notes::placeholder {\n  color: var(--text-metadata);\n}\n.cht-input.cht-description,\n.cht-input.cht-rename {\n  height: auto;\n  padding: 0.375rem 0.625rem;\n  line-height: 1.25rem;\n  resize: none;\n}\n.cht-input.cht-rename {\n  margin: 0;\n  border-color: var(--cht-accent);\n  font-weight: 500;\n}\n.cht-task-row .cht-rename {\n  flex: 1;\n  height: 2rem;\n  padding-block: 0.3125rem;\n}\n.cht-named-text {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  padding-block: 0.25rem;\n}\n.cht-named-text small {\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-menu > .cht-input {\n  margin-bottom: 0.25rem;\n}\n.cht-colors {\n  display: flex;\n  gap: 0.375rem;\n  padding: 0.25rem 0.375rem 0.375rem;\n}\n.cht .cht-colors button {\n  width: 1rem;\n  height: 1rem;\n  padding: 0;\n  border-radius: 50%;\n  background: var(--tint);\n}\n.cht .cht-colors button[aria-pressed=\"true\"] {\n  box-shadow:\n    0 0 0 2px var(--cht-menu),\n    0 0 0 4px var(--tint);\n}\n.cht-ask {\n  display: flex;\n  flex-wrap: wrap;\n  justify-content: flex-end;\n  gap: 0.375rem;\n  width: 15rem;\n  padding: 0.375rem;\n}\n.cht-ask p {\n  width: 100%;\n  margin: 0 0 0.25rem;\n  line-height: 1.25rem;\n  overflow-wrap: anywhere;\n}\n\n.cht-due {\n  width: 17.5rem;\n  padding: 0.5rem;\n}\n.cht-soon {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.25rem;\n  margin-bottom: 0.5rem;\n}\n.cht-soon button.cht-control {\n  min-height: 1.5rem;\n  padding: 0 0.625rem;\n  font-size: 0.75rem;\n}\n.cht-calendar header {\n  display: flex;\n  align-items: center;\n  gap: 0.25rem;\n  padding-left: 0.5rem;\n}\n.cht-calendar b {\n  flex: 1;\n  font-weight: 600;\n}\n.cht-days {\n  display: grid;\n  grid-template-columns: repeat(7, 1fr);\n  margin-top: 0.25rem;\n  text-align: center;\n}\n.cht-weekday {\n  padding: 0.25rem 0;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht .cht-days button {\n  height: 2rem;\n  padding: 0;\n  border-radius: 0.5rem;\n  text-align: center;\n}\n.cht .cht-days button[data-outside] {\n  color: var(--text-metadata);\n}\n.cht .cht-days button:hover {\n  background: var(--cht-hover);\n}\n.cht .cht-due button:disabled {\n  opacity: 0.4;\n  pointer-events: none;\n}\n.cht-clock {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  margin-top: 0.375rem;\n  padding: 0.5rem 0.5rem 0;\n  border-top: 1px solid var(--cht-line);\n  color: var(--text-subtle);\n}\n.cht-clock > .cht-input {\n  width: auto;\n  height: 2rem;\n  margin-left: auto;\n}\n.cht-due > .cht-hint {\n  margin: 0.375rem 0.5rem;\n}\n/* Below the start date, in line with its name. */\n.cht-start {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.5rem;\n  min-height: 1.75rem;\n  margin-top: -0.125rem;\n  padding: 0 0 0.5rem 1.625rem;\n  border-bottom: 1px solid var(--cht-line);\n}\n.cht-start-text {\n  color: var(--text-subtle);\n  line-height: 1.25rem;\n}\n.cht-start-text[data-start=\"set\"] {\n  color: var(--cht-green);\n}\n.cht-start-text[data-start=\"missed\"] {\n  color: var(--cht-red);\n}\n.cht .cht-start button.cht-control {\n  flex: none;\n  gap: 0.3125rem;\n  min-height: 1.75rem;\n  padding: 0 0.75rem 0 0.625rem;\n  font-size: 0.8125rem;\n}\n.cht button.cht-again {\n  display: inline;\n  padding: 0;\n  color: var(--cht-accent);\n  font-weight: 500;\n}\n.cht button.cht-again:hover {\n  text-decoration: underline;\n}\n.cht .cht-days button[aria-current] {\n  color: var(--cht-accent);\n  font-weight: 600;\n}\n.cht .cht-days button[aria-pressed=\"true\"] {\n  background: var(--cht-accent);\n  color: #fff;\n}\n\n/* Dialogs. */\n.cht-dialog-title {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.5rem;\n  font-size: inherit;\n}\n.cht-form {\n  display: flex;\n  flex-direction: column;\n  gap: 0.75rem;\n}\n.cht-create-more {\n  display: inline-flex;\n  align-items: center;\n  margin-right: auto;\n}\n.cht-new-title {\n  width: 100%;\n  padding: 0.25rem 0;\n  border: 0;\n  outline: none;\n  background: none;\n  color: inherit;\n  font: inherit;\n  font-size: 1.0625rem;\n  font-weight: 600;\n}\n.cht .cht-new-title:focus-visible {\n  outline: none;\n}\n.cht-new-notes {\n  width: 100%;\n  min-height: 5rem;\n  padding: 0.625rem 0.75rem;\n  border: 1px solid var(--cht-line);\n  border-radius: 0.625rem;\n  background: var(--surface-inset);\n  color: inherit;\n  font: inherit;\n  line-height: 1.25rem;\n  resize: vertical;\n}\n.cht-panel-form {\n  display: flex;\n  flex-direction: column;\n  gap: 0.5rem;\n  padding: 0.25rem 0 0.5rem;\n}\n.cht-panel-form .cht-hint {\n  margin: 0;\n}\n.cht-link-field {\n  display: flex;\n  align-items: center;\n  gap: 0.375rem;\n}\n.cht-link-field > :first-child {\n  flex: 1;\n  min-width: 0;\n}\n/* As high as the button beside it. */\n.cht-link-field input {\n  height: 2rem;\n  min-height: 0;\n  padding: 0 0.75rem;\n}\n/* On the red, a field without a ground of its own hardly shows. */\n.cht-waiting-note input {\n  border-color: color-mix(in srgb, var(--text-standard) 22%, transparent);\n  background: var(--cht-panel);\n}\n.cht button.cht-found-task {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  width: 100%;\n  min-height: 2rem;\n  padding: 0 0.5rem;\n  border-radius: 0.5rem;\n}\n.cht button.cht-found-task:hover {\n  background: var(--cht-hover);\n}\n.cht button.cht-found-task[aria-pressed=\"true\"] {\n  background: color-mix(in srgb, var(--cht-accent) 22%, transparent);\n}\n.cht-away {\n  display: flex;\n  flex-direction: column;\n  gap: 0.5rem;\n  /* Room for the tabs' focus ring. */\n  padding-top: 0.25rem;\n}\n.cht-archived {\n  max-height: 21rem;\n  overflow-y: auto;\n}\n.cht-archived-task {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  min-height: 2.75rem;\n}\n.cht-deleted-task {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n  padding-left: 0.5rem;\n}\n.cht-deleted-task small {\n  flex: none;\n  margin-left: auto;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-archived-note {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  min-height: 2.5rem;\n  margin: 0 0 0.25rem;\n  padding: 0.25rem 0.25rem 0.25rem 0.75rem;\n  border-radius: 0.625rem;\n  background: var(--surface-inset);\n  color: var(--text-subtle);\n}\n.cht-pills {\n  display: flex;\n  gap: 0.1875rem;\n}\n.cht-pills button.cht-pill {\n  flex: 0 1 auto;\n  gap: 0.25rem;\n  padding: 0 0.4375rem;\n}\n.cht-pills button.cht-named {\n  flex-shrink: 1000;\n  min-width: 5.5rem;\n}\n.cht-pills button.cht-unset {\n  flex: none;\n}\n.cht-pills button.cht-icon-pill {\n  justify-content: center;\n  width: 1.75rem;\n  padding: 0;\n}\n.cht-link-types {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.25rem;\n}\n.cht .cht-link-types button.cht-pill {\n  padding: 0 0.5rem;\n  color: var(--text-subtle);\n}\n.cht .cht-link-types button.cht-pill[aria-pressed=\"true\"] {\n  background: color-mix(in srgb, var(--text-standard) 14%, transparent);\n  color: var(--text-standard);\n}\n.cht-types {\n  display: flex;\n  flex-direction: column;\n  gap: 0.375rem;\n}\n.cht-types label {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  cursor: pointer;\n}\n.cht-types input {\n  margin: 0;\n  accent-color: var(--cht-accent);\n}\n.cht-permission {\n  display: flex;\n  align-items: center;\n  gap: 1rem;\n  min-height: 2.75rem;\n  border-bottom: 1px solid var(--cht-line);\n}\n.cht-permission:nth-last-of-type(1) {\n  border: 0;\n}\n.cht-permission > span:first-child {\n  flex: 1;\n}\n\n/* In a chat. */\n.cht button.cht-chat-card {\n  display: flex;\n  flex-direction: column;\n  gap: 0.375rem;\n  width: 22rem;\n  max-width: 100%;\n  padding: 0.6875rem 0.75rem;\n  border: 1px solid var(--cht-line);\n  border-radius: 0.75rem;\n  background: var(--cht-card);\n}\n.cht button.cht-chat-card:hover {\n  background: color-mix(in srgb, var(--text-standard) 4%, var(--cht-card));\n}\n.cht-mention {\n  padding: 0 0.3125rem;\n  border-radius: 0.3125rem;\n  background: color-mix(in srgb, var(--cht-accent) 20%, transparent);\n  color: var(--text-mention, var(--cht-accent));\n  font-weight: 500;\n}\n.cht.cht-link {\n  display: inline;\n  font: inherit;\n  font-weight: 500;\n}\n.cht-link .cht-mark {\n  vertical-align: -0.125rem;\n}\n.cht-slot {\n  width: 100%;\n  height: 100%;\n}\n.cht-slot button.cht-chat-card {\n  justify-content: center;\n  gap: 0.125rem;\n  width: 100%;\n  height: 100%;\n  padding-block: 0;\n}\n.cht-slot .cht-title {\n  overflow: hidden;\n  font-size: 0.8125rem;\n  line-height: 1.125rem;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n/* The filters where their names don't fit. */\n.cht-filters[data-bare] > * {\n  margin-right: -0.1875rem;\n}\n.cht .cht-filters[data-bare] button.cht-pill {\n  gap: 0.25rem;\n  padding: 0 0.25rem;\n}\n.cht .cht-filters[data-bare] button.cht-clear {\n  padding-right: 0.25rem;\n}\n.cht-filters[data-bare] .cht-filter-icon {\n  display: block;\n}\n.cht .cht-filters[data-bare] :is(.cht-pill .cht-cut, .cht-clear-all) {\n  display: none;\n}\n\n/* The page of the viewer's tasks of all channels. */\n.cht-home {\n  container: cht-home / inline-size;\n}\n.cht h1.cht-hhead {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.5rem;\n  height: 3.25rem;\n  margin: 0;\n  padding: 0 1.25rem;\n  font-size: 1rem;\n  font-weight: 600;\n}\n.cht-hbar {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.375rem;\n  padding: 0 0.75rem 0.75rem;\n}\n.cht .cht-hwords {\n  flex: none;\n  margin-right: 0;\n}\n.cht .cht-hwords button {\n  width: auto;\n  padding: 0 0.625rem;\n  font-size: 0.8125rem;\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht-hchips {\n  display: flex;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n  margin-left: 0.375rem;\n  overflow: hidden;\n}\n.cht button.cht-hchip {\n  display: inline-flex;\n  flex: 0 1 auto;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n  height: 2rem;\n  padding: 0 0.75rem;\n  border: 1px solid var(--cht-line);\n  border-radius: 1rem;\n  font-size: 0.8125rem;\n  white-space: nowrap;\n}\n.cht button.cht-hchip:hover {\n  background: var(--cht-hover);\n}\n.cht button.cht-hchip[aria-pressed=\"true\"] {\n  border-color: transparent;\n  background: color-mix(in srgb, var(--text-standard) 14%, transparent);\n  font-weight: 600;\n}\n.cht-hchip > span:not(.cht-cut) {\n  color: var(--text-metadata);\n  font-weight: 400;\n}\n.cht-hchip em {\n  color: var(--cht-red);\n  font-style: normal;\n}\n.cht-hview {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  min-height: 0;\n  container: cht-hview / inline-size;\n  overflow-y: auto;\n}\n.cht-hview[data-view=\"list\"] {\n  overflow: hidden;\n}\n.cht-lane-name[data-tone=\"red\"] > .cht-icon {\n  color: var(--cht-red);\n}\n.cht button.cht-hopen {\n  display: block;\n  max-width: 100%;\n  padding: 0;\n  border-radius: 0;\n  font-weight: 500;\n}\n.cht-hchannel {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.25rem;\n  min-width: 0;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n}\n/* A task's circle. */\n.cht-ring,\n.cht button.cht-ring {\n  --tone: var(--text-subtle);\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  height: 1.25rem;\n  padding: 0;\n  border: 2px solid var(--tone);\n  border-radius: 50%;\n  color: transparent;\n}\n.cht .cht-ring[data-tone=\"waiting\"],\n.cht .cht-ring[data-tone=\"late\"] {\n  --tone: var(--cht-red);\n}\n.cht .cht-ring[data-tone=\"today\"] {\n  --tone: var(--cht-accent);\n}\n.cht .cht-ring[data-tone=\"doing\"] {\n  --tone: var(--cht-orange);\n}\n.cht button.cht-ring:hover {\n  background: color-mix(in srgb, var(--tone) 22%, transparent);\n  color: var(--tone);\n}\n.cht .cht-ring[data-tone=\"done\"] {\n  border-color: var(--cht-accent);\n  background: var(--cht-accent);\n  color: #fff;\n}\n.cht .cht-ring > .cht-icon {\n  stroke-width: 3.5;\n}\n\n/* Day. */\n.cht-day {\n  width: 100%;\n  max-width: 61.25rem;\n  margin: 0 auto;\n  padding: 0.75rem 1.5rem 2rem;\n}\n.cht-day > header {\n  display: flex;\n  align-items: center;\n  gap: 2rem;\n  margin-bottom: 1.375rem;\n}\n.cht .cht-day > header > span {\n  font-size: 7.25rem;\n  font-weight: 200;\n  letter-spacing: -0.375rem;\n  line-height: 6.5rem;\n}\n.cht-day h2,\n.cht-week h2 {\n  margin: 0;\n  font-size: 1.625rem;\n  font-weight: 650;\n  line-height: 2rem;\n}\n.cht-day > header p {\n  max-width: 27.5rem;\n  margin: 0.25rem 0 0;\n  color: var(--text-metadata);\n  font-size: 0.9375rem;\n  line-height: 1.375rem;\n}\n.cht-hgroup {\n  display: grid;\n  grid-template-columns: 8rem minmax(0, 1fr);\n  padding: 0.4375rem 0;\n  border-top: 1px solid var(--cht-line);\n}\n.cht .cht-hgroup > h3 {\n  margin: 0;\n  padding-top: 0.6875rem;\n  color: var(--text-metadata);\n  font-size: 0.875rem;\n  font-weight: 600;\n  line-height: 1.25rem;\n}\n.cht .cht-hgroup > h3[data-tone=\"today\"] {\n  color: var(--text-standard);\n}\n.cht-hrow {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  min-height: 2.625rem;\n  padding: 0.1875rem 0.625rem;\n  border-radius: 0.5rem;\n  font-size: 0.9375rem;\n  cursor: pointer;\n}\n.cht-hrow:hover,\n.cht-hrow[data-selected] {\n  background: var(--cht-hover);\n}\n.cht-hwhat {\n  flex: 1;\n  min-width: 0;\n}\n.cht-hwhat > small {\n  display: block;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n  line-height: 1.125rem;\n}\n.cht-hwhat > small[data-mine] {\n  color: var(--cht-red);\n}\n.cht-htitle {\n  display: flex;\n  align-items: center;\n  gap: 0.625rem;\n}\n.cht-hrow[data-done] .cht-hopen,\n.cht-task-row[data-done] .cht-hopen {\n  color: var(--text-metadata);\n}\n.cht-hrow[data-done] .cht-hopen {\n  text-decoration: line-through;\n}\n.cht-hwhen {\n  flex: none;\n  color: var(--text-metadata);\n  font-size: 0.875rem;\n}\n.cht-hwhen[data-late] {\n  color: var(--cht-red);\n}\n.cht-hon {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.375rem;\n  color: var(--cht-blue);\n  font-size: 0.875rem;\n}\n.cht-hpill,\n.cht button.cht-hpill {\n  --tint: var(--cht-gray);\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  gap: 0.3125rem;\n  width: 8rem;\n  height: 1.5rem;\n  padding: 0 0.625rem;\n  border-radius: 1rem;\n  background: color-mix(in srgb, var(--tint) 20%, transparent);\n  color: color-mix(in srgb, var(--tint) 45%, var(--text-standard));\n  font-size: 0.8125rem;\n  font-weight: 500;\n}\n.cht button.cht-hpill:hover {\n  background: color-mix(in srgb, var(--tint) 32%, transparent);\n}\n.cht-hadd {\n  cursor: default;\n}\n.cht-hadd:hover {\n  background: none;\n}\n.cht-hadd input {\n  flex: 1;\n  min-width: 0;\n  height: 2rem;\n  padding: 0;\n  border: 0;\n  outline: 0;\n  background: none;\n  color: inherit;\n  font: inherit;\n}\n.cht-hadd input::placeholder {\n  color: var(--text-metadata);\n}\n.cht button.cht-hplus {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  padding: 0;\n  color: var(--text-metadata);\n}\n.cht-hnone {\n  margin: 0;\n  padding: 0.6875rem 0.625rem;\n  color: var(--text-metadata);\n}\n\n/* Week. */\n.cht-week {\n  display: flex;\n  flex: 1 0 auto;\n  flex-direction: column;\n  padding: 0.75rem 1.25rem 1.5rem;\n}\n.cht-week > header {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.25rem 1rem;\n  min-height: 2rem;\n  margin-bottom: 1rem;\n}\n.cht-hdates {\n  --tint: var(--cht-blue);\n  display: flex;\n  align-items: center;\n  gap: 0.375rem;\n  color: var(--text-metadata);\n}\n.cht-hdates > b {\n  margin-left: 0.125rem;\n  padding: 0 0.5625rem;\n  border-radius: 1rem;\n  background: color-mix(in srgb, var(--tint) 18%, transparent);\n  color: var(--tint);\n  font-size: 0.8125rem;\n  font-weight: 500;\n  line-height: 1.375rem;\n}\n.cht-hdates > b[data-late] {\n  --tint: var(--cht-red);\n}\n.cht-hdays {\n  display: grid;\n  grid-template-columns: 2.35fr repeat(6, minmax(0, 1fr));\n  min-height: 26rem;\n}\n.cht-hday {\n  min-width: 0;\n  padding: 1.125rem 0.625rem 0.75rem 0.75rem;\n  border-left: 1px solid var(--cht-line);\n}\n.cht .cht-hday > h3 {\n  margin: 0;\n  font-weight: 400;\n}\n.cht-hday > h3 > b {\n  display: block;\n  font-size: 1.625rem;\n  font-weight: 300;\n  line-height: 2rem;\n}\n.cht .cht-hday > h3 > span {\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n}\n.cht-hday[data-empty] > h3 > b {\n  color: var(--text-metadata);\n}\n.cht-hday[data-over] {\n  background: color-mix(in srgb, var(--cht-accent) 14%, transparent);\n}\n.cht-hday[data-now] {\n  margin-right: 0.5rem;\n  padding: 1.125rem 1.25rem 1.25rem;\n  border: 0;\n  border-radius: 1.25rem;\n  background: linear-gradient(\n    165deg,\n    color-mix(in srgb, var(--cht-accent) 92%, white),\n    color-mix(in srgb, var(--cht-accent) 88%, black)\n  );\n  color: #fff;\n}\n.cht-hday[data-now] + .cht-hday {\n  border-left: 0;\n}\n.cht-hday[data-now][data-over] {\n  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cht-accent) 45%, transparent);\n}\n.cht-hday[data-now] > h3 {\n  display: flex;\n  align-items: baseline;\n  gap: 0.75rem;\n}\n.cht-hday[data-now] > h3 > b {\n  color: inherit;\n  font-size: 3.25rem;\n  line-height: 3.375rem;\n}\n.cht-hday[data-now] > h3 > span {\n  color: inherit;\n  font-size: 1.125rem;\n  font-weight: 650;\n}\n.cht .cht-hday > p {\n  margin: 0.75rem 0 0;\n  opacity: 0.85;\n}\n.cht-hitem {\n  display: flex;\n  flex-direction: column;\n  gap: 0.5rem;\n  margin: 0.75rem -0.375rem 0;\n  padding: 0.25rem 0.375rem;\n  border-radius: 0.5rem;\n  line-height: 1.1875rem;\n  cursor: pointer;\n}\n.cht .cht-hitem > div {\n  min-width: 0;\n}\n.cht-hitem:hover,\n.cht-hitem[data-selected] {\n  background: color-mix(in srgb, currentColor 10%, transparent);\n}\n.cht :is(.cht-hitem, .cht-hline)[data-dragged] {\n  opacity: 0.4;\n}\n.cht .cht-hitem button.cht-hopen {\n  font-weight: 600;\n  text-overflow: clip;\n  white-space: normal;\n  overflow-wrap: anywhere;\n}\n.cht-hitem small {\n  display: block;\n  margin-top: 0.125rem;\n  color: var(--text-metadata);\n  font-size: 0.78125rem;\n  line-height: 1.125rem;\n}\n/* The priority takes no width, in room kept for it, so that it never goes to a\n * line of its own. */\n.cht .cht-hitem .cht-hopen:has(> .cht-mark) {\n  padding-right: 1.375rem;\n}\n.cht-hitem .cht-hopen > .cht-mark {\n  display: inline-flex;\n  margin: 0 -1.375rem 0 0.5rem;\n  vertical-align: -0.125rem;\n}\n.cht-hitem .cht-hpill {\n  display: flex;\n  width: fit-content;\n  max-width: 100%;\n  height: 1.25rem;\n  margin-top: 0.375rem;\n  padding: 0 0.5rem;\n  font-size: 0.75rem;\n}\n.cht-hday[data-now] .cht-hitem {\n  flex-direction: row;\n  gap: 0.625rem;\n  font-size: 0.9375rem;\n  line-height: 1.3125rem;\n}\n.cht-hday[data-now] .cht-hitem small {\n  color: inherit;\n  opacity: 0.88;\n}\n.cht-hday[data-now] .cht-hitem .cht-mark {\n  color: inherit;\n}\n.cht-hday[data-now] .cht-hpill {\n  background: color-mix(in srgb, var(--tint) 30%, rgb(0 0 0 / 38%));\n  color: inherit;\n}\n.cht .cht-hday[data-now] .cht-ring {\n  --tone: #fff;\n}\n.cht-hbelow {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));\n  gap: 1.25rem 2rem;\n  margin-top: 1.5rem;\n}\n.cht .cht-hbelow h3 {\n  margin: 0 0 0.5rem;\n  font-size: 0.875rem;\n  font-weight: 650;\n}\n.cht-hline {\n  display: flex;\n  align-items: center;\n  gap: 0.625rem;\n  min-height: 2.125rem;\n  margin: 0 -0.375rem;\n  padding: 0 0.375rem;\n  border-radius: 0.5rem;\n  cursor: pointer;\n}\n.cht-hline:hover,\n.cht-hline[data-selected] {\n  background: var(--cht-hover);\n}\n.cht-hline > .cht-htitle {\n  flex: 1;\n  min-width: 0;\n}\n.cht .cht-hline > .cht-hpill {\n  width: auto;\n  max-width: 45%;\n}\n.cht-hlifted {\n  display: inline-block;\n  max-width: 16rem;\n  padding: 0.5rem 0.75rem;\n  border-radius: 0.5rem;\n  background: var(--cht-menu);\n  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 35%);\n  font-weight: 600;\n  cursor: grabbing;\n}\n\n/* The list, whose rows are the channel's own List's. */\n.cht-task-row > .cht-hchannel {\n  flex: none;\n  width: 7rem;\n}\n/* A long question gives way to the title. */\n.cht-home .cht-task-row > .cht-title {\n  flex: 1 1 auto;\n}\n.cht-home .cht-task-row > .cht-waits-line {\n  flex-shrink: 1000;\n  min-width: 7rem;\n}\n.cht-task-row > .cht-faces:last-child {\n  flex: none;\n  justify-content: flex-end;\n  width: 2.75rem;\n}\n\n/* A task beside them: its channel and number, which open it there. */\n.cht button.cht-where {\n  display: inline-flex;\n  align-items: center;\n  align-self: flex-start;\n  gap: 0.375rem;\n  max-width: 100%;\n  height: 1.625rem;\n  padding: 0 0.5rem;\n  border-radius: 0.5rem;\n  background: var(--surface-inset);\n  font-size: 0.8125rem;\n}\n.cht .cht-where > .cht-id {\n  flex: none;\n  font-size: inherit;\n}\n.cht button.cht-where:hover {\n  background: color-mix(in srgb, var(--text-standard) 6%, var(--surface-inset));\n}\n\n/* On hover over the sidebar's entry. */\n.cht-hpreview {\n  width: 23rem;\n  max-width: 100%;\n  padding: 0.25rem;\n}\n.cht.cht-hpreview > p {\n  margin: 0;\n  padding: 0.375rem 0.5rem;\n  color: var(--text-metadata);\n}\n.cht.cht-hpreview h3 {\n  margin: 0;\n  padding: 0.5rem 0.5rem 0.25rem;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n  font-weight: 600;\n}\n.cht button.cht-hfew {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  width: 100%;\n  height: 2rem;\n  padding: 0 0.5rem;\n  border-radius: 0.5rem;\n}\n.cht button.cht-hfew:hover {\n  background: var(--cht-hover);\n}\n.cht-hfew > .cht-cut {\n  flex: 1;\n}\n.cht-hfew > .cht-hchannel {\n  max-width: 9rem;\n}\n\n/* Over the headings' own colours above. */\n.cht h3[data-tone=\"red\"] {\n  color: var(--cht-red);\n}\n\n@container cht-hview (max-width: 52rem) {\n  .cht-hon > span:last-child {\n    display: none;\n  }\n  .cht-hpill,\n  .cht button.cht-hpill {\n    width: auto;\n    max-width: 8rem;\n  }\n}\n/* In a day's narrow column the priority goes beside the circle. */\n@container cht-hview (min-width: 40rem) {\n  .cht-hitem {\n    position: relative;\n  }\n  .cht-hday:not([data-now]) .cht-hopen > .cht-mark {\n    position: absolute;\n    top: 0.4375rem;\n    left: 2.125rem;\n    margin: 0;\n  }\n  .cht .cht-hday:not([data-now]) .cht-hopen:has(> .cht-mark) {\n    padding-right: 0;\n  }\n}\n@container cht-hview (min-width: 40rem) and (max-width: 56rem) {\n  .cht-hdays {\n    grid-template-columns: repeat(6, minmax(0, 1fr));\n    grid-template-rows: auto minmax(12rem, 1fr);\n  }\n  .cht-hday[data-now] {\n    display: grid;\n    grid-column: 1 / -1;\n    grid-template-columns: 1fr 1fr;\n    column-gap: 1.5rem;\n    align-items: start;\n    margin: 0 0 0.75rem;\n  }\n  .cht .cht-hday[data-now] > :is(h3, p) {\n    grid-column: 1 / -1;\n  }\n}\n@container cht-hview (max-width: 40rem) {\n  .cht-day {\n    padding-inline: 1rem;\n  }\n  .cht-day > header {\n    gap: 1rem;\n  }\n  .cht .cht-day > header > span {\n    font-size: 4rem;\n    letter-spacing: -0.1875rem;\n    line-height: 4rem;\n  }\n  .cht-day h2,\n  .cht-week h2 {\n    font-size: 1.25rem;\n    line-height: 1.625rem;\n  }\n  .cht-hgroup {\n    grid-template-columns: minmax(0, 1fr);\n  }\n  .cht .cht-hgroup > h3 {\n    padding-top: 0.375rem;\n  }\n  .cht-hrow {\n    gap: 0.5rem;\n    padding-inline: 0;\n  }\n  .cht-hrow > .cht-tile {\n    display: none;\n  }\n  .cht-hdays {\n    display: flex;\n    flex-direction: column;\n    min-height: 0;\n  }\n  .cht-hday,\n  .cht-hday[data-now] + .cht-hday {\n    padding: 0.5rem 0 0.75rem;\n    border-top: 1px solid var(--cht-line);\n    border-left: 0;\n  }\n  .cht-hday[data-now] {\n    margin: 0 0 0.5rem;\n    padding: 0.75rem 1rem 1rem;\n    border-top: 0;\n  }\n  .cht-hday:not([data-now]) > h3 {\n    display: flex;\n    align-items: baseline;\n    gap: 0.5rem;\n  }\n  .cht-hday:not([data-now]) > h3 > b {\n    font-size: 1.125rem;\n    line-height: 1.5rem;\n  }\n  .cht-hitem {\n    flex-direction: row;\n  }\n  .cht-task-row > .cht-hchannel {\n    width: auto;\n    max-width: 6rem;\n  }\n}\n/* On a phone, what a row says about its task goes below the title. */\n@container cht-hview (max-width: 32rem) {\n  .cht-hrow:not(.cht-hadd) {\n    position: relative;\n    flex-wrap: wrap;\n    gap: 0.25rem 0.625rem;\n    padding: 0.375rem 0 0.375rem 1.875rem;\n  }\n  .cht-hrow:not(.cht-hadd) > .cht-ring {\n    position: absolute;\n    top: 0.4375rem;\n    left: 0;\n  }\n  .cht-hrow > .cht-hwhat {\n    flex-basis: 100%;\n  }\n  .cht-hrow:not(.cht-hadd) > .cht-hpill {\n    order: -1;\n  }\n  .cht-hrow > .cht-hwhat {\n    order: -2;\n  }\n  .cht-hrow:not(.cht-hadd) > .cht-hpill {\n    height: 1.25rem;\n    padding: 0 0.5rem;\n    font-size: 0.75rem;\n  }\n  .cht-home .cht-task-row {\n    flex-wrap: wrap;\n    row-gap: 0.125rem;\n    padding-block: 0.375rem;\n  }\n  .cht-home .cht-task-row::before {\n    flex-basis: 100%;\n    order: 2;\n    content: \"\";\n  }\n  .cht-home .cht-task-row > .cht-id {\n    flex: none;\n  }\n  .cht-home .cht-task-row > .cht-title {\n    flex: 1 1 0;\n    min-width: 50%;\n  }\n  .cht-home .cht-task-row > .cht-faces {\n    order: 1;\n  }\n  .cht-home .cht-task-row > :is(.cht-hchannel, .cht-chips, .cht-waits-line) {\n    display: flex;\n    order: 3;\n  }\n  .cht-home .cht-task-row > .cht-hchannel {\n    max-width: 9rem;\n  }\n  .cht-home .cht-task-row .cht-chip {\n    display: inline-flex;\n  }\n  .cht-home .cht-task-row > .cht-waits-line {\n    flex: 1 1 0;\n    max-width: none;\n  }\n  .cht-home .cht-task-row > .cht-waits-line > .cht-cut {\n    position: static;\n    width: auto;\n    clip-path: none;\n  }\n}\n@container cht-home (max-width: 44rem) {\n  .cht-hbar {\n    flex-wrap: wrap;\n  }\n  .cht-hbar::after {\n    flex-basis: 100%;\n    order: 1;\n    content: \"\";\n  }\n  .cht-hbar > .cht-hwords:not(:first-child),\n  .cht-hbar > .cht-hchips {\n    order: 2;\n  }\n  .cht-hbar > .cht-hchips {\n    margin-left: 0;\n  }\n  .cht-hbar > .cht-hwords:last-of-type {\n    margin-left: auto;\n  }\n}\n";
+	var styles_default = "/* Colours of our own in the app's light and dark; the rest follows its theme. */\n.cht {\n  --cht-blue: light-dark(#2f74e6, #61afef);\n  --cht-green: light-dark(#3f9142, #98c379);\n  --cht-yellow: light-dark(#b88600, #e5c07b);\n  --cht-red: light-dark(#d93a3f, #e06c75);\n  --cht-teal: light-dark(#0b8f94, #4fbdba);\n  --cht-purple: light-dark(#9b3fc0, #c678dd);\n  --cht-orange: light-dark(#d2691e, #e0905a);\n  --cht-pink: light-dark(#d6388f, #f17fb5);\n  --cht-indigo: light-dark(#5a50d8, #8b93f8);\n  --cht-gray: light-dark(#7b7e87, #9198a4);\n  --cht-accent: var(--affordance-accent-prominent, #527ff3);\n  --cht-panel: var(--surface-panel, Canvas);\n  --cht-line: color-mix(in srgb, var(--text-standard) 13%, transparent);\n  --cht-hover: color-mix(in srgb, var(--text-standard) 8%, transparent);\n  --cht-lane: light-dark(\n    #f1f1f1,\n    color-mix(in srgb, black 16%, var(--cht-panel))\n  );\n  --cht-card: light-dark(\n    #fff,\n    color-mix(in srgb, var(--text-standard) 6%, var(--cht-panel))\n  );\n  --cht-fill: var(--interaction-fill, var(--cht-hover));\n  --cht-fill-hover: var(--interaction-hover, var(--cht-line));\n  --cht-radius: var(--radius-control, 0.625rem);\n  --cht-menu: light-dark(\n    #fff,\n    color-mix(in srgb, var(--text-standard) 9%, var(--cht-panel))\n  );\n  color: var(--text-standard);\n  font-size: 0.875rem;\n}\n.cht * {\n  box-sizing: border-box;\n}\n.cht [data-color=\"blue\"] {\n  --tint: var(--cht-blue);\n}\n.cht [data-color=\"green\"] {\n  --tint: var(--cht-green);\n}\n.cht [data-color=\"yellow\"] {\n  --tint: var(--cht-yellow);\n}\n.cht [data-color=\"red\"] {\n  --tint: var(--cht-red);\n}\n.cht [data-color=\"teal\"] {\n  --tint: var(--cht-teal);\n}\n.cht [data-color=\"purple\"] {\n  --tint: var(--cht-purple);\n}\n.cht [data-color=\"orange\"] {\n  --tint: var(--cht-orange);\n}\n.cht [data-color=\"pink\"] {\n  --tint: var(--cht-pink);\n}\n.cht [data-color=\"indigo\"] {\n  --tint: var(--cht-indigo);\n}\n.cht [data-color=\"gray\"] {\n  --tint: var(--cht-gray);\n}\n\n/* Our own buttons; the app's have their own look. */\n.cht button[class^=\"cht-\"],\n.cht-item button,\n.cht-layouts button,\n.cht-tabs button,\n.cht-days button,\n.cht-colors button {\n  border: 0;\n  background: none;\n  color: inherit;\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n}\n.cht :focus-visible {\n  outline: 2px solid var(--cht-accent);\n  outline-offset: 1px;\n}\n.cht .cht-icon {\n  display: block;\n  flex: none;\n}\n.cht-cut {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.cht-space {\n  flex: 1;\n}\n.cht-hint {\n  margin: 0.5rem 0 0;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n  line-height: 1.1875rem;\n}\n.cht-none {\n  color: var(--text-metadata);\n}\n\n/* The tab. */\n.cht-root {\n  display: flex;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n}\n.cht-center {\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 0.75rem;\n  padding: 1.5rem;\n  color: var(--text-metadata);\n  text-align: center;\n}\n.cht-center p {\n  margin: 0;\n}\n.cht-pages {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  min-height: 0;\n}\n.cht-work {\n  display: flex;\n  flex: 1;\n  min-width: 0;\n  min-height: 0;\n}\n.cht-head,\n.cht-row {\n  display: flex;\n  flex: none;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.375rem;\n  padding: 0.5rem 0.75rem;\n}\n.cht-head {\n  flex-wrap: nowrap;\n  align-items: start;\n  container: cht-head / inline-size;\n}\n/* The filters, out in a narrow tab, take room from the tools beside them. */\n@container cht-head (max-width: 30rem) {\n  .cht [aria-expanded=\"true\"] ~ .cht-tools {\n    gap: 0.1875rem;\n  }\n  .cht [aria-expanded=\"true\"] ~ .cht-tools button {\n    width: 1.75rem;\n  }\n  .cht [aria-expanded=\"true\"] ~ .cht-tools button.cht-new {\n    justify-content: center;\n    margin-left: 0;\n    padding: 0;\n  }\n  .cht [aria-expanded=\"true\"] ~ .cht-tools .cht-new > span {\n    display: none;\n  }\n}\n/* So they do beside the swimlanes' buttons in a narrow Kanban. */\n@container cht-head (max-width: 43rem) {\n  .cht .cht-layouts + .cht-layouts ~ [aria-expanded=\"true\"] ~ .cht-tools {\n    button.cht-new {\n      justify-content: center;\n      width: 2rem;\n      padding: 0;\n    }\n    .cht-new > span {\n      display: none;\n    }\n  }\n}\n/* More of them than fit beside the tools go to a row of their own. */\n.cht-filters {\n  display: flex;\n  flex: 1;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n  margin: 0;\n  /* As tall as the tools with one row of them. */\n  padding: 0.125rem 0;\n  border: 0;\n  container: cht-filters / inline-size;\n}\n.cht-filters[data-closed] {\n  display: none;\n}\n.cht-filters[data-slides] {\n  clip-path: inset(-0.25rem);\n  transition:\n    display 180ms allow-discrete,\n    clip-path 180ms ease-out,\n    opacity 180ms ease-out,\n    translate 180ms ease-out;\n}\n.cht-filters[data-slides][data-closed] {\n  clip-path: inset(-0.25rem 100% -0.25rem 0);\n  opacity: 0;\n  translate: -1rem 0;\n}\n@starting-style {\n  .cht-filters[data-slides]:not([data-closed]) {\n    clip-path: inset(-0.25rem 100% -0.25rem 0);\n    opacity: 0;\n    translate: -1rem 0;\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .cht-filters[data-slides] {\n    transition: none;\n  }\n}\n.cht button.cht-filters-button {\n  position: relative;\n}\n.cht-filters-button[data-on]::after {\n  position: absolute;\n  top: 0.25rem;\n  right: 0.25rem;\n  width: 0.4375rem;\n  height: 0.4375rem;\n  border-radius: 50%;\n  background: var(--cht-accent);\n  content: \"\";\n}\n.cht-filter-icon {\n  display: none;\n}\n/* Names where all six fit on the row, else icons (`data-bare`, below). */\n@container cht-filters (max-width: 33rem) {\n  .cht .cht-filter button.cht-pill {\n    padding: 0 0.4375rem;\n  }\n  /* With one chosen, its own button clears all. */\n  .cht-filter .cht-filter-icon ~ .cht-icon,\n  .cht-filters:not(:has([data-on] ~ [data-on])) .cht-clear-all {\n    display: none;\n  }\n}\n.cht-tools {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.375rem;\n  margin-left: auto;\n}\n.cht-row {\n  padding-block: 0 0.5rem;\n}\n.cht-banner {\n  flex: none;\n  margin: 0 0.75rem 0.5rem;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n}\n.cht button.cht-tool,\n.cht button.cht-small-tool {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 2rem;\n  height: 2rem;\n  padding: 0;\n  border-radius: 0.5rem;\n}\n.cht button.cht-small-tool {\n  width: 1.5rem;\n  height: 1.5rem;\n  border-radius: 0.375rem;\n  color: var(--text-metadata);\n}\n.cht button.cht-tool:hover,\n.cht button.cht-tool[aria-pressed=\"true\"],\n.cht button.cht-tool[aria-expanded=\"true\"],\n.cht button.cht-small-tool:hover,\n.cht button.cht-small-tool[aria-expanded=\"true\"] {\n  background: var(--cht-hover);\n  color: var(--text-standard);\n}\n.cht button.cht-new {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.25rem;\n  height: 2rem;\n  margin-left: 0.25rem;\n  padding: 0 0.75rem 0 0.625rem;\n  border-radius: 0.625rem;\n  background: var(--cht-accent);\n  color: #fff;\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht button.cht-new:hover {\n  background: color-mix(in srgb, black 10%, var(--cht-accent));\n}\n.cht-layouts {\n  display: inline-flex;\n  gap: 0.125rem;\n  height: 2rem;\n  margin-right: 0.25rem;\n  padding: 0.125rem;\n  border-radius: 0.5rem;\n  background: var(--surface-inset);\n}\n.cht .cht-layouts button {\n  display: grid;\n  place-items: center;\n  width: 1.75rem;\n  padding: 0;\n  border-radius: 0.375rem;\n  color: var(--text-subtle);\n}\n.cht .cht-layouts button[aria-pressed=\"true\"] {\n  background: color-mix(in srgb, var(--text-standard) 14%, transparent);\n  color: var(--text-standard);\n}\n.cht button.cht-plain {\n  padding: 0.25rem 0.375rem;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n}\n.cht button.cht-plain:hover {\n  color: var(--text-standard);\n}\n.cht button.cht-pill,\n.cht-filter[data-on] {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n  max-width: 100%;\n  height: 1.75rem;\n  padding: 0 0.625rem;\n  border-radius: 0.5rem;\n  background: var(--surface-inset);\n  font-size: 0.8125rem;\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht button.cht-pill:hover {\n  background: color-mix(in srgb, var(--text-standard) 6%, var(--surface-inset));\n}\n.cht-filter {\n  display: inline-flex;\n  min-width: 0;\n  max-width: 100%;\n}\n.cht-filter[data-on] {\n  gap: 0;\n  padding: 0;\n}\n.cht button.cht-clear {\n  padding: 0 0.5rem 0 0;\n  color: var(--text-metadata);\n}\n\n.cht-input {\n  margin-top: 0.375rem;\n}\n\n/* Marks. */\n.cht-mark {\n  display: inline-flex;\n  flex: none;\n  color: var(--text-subtle);\n}\n.cht-mark[data-lane-type=\"doing\"],\n.cht-mark[data-priority=\"high\"] {\n  color: var(--cht-orange);\n}\n.cht-mark[data-lane-type=\"done\"],\n:is(.cht-mark, .cht-tile)[data-kind=\"improvement\"] {\n  color: var(--cht-green);\n}\n:is(.cht-mark, .cht-tile)[data-kind=\"task\"],\n.cht-mark[data-priority=\"low\"] {\n  color: var(--cht-blue);\n}\n:is(.cht-mark, .cht-tile)[data-kind=\"bug\"],\n.cht-mark[data-priority=\"urgent\"] {\n  color: var(--cht-red);\n}\n:is(.cht-mark, .cht-tile)[data-kind=\"feature\"] {\n  color: var(--cht-indigo);\n}\n.cht-mark[data-priority=\"medium\"] {\n  color: var(--cht-yellow);\n}\n.cht-tile {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  height: 1.25rem;\n  border-radius: 0.3125rem;\n  background: color-mix(in srgb, currentcolor 16%, transparent);\n}\n.cht-dot {\n  flex: none;\n  width: 0.5rem;\n  height: 0.5rem;\n  border-radius: 50%;\n  background: var(--tint);\n}\n.cht-count {\n  flex: none;\n  padding: 0 0.4375rem;\n  border-radius: 0.625rem;\n  background: var(--cht-line);\n  color: var(--text-subtle);\n  font-size: 0.75rem;\n  font-weight: 500;\n  line-height: 1.25rem;\n}\n.cht-chips {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.3125rem;\n  min-width: 0;\n}\n.cht-chip {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.3125rem;\n  max-width: 100%;\n  height: 1.375rem;\n  padding: 0 0.4375rem;\n  border: 1px solid var(--cht-line);\n  border-radius: 0.375rem;\n  color: var(--text-subtle);\n  font-size: 0.75rem;\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht-chip[data-late] {\n  color: var(--cht-red);\n}\n.cht-chip[data-start=\"set\"] {\n  border-color: color-mix(in srgb, var(--cht-green) 45%, transparent);\n  background: color-mix(in srgb, var(--cht-green) 14%, transparent);\n  color: var(--cht-green);\n}\n.cht-chip[data-start=\"unset\"] {\n  border-style: dashed;\n}\n.cht-corner {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.375rem;\n}\n/* As big as a face, beside it. */\n.cht-start-clock {\n  display: inline-grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  height: 1.25rem;\n  border-radius: 50%;\n  background: color-mix(in srgb, var(--text-standard) 9%, transparent);\n  color: var(--text-subtle);\n}\n.cht-start-clock[data-start=\"set\"] {\n  background: color-mix(in srgb, var(--cht-green) 20%, transparent);\n  color: var(--cht-green);\n}\n.cht-start-clock[data-start=\"unset\"] {\n  outline: 1px dashed color-mix(in srgb, var(--text-subtle) 70%, transparent);\n  outline-offset: -1px;\n}\n.cht-start-clock[data-start=\"missed\"] {\n  background: color-mix(in srgb, var(--cht-red) 18%, transparent);\n  color: var(--cht-red);\n}\n.cht-repeats {\n  display: inline-flex;\n  flex: none;\n  color: var(--text-metadata);\n}\n.cht-face {\n  display: inline-grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  height: 1.25rem;\n  overflow: hidden;\n  border-radius: 50%;\n  background: var(--tint, var(--cht-gray));\n  color: light-dark(#fff, #1c1e24);\n  font-size: 0.6875rem;\n  font-weight: 600;\n}\n.cht-face[data-agent] {\n  border-radius: 0.375rem;\n}\n.cht-face img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n.cht-faces {\n  display: inline-flex;\n  flex: none;\n}\n.cht-faces > * + * {\n  margin-left: -0.375rem;\n}\n.cht-who {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n}\n.cht-id {\n  display: flex;\n  align-items: center;\n  gap: 0.4375rem;\n  min-width: 0;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n  font-weight: 500;\n  line-height: 1.25rem;\n}\n.cht-id .cht-id {\n  flex: none;\n}\n/* Digits sit this much above the middle of their line. */\n.cht-id .cht-mark {\n  translate: 0 -0.03em;\n}\n.cht-top {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.5rem;\n  min-height: 1.25rem;\n}\n.cht-title {\n  font-weight: 500;\n  line-height: 1.25rem;\n  overflow-wrap: anywhere;\n}\n\n.cht-title[data-done] {\n  color: var(--text-metadata);\n}\n.cht-card .cht-title {\n  display: -webkit-box;\n  overflow: hidden;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 3;\n}\n/* What a task waits for: on a card, in a row, over a task's fields. Red only\n * for whom it waits for. */\n.cht-waits {\n  display: flex;\n  flex-direction: column;\n  gap: 0.125rem;\n  color: var(--text-subtle);\n  font-size: 0.8125rem;\n  line-height: 1.125rem;\n}\n.cht-waits strong {\n  font-weight: 500;\n}\n.cht-waits > span {\n  display: -webkit-box;\n  overflow: hidden;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  overflow-wrap: anywhere;\n}\n.cht-waits-line {\n  display: flex;\n  flex: 0 1 auto;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 1rem;\n  max-width: 55%;\n  color: var(--text-subtle);\n  font-size: 0.8125rem;\n}\n.cht [data-waiting] :is(strong, h3, .cht-waits-line) {\n  color: var(--cht-red);\n}\n/* The Overview: cards of numbers, lists and bars. */\n.cht-overview {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  align-items: center;\n  gap: 1rem;\n  min-width: 0;\n  min-height: 0;\n  padding: 0.25rem 0.75rem 1.25rem;\n  overflow-y: auto;\n}\n.cht-overview > * {\n  flex: none;\n  width: 100%;\n  max-width: 68.75rem;\n}\n.cht-group,\n.cht button.cht-number {\n  border-radius: 0.75rem;\n  background: var(--cht-card);\n  box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 8%), transparent);\n}\n.cht-group {\n  display: flex;\n  flex-direction: column;\n  gap: 0.75rem;\n  min-width: 0;\n  padding: 1rem;\n}\n.cht-group h2 {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  margin: 0;\n  font-size: 0.9375rem;\n  font-weight: 600;\n}\n.cht-group > p {\n  margin: 0;\n}\n.cht-numbers {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));\n  gap: 0.75rem;\n}\n.cht button.cht-number {\n  display: flex;\n  flex-direction: column;\n  gap: 0.375rem;\n  padding: 0.875rem;\n}\n.cht button.cht-number:hover {\n  background: color-mix(in srgb, var(--text-standard) 4%, var(--cht-card));\n}\n.cht-number > span {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  color: var(--text-subtle);\n  font-size: 0.8125rem;\n  font-weight: 500;\n}\n.cht-number > [data-tone=\"doing\"] {\n  color: var(--cht-orange);\n}\n.cht-number > [data-tone=\"overdue\"] {\n  color: var(--cht-red);\n}\n.cht-number > [data-tone=\"done\"] {\n  color: var(--cht-green);\n}\n.cht-number > strong {\n  font-size: 1.625rem;\n  font-weight: 600;\n  line-height: 2rem;\n}\n.cht-progress {\n  display: flex;\n  gap: 2px;\n  height: 0.625rem;\n  overflow: hidden;\n  border-radius: 0.3125rem;\n  background: var(--cht-line);\n}\n.cht-progress > span,\n.cht-legend > span::before {\n  background: color-mix(in srgb, var(--cht-gray) 50%, transparent);\n}\n.cht-progress > [data-lane-type=\"todo\"],\n.cht-legend > [data-lane-type=\"todo\"]::before {\n  background: var(--cht-gray);\n}\n.cht-progress > [data-lane-type=\"doing\"],\n.cht-legend > [data-lane-type=\"doing\"]::before {\n  background: var(--cht-orange);\n}\n.cht-progress > [data-lane-type=\"done\"],\n.cht-legend > [data-lane-type=\"done\"]::before {\n  background: var(--cht-green);\n}\n.cht-legend {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.25rem 1rem;\n  color: var(--text-subtle);\n  font-size: 0.8125rem;\n}\n.cht-legend > span {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.375rem;\n}\n.cht-legend > span::before {\n  width: 0.5rem;\n  height: 0.5rem;\n  border-radius: 50%;\n  content: \"\";\n}\n.cht-legend > strong {\n  margin-left: auto;\n  color: var(--text-standard);\n  font-weight: 500;\n}\n.cht-pair {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));\n  align-items: start;\n  gap: 1rem;\n}\n/* What is pressed in a card reaches past its text, which stays in line. */\n.cht-rows,\n.cht-loads {\n  margin: 0 -0.375rem;\n}\n.cht-rows {\n  display: flex;\n  flex-direction: column;\n}\n.cht-row-id {\n  flex: none;\n  min-width: 1.75rem;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n  font-weight: 500;\n}\n.cht button.cht-part,\n.cht button.cht-load {\n  min-width: 0;\n  padding: 0.375rem;\n  border-radius: 0.375rem;\n  font-weight: 500;\n}\n.cht button.cht-part:hover,\n.cht button.cht-load:hover {\n  background: var(--cht-hover);\n}\n.cht button.cht-part {\n  display: flex;\n  flex-direction: column;\n  gap: 0.25rem;\n}\n.cht-part > span {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n}\n.cht-overview small {\n  margin-left: auto;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: nowrap;\n}\n.cht-part > i {\n  height: 0.375rem;\n  overflow: hidden;\n  border-radius: 0.1875rem;\n  background: color-mix(in srgb, var(--text-metadata) 22%, transparent);\n}\n.cht-part b {\n  display: block;\n  height: 100%;\n  border-radius: inherit;\n  background: var(--cht-accent);\n}\n/* Two columns at most, in line with the pairs of cards. */\n.cht-loads {\n  display: grid;\n  grid-template-columns: repeat(\n      auto-fit,\n      minmax(min(100%, max(21rem, 40%)), 1fr)\n    );\n  gap: 0 2.25rem;\n}\n.cht button.cht-load {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  min-height: 2.25rem;\n}\n.cht-load small {\n  display: inline-flex;\n  gap: 0.625rem;\n}\n.cht-load em {\n  color: var(--cht-red);\n  font-style: normal;\n}\n.cht-load strong {\n  flex: none;\n  min-width: 3.25rem;\n  font-size: 0.8125rem;\n  font-weight: 500;\n  text-align: right;\n}\n.cht-nobody {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  height: 1.25rem;\n  border: 1px dashed var(--cht-line);\n  border-radius: 50%;\n  color: var(--text-metadata);\n}\n\n/* Lanes and cards. */\n.cht-board {\n  display: flex;\n  flex: 1;\n  gap: 0.75rem;\n  min-height: 0;\n  padding: 0.25rem 0.75rem 0.75rem;\n  overflow: auto hidden;\n}\n.cht-board[data-density=\"compact\"],\n.cht-lifted[data-density=\"compact\"] {\n  --card-gap: 0.25rem;\n  --card-padding: 0.4375rem 0.625rem;\n}\n.cht-lane {\n  display: flex;\n  flex: 1 0 15rem;\n  flex-direction: column;\n  max-width: 18.75rem;\n  border-radius: 0.75rem;\n  background: var(--cht-lane);\n}\n.cht-lane-head {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.5rem;\n  min-height: 2.5rem;\n}\n.cht-lane .cht-lane-head {\n  min-height: 2.75rem;\n  padding: 0.25rem 0.5rem 0 0.875rem;\n}\n.cht-lane-head h3 {\n  display: flex;\n  flex: 1;\n  min-width: 0;\n  margin: 0;\n  font-size: 0.875rem;\n  font-weight: 600;\n}\n.cht-lane-head h3[data-movable] {\n  cursor: grab;\n  user-select: none;\n}\n.cht-lane-name {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n}\n.cht button.cht-lane-name {\n  margin: 0 -0.375rem;\n  padding: 0.25rem 0.375rem;\n  border-radius: 0.5rem;\n}\n.cht button.cht-lane-name:hover {\n  background: var(--cht-hover);\n}\n/* A folded lane, all of it a button. */\n.cht button.cht-strip {\n  display: flex;\n  flex: 0 0 2.75rem;\n  flex-direction: column;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n  padding: 0.75rem 0;\n  border-radius: 0.75rem;\n  background: var(--cht-lane);\n}\n.cht button.cht-strip:hover {\n  background: color-mix(in srgb, var(--text-standard) 5%, var(--cht-lane));\n}\n.cht button.cht-strip[data-over] {\n  outline: 1.5px dashed color-mix(in srgb, var(--cht-accent) 70%, transparent);\n  outline-offset: -1.5px;\n  background: color-mix(in srgb, var(--cht-accent) 14%, var(--cht-lane));\n}\n.cht-strip > b {\n  overflow: hidden;\n  font-size: 0.875rem;\n  font-weight: 600;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  writing-mode: vertical-rl;\n}\n.cht-lane-head .cht-small-tool + span {\n  margin-left: -0.375rem;\n}\n.cht-cards {\n  isolation: isolate;\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  gap: var(--card-gap, 0.5rem);\n  min-height: 0;\n  padding: 0.25rem 0.5rem 0.5rem;\n  overflow-y: auto;\n  scrollbar-width: thin;\n}\n.cht-card {\n  display: flex;\n  flex: none;\n  flex-direction: column;\n  gap: 0.375rem;\n  padding: var(--card-padding, 0.6875rem 0.75rem);\n  border-radius: 0.625rem;\n  background: var(--cht-card);\n  box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 8%), transparent);\n  cursor: pointer;\n  user-select: none;\n}\n.cht-card:hover {\n  background: color-mix(in srgb, var(--text-standard) 4%, var(--cht-card));\n}\n/* A repeating task: later ones as cards that show from under it. */\n.cht-card[data-stacked] {\n  position: relative;\n  margin-bottom: 0.75rem;\n}\n.cht-card[data-stacked]::before,\n.cht-card[data-stacked]::after {\n  position: absolute;\n  z-index: -1;\n  height: 0.625rem;\n  border: 1px solid\n    color-mix(in srgb, var(--text-standard) 16%, var(--cht-card));\n  border-top: 0;\n  border-radius: 0 0 0.625rem 0.625rem;\n  content: \"\";\n}\n.cht-card[data-stacked]::before {\n  inset: auto 0.4375rem -0.375rem;\n  background: color-mix(in srgb, var(--cht-card) 88%, var(--cht-lane));\n}\n.cht-card[data-stacked]::after {\n  z-index: -2;\n  inset: auto 0.875rem -0.75rem;\n  background: color-mix(in srgb, var(--cht-card) 65%, var(--cht-lane));\n}\n.cht-card[data-waiting],\n.cht-waiting-note[data-waiting] {\n  outline: 1px solid color-mix(in srgb, var(--cht-red) 55%, transparent);\n  outline-offset: -1px;\n  background: color-mix(in srgb, var(--cht-red) 12%, var(--cht-card));\n}\n.cht-card[data-waiting]:hover {\n  background: color-mix(in srgb, var(--cht-red) 18%, var(--cht-card));\n}\n.cht-card[data-selected] {\n  box-shadow: 0 0 0 2px var(--cht-accent);\n}\n.cht-card[data-dragged] {\n  opacity: 0.4;\n}\n.cht-card[data-hidden] {\n  display: none;\n}\n.cht-lifted {\n  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 30%);\n  cursor: grabbing;\n  rotate: 1.5deg;\n}\n.cht-gap {\n  flex: none;\n  border: 1.5px dashed color-mix(in srgb, var(--cht-accent) 70%, transparent);\n  border-radius: 0.625rem;\n  background: color-mix(in srgb, var(--cht-accent) 8%, transparent);\n}\n/* A dragged lane is out of its place, which shows where it would land. */\n.cht .cht-board [data-lane-id][data-lifted] {\n  position: relative;\n  background: none;\n}\n.cht [data-lane-id][data-lifted] > :not(.cht-gap),\n.cht [data-lifted]:not([data-lane-id]) {\n  opacity: 0;\n}\n[data-lane-id] > .cht-gap {\n  position: absolute;\n  inset: 0 0 auto;\n  border-radius: 0.75rem;\n}\n.cht-lane.cht-lifted > .cht-cards {\n  overflow: hidden;\n}\n.cht-older {\n  margin: 0;\n  padding: 0.25rem 0.375rem;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n\n/* Swimlanes: the lanes' heads stay above, the rows scroll as one. */\n.cht-board[data-swimlanes] {\n  padding-top: 0;\n  overflow: auto;\n}\n.cht-swimlanes {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  gap: 0.75rem;\n  width: max-content;\n  height: max-content;\n  padding-bottom: 0.75rem;\n}\n.cht-swimlane-heads {\n  position: sticky;\n  z-index: 1;\n  top: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 0.5rem;\n  padding-block: 0.25rem;\n  background: var(--cht-panel);\n}\n.cht-cells {\n  display: flex;\n  gap: 0.75rem;\n  padding-inline: 0.625rem;\n}\n.cht-cells > .cht-lane,\n.cht-cell {\n  flex: 0 0 16.25rem;\n  min-width: 0;\n}\n.cht-cell {\n  display: flex;\n  flex-direction: column;\n  gap: var(--card-gap, 0.5rem);\n}\n.cht-cell[data-folded] {\n  flex-basis: 2.75rem;\n}\n.cht .cht-cells > button.cht-strip {\n  color: var(--text-subtle);\n  font-size: 0.75rem;\n  font-weight: 500;\n}\n.cht .cht-swimlane button.cht-strip:not([data-over]) {\n  background: color-mix(in srgb, var(--text-standard) 4%, transparent);\n}\n.cht .cht-swimlane button.cht-strip:not([data-over]):hover {\n  background: var(--cht-hover);\n}\n.cht .cht-swimlane-heads button.cht-strip {\n  justify-content: center;\n  gap: 0;\n  padding: 0;\n}\n.cht-swimlane {\n  padding-bottom: 0.625rem;\n  border-radius: 0.75rem;\n  background: var(--cht-lane);\n}\n.cht-swimlane:has(> [aria-expanded=\"false\"]) {\n  padding-bottom: 0;\n}\n.cht button.cht-swimlane-name {\n  position: sticky;\n  left: 0;\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  max-width: 100%;\n  padding: 0.5625rem 0.75rem;\n  font-weight: 600;\n}\n.cht button.cht-add {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.5rem;\n  padding: 0.3125rem 0.375rem;\n  border-radius: 0.5rem;\n  color: var(--text-metadata);\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht button.cht-add:hover {\n  color: var(--text-standard);\n}\n.cht button.cht-add-lane {\n  margin-top: 0.375rem;\n  background: var(--surface-inset);\n}\n.cht-empty {\n  display: grid;\n  flex: none;\n  place-items: center;\n  min-height: 4rem;\n  margin: 0;\n  border: 1px dashed var(--cht-line);\n  border-radius: 0.625rem;\n  color: var(--text-metadata);\n}\n.cht-list {\n  flex: 1;\n  min-height: 0;\n  padding: 0 0.75rem 1rem;\n  overflow-y: auto;\n}\n.cht-list section {\n  margin-bottom: 0.75rem;\n}\n.cht-list .cht-lane-head {\n  border-bottom: 1px solid var(--cht-line);\n}\n:is(.cht-list, .cht-overview) .cht-task-row {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  min-height: 2.4375rem;\n  padding: 0 0.375rem;\n  border-bottom: 1px solid color-mix(in srgb, var(--cht-line) 55%, transparent);\n  cursor: pointer;\n}\n.cht-overview .cht-task-row {\n  min-height: 2.25rem;\n  border: 0;\n  border-radius: 0.375rem;\n}\n.cht-list[data-density=\"compact\"] .cht-task-row {\n  min-height: 1.9375rem;\n}\n.cht-task-row:hover,\n.cht-task-row[data-selected] {\n  background: var(--cht-hover);\n}\n.cht-task-row[data-waiting] {\n  /* Square, so the bar is straight. */\n  border-radius: 0;\n  background: color-mix(in srgb, var(--cht-red) 12%, transparent);\n  box-shadow: inset 3px 0 0 var(--cht-red);\n}\n.cht-task-row[data-waiting]:hover,\n.cht-task-row[data-waiting][data-selected] {\n  background: color-mix(in srgb, var(--cht-red) 20%, transparent);\n}\n.cht-task-row .cht-title {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.cht-task-row .cht-chips {\n  flex-wrap: nowrap;\n}\n.cht-list {\n  container: cht-list / inline-size;\n}\n.cht-all-waiting {\n  container: cht-waiting / inline-size;\n}\n/* Below the title where there is no room beside it. */\n@container cht-waiting (max-width: 34rem) {\n  .cht-task-row {\n    flex-wrap: wrap;\n    row-gap: 0;\n    padding-block: 0.375rem;\n  }\n  .cht-waits-line {\n    order: 1;\n    flex-basis: 100%;\n    max-width: none;\n  }\n}\n/* With little room, only what needs someone. */\n@container cht-list (max-width: 34rem) {\n  .cht-list .cht-waits-line > .cht-cut {\n    position: absolute;\n    width: 1px;\n    clip-path: inset(50%);\n  }\n  .cht-list .cht-waits-line {\n    position: relative;\n  }\n  .cht-task-row\n    :is(\n      .cht-chip:not([data-blocked], [data-late]),\n      .cht-chips:not(:has([data-blocked], [data-late]))\n    ) {\n    display: none;\n  }\n  .cht-task-row .cht-chip[data-blocked] {\n    position: relative;\n    padding: 0;\n    border: 0;\n  }\n  .cht-task-row .cht-chip[data-blocked] > span {\n    position: absolute;\n    width: 1px;\n    overflow: hidden;\n    clip-path: inset(50%);\n  }\n}\n\n/* A task. */\n.cht .cht-panel:focus-visible {\n  outline: none;\n}\n/* A card as tall as the lanes. */\n.cht-panel {\n  display: flex;\n  position: relative;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  margin: 0.25rem 0.75rem calc(0.75rem + var(--cht-scrollbar, 0px));\n  border: 1px solid var(--cht-line);\n  border-radius: 0.75rem;\n}\n.cht-panel[data-beside] {\n  /* Set by the app as its edge is dragged. */\n  flex: 0 0 var(--secondary-panel-width, 22.5rem);\n}\n/* Lanes scroll away before the task's edge, not under it. */\n.cht-work[data-beside] > :is(.cht-board, .cht-list, .cht-overview) {\n  padding-right: 0;\n}\n.cht-panel-head {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.25rem;\n  min-height: 3rem;\n  padding: 0 0.75rem 0 0.5rem;\n  container: cht-panel-head / inline-size;\n}\n/* Names say more than icons where both don't fit. */\n@container cht-panel-head (max-width: 20.25rem) {\n  .cht-tabs .cht-icon {\n    display: none;\n  }\n}\n.cht-tabs {\n  display: inline-flex;\n  gap: 0.25rem;\n}\n.cht .cht-tabs button {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.375rem;\n  padding: 0.3125rem 0.625rem;\n  border-radius: 0.5rem;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n  font-weight: 500;\n}\n.cht .cht-tabs button:hover {\n  color: var(--text-standard);\n}\n.cht .cht-tabs button[aria-pressed=\"true\"] {\n  background: var(--cht-fill);\n  color: var(--text-standard);\n}\n.cht-panel-body {\n  flex: 1;\n  min-height: 0;\n  overflow-y: auto;\n  border-radius: 0 0 0.6875rem 0.6875rem;\n}\n/* The chat scrolls itself, above its reply box. */\n.cht-panel-body:has(> :is(.cht-chat, .cht-no-chat)) {\n  display: flex;\n  overflow: hidden;\n}\n.cht-chat {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  min-height: 0;\n}\n.cht-no-chat {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  justify-content: center;\n  min-width: 0;\n  padding: 1.125rem;\n}\n.cht-details {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  box-sizing: border-box;\n  min-height: 100%;\n  padding: 0.25rem 1.125rem 1.125rem;\n}\n.cht-field {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.5rem;\n  min-height: 2.625rem;\n  padding: 0.25rem 0;\n  border-bottom: 1px solid var(--cht-line);\n}\n.cht-field[data-below] {\n  border-bottom: 0;\n}\n.cht-field-name {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.625rem;\n  color: var(--text-subtle);\n}\n.cht-value {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 0.25rem;\n  min-width: 0;\n}\n.cht-value.cht-one-line {\n  flex-wrap: nowrap;\n}\n.cht button.cht-control {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n  max-width: 100%;\n  min-height: 2rem;\n  padding: 0.25rem 1rem;\n  border-radius: var(--cht-radius);\n  background: var(--cht-fill);\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht button.cht-control:hover,\n.cht button.cht-control[aria-expanded=\"true\"] {\n  background: var(--cht-fill-hover);\n}\n.cht button.cht-plus {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  height: 1.25rem;\n  padding: 0;\n  border-radius: 0.375rem;\n  background: var(--surface-inset);\n}\n.cht button.cht-plus:hover,\n.cht button.cht-plus[aria-expanded=\"true\"] {\n  background: var(--cht-fill);\n}\n.cht-field .cht-face {\n  width: 1rem;\n  height: 1rem;\n  font-size: 0.5625rem;\n}\n.cht-section {\n  padding-top: 0.875rem;\n}\n.cht-section > header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 1.75rem;\n}\n.cht-section h3 {\n  margin: 0;\n  font-size: 0.875rem;\n  font-weight: 600;\n}\n.cht-waiting-note {\n  margin-bottom: 0.5rem;\n  padding: 0.625rem 0.75rem 0.75rem;\n  border-radius: 0.625rem;\n  background: var(--surface-inset);\n  line-height: 1.25rem;\n}\n.cht-waiting-note h3 {\n  margin: 0;\n  font-size: 0.875rem;\n  font-weight: 500;\n}\n.cht-waiting-note[data-waiting] h3 {\n  color: var(--cht-red);\n}\n.cht-waiting-note p {\n  margin: 0.125rem 0 0;\n  overflow-wrap: anywhere;\n}\n.cht-waiting-note form {\n  margin-top: 0.625rem;\n}\n.cht-text,\n.cht-notes {\n  display: block;\n  width: calc(100% + 0.75rem);\n  min-width: 0;\n  margin: 0 -0.375rem;\n  padding: 0.25rem 0.375rem;\n  overflow: hidden;\n  border: 0;\n  border-radius: 0.375rem;\n  background: none;\n  color: inherit;\n  font: inherit;\n  line-height: 1.375rem;\n  overflow-wrap: anywhere;\n  resize: none;\n}\n.cht-text:is(textarea):hover,\n.cht-text:is(textarea):focus,\n.cht-notes[role=\"button\"]:hover {\n  background: var(--cht-hover);\n}\n.cht-notes[role=\"button\"] {\n  cursor: text;\n}\n.cht-notes input:enabled {\n  cursor: pointer;\n}\n.cht-notes li:has(> input, > p > input) {\n  list-style: none;\n}\n.cht-text::placeholder {\n  color: var(--text-metadata);\n}\n.cht-text-title {\n  margin-block: 0.25rem 0.5rem;\n  font-size: 1.125rem;\n  font-weight: 600;\n  line-height: 1.5rem;\n}\n.cht-text-notes,\n.cht-notes {\n  min-height: 4rem;\n}\n.cht-pictures {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));\n  gap: 0.5rem;\n  padding: 0.25rem 0;\n}\n.cht-picture {\n  position: relative;\n  aspect-ratio: 4 / 3;\n}\n.cht button.cht-picture-open {\n  display: block;\n  width: 100%;\n  height: 100%;\n  padding: 0;\n  overflow: hidden;\n  border-radius: 0.5rem;\n  background: var(--surface-inset);\n  box-shadow: inset 0 0 0 1px var(--cht-line);\n}\n.cht-picture-open img {\n  display: block;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n.cht-picture-tools {\n  position: absolute;\n  top: 0.25rem;\n  right: 0.25rem;\n  display: flex;\n  gap: 0.25rem;\n}\n.cht .cht-picture-tools > .cht-small-tool,\n.cht .cht-picture-tools > .cht-small-tool:hover {\n  background: var(--cht-card);\n}\n@media (hover: hover) {\n  .cht-picture:not(:hover, :focus-within) .cht-picture-tools {\n    opacity: 0;\n  }\n}\n.cht-file {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.25rem;\n}\n.cht .cht-file-link {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n  min-height: 2rem;\n  margin-left: -0.375rem;\n  padding: 0 0.375rem;\n  border-radius: 0.375rem;\n  color: inherit;\n  text-decoration: none;\n}\n.cht button.cht-file-link:hover {\n  background: var(--cht-hover);\n}\n.cht button[class^=\"cht-\"][aria-busy=\"true\"] {\n  opacity: 0.5;\n  cursor: progress;\n}\n.cht-file-size {\n  flex: none;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-file > p {\n  flex-basis: 100%;\n  margin: 0 0 0.375rem 1.5rem;\n  color: var(--cht-red);\n  font-size: 0.8125rem;\n  line-height: 1.1875rem;\n}\n.cht-drop {\n  position: absolute;\n  z-index: 1;\n  inset: 0.25rem 0.5rem 0.5rem;\n  border: 1.5px dashed color-mix(in srgb, var(--cht-accent) 70%, transparent);\n  border-radius: 0.625rem;\n  background: color-mix(in srgb, var(--cht-accent) 14%, var(--cht-panel));\n  opacity: 0.94;\n  pointer-events: none;\n}\n.cht-drop p {\n  position: sticky;\n  top: 40%;\n  margin: 0;\n  padding: 1.5rem;\n  font-weight: 600;\n  text-align: center;\n}\n.cht-link-row {\n  display: flex;\n  align-items: center;\n  gap: 0.25rem;\n  padding: 0.25rem 0;\n}\n.cht-link-row > div {\n  flex: 1;\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n.cht-link-kind {\n  display: block;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht button.cht-link-task {\n  max-width: 100%;\n  padding: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.cht button.cht-link-task:hover {\n  text-decoration: underline;\n}\n.cht-created {\n  margin: 0.75rem 0 0;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-history {\n  display: flex;\n  flex-direction: column;\n  gap: 0.875rem;\n  margin: 0;\n  padding: 0.5rem 1.125rem 1.125rem;\n  list-style: none;\n}\n.cht-history li {\n  display: flex;\n  gap: 0.625rem;\n}\n.cht-history li > div {\n  min-width: 0;\n}\n.cht-history b {\n  font-weight: 600;\n}\n.cht-history time {\n  margin-left: 0.25rem;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-change {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0 0.25rem;\n  min-height: 1.5rem;\n  color: var(--text-subtle);\n  overflow-wrap: anywhere;\n}\n.cht-change p {\n  flex: 1;\n  margin: 0;\n}\n.cht-change del,\n.cht-change ins {\n  display: -webkit-box;\n  width: 100%;\n  overflow: hidden;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 4;\n  color: var(--text-metadata);\n  white-space: pre-line;\n}\n.cht-change ins {\n  color: inherit;\n  text-decoration: none;\n}\n@media (hover: hover) {\n  .cht-change button {\n    opacity: 0;\n  }\n  .cht-change:hover button,\n  .cht-change button:focus-visible {\n    opacity: 1;\n  }\n}\n\n/* Menus, in the browser's top layer. */\n.cht-menu {\n  --cht-fill: var(--affordance-floating-control, var(--cht-line));\n  --cht-fill-hover: var(--affordance-floating-control-hover, var(--cht-hover));\n  position: fixed;\n  inset: auto;\n  width: max-content;\n  min-width: 11.5rem;\n  max-width: min(20rem, calc(100vw - 1rem));\n  max-height: min(28rem, calc(100vh - 1rem));\n  margin: 0;\n  padding: 0.25rem;\n  overflow-y: auto;\n  border: 1px solid transparent;\n  border-radius: var(--radius-container, 0.75rem);\n  outline: none;\n  background: var(--surface-elevated-glass, var(--cht-menu));\n  backdrop-filter: blur(8px);\n  box-shadow: var(--shadow-popover, 0 0.75rem 2rem rgb(0 0 0 / 25%));\n  color: var(--text-standard);\n  font-size: 0.875rem;\n  font-weight: 400;\n  scrollbar-width: thin;\n}\n.cht-item {\n  display: flex;\n  align-items: center;\n  border-radius: calc(var(--radius-container, 0.75rem) - 0.3125rem);\n}\n.cht-item:hover,\n.cht-item:focus-within {\n  background: var(--cht-hover);\n}\n.cht-item > button[role] {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n  min-height: 2rem;\n  padding: 0 0.75rem;\n  outline: none;\n  white-space: nowrap;\n}\n.cht-item[data-tone=\"danger\"] {\n  color: var(--cht-red);\n}\n.cht-more {\n  margin-left: auto;\n  padding-left: 0.75rem;\n  color: var(--text-metadata);\n}\n.cht button.cht-edit {\n  flex: none;\n  padding: 0.375rem 0.5rem;\n  color: var(--text-metadata);\n}\n.cht button.cht-edit:hover {\n  color: var(--text-standard);\n}\n.cht-rule {\n  height: 1px;\n  margin: 0.25rem -0.25rem;\n  border: 0;\n  background: var(--cht-line);\n}\n.cht-caption {\n  padding: 0.375rem 0.75rem 0.125rem;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-box {\n  padding: 0.375rem 0.75rem;\n}\n.cht-input {\n  display: block;\n  width: 100%;\n  height: 2rem;\n  padding: 0 0.625rem;\n  border: 1px solid var(--cht-line);\n  border-radius: 0.5rem;\n  background: var(--cht-panel);\n  color: inherit;\n  font: inherit;\n}\n.cht .cht-search:focus-visible {\n  outline: none;\n}\n.cht-input::placeholder,\n.cht-new-title::placeholder,\n.cht-new-notes::placeholder {\n  color: var(--text-metadata);\n}\n.cht-input.cht-description,\n.cht-input.cht-rename {\n  height: auto;\n  padding: 0.375rem 0.625rem;\n  line-height: 1.25rem;\n  resize: none;\n}\n.cht-input.cht-rename {\n  margin: 0;\n  border-color: var(--cht-accent);\n  font-weight: 500;\n}\n.cht-task-row .cht-rename {\n  flex: 1;\n  height: 2rem;\n  padding-block: 0.3125rem;\n}\n.cht-named-text {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  padding-block: 0.25rem;\n}\n.cht-named-text small {\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-menu > .cht-input {\n  margin-bottom: 0.25rem;\n}\n.cht-colors {\n  display: flex;\n  gap: 0.375rem;\n  padding: 0.25rem 0.375rem 0.375rem;\n}\n.cht .cht-colors button {\n  width: 1rem;\n  height: 1rem;\n  padding: 0;\n  border-radius: 50%;\n  background: var(--tint);\n}\n.cht .cht-colors button[aria-pressed=\"true\"] {\n  box-shadow:\n    0 0 0 2px var(--cht-menu),\n    0 0 0 4px var(--tint);\n}\n.cht-ask {\n  display: flex;\n  flex-wrap: wrap;\n  justify-content: flex-end;\n  gap: 0.375rem;\n  width: 15rem;\n  padding: 0.375rem;\n}\n.cht-ask p {\n  width: 100%;\n  margin: 0 0 0.25rem;\n  line-height: 1.25rem;\n  overflow-wrap: anywhere;\n}\n\n.cht-due {\n  width: 17.5rem;\n  padding: 0.5rem;\n}\n.cht-soon {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.25rem;\n  margin-bottom: 0.5rem;\n}\n.cht-soon button.cht-control {\n  min-height: 1.5rem;\n  padding: 0 0.625rem;\n  font-size: 0.75rem;\n}\n.cht-calendar header {\n  display: flex;\n  align-items: center;\n  gap: 0.25rem;\n  padding-left: 0.5rem;\n}\n.cht-calendar b {\n  flex: 1;\n  font-weight: 600;\n}\n.cht-days {\n  display: grid;\n  grid-template-columns: repeat(7, 1fr);\n  margin-top: 0.25rem;\n  text-align: center;\n}\n.cht-weekday {\n  padding: 0.25rem 0;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht .cht-days button {\n  height: 2rem;\n  padding: 0;\n  border-radius: 0.5rem;\n  text-align: center;\n}\n.cht .cht-days button[data-outside] {\n  color: var(--text-metadata);\n}\n.cht .cht-days button:hover {\n  background: var(--cht-hover);\n}\n.cht .cht-due button:disabled {\n  opacity: 0.4;\n  pointer-events: none;\n}\n.cht-clock {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  margin-top: 0.375rem;\n  padding: 0.5rem 0.5rem 0;\n  border-top: 1px solid var(--cht-line);\n  color: var(--text-subtle);\n}\n.cht-clock > .cht-input {\n  width: auto;\n  height: 2rem;\n  margin-left: auto;\n}\n.cht-due > .cht-hint {\n  margin: 0.375rem 0.5rem;\n}\n.cht-repeat {\n  display: flex;\n  flex-direction: column;\n  gap: 0.5rem;\n}\n.cht-units {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 0.25rem;\n}\n.cht .cht-units button.cht-control {\n  justify-content: center;\n  min-height: 1.5rem;\n  padding: 0 0.625rem;\n  font-size: 0.75rem;\n}\n.cht .cht-units button[aria-pressed=\"true\"] {\n  background: var(--cht-accent);\n  color: #fff;\n}\n.cht-repeat-line {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  padding: 0 0.5rem;\n  color: var(--text-subtle);\n  white-space: nowrap;\n}\n.cht .cht-repeat-line > button.cht-control {\n  margin-left: auto;\n  padding: 0.25rem 0.75rem;\n}\n.cht-repeat-ends {\n  padding-top: 0.5rem;\n  border-top: 1px solid var(--cht-line);\n}\n.cht-month-day .cht-hint {\n  margin: 0.25rem 0.5rem 0;\n}\n.cht-month-day label {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  min-height: 1.875rem;\n  padding: 0 0.5rem;\n  cursor: pointer;\n}\n.cht-month-day input {\n  width: 1rem;\n  height: 1rem;\n  margin: 0;\n  accent-color: var(--cht-accent);\n}\n.cht-dates {\n  display: grid;\n  grid-template-columns: repeat(4, 1fr);\n  gap: 0.3125rem;\n  padding: 0 0.5rem;\n}\n.cht .cht-dates button.cht-chip {\n  justify-content: center;\n  height: 1.625rem;\n  padding: 0;\n  border: 1px solid var(--cht-line);\n  font-size: 0.75rem;\n}\n.cht .cht-dates button.cht-chip:hover {\n  background: var(--cht-hover);\n}\n.cht .cht-dates button[aria-pressed=\"true\"] {\n  border-style: dashed;\n  opacity: 0.6;\n  text-decoration: line-through;\n}\n/* Below the start date, in line with its name. */\n.cht-start {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.5rem;\n  min-height: 1.75rem;\n  margin-top: -0.125rem;\n  padding: 0 0 0.5rem 1.625rem;\n  border-bottom: 1px solid var(--cht-line);\n}\n/* The same below how it repeats. */\n.cht-repeat-lines {\n  display: flex;\n  flex-direction: column;\n  gap: 0.5rem;\n  padding: 0 0 0.5rem 1.625rem;\n  border-bottom: 1px solid var(--cht-line);\n  color: var(--text-subtle);\n  line-height: 1.25rem;\n}\n.cht-for-all {\n  width: max-content;\n}\n.cht-start-text {\n  color: var(--text-subtle);\n  line-height: 1.25rem;\n}\n.cht-start-text[data-start=\"set\"] {\n  color: var(--cht-green);\n}\n.cht-start-text[data-start=\"missed\"] {\n  color: var(--cht-red);\n}\n.cht .cht-start button.cht-control {\n  flex: none;\n  gap: 0.3125rem;\n  min-height: 1.75rem;\n  padding: 0 0.75rem 0 0.625rem;\n  font-size: 0.8125rem;\n}\n.cht button.cht-again {\n  display: inline;\n  padding: 0;\n  color: var(--cht-accent);\n  font-weight: 500;\n}\n.cht button.cht-again:hover {\n  text-decoration: underline;\n}\n.cht .cht-days button[aria-current] {\n  color: var(--cht-accent);\n  font-weight: 600;\n}\n.cht .cht-days button[aria-pressed=\"true\"] {\n  background: var(--cht-accent);\n  color: #fff;\n}\n\n/* Dialogs. */\n.cht-dialog-title {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.5rem;\n  font-size: inherit;\n}\n.cht-form {\n  display: flex;\n  flex-direction: column;\n  gap: 0.75rem;\n}\n.cht-create-more {\n  display: inline-flex;\n  align-items: center;\n  margin-right: auto;\n}\n.cht-new-title {\n  width: 100%;\n  padding: 0.25rem 0;\n  border: 0;\n  outline: none;\n  background: none;\n  color: inherit;\n  font: inherit;\n  font-size: 1.0625rem;\n  font-weight: 600;\n}\n.cht .cht-new-title:focus-visible {\n  outline: none;\n}\n.cht-new-notes {\n  width: 100%;\n  min-height: 7.625rem;\n  padding: 0.625rem 0.75rem;\n  border: 1px solid var(--cht-line);\n  border-radius: 0.625rem;\n  background: var(--surface-inset);\n  color: inherit;\n  font: inherit;\n  line-height: 1.25rem;\n  resize: vertical;\n}\n.cht-panel-form {\n  display: flex;\n  flex-direction: column;\n  gap: 0.5rem;\n  padding: 0.25rem 0 0.5rem;\n}\n.cht-panel-form .cht-hint {\n  margin: 0;\n}\n.cht-link-field {\n  display: flex;\n  align-items: center;\n  gap: 0.375rem;\n}\n.cht-link-field > :first-child {\n  flex: 1;\n  min-width: 0;\n}\n/* As high as the button beside it. */\n.cht-link-field input {\n  height: 2rem;\n  min-height: 0;\n  padding: 0 0.75rem;\n}\n/* On the red, a field without a ground of its own hardly shows. */\n.cht-waiting-note input {\n  border-color: color-mix(in srgb, var(--text-standard) 22%, transparent);\n  background: var(--cht-panel);\n}\n.cht button.cht-found-task {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  width: 100%;\n  min-height: 2rem;\n  padding: 0 0.5rem;\n  border-radius: 0.5rem;\n}\n.cht button.cht-found-task:hover {\n  background: var(--cht-hover);\n}\n.cht button.cht-found-task[aria-pressed=\"true\"] {\n  background: color-mix(in srgb, var(--cht-accent) 22%, transparent);\n}\n.cht-away {\n  display: flex;\n  flex-direction: column;\n  gap: 0.5rem;\n  /* Room for the tabs' focus ring. */\n  padding-top: 0.25rem;\n}\n.cht-archived {\n  max-height: 21rem;\n  overflow-y: auto;\n}\n.cht-archived-task {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  min-height: 2.75rem;\n}\n.cht-deleted-task {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n  padding-left: 0.5rem;\n}\n.cht-deleted-task small {\n  flex: none;\n  margin-left: auto;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n}\n.cht-archived-note {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  min-height: 2.5rem;\n  margin: 0 0 0.25rem;\n  padding: 0.25rem 0.25rem 0.25rem 0.75rem;\n  border-radius: 0.625rem;\n  background: var(--surface-inset);\n  color: var(--text-subtle);\n}\n/* Two sections beside each other, or below where that is too narrow. */\n.cht-form {\n  container-type: inline-size;\n}\n.cht-new-fields {\n  display: grid;\n  gap: 0.75rem 2rem;\n}\n.cht-new-fields .cht-field {\n  min-height: 2.375rem;\n  padding: 0.125rem 0;\n  border: 0;\n}\n.cht .cht-new-fields button.cht-control {\n  padding: 0.25rem 0.75rem;\n}\n.cht-again-on {\n  margin: 0;\n  color: var(--text-subtle);\n  line-height: 1.25rem;\n  text-align: right;\n}\n@container (min-width: 32rem) {\n  .cht-new-fields {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n  .cht-new-notes {\n    min-height: 12.625rem;\n  }\n}\n.cht-link-types {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.25rem;\n}\n.cht .cht-link-types button.cht-pill {\n  padding: 0 0.5rem;\n  color: var(--text-subtle);\n}\n.cht .cht-link-types button.cht-pill[aria-pressed=\"true\"] {\n  background: color-mix(in srgb, var(--text-standard) 14%, transparent);\n  color: var(--text-standard);\n}\n.cht-types {\n  display: flex;\n  flex-direction: column;\n  gap: 0.375rem;\n}\n.cht-types label {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  cursor: pointer;\n}\n.cht-types input {\n  margin: 0;\n  accent-color: var(--cht-accent);\n}\n.cht-permission {\n  display: flex;\n  align-items: center;\n  gap: 1rem;\n  min-height: 2.75rem;\n  border-bottom: 1px solid var(--cht-line);\n}\n.cht-permission:nth-last-of-type(1) {\n  border: 0;\n}\n.cht-permission > span:first-child {\n  flex: 1;\n}\n\n/* In a chat. */\n.cht button.cht-chat-card {\n  display: flex;\n  flex-direction: column;\n  gap: 0.375rem;\n  width: 22rem;\n  max-width: 100%;\n  padding: 0.6875rem 0.75rem;\n  border: 1px solid var(--cht-line);\n  border-radius: 0.75rem;\n  background: var(--cht-card);\n}\n.cht button.cht-chat-card:hover {\n  background: color-mix(in srgb, var(--text-standard) 4%, var(--cht-card));\n}\n.cht-mention {\n  padding: 0 0.3125rem;\n  border-radius: 0.3125rem;\n  background: color-mix(in srgb, var(--cht-accent) 20%, transparent);\n  color: var(--text-mention, var(--cht-accent));\n  font-weight: 500;\n}\n.cht.cht-link {\n  display: inline;\n  font: inherit;\n  font-weight: 500;\n}\n.cht-link .cht-mark {\n  vertical-align: -0.125rem;\n}\n.cht-slot {\n  width: 100%;\n  height: 100%;\n}\n.cht-slot button.cht-chat-card {\n  justify-content: center;\n  gap: 0.125rem;\n  width: 100%;\n  height: 100%;\n  padding-block: 0;\n}\n.cht-slot .cht-title {\n  overflow: hidden;\n  font-size: 0.8125rem;\n  line-height: 1.125rem;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n/* The filters where their names don't fit. */\n.cht-filters[data-bare] > * {\n  margin-right: -0.1875rem;\n}\n.cht .cht-filters[data-bare] button.cht-pill {\n  gap: 0.25rem;\n  padding: 0 0.25rem;\n}\n.cht .cht-filters[data-bare] button.cht-clear {\n  padding-right: 0.25rem;\n}\n.cht-filters[data-bare] .cht-filter-icon {\n  display: block;\n}\n.cht .cht-filters[data-bare] :is(.cht-pill .cht-cut, .cht-clear-all) {\n  display: none;\n}\n\n/* The page of the viewer's tasks of all channels. */\n.cht-home {\n  container: cht-home / inline-size;\n}\n.cht h1.cht-hhead {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.5rem;\n  height: 3.25rem;\n  margin: 0;\n  padding: 0 1.25rem;\n  font-size: 1rem;\n  font-weight: 600;\n}\n.cht-hbar {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.375rem;\n  padding: 0 0.75rem 0.75rem;\n}\n.cht .cht-hwords {\n  flex: none;\n  margin-right: 0;\n}\n.cht .cht-hwords button {\n  width: auto;\n  padding: 0 0.625rem;\n  font-size: 0.8125rem;\n  font-weight: 500;\n  white-space: nowrap;\n}\n.cht-hchips {\n  display: flex;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n  margin-left: 0.375rem;\n  overflow: hidden;\n}\n.cht button.cht-hchip {\n  display: inline-flex;\n  flex: 0 1 auto;\n  align-items: center;\n  gap: 0.375rem;\n  min-width: 0;\n  height: 2rem;\n  padding: 0 0.75rem;\n  border: 1px solid var(--cht-line);\n  border-radius: 1rem;\n  font-size: 0.8125rem;\n  white-space: nowrap;\n}\n.cht button.cht-hchip:hover {\n  background: var(--cht-hover);\n}\n.cht button.cht-hchip[aria-pressed=\"true\"] {\n  border-color: transparent;\n  background: color-mix(in srgb, var(--text-standard) 14%, transparent);\n  font-weight: 600;\n}\n.cht-hchip > span:not(.cht-cut) {\n  color: var(--text-metadata);\n  font-weight: 400;\n}\n.cht-hchip em {\n  color: var(--cht-red);\n  font-style: normal;\n}\n.cht-hview {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  min-height: 0;\n  container: cht-hview / inline-size;\n  overflow-y: auto;\n}\n.cht-hview[data-view=\"list\"] {\n  overflow: hidden;\n}\n.cht-lane-name[data-tone=\"red\"] > .cht-icon {\n  color: var(--cht-red);\n}\n.cht button.cht-hopen {\n  display: block;\n  max-width: 100%;\n  padding: 0;\n  border-radius: 0;\n  font-weight: 500;\n}\n.cht-hchannel {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.25rem;\n  min-width: 0;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n}\n/* A task's circle. */\n.cht-ring,\n.cht button.cht-ring {\n  --tone: var(--text-subtle);\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  height: 1.25rem;\n  padding: 0;\n  border: 2px solid var(--tone);\n  border-radius: 50%;\n  color: transparent;\n}\n.cht .cht-ring[data-tone=\"waiting\"],\n.cht .cht-ring[data-tone=\"late\"] {\n  --tone: var(--cht-red);\n}\n.cht .cht-ring[data-tone=\"today\"] {\n  --tone: var(--cht-accent);\n}\n.cht .cht-ring[data-tone=\"doing\"] {\n  --tone: var(--cht-orange);\n}\n.cht button.cht-ring:hover {\n  background: color-mix(in srgb, var(--tone) 22%, transparent);\n  color: var(--tone);\n}\n.cht .cht-ring[data-tone=\"done\"] {\n  border-color: var(--cht-accent);\n  background: var(--cht-accent);\n  color: #fff;\n}\n.cht .cht-ring > .cht-icon {\n  stroke-width: 3.5;\n}\n\n/* Day. */\n.cht-day {\n  width: 100%;\n  max-width: 61.25rem;\n  margin: 0 auto;\n  padding: 0.75rem 1.5rem 2rem;\n}\n.cht-day > header {\n  display: flex;\n  align-items: center;\n  gap: 2rem;\n  margin-bottom: 1.375rem;\n}\n.cht .cht-day > header > span {\n  font-size: 7.25rem;\n  font-weight: 200;\n  letter-spacing: -0.375rem;\n  line-height: 6.5rem;\n}\n.cht-day h2,\n.cht-week h2 {\n  margin: 0;\n  font-size: 1.625rem;\n  font-weight: 650;\n  line-height: 2rem;\n}\n.cht-day > header p {\n  max-width: 27.5rem;\n  margin: 0.25rem 0 0;\n  color: var(--text-metadata);\n  font-size: 0.9375rem;\n  line-height: 1.375rem;\n}\n.cht-hgroup {\n  display: grid;\n  grid-template-columns: 8rem minmax(0, 1fr);\n  padding: 0.4375rem 0;\n  border-top: 1px solid var(--cht-line);\n}\n.cht .cht-hgroup > h3 {\n  margin: 0;\n  padding-top: 0.6875rem;\n  color: var(--text-metadata);\n  font-size: 0.875rem;\n  font-weight: 600;\n  line-height: 1.25rem;\n}\n.cht .cht-hgroup > h3[data-tone=\"today\"] {\n  color: var(--text-standard);\n}\n.cht-hrow {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  min-height: 2.625rem;\n  padding: 0.1875rem 0.625rem;\n  border-radius: 0.5rem;\n  font-size: 0.9375rem;\n  cursor: pointer;\n}\n.cht-hrow:hover,\n.cht-hrow[data-selected] {\n  background: var(--cht-hover);\n}\n.cht-hwhat {\n  flex: 1;\n  min-width: 0;\n}\n.cht-hwhat > small {\n  display: block;\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n  line-height: 1.125rem;\n}\n.cht-hwhat > small[data-mine] {\n  color: var(--cht-red);\n}\n.cht-htitle {\n  display: flex;\n  align-items: center;\n  gap: 0.625rem;\n}\n.cht-hrow[data-done] .cht-hopen,\n.cht-task-row[data-done] .cht-hopen {\n  color: var(--text-metadata);\n}\n.cht-hrow[data-done] .cht-hopen {\n  text-decoration: line-through;\n}\n.cht-hwhen {\n  flex: none;\n  color: var(--text-metadata);\n  font-size: 0.875rem;\n}\n.cht-hwhen[data-late] {\n  color: var(--cht-red);\n}\n.cht-hon {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.375rem;\n  color: var(--cht-blue);\n  font-size: 0.875rem;\n}\n.cht-hpill,\n.cht button.cht-hpill {\n  --tint: var(--cht-gray);\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  gap: 0.3125rem;\n  width: 8rem;\n  height: 1.5rem;\n  padding: 0 0.625rem;\n  border-radius: 1rem;\n  background: color-mix(in srgb, var(--tint) 20%, transparent);\n  color: color-mix(in srgb, var(--tint) 45%, var(--text-standard));\n  font-size: 0.8125rem;\n  font-weight: 500;\n}\n.cht button.cht-hpill:hover {\n  background: color-mix(in srgb, var(--tint) 32%, transparent);\n}\n.cht-hadd {\n  cursor: default;\n}\n.cht-hadd:hover {\n  background: none;\n}\n.cht-hadd input {\n  flex: 1;\n  min-width: 0;\n  height: 2rem;\n  padding: 0;\n  border: 0;\n  outline: 0;\n  background: none;\n  color: inherit;\n  font: inherit;\n}\n.cht-hadd input::placeholder {\n  color: var(--text-metadata);\n}\n.cht button.cht-hplus {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 1.25rem;\n  padding: 0;\n  color: var(--text-metadata);\n}\n.cht-hnone {\n  margin: 0;\n  padding: 0.6875rem 0.625rem;\n  color: var(--text-metadata);\n}\n\n/* Week. */\n.cht-week {\n  display: flex;\n  flex: 1 0 auto;\n  flex-direction: column;\n  padding: 0.75rem 1.25rem 1.5rem;\n}\n.cht-week > header {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.25rem 1rem;\n  min-height: 2rem;\n  margin-bottom: 1rem;\n}\n.cht-hdates {\n  --tint: var(--cht-blue);\n  display: flex;\n  align-items: center;\n  gap: 0.375rem;\n  color: var(--text-metadata);\n}\n.cht-hdates > b {\n  margin-left: 0.125rem;\n  padding: 0 0.5625rem;\n  border-radius: 1rem;\n  background: color-mix(in srgb, var(--tint) 18%, transparent);\n  color: var(--tint);\n  font-size: 0.8125rem;\n  font-weight: 500;\n  line-height: 1.375rem;\n}\n.cht-hdates > b[data-late] {\n  --tint: var(--cht-red);\n}\n.cht-hdays {\n  display: grid;\n  grid-template-columns: 2.35fr repeat(6, minmax(0, 1fr));\n  min-height: 26rem;\n}\n.cht-hday {\n  min-width: 0;\n  padding: 1.125rem 0.625rem 0.75rem 0.75rem;\n  border-left: 1px solid var(--cht-line);\n}\n.cht .cht-hday > h3 {\n  margin: 0;\n  font-weight: 400;\n}\n.cht-hday > h3 > b {\n  display: block;\n  font-size: 1.625rem;\n  font-weight: 300;\n  line-height: 2rem;\n}\n.cht .cht-hday > h3 > span {\n  color: var(--text-metadata);\n  font-size: 0.8125rem;\n}\n.cht-hday[data-empty] > h3 > b {\n  color: var(--text-metadata);\n}\n.cht-hday[data-over] {\n  background: color-mix(in srgb, var(--cht-accent) 14%, transparent);\n}\n.cht-hday[data-now] {\n  margin-right: 0.5rem;\n  padding: 1.125rem 1.25rem 1.25rem;\n  border: 0;\n  border-radius: 1.25rem;\n  background: linear-gradient(\n    165deg,\n    color-mix(in srgb, var(--cht-accent) 92%, white),\n    color-mix(in srgb, var(--cht-accent) 88%, black)\n  );\n  color: #fff;\n}\n.cht-hday[data-now] + .cht-hday {\n  border-left: 0;\n}\n.cht-hday[data-now][data-over] {\n  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cht-accent) 45%, transparent);\n}\n.cht-hday[data-now] > h3 {\n  display: flex;\n  align-items: baseline;\n  gap: 0.75rem;\n}\n.cht-hday[data-now] > h3 > b {\n  color: inherit;\n  font-size: 3.25rem;\n  line-height: 3.375rem;\n}\n.cht-hday[data-now] > h3 > span {\n  color: inherit;\n  font-size: 1.125rem;\n  font-weight: 650;\n}\n.cht .cht-hday > p {\n  margin: 0.75rem 0 0;\n  opacity: 0.85;\n}\n.cht-hitem {\n  display: flex;\n  flex-direction: column;\n  gap: 0.5rem;\n  margin: 0.75rem -0.375rem 0;\n  padding: 0.25rem 0.375rem;\n  border-radius: 0.5rem;\n  line-height: 1.1875rem;\n  cursor: pointer;\n}\n.cht .cht-hitem > div {\n  min-width: 0;\n}\n.cht-hitem:hover,\n.cht-hitem[data-selected] {\n  background: color-mix(in srgb, currentColor 10%, transparent);\n}\n.cht :is(.cht-hitem, .cht-hline)[data-dragged] {\n  opacity: 0.4;\n}\n.cht .cht-hitem button.cht-hopen {\n  font-weight: 600;\n  text-overflow: clip;\n  white-space: normal;\n  overflow-wrap: anywhere;\n}\n.cht-hitem small {\n  display: block;\n  margin-top: 0.125rem;\n  color: var(--text-metadata);\n  font-size: 0.78125rem;\n  line-height: 1.125rem;\n}\n/* The priority takes no width, in room kept for it, so that it never goes to a\n * line of its own. */\n.cht .cht-hitem .cht-hopen:has(> .cht-mark) {\n  padding-right: 1.375rem;\n}\n.cht-hitem .cht-hopen > .cht-mark {\n  display: inline-flex;\n  margin: 0 -1.375rem 0 0.5rem;\n  vertical-align: -0.125rem;\n}\n.cht-hitem .cht-hpill {\n  display: flex;\n  width: fit-content;\n  max-width: 100%;\n  height: 1.25rem;\n  margin-top: 0.375rem;\n  padding: 0 0.5rem;\n  font-size: 0.75rem;\n}\n.cht-hday[data-now] .cht-hitem {\n  flex-direction: row;\n  gap: 0.625rem;\n  font-size: 0.9375rem;\n  line-height: 1.3125rem;\n}\n.cht-hday[data-now] .cht-hitem small {\n  color: inherit;\n  opacity: 0.88;\n}\n.cht-hday[data-now] .cht-hitem .cht-mark {\n  color: inherit;\n}\n.cht-hday[data-now] .cht-hpill {\n  background: color-mix(in srgb, var(--tint) 30%, rgb(0 0 0 / 38%));\n  color: inherit;\n}\n.cht .cht-hday[data-now] .cht-ring {\n  --tone: #fff;\n}\n.cht-hbelow {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));\n  gap: 1.25rem 2rem;\n  margin-top: 1.5rem;\n}\n.cht .cht-hbelow h3 {\n  margin: 0 0 0.5rem;\n  font-size: 0.875rem;\n  font-weight: 650;\n}\n.cht-hline {\n  display: flex;\n  align-items: center;\n  gap: 0.625rem;\n  min-height: 2.125rem;\n  margin: 0 -0.375rem;\n  padding: 0 0.375rem;\n  border-radius: 0.5rem;\n  cursor: pointer;\n}\n.cht-hline:hover,\n.cht-hline[data-selected] {\n  background: var(--cht-hover);\n}\n.cht-hline > .cht-htitle {\n  flex: 1;\n  min-width: 0;\n}\n.cht .cht-hline > .cht-hpill {\n  width: auto;\n  max-width: 45%;\n}\n.cht-hlifted {\n  display: inline-block;\n  max-width: 16rem;\n  padding: 0.5rem 0.75rem;\n  border-radius: 0.5rem;\n  background: var(--cht-menu);\n  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 35%);\n  font-weight: 600;\n  cursor: grabbing;\n}\n\n/* The list, whose rows are the channel's own List's. */\n.cht-task-row > .cht-hchannel {\n  flex: none;\n  width: 7rem;\n}\n/* A long question gives way to the title. */\n.cht-home .cht-task-row > .cht-title {\n  flex: 1 1 auto;\n}\n.cht-home .cht-task-row > .cht-waits-line {\n  flex-shrink: 1000;\n  min-width: 7rem;\n}\n.cht-task-row > .cht-faces:last-child {\n  flex: none;\n  justify-content: flex-end;\n  width: 2.75rem;\n}\n\n/* A task beside them: its channel and number, which open it there. */\n.cht button.cht-where {\n  display: inline-flex;\n  align-items: center;\n  align-self: flex-start;\n  gap: 0.375rem;\n  max-width: 100%;\n  height: 1.625rem;\n  padding: 0 0.5rem;\n  border-radius: 0.5rem;\n  background: var(--surface-inset);\n  font-size: 0.8125rem;\n}\n.cht .cht-where > .cht-id {\n  flex: none;\n  font-size: inherit;\n}\n.cht button.cht-where:hover {\n  background: color-mix(in srgb, var(--text-standard) 6%, var(--surface-inset));\n}\n\n/* On hover over the sidebar's entry. */\n.cht-hpreview {\n  width: 23rem;\n  max-width: 100%;\n  padding: 0.25rem;\n}\n.cht.cht-hpreview > p {\n  margin: 0;\n  padding: 0.375rem 0.5rem;\n  color: var(--text-metadata);\n}\n.cht.cht-hpreview h3 {\n  margin: 0;\n  padding: 0.5rem 0.5rem 0.25rem;\n  color: var(--text-metadata);\n  font-size: 0.75rem;\n  font-weight: 600;\n}\n.cht button.cht-hfew {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  width: 100%;\n  height: 2rem;\n  padding: 0 0.5rem;\n  border-radius: 0.5rem;\n}\n.cht button.cht-hfew:hover {\n  background: var(--cht-hover);\n}\n.cht-hfew > .cht-cut {\n  flex: 1;\n}\n.cht-hfew > .cht-hchannel {\n  max-width: 9rem;\n}\n\n/* Over the headings' own colours above. */\n.cht h3[data-tone=\"red\"] {\n  color: var(--cht-red);\n}\n\n@container cht-hview (max-width: 52rem) {\n  .cht-hon > span:last-child {\n    display: none;\n  }\n  .cht-hpill,\n  .cht button.cht-hpill {\n    width: auto;\n    max-width: 8rem;\n  }\n}\n/* In a day's narrow column the priority goes beside the circle. */\n@container cht-hview (min-width: 40rem) {\n  .cht-hitem {\n    position: relative;\n  }\n  .cht-hday:not([data-now]) .cht-hopen > .cht-mark {\n    position: absolute;\n    top: 0.4375rem;\n    left: 2.125rem;\n    margin: 0;\n  }\n  .cht .cht-hday:not([data-now]) .cht-hopen:has(> .cht-mark) {\n    padding-right: 0;\n  }\n}\n@container cht-hview (min-width: 40rem) and (max-width: 56rem) {\n  .cht-hdays {\n    grid-template-columns: repeat(6, minmax(0, 1fr));\n    grid-template-rows: auto minmax(12rem, 1fr);\n  }\n  .cht-hday[data-now] {\n    display: grid;\n    grid-column: 1 / -1;\n    grid-template-columns: 1fr 1fr;\n    column-gap: 1.5rem;\n    align-items: start;\n    margin: 0 0 0.75rem;\n  }\n  .cht .cht-hday[data-now] > :is(h3, p) {\n    grid-column: 1 / -1;\n  }\n}\n@container cht-hview (max-width: 40rem) {\n  .cht-day {\n    padding-inline: 1rem;\n  }\n  .cht-day > header {\n    gap: 1rem;\n  }\n  .cht .cht-day > header > span {\n    font-size: 4rem;\n    letter-spacing: -0.1875rem;\n    line-height: 4rem;\n  }\n  .cht-day h2,\n  .cht-week h2 {\n    font-size: 1.25rem;\n    line-height: 1.625rem;\n  }\n  .cht-hgroup {\n    grid-template-columns: minmax(0, 1fr);\n  }\n  .cht .cht-hgroup > h3 {\n    padding-top: 0.375rem;\n  }\n  .cht-hrow {\n    gap: 0.5rem;\n    padding-inline: 0;\n  }\n  .cht-hrow > .cht-tile {\n    display: none;\n  }\n  .cht-hdays {\n    display: flex;\n    flex-direction: column;\n    min-height: 0;\n  }\n  .cht-hday,\n  .cht-hday[data-now] + .cht-hday {\n    padding: 0.5rem 0 0.75rem;\n    border-top: 1px solid var(--cht-line);\n    border-left: 0;\n  }\n  .cht-hday[data-now] {\n    margin: 0 0 0.5rem;\n    padding: 0.75rem 1rem 1rem;\n    border-top: 0;\n  }\n  .cht-hday:not([data-now]) > h3 {\n    display: flex;\n    align-items: baseline;\n    gap: 0.5rem;\n  }\n  .cht-hday:not([data-now]) > h3 > b {\n    font-size: 1.125rem;\n    line-height: 1.5rem;\n  }\n  .cht-hitem {\n    flex-direction: row;\n  }\n  .cht-task-row > .cht-hchannel {\n    width: auto;\n    max-width: 6rem;\n  }\n}\n/* On a phone, what a row says about its task goes below the title. */\n@container cht-hview (max-width: 32rem) {\n  .cht-hrow:not(.cht-hadd) {\n    position: relative;\n    flex-wrap: wrap;\n    gap: 0.25rem 0.625rem;\n    padding: 0.375rem 0 0.375rem 1.875rem;\n  }\n  .cht-hrow:not(.cht-hadd) > .cht-ring {\n    position: absolute;\n    top: 0.4375rem;\n    left: 0;\n  }\n  .cht-hrow > .cht-hwhat {\n    flex-basis: 100%;\n  }\n  .cht-hrow:not(.cht-hadd) > .cht-hpill {\n    order: -1;\n  }\n  .cht-hrow > .cht-hwhat {\n    order: -2;\n  }\n  .cht-hrow:not(.cht-hadd) > .cht-hpill {\n    height: 1.25rem;\n    padding: 0 0.5rem;\n    font-size: 0.75rem;\n  }\n  .cht-home .cht-task-row {\n    flex-wrap: wrap;\n    row-gap: 0.125rem;\n    padding-block: 0.375rem;\n  }\n  .cht-home .cht-task-row::before {\n    flex-basis: 100%;\n    order: 2;\n    content: \"\";\n  }\n  .cht-home .cht-task-row > .cht-id {\n    flex: none;\n  }\n  .cht-home .cht-task-row > .cht-title {\n    flex: 1 1 0;\n    min-width: 50%;\n  }\n  .cht-home .cht-task-row > .cht-faces {\n    order: 1;\n  }\n  .cht-home .cht-task-row > :is(.cht-hchannel, .cht-chips, .cht-waits-line) {\n    display: flex;\n    order: 3;\n  }\n  .cht-home .cht-task-row > .cht-hchannel {\n    max-width: 9rem;\n  }\n  .cht-home .cht-task-row .cht-chip {\n    display: inline-flex;\n  }\n  .cht-home .cht-task-row > .cht-waits-line {\n    flex: 1 1 0;\n    max-width: none;\n  }\n  .cht-home .cht-task-row > .cht-waits-line > .cht-cut {\n    position: static;\n    width: auto;\n    clip-path: none;\n  }\n}\n@container cht-home (max-width: 44rem) {\n  .cht-hbar {\n    flex-wrap: wrap;\n  }\n  .cht-hbar::after {\n    flex-basis: 100%;\n    order: 1;\n    content: \"\";\n  }\n  .cht-hbar > .cht-hwords:not(:first-child),\n  .cht-hbar > .cht-hchips {\n    order: 2;\n  }\n  .cht-hbar > .cht-hchips {\n    margin-left: 0;\n  }\n  .cht-hbar > .cht-hwords:last-of-type {\n    margin-left: auto;\n  }\n}\n";
 
 // src/ui/page.tsx
 	const PageContext = react$1.createContext(void 0);
@@ -3207,11 +3782,14 @@ react = __toESM(react);
 		kind: "type",
 		due: "due date",
 		start: "start date",
+		repeat: "repeat",
 		doneWhen: "“done when”",
 		refs: "links",
 		waiting: "“waiting for”"
 	};
+	const ForAllContext = react$1.createContext(false);
 	function useChanges() {
+		const forAll = react$1.useContext(ForAllContext);
 		const { board, channel, closeTask, session, state, ui, viewer } = usePage();
 		const { person } = useMembers();
 		const failed = (reason) => {
@@ -3241,17 +3819,27 @@ react = __toESM(react);
 				}
 			});
 		};
-		const edit = (task, changes) => attempt(async () => settle(await board.editTask(task, changes), changes));
+		const edit = (task, changes) => attempt(async () => {
+			settle(await board.editTask(task, changes, forAll), changes);
+			if (forAll) await editNewest(task, changes);
+		});
+		const editNewest = async (task, changes) => {
+			const newest = newestOf(task, state.tasks);
+			if (!newest || newest.id === task.id) return;
+			if (!isUnstarted(newest, state.lanes)) return;
+			const copied = forNext(changes, seconds());
+			if (!copied) return;
+			const { assignees } = copied;
+			const result = await board.editTask(newest, copied, true);
+			settle(result, copied);
+			if (result.status === "saved" && assignees) tell(result.task, assignees.filter((pubkey) => !newest.assignees.includes(pubkey)));
+		};
 		const tick = (task, item) => attempt(async () => {
 			const notes = ticked(task.notes, item, !item.done);
 			const { status } = await board.editTask(task, { notes });
 			if (status === "clash") throw new Error("That item is gone: someone else changed the checklist in the meantime.");
 		});
-		const post = async (content, to) => {
-			const id = to?.root ? session.messages?.reply(channel, to.root, content, to.mentions) : session.messages?.send(channel, content, to?.mentions);
-			if (!id) throw new Error("The message couldn't be sent.");
-			return id;
-		};
+		const post = postIn(session, channel);
 		const startChat = (task) => attempt(() => newChat(board, channel, task, post));
 		const others = (pubkeys) => pubkeys.filter((pubkey) => pubkey !== viewer).map(person);
 		const tell = async (task, pubkeys) => {
@@ -3264,21 +3852,37 @@ react = __toESM(react);
 			}
 		};
 		const unsent = () => failed(/* @__PURE__ */ new Error("Saved, but the message couldn't be sent."));
-		const setStart = async (task, start) => {
+		const setStart = async (task, start, more = {}) => {
 			const changes = {
+				...more,
 				start,
 				asked: start && seconds()
 			};
 			let saved;
 			await attempt(async () => {
-				const result = await board.editTask(task, changes);
-				settle(result, changes, (theirs) => setStart(theirs, start));
+				const result = await board.editTask(task, changes, forAll);
+				settle(result, changes, (theirs) => setStart(theirs, start, more));
 				if (result.status === "saved") saved = result.task;
 			});
 			if (!saved) return false;
 			const agents = others(startConcerns(board, task, saved, (pubkey) => person(pubkey).agent));
 			if (agents.length) tellStart(board, channel, saved, task, agents, post).catch(unsent);
 			return true;
+		};
+		const setRepeat = async (task, rule) => {
+			const again = { next: void 0 };
+			if (!rule) return edit(task, { repeat: void 0 });
+			if (!isUnstarted(task, state.lanes)) return edit(task, {
+				...again,
+				repeat: repeatingFrom(rule, task, seconds())
+			});
+			const { due, repeat, start } = repeating(rule, task, seconds());
+			const changes = {
+				...again,
+				repeat,
+				...due !== task.due && { due }
+			};
+			return start === task.start ? edit(task, changes) : setStart(task, start, changes);
 		};
 		const startNow = (task) => {
 			const now = seconds();
@@ -3351,6 +3955,7 @@ react = __toESM(react);
 			moveLane,
 			remind,
 			reply,
+			setRepeat,
 			setStart,
 			startChat,
 			startNow,
@@ -6330,6 +6935,7 @@ react = __toESM(react);
 		pencil: "M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4M13.5 6.5l4 4",
 		play: "M7 4v16l13 -8l-13 -8",
 		plus: "M12 5v14M5 12h14",
+		repeat: "M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3",
 		restore: "M9 14l-4 -4l4 -4M5 10h11a4 4 0 1 1 0 8h-1",
 		retry: "M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4",
 		search: "M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M21 21l-6 -6",
@@ -6944,11 +7550,13 @@ react = __toESM(react);
 		set: "clockCheck",
 		unset: "clockAsk"
 	};
-	function StartChip({ lanes, person, task, today }) {
+	const hintOf = (task, { person, today }) => startHint(task, (pubkey) => person(pubkey).agent, (pubkey) => person(pubkey).name, today);
+	const lookFor = (task, { person, today }) => lookOf(task, (pubkey) => person(pubkey).agent, today);
+	function StartChip(props) {
+		const { lanes, task, today } = props;
 		if (!isDeferred(task, lanes)) return null;
-		const isAgent = (pubkey) => person(pubkey).agent;
-		const look = lookOf(task, isAgent, today);
-		return /* @__PURE__ */ react$1.createElement(Hint, { text: startHint(task, isAgent, (pubkey) => person(pubkey).name, today) }, /* @__PURE__ */ react$1.createElement("span", {
+		const look = lookFor(task, props);
+		return /* @__PURE__ */ react$1.createElement(Hint, { text: hintOf(task, props) }, /* @__PURE__ */ react$1.createElement("span", {
 			className: "cht-chip",
 			"data-late": look === "missed" || void 0,
 			"data-start": look
@@ -6957,6 +7565,41 @@ react = __toESM(react);
 			size: 12
 		}), startText(task, today)));
 	}
+	function StartClock({ task }) {
+		const { state, today } = usePage();
+		const { person } = useMembers();
+		if (!isDeferred(task, state.lanes)) return null;
+		const starting = {
+			lanes: state.lanes,
+			person,
+			task,
+			today
+		};
+		const look = lookFor(task, starting);
+		const hint = hintOf(task, starting);
+		return /* @__PURE__ */ react$1.createElement(Hint, { text: hint }, /* @__PURE__ */ react$1.createElement("span", {
+			"aria-label": hint,
+			className: "cht-start-clock",
+			"data-start": look,
+			role: "img"
+		}, /* @__PURE__ */ react$1.createElement(Icon, {
+			name: START_ICON[look],
+			size: 14
+		})));
+	}
+	function StartDay({ task }) {
+		const { state, today } = usePage();
+		if (!isDeferred(task, state.lanes)) return null;
+		const missed = dayOf(/* @__PURE__ */ new Date(task.start * 1e3)) < today;
+		return /* @__PURE__ */ react$1.createElement("span", {
+			className: "cht-chip",
+			"data-late": missed || void 0
+		}, startText(task, today));
+	}
+	const RepeatMark = ({ task: { repeat } }) => repeat ? /* @__PURE__ */ react$1.createElement(Hint, { text: `Repeats ${ruleText(repeat)}` }, /* @__PURE__ */ react$1.createElement("span", { className: "cht-repeats" }, /* @__PURE__ */ react$1.createElement(Icon, {
+		name: "repeat",
+		size: 13
+	}))) : null;
 	function useWaitsForMe() {
 		const { state, viewer } = usePage();
 		return (task) => task.waiting?.person === viewer && isWaiting(task, state.lanes);
@@ -6983,7 +7626,7 @@ react = __toESM(react);
 			};
 		}, [notes]);
 	}
-	function Chips({ hidden = [], task }) {
+	function Chips({ clock = false, hidden = [], task }) {
 		const { blocked, state, today } = usePage();
 		const { person } = useMembers();
 		const shows = (field) => !hidden.includes(field);
@@ -7003,7 +7646,7 @@ react = __toESM(react);
 		}, /* @__PURE__ */ react$1.createElement(Icon, {
 			name: "hand",
 			size: 12
-		}), /* @__PURE__ */ react$1.createElement("span", null, "Blocked"))) : null, starts ? /* @__PURE__ */ react$1.createElement(StartChip, {
+		}), /* @__PURE__ */ react$1.createElement("span", null, "Blocked"))) : null, starts && clock ? /* @__PURE__ */ react$1.createElement(StartDay, { task }) : null, starts && !clock ? /* @__PURE__ */ react$1.createElement(StartChip, {
 			lanes: state.lanes,
 			person,
 			task,
@@ -7174,17 +7817,18 @@ react = __toESM(react);
 	const TaskId = ({ hidden = [], task }) => /* @__PURE__ */ react$1.createElement("span", { className: "cht-id" }, /* @__PURE__ */ react$1.createElement(KindTile, { kind: task.kind }), task.number && !hidden.includes("number") ? `#${task.number}` : null, hidden.includes("priority") ? null : /* @__PURE__ */ react$1.createElement(PriorityMark, {
 		priority: task.priority,
 		size: 12
-	}));
+	}), /* @__PURE__ */ react$1.createElement(RepeatMark, { task }));
 	function CardBody({ onRenamed, task }) {
 		const [{ hiddenFields }] = useDisplay();
 		const shows = (field) => !hiddenFields.includes(field);
 		return /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement("span", { className: "cht-top" }, /* @__PURE__ */ react$1.createElement(TaskId, {
 			hidden: hiddenFields,
 			task
-		}), shows("assignees") ? /* @__PURE__ */ react$1.createElement(Faces, { pubkeys: task.assignees }) : null), /* @__PURE__ */ react$1.createElement(Title$1, {
+		}), /* @__PURE__ */ react$1.createElement("span", { className: "cht-corner" }, shows("assignees") ? /* @__PURE__ */ react$1.createElement(Faces, { pubkeys: task.assignees }) : null, shows("start") ? /* @__PURE__ */ react$1.createElement(StartClock, { task }) : null)), /* @__PURE__ */ react$1.createElement(Title$1, {
 			...onRenamed ? { onRenamed } : {},
 			task
 		}), /* @__PURE__ */ react$1.createElement(Waits, { task }, (title, reason) => /* @__PURE__ */ react$1.createElement("span", { className: "cht-waits" }, /* @__PURE__ */ react$1.createElement("strong", null, title), /* @__PURE__ */ react$1.createElement("span", null, reason))), /* @__PURE__ */ react$1.createElement(Chips, {
+			clock: true,
 			hidden: hiddenFields,
 			task
 		}));
@@ -7194,7 +7838,7 @@ react = __toESM(react);
 		return count ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-older" }, count, " older hidden · ", DONE_NAME[doneWindow].toLowerCase(), " shown") : null;
 	}
 	function Card({ cell, hidden, movable, onRename, renaming, selected, task }) {
-		const { openTask } = usePage();
+		const { openTask, state } = usePage();
 		const waitsForMe = useWaitsForMe();
 		const { isDragging, listeners, setNodeRef } = useDraggable({
 			id: `${cell} ${task.id}`,
@@ -7211,6 +7855,7 @@ react = __toESM(react);
 			"data-dragged": isDragging || void 0,
 			"data-hidden": isDragging && hidden || void 0,
 			"data-selected": selected || void 0,
+			"data-stacked": isUnstarted(task, state.lanes) && comesAgain(task) || void 0,
 			"data-task": task.id,
 			"data-waiting": waitsForMe(task) || void 0,
 			ref: setNodeRef
@@ -7601,11 +8246,11 @@ react = __toESM(react);
 	}
 
 // src/ui/cards.tsx
-	const nothing$1 = () => () => {};
+	const nothing$2 = () => () => {};
 	function useTask({ boards, relay }, { channel, task: id }) {
 		const session = useConnection(relay);
 		const { board } = useBoard(boards, session, channel);
-		const state = react$1.useSyncExternalStore(board?.subscribe ?? nothing$1, () => board?.snapshot());
+		const state = react$1.useSyncExternalStore(board?.subscribe ?? nothing$2, () => board?.snapshot());
 		const task = state?.tasks.find((other) => other.id === id);
 		const people = task?.assignees ?? [];
 		const known = usePeopleOf(session, people);
@@ -7623,7 +8268,7 @@ react = __toESM(react);
 	const NO_ONE = {
 		profiles: {
 			snapshot: () => /* @__PURE__ */ new Map(),
-			subscribe: nothing$1,
+			subscribe: nothing$2,
 			ensure: async () => {}
 		},
 		media: () => void 0
@@ -8061,7 +8706,7 @@ react = __toESM(react);
 		priority: one.task.priority,
 		size: 14
 	});
-	const TitleLine = ({ one }) => /* @__PURE__ */ react$1.createElement("span", { className: "cht-htitle" }, /* @__PURE__ */ react$1.createElement(OpenTitle, { one }), /* @__PURE__ */ react$1.createElement(Priority, { one }));
+	const TitleLine = ({ one }) => /* @__PURE__ */ react$1.createElement("span", { className: "cht-htitle" }, /* @__PURE__ */ react$1.createElement(OpenTitle, { one }), /* @__PURE__ */ react$1.createElement(Priority, { one }), /* @__PURE__ */ react$1.createElement(RepeatMark, { task: one.task }));
 	const RED = /* @__PURE__ */ new Set(["waiting", "late"]);
 
 // src/home.ts
@@ -8449,7 +9094,7 @@ react = __toESM(react);
 		tasks: [],
 		channels: /* @__PURE__ */ new Map()
 	};
-	const nothing = () => () => {};
+	const nothing$1 = () => () => {};
 	function useEverywhere({ homes }, session) {
 		const [{ error, home }, setHome] = react$1.useState({});
 		react$1.useEffect(() => {
@@ -8461,7 +9106,7 @@ react = __toESM(react);
 				setHome({ error: messageOf(reason) });
 			}
 		}, [homes, session]);
-		const state = react$1.useSyncExternalStore(home?.subscribe ?? nothing, home?.snapshot ?? (() => LOADING));
+		const state = react$1.useSyncExternalStore(home?.subscribe ?? nothing$1, home?.snapshot ?? (() => LOADING));
 		const today = useToday();
 		const viewer = session.viewer ?? "";
 		const people = react$1.useMemo(() => [...new Set(state.tasks.flatMap(({ task }) => [...task.assignees, ...[task.waiting?.by, task.waiting?.person].filter((pubkey) => pubkey !== void 0)]))].sort(), [state.tasks]);
@@ -8969,7 +9614,7 @@ react = __toESM(react);
 		ArrowDown: 7
 	};
 	function Calendar({ from, onChoose, to, today, value }) {
-		const [at, setAt] = react$1.useState(value ?? today);
+		const [at, setAt] = react$1.useState(value ?? (from && from > today ? from : today));
 		const grid = react$1.useRef(null);
 		const walked = react$1.useRef(false);
 		react$1.useEffect(() => {
@@ -9016,21 +9661,307 @@ react = __toESM(react);
 		}, Number(day.slice(8))))));
 	}
 
+// src/ui/fields.tsx
+	const FIELDS = [
+		"Lane",
+		"Assigned to",
+		"Priority",
+		"Type",
+		"Labels",
+		"Module",
+		"Start date",
+		"Due date",
+		"Repeats"
+	];
+	const ICON$1 = {
+		Channel: /* @__PURE__ */ react$1.createElement(Icon, { name: "hash" }),
+		Lane: /* @__PURE__ */ react$1.createElement(Icon, { name: "lane" }),
+		"Assigned to": /* @__PURE__ */ react$1.createElement(Icon, { name: "user" }),
+		Type: /* @__PURE__ */ react$1.createElement(Icon, { name: "type" }),
+		Priority: /* @__PURE__ */ react$1.createElement(PriorityBars, { priority: "high" }),
+		Labels: /* @__PURE__ */ react$1.createElement(Icon, { name: "tag" }),
+		"Start date": /* @__PURE__ */ react$1.createElement(Icon, { name: "clock" }),
+		"Due date": /* @__PURE__ */ react$1.createElement(Icon, { name: "calendar" }),
+		Repeats: /* @__PURE__ */ react$1.createElement(Icon, { name: "repeat" }),
+		Module: /* @__PURE__ */ react$1.createElement(Icon, { name: "module" })
+	};
+	const MANY = ["Assigned to", "Labels"];
+	const nothing = (name) => name === "Repeats" ? "Never" : "None";
+	const FieldLabel = ({ name }) => /* @__PURE__ */ react$1.createElement("span", { className: "cht-field-name" }, ICON$1[name], name);
+	function FieldRow({ below, children, choices, name }) {
+		const many = MANY.includes(name);
+		const empty = nothing(name);
+		return /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement("div", {
+			className: "cht-field",
+			"data-below": below ? "" : void 0
+		}, /* @__PURE__ */ react$1.createElement(FieldLabel, { name }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-value" }, many || !choices ? children ?? (choices ? null : /* @__PURE__ */ react$1.createElement("span", { className: "cht-none" }, empty)) : null, choices ? /* @__PURE__ */ react$1.createElement(Menu, {
+			align: "end",
+			className: many ? "cht-plus" : "cht-control",
+			label: name,
+			trigger: many ? /* @__PURE__ */ react$1.createElement(Icon, {
+				name: "plus",
+				size: 12
+			}) : children ?? empty
+		}, choices) : null)), below);
+	}
+	function useValues() {
+		const { state, today } = usePage();
+		const { person } = useMembers();
+		return (name, task) => {
+			switch (name) {
+				case "Lane": {
+					const lane = laneFor(state.lanes, {
+						lane: task.lane,
+						status: "open"
+					});
+					return /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(LaneMark, { type: lane.type }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, lane.name));
+				}
+				case "Assigned to": return task.assignees.length ? task.assignees.map((pubkey) => /* @__PURE__ */ react$1.createElement("span", {
+					className: "cht-chip",
+					key: pubkey
+				}, /* @__PURE__ */ react$1.createElement(Face, { person: person(pubkey) }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, person(pubkey).name))) : null;
+				case "Type": return /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(KindMark, { kind: task.kind }), KIND_NAME[task.kind]);
+				case "Priority": return /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(PriorityMark, { priority: task.priority }), PRIORITY_NAME[task.priority]);
+				case "Labels": {
+					const labels = state.labels.filter(({ id }) => task.labels.includes(id));
+					return labels.length ? labels.map((label) => /* @__PURE__ */ react$1.createElement("span", {
+						className: "cht-chip",
+						key: label.id
+					}, /* @__PURE__ */ react$1.createElement(LabelDot, { color: label.color }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, label.name))) : null;
+				}
+				case "Module": {
+					const module = state.modules.find(({ id }) => id === task.module);
+					return module ? /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, module.name) : null;
+				}
+				case "Start date": return task.start ? /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Icon, { name: "clock" }), momentLabel(task.start, today)) : null;
+				case "Due date": return task.due ? /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Icon, { name: "calendar" }), dayLabel(task.due, today)) : null;
+				case "Repeats": return task.repeat ? /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Icon, { name: "repeat" }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, ruleName(task.repeat))) : null;
+			}
+		};
+	}
+
+// src/ui/repeats.tsx
+	const EVERY = {
+		week: [
+			1,
+			2,
+			3,
+			4
+		],
+		month: [
+			1,
+			2,
+			3,
+			6,
+			12
+		]
+	};
+	const everyText = (every, unit) => every === 1 ? `Every ${unit}` : `Every ${every} ${unit}s`;
+	const DATES = 8;
+	function RepeatChoices({ onChange, start, value }) {
+		const { today } = usePage();
+		const [choosing, setChoosing] = react$1.useState();
+		const back = (name) => /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(MenuItem, {
+			icon: "back",
+			keepOpen: true,
+			onSelect: () => setChoosing(void 0)
+		}, name), /* @__PURE__ */ react$1.createElement(MenuLine, null));
+		if (value && choosing === "every") return /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, back("How often"), EVERY[value.unit].map((every) => /* @__PURE__ */ react$1.createElement(MenuItem, {
+			checked: every === value.every,
+			keepOpen: true,
+			key: every,
+			onSelect: () => {
+				setChoosing(void 0);
+				onChange({
+					...value,
+					every
+				});
+			}
+		}, everyText(every, value.unit))));
+		if (value && choosing === "ends") {
+			const end = (until) => {
+				setChoosing(void 0);
+				onChange({
+					...value,
+					until
+				});
+			};
+			return /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, back("Ends"), /* @__PURE__ */ react$1.createElement(MenuItem, {
+				checked: !value.until,
+				keepOpen: true,
+				onSelect: () => end(void 0)
+			}, "Never"), /* @__PURE__ */ react$1.createElement("div", { className: "cht-due" }, /* @__PURE__ */ react$1.createElement(Calendar, {
+				from: value.for,
+				onChoose: end,
+				today,
+				value: value.until
+			})));
+		}
+		const { skip, until } = value ?? {};
+		const rest = {
+			every: 1,
+			...until && { until },
+			...skip && { skip }
+		};
+		const day = Number(start.slice(8));
+		const units = [
+			[
+				"Never",
+				void 0,
+				void 0
+			],
+			[
+				"Weekly",
+				"week",
+				{
+					...rest,
+					unit: "week",
+					days: [weekdayOf(start)]
+				}
+			],
+			[
+				"Monthly",
+				"month",
+				{
+					...rest,
+					unit: "month",
+					day
+				}
+			]
+		];
+		return /* @__PURE__ */ react$1.createElement("div", { className: "cht-due cht-repeat" }, /* @__PURE__ */ react$1.createElement("div", { className: "cht-units" }, units.map(([name, unit, rule]) => /* @__PURE__ */ react$1.createElement("button", {
+			"aria-pressed": value?.unit === unit,
+			className: "cht-control",
+			key: name,
+			onClick: () => value?.unit === unit || onChange(rule),
+			type: "button"
+		}, name))), value ? /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement("div", { className: "cht-repeat-line" }, /* @__PURE__ */ react$1.createElement(Icon, { name: "repeat" }), "How often", /* @__PURE__ */ react$1.createElement("button", {
+			className: "cht-control",
+			onClick: () => setChoosing("every"),
+			type: "button"
+		}, everyText(value.every, value.unit), /* @__PURE__ */ react$1.createElement(Icon, {
+			name: "caret",
+			size: 14
+		}))), value.unit === "week" ? /* @__PURE__ */ react$1.createElement("div", { className: "cht-days" }, WEEKDAYS.map((name, at) => /* @__PURE__ */ react$1.createElement("button", {
+			"aria-pressed": value.days.includes(at),
+			key: name,
+			onClick: () => {
+				const days = [...toggled(value.days, at)].sort();
+				if (days.length) onChange({
+					...value,
+					days
+				});
+			},
+			type: "button"
+		}, name))) : /* @__PURE__ */ react$1.createElement(MonthDay, {
+			onChange,
+			start: day,
+			value
+		}), /* @__PURE__ */ react$1.createElement("div", { className: "cht-repeat-line cht-repeat-ends" }, /* @__PURE__ */ react$1.createElement(Icon, { name: "calendar" }), "Ends", /* @__PURE__ */ react$1.createElement("button", {
+			className: "cht-control",
+			onClick: () => setChoosing("ends"),
+			type: "button"
+		}, value.until ? dateLabel(value.until, today) : "Never", /* @__PURE__ */ react$1.createElement(Icon, {
+			name: "caret",
+			size: 14
+		}))), /* @__PURE__ */ react$1.createElement(Dates, {
+			onChange,
+			value
+		})) : null);
+	}
+	function MonthDay({ onChange, start, value }) {
+		const day = value.day === "last" ? start : value.day;
+		return /* @__PURE__ */ react$1.createElement("div", { className: "cht-month-day" }, [day, "last"].map((one) => /* @__PURE__ */ react$1.createElement("label", { key: one }, /* @__PURE__ */ react$1.createElement("input", {
+			checked: value.day === one,
+			onChange: () => onChange({
+				...value,
+				day: one
+			}),
+			type: "radio"
+		}), one === "last" ? "On the last day of the month" : `On the ${ordinal(one)}`)), value.day !== "last" && value.day > 28 ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-hint" }, "Shorter months use their last day.") : null);
+	}
+	function Dates({ onChange, value }) {
+		const dates = comingDates(value, DATES);
+		if (!dates.length) return null;
+		return /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement("div", { className: "cht-repeat-line" }, "Coming dates. Click one to skip it."), /* @__PURE__ */ react$1.createElement("div", { className: "cht-dates" }, dates.map((date) => /* @__PURE__ */ react$1.createElement("button", {
+			"aria-pressed": value.skip.includes(date),
+			className: "cht-chip",
+			key: date,
+			onClick: () => onChange({
+				...value,
+				skip: toggled(value.skip, date)
+			}),
+			type: "button"
+		}, dateLabel(date, date)))));
+	}
+	function useNewest(task) {
+		const { state } = usePage();
+		return newestOf(task, state.tasks) ?? task;
+	}
+	function useRepeat(task) {
+		const newest = useNewest(task);
+		return newest.next ? void 0 : newest.repeat;
+	}
+	function RepeatChoicesOf({ task }) {
+		const { state } = usePage();
+		const { setRepeat } = useChanges();
+		const newest = useNewest(task);
+		const [rule, setRule] = react$1.useState(useRepeat(task));
+		const [changed, setChanged] = react$1.useState(false);
+		const latest = react$1.useRef(() => {});
+		latest.current = () => {
+			if (changed) setRepeat(newest, rule);
+		};
+		react$1.useEffect(() => () => latest.current(), []);
+		const now = seconds();
+		return /* @__PURE__ */ react$1.createElement(RepeatChoices, {
+			onChange: (next) => {
+				setRule(next);
+				setChanged(true);
+			},
+			start: dayOf(/* @__PURE__ */ new Date((newest.start ?? now) * 1e3)),
+			value: rule && (isUnstarted(newest, state.lanes) ? repeating(rule, newest, now).repeat : repeatingFrom(rule, newest, now))
+		});
+	}
+	function RepeatLines({ forAll, onForAll, task }) {
+		const { board, openTask, state, today, ui } = usePage();
+		const { lanes, tasks } = state;
+		const newest = useNewest(task);
+		const next = tasks.find(({ previous }) => previous === task.id);
+		const later = newest === task ? comesAgain(task) : isUnstarted(newest, lanes) && !task.archived;
+		const line = next ? /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, "Next:", " ", /* @__PURE__ */ react$1.createElement("button", {
+			className: "cht-again",
+			onClick: () => openTask(next.id),
+			type: "button"
+		}, "#", next.number), next.start && isUnstarted(next, lanes) ? `, starts ${dateLabel(dayOf(/* @__PURE__ */ new Date(next.start * 1e3)), today)}` : null) : task.repeat && !task.next ? againText(task.repeat, today) : null;
+		if (!line && !later) return null;
+		return /* @__PURE__ */ react$1.createElement("div", { className: "cht-repeat-lines" }, line ? /* @__PURE__ */ react$1.createElement("span", null, line) : null, later && board.can("editTasks") && !task.newer ? /* @__PURE__ */ react$1.createElement(Hint, { text: "Leave it off to change only this task. The lane, links and files always stay with this one, and later ones keep their days." }, /* @__PURE__ */ react$1.createElement("span", { className: "cht-for-all" }, /* @__PURE__ */ react$1.createElement(ui.Checkbox, {
+			checked: forAll,
+			label: "Apply changes to all later tasks",
+			onCheckedChange: onForAll
+		}))) : null);
+	}
+
 // src/ui/dialogs.tsx
 	const Title = ({ children, icon }) => /* @__PURE__ */ react$1.createElement("span", { className: "cht cht-dialog-title" }, /* @__PURE__ */ react$1.createElement(Icon, {
 		name: icon,
 		size: 18
 	}), children);
-	const ICON_PILL = "cht-pill cht-unset cht-icon-pill";
-	const pillFor = (value) => value === void 0 ? "cht-pill cht-unset" : value.length > 12 ? "cht-pill cht-named" : "cht-pill";
+	const startingAt = ({ due, repeat }, start) => repeat && start ? repeating(movedTo(repeat, start), {
+		due,
+		start
+	}, seconds()) : {
+		start,
+		repeat: void 0
+	};
 	function NewTask({ from, into, onClose }) {
 		const { board, channel, openTask, state, today, ui, viewer } = usePage();
 		const { attempt, tell } = useChanges();
-		const { person } = useMembers();
 		const [task, setTask] = react$1.useState({
 			...NEW_TASK,
 			...from
 		});
+		const [chosen, setChosen] = react$1.useState(false);
 		const [quietly, setQuietly] = react$1.useState(false);
 		const [saving, setSaving] = react$1.useState(false);
 		const [more, setMore] = react$1.useState(false);
@@ -9053,15 +9984,19 @@ react = __toESM(react);
 			lane: task.lane,
 			status: "open"
 		});
-		const label = state.labels.find(({ id }) => id === task.labels[0]);
-		const module = state.modules.find(({ id }) => id === task.module);
-		const [first] = task.assignees;
+		const valueFor = useValues();
+		const row = (name, choices, below) => /* @__PURE__ */ react$1.createElement(FieldRow, {
+			below,
+			choices,
+			name
+		}, valueFor(name, task));
 		const others = task.assignees.some((pubkey) => pubkey !== viewer);
 		const add = async () => {
 			setSaving(true);
 			const added = await attempt(async () => {
 				const made = await board.addTask({
 					...task,
+					...task.repeat && repeating(task.repeat, task, seconds()),
 					lane: lane.id,
 					...task.start && { asked: seconds() }
 				});
@@ -9113,97 +10048,44 @@ react = __toESM(react);
 			onChange: (event) => set({ notes: event.target.value }),
 			placeholder: "Notes",
 			value: task.notes
-		}), into ? /* @__PURE__ */ react$1.createElement("div", { className: "cht-pills" }, into) : null, /* @__PURE__ */ react$1.createElement("div", { className: "cht-pills" }, /* @__PURE__ */ react$1.createElement(Menu, {
-			className: lane.name.length > 12 ? pillFor(lane.name) : "cht-pill cht-unset",
-			label: `Lane: ${lane.name}`,
-			trigger: /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(LaneMark, {
-				size: 14,
-				type: lane.type
-			}), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, lane.name))
-		}, /* @__PURE__ */ react$1.createElement(LaneChoices, {
+		}), /* @__PURE__ */ react$1.createElement("div", { className: "cht-new-fields" }, /* @__PURE__ */ react$1.createElement("div", null, into ? /* @__PURE__ */ react$1.createElement("div", { className: "cht-field" }, /* @__PURE__ */ react$1.createElement(FieldLabel, { name: "Channel" }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-value" }, into)) : null, row("Lane", /* @__PURE__ */ react$1.createElement(LaneChoices, {
 			onChange: (id) => set({ lane: id }),
 			value: lane.id
-		})), /* @__PURE__ */ react$1.createElement(Menu, {
-			className: pillFor(first && person(first).name),
-			label: "Assigned to",
-			trigger: first ? /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Face, { person: person(first) }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, task.assignees.length > 1 ? `${task.assignees.length} members` : person(first).name)) : /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Icon, {
-				name: "user",
-				size: 14
-			}), "Assign")
-		}, /* @__PURE__ */ react$1.createElement(PeopleChoices, {
+		})), row("Assigned to", /* @__PURE__ */ react$1.createElement(PeopleChoices, {
 			onChange: (assignees) => set({ assignees }),
 			value: task.assignees
-		})), /* @__PURE__ */ react$1.createElement(Menu, {
-			className: ICON_PILL,
-			hint: true,
-			label: `Type: ${KIND_NAME[task.kind]}`,
-			trigger: /* @__PURE__ */ react$1.createElement(KindMark, {
-				kind: task.kind,
-				size: 14
-			})
-		}, /* @__PURE__ */ react$1.createElement(KindChoices, {
-			onChoose: (kind) => set({ kind }),
-			value: [task.kind]
-		})), /* @__PURE__ */ react$1.createElement(Menu, {
-			className: ICON_PILL,
-			hint: true,
-			label: `Priority: ${PRIORITY_NAME[task.priority]}`,
-			trigger: /* @__PURE__ */ react$1.createElement(PriorityMark, {
-				priority: task.priority,
-				size: 14
-			})
-		}, /* @__PURE__ */ react$1.createElement(PriorityChoices, {
-			onChoose: (priority) => set({ priority }),
-			value: [task.priority]
-		})), /* @__PURE__ */ react$1.createElement(Menu, {
-			className: label ? pillFor(label.name) : ICON_PILL,
-			hint: true,
-			label: "Labels",
-			trigger: label ? /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(LabelDot, { color: label.color }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, task.labels.length > 1 ? `${task.labels.length} labels` : label.name)) : /* @__PURE__ */ react$1.createElement(Icon, {
-				name: "tag",
-				size: 14
-			})
-		}, /* @__PURE__ */ react$1.createElement(LabelChoices, {
-			onChange: (labels) => set({ labels }),
-			value: task.labels
-		})), /* @__PURE__ */ react$1.createElement(Menu, {
-			className: module ? pillFor(module.name) : ICON_PILL,
-			hint: true,
-			label: "Module",
-			trigger: /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Icon, {
-				name: "module",
-				size: 14
-			}), module ? /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, module.name) : null)
-		}, /* @__PURE__ */ react$1.createElement(ModuleChoices, {
-			onChange: ([id]) => set({ module: id }),
-			value: task.module ? [task.module] : []
-		})), /* @__PURE__ */ react$1.createElement(Menu, {
-			className: "cht-pill cht-unset",
-			label: "Start date",
-			trigger: /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Icon, {
-				name: "clock",
-				size: 14
-			}), task.start ? momentLabel(task.start, today) : "Start date")
-		}, /* @__PURE__ */ react$1.createElement(StartChoices, {
+		})), row("Start date", /* @__PURE__ */ react$1.createElement(StartChoices, {
 			due: task.due,
-			onChange: (start) => set({ start }),
+			onChange: (start) => {
+				setChosen(!!start);
+				set(startingAt(task, start));
+			},
 			value: task.start
-		})), /* @__PURE__ */ react$1.createElement(Menu, {
-			className: "cht-pill cht-unset",
-			label: "Due date",
-			trigger: /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Icon, {
-				name: "calendar",
-				size: 14
-			}), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, task.due ? dayLabel(task.due, today) : "Due date"))
-		}, /* @__PURE__ */ react$1.createElement(DueChoices, {
+		})), row("Due date", /* @__PURE__ */ react$1.createElement(DueChoices, {
 			from: task.start ? dayOf(/* @__PURE__ */ new Date(task.start * 1e3)) : void 0,
 			onChange: (due) => set({ due }),
 			value: task.due
-		}))), others && !task.start ? /* @__PURE__ */ react$1.createElement(ui.Checkbox, {
+		})), row("Repeats", /* @__PURE__ */ react$1.createElement(RepeatChoices, {
+			onChange: (rule) => set(rule ? repeating(rule, task, seconds(), { chosen }) : { repeat: void 0 }),
+			start: dayOf(/* @__PURE__ */ new Date((task.start ?? seconds()) * 1e3)),
+			value: task.repeat
+		}), task.repeat ? /* @__PURE__ */ react$1.createElement("p", { className: "cht-again-on" }, againText(task.repeat, today)) : null)), /* @__PURE__ */ react$1.createElement("div", null, row("Type", /* @__PURE__ */ react$1.createElement(KindChoices, {
+			onChoose: (kind) => set({ kind }),
+			value: [task.kind]
+		})), row("Priority", /* @__PURE__ */ react$1.createElement(PriorityChoices, {
+			onChoose: (priority) => set({ priority }),
+			value: [task.priority]
+		})), row("Labels", /* @__PURE__ */ react$1.createElement(LabelChoices, {
+			onChange: (labels) => set({ labels }),
+			value: task.labels
+		})), row("Module", /* @__PURE__ */ react$1.createElement(ModuleChoices, {
+			onChange: ([id]) => set({ module: id }),
+			value: task.module ? [task.module] : []
+		})), others && !task.start ? /* @__PURE__ */ react$1.createElement("div", { className: "cht-field" }, /* @__PURE__ */ react$1.createElement(ui.Checkbox, {
 			checked: quietly,
 			label: quietLabel(state),
 			onCheckedChange: setQuietly
-		}) : null));
+		})) : null))));
 	}
 	const ACTION_NAME = {
 		addTasks: "Add tasks",
@@ -9437,7 +10319,7 @@ react = __toESM(react);
 		}, /* @__PURE__ */ react$1.createElement("span", { className: "cht-id" }, /* @__PURE__ */ react$1.createElement(KindTile, { kind }), number ? `#${number}` : null, /* @__PURE__ */ react$1.createElement(PriorityMark, {
 			priority,
 			size: 12
-		})), /* @__PURE__ */ react$1.createElement("span", { className: "cht-title" }, /* @__PURE__ */ react$1.createElement(OpenTitle, { one })), wait ? /* @__PURE__ */ react$1.createElement("span", { className: "cht-waits-line" }, /* @__PURE__ */ react$1.createElement(Icon, {
+		}), /* @__PURE__ */ react$1.createElement(RepeatMark, { task: one.task })), /* @__PURE__ */ react$1.createElement("span", { className: "cht-title" }, /* @__PURE__ */ react$1.createElement(OpenTitle, { one })), wait ? /* @__PURE__ */ react$1.createElement("span", { className: "cht-waits-line" }, /* @__PURE__ */ react$1.createElement(Icon, {
 			name: "hourglass",
 			size: 14
 		}), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, wait.text)) : null, due && group !== "done" ? /* @__PURE__ */ react$1.createElement("span", { className: "cht-chips" }, /* @__PURE__ */ react$1.createElement("span", {
@@ -9502,6 +10384,20 @@ react = __toESM(react);
 			}] : [];
 		});
 	}
+	function repeatChanged(before, after) {
+		if (!after) return before ? [{ text: "Stopped it from repeating" }] : [];
+		const rule = ruleText(after);
+		const until = after.until && dateLabel(after.until, dayOf(/* @__PURE__ */ new Date()));
+		const end = until ? `until ${until}` : "without an end date";
+		const dates = (some, others) => some.filter((date) => !others.includes(date)).map((date) => dateLabel(date, dayOf(/* @__PURE__ */ new Date()))).join(", ");
+		if (!before || ruleText(before) !== rule) return [{ text: `Repeats ${rule}${until ? `, ${end}` : ""}` }];
+		const [more, less] = [dates(after.skip, before.skip), dates(before.skip, after.skip)];
+		return [
+			...before.until === after.until ? [] : [{ text: `Repeats ${end}` }],
+			...more ? [{ text: `Skips ${more}` }] : [],
+			...less ? [{ text: `No longer skips ${less}` }] : []
+		];
+	}
 	function changesOf(before, after, names) {
 		if (!after) return [{ text: "Deleted it" }];
 		if (!before) return [{ text: "Added it" }];
@@ -9531,6 +10427,7 @@ react = __toESM(react);
 			...set("module", "module", before.module && names.module(before.module), after.module && names.module(after.module)),
 			...set("due", "due date", before.due, after.due),
 			...set("start", "start date", startOf(before), startOf(after)),
+			...repeatChanged(before.repeat, after.repeat),
 			...after.scheduled.filter(({ by, for: at }) => !before.scheduled.some((timer) => timer.by === by && timer.for === at)).map((timer) => ({ text: `Set a timer for ${pastMoment(timer.for)}` })),
 			...added("links", before.links, after.links, ({ kind, task }) => `“${RELATED[kind]} ${names.task(task)}”`, link),
 			...added("refs", before.refs, after.refs, refName, link),
@@ -9832,16 +10729,6 @@ react = __toESM(react);
 	}
 
 // src/ui/TaskMenu.tsx
-	const FIELDS = [
-		"Lane",
-		"Assigned to",
-		"Priority",
-		"Type",
-		"Labels",
-		"Module",
-		"Start date",
-		"Due date"
-	];
 	function FieldChoices({ field, task }) {
 		const { state } = usePage();
 		const { edit } = useChanges();
@@ -9873,6 +10760,7 @@ react = __toESM(react);
 				onChange: (due) => void edit(task, { due }),
 				value: task.due
 			});
+			case "Repeats": return /* @__PURE__ */ react$1.createElement(RepeatChoicesOf, { task });
 		}
 	}
 	function TaskActions({ onAsk, task }) {
@@ -10082,36 +10970,16 @@ react = __toESM(react);
 	}
 
 // src/ui/TaskPanel.tsx
-	const FIELD_ICON = {
-		Lane: /* @__PURE__ */ react$1.createElement(Icon, { name: "lane" }),
-		"Assigned to": /* @__PURE__ */ react$1.createElement(Icon, { name: "user" }),
-		Type: /* @__PURE__ */ react$1.createElement(Icon, { name: "type" }),
-		Priority: /* @__PURE__ */ react$1.createElement(PriorityBars, { priority: "high" }),
-		Labels: /* @__PURE__ */ react$1.createElement(Icon, { name: "tag" }),
-		"Start date": /* @__PURE__ */ react$1.createElement(Icon, { name: "clock" }),
-		"Due date": /* @__PURE__ */ react$1.createElement(Icon, { name: "calendar" }),
-		Module: /* @__PURE__ */ react$1.createElement(Icon, { name: "module" })
-	};
-	const None = () => /* @__PURE__ */ react$1.createElement("span", { className: "cht-none" }, "None");
-	function Field({ below, children, many = false, name, task }) {
+	function Field({ below, children, name, task }) {
 		const may = useMayEdit(task);
-		const choices = /* @__PURE__ */ react$1.createElement(FieldChoices, {
-			field: name,
-			task
-		});
-		const field = /* @__PURE__ */ react$1.createElement("div", {
-			className: "cht-field",
-			"data-below": below ? "" : void 0
-		}, /* @__PURE__ */ react$1.createElement("span", { className: "cht-field-name" }, FIELD_ICON[name], name), /* @__PURE__ */ react$1.createElement("span", { className: "cht-value" }, many || !may ? children ?? (may ? null : /* @__PURE__ */ react$1.createElement(None, null)) : null, may ? /* @__PURE__ */ react$1.createElement(Menu, {
-			align: "end",
-			className: many ? "cht-plus" : "cht-control",
-			label: name,
-			trigger: many ? /* @__PURE__ */ react$1.createElement(Icon, {
-				name: "plus",
-				size: 12
-			}) : children ?? "None"
-		}, choices) : null));
-		return below ? /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, field, below) : field;
+		return /* @__PURE__ */ react$1.createElement(FieldRow, {
+			below,
+			choices: may ? /* @__PURE__ */ react$1.createElement(FieldChoices, {
+				field: name,
+				task
+			}) : void 0,
+			name
+		}, children);
 	}
 	function useSeconds() {
 		const [now, setNow] = react$1.useState(seconds);
@@ -10573,16 +11441,25 @@ react = __toESM(react);
 		dateStyle: "medium",
 		timeStyle: "short"
 	});
-	function Details({ filling, onFill, showNumber = (number) => /* @__PURE__ */ react$1.createElement("span", { className: "cht-id" }, number), task }) {
-		const { session, state, today, ui } = usePage();
+	function Details(props) {
+		const { id } = props.task;
+		const [ticked, setTicked] = react$1.useState();
+		const forAll = ticked === id;
+		return /* @__PURE__ */ react$1.createElement(ForAllContext.Provider, { value: forAll }, /* @__PURE__ */ react$1.createElement(DetailsOf, {
+			...props,
+			forAll,
+			onForAll: (on) => setTicked(on ? id : void 0)
+		}));
+	}
+	function DetailsOf({ filling, forAll, onFill, onForAll, showNumber = (number) => /* @__PURE__ */ react$1.createElement("span", { className: "cht-id" }, number), task }) {
+		const { session, state, ui } = usePage();
 		const { archive } = useChanges();
-		const { person } = useMembers();
 		const creator = usePeople(session, task.createdBy ? [task.createdBy] : []);
 		const may = useMayEdit(task);
 		const uploads = useUploads(task);
 		const lane = laneFor(state.lanes, task);
-		const labels = state.labels.filter(({ id }) => task.labels.includes(id));
-		const module = state.modules.find(({ id }) => id === task.module);
+		const valueFor = useValues();
+		const repeat = useRepeat(task);
 		const number = task.number ? `#${task.number}` : "No number";
 		const waitForm = may && filling === "waiting" ? /* @__PURE__ */ react$1.createElement(Section, {
 			action: /* @__PURE__ */ react$1.createElement("button", {
@@ -10619,37 +11496,37 @@ react = __toESM(react);
 		}), /* @__PURE__ */ react$1.createElement(Field, {
 			name: "Lane",
 			task
-		}, /* @__PURE__ */ react$1.createElement(LaneMark, { type: lane.type }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, task.status === "canceled" && lane.type !== "canceled" ? `${lane.name} (canceled)` : lane.name)), /* @__PURE__ */ react$1.createElement(Field, {
-			many: true,
-			name: "Assigned to",
+		}, /* @__PURE__ */ react$1.createElement(LaneMark, { type: lane.type }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, task.status === "canceled" && lane.type !== "canceled" ? `${lane.name} (canceled)` : lane.name)), [
+			"Assigned to",
+			"Type",
+			"Priority",
+			"Labels"
+		].map((name) => /* @__PURE__ */ react$1.createElement(Field, {
+			key: name,
+			name,
 			task
-		}, task.assignees.length ? task.assignees.map((pubkey) => /* @__PURE__ */ react$1.createElement("span", {
-			className: "cht-chip",
-			key: pubkey
-		}, /* @__PURE__ */ react$1.createElement(Face, { person: person(pubkey) }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, person(pubkey).name))) : null), /* @__PURE__ */ react$1.createElement(Field, {
-			name: "Type",
-			task
-		}, /* @__PURE__ */ react$1.createElement(KindMark, { kind: task.kind }), KIND_NAME[task.kind]), /* @__PURE__ */ react$1.createElement(Field, {
-			name: "Priority",
-			task
-		}, /* @__PURE__ */ react$1.createElement(PriorityMark, { priority: task.priority }), PRIORITY_NAME[task.priority]), /* @__PURE__ */ react$1.createElement(Field, {
-			many: true,
-			name: "Labels",
-			task
-		}, labels.length ? labels.map((label) => /* @__PURE__ */ react$1.createElement("span", {
-			className: "cht-chip",
-			key: label.id
-		}, /* @__PURE__ */ react$1.createElement(LabelDot, { color: label.color }), /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, label.name))) : null), /* @__PURE__ */ react$1.createElement(Field, {
+		}, valueFor(name, task))), /* @__PURE__ */ react$1.createElement(Field, {
 			below: isDeferred(task, state.lanes) ? /* @__PURE__ */ react$1.createElement(StartLineOf, { task }) : null,
 			name: "Start date",
 			task
-		}, task.start ? /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Icon, { name: "clock" }), momentLabel(task.start, today)) : null), /* @__PURE__ */ react$1.createElement(Field, {
+		}, valueFor("Start date", task)), /* @__PURE__ */ react$1.createElement(Field, {
 			name: "Due date",
 			task
-		}, task.due ? /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Icon, { name: "calendar" }), dayLabel(task.due, today)) : null), /* @__PURE__ */ react$1.createElement(Field, {
+		}, valueFor("Due date", task)), /* @__PURE__ */ react$1.createElement(Field, {
+			below: /* @__PURE__ */ react$1.createElement(RepeatLines, {
+				forAll,
+				onForAll,
+				task
+			}),
+			name: "Repeats",
+			task
+		}, valueFor("Repeats", {
+			...task,
+			repeat
+		})), /* @__PURE__ */ react$1.createElement(Field, {
 			name: "Module",
 			task
-		}, module ? /* @__PURE__ */ react$1.createElement("span", { className: "cht-cut" }, module.name) : null), may && isUnfinished(lane) ? waitForm ?? /* @__PURE__ */ react$1.createElement(WaitingField, {
+		}, valueFor("Module", task)), may && isUnfinished(lane) ? waitForm ?? /* @__PURE__ */ react$1.createElement(WaitingField, {
 			onEdit: () => onFill("waiting"),
 			task
 		}) : null, /* @__PURE__ */ react$1.createElement(Links, {
@@ -11834,8 +12711,7 @@ react = __toESM(react);
 		}, /* @__PURE__ */ react$1.createElement(NewTask, {
 			from: { assignees: [viewer] },
 			into: /* @__PURE__ */ react$1.createElement(ChannelMenu, {
-				align: "start",
-				className: "cht-pill cht-named",
+				className: "cht-control",
 				value: chosen
 			}),
 			onClose
@@ -11956,7 +12832,7 @@ react = __toESM(react);
 		const { conversation, navigation, pages, panels, relay } = ctx;
 		const ui = ctx.reflect.get("ui");
 		if (!ui) throw new Error("Update Buzz to use Channel Tasks.");
-		const boards = createBoards();
+		const boards = createBoards(announceNext);
 		const homes = createHomes(boards);
 		ctx.effect(() => () => {
 			homes.close();
