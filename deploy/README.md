@@ -7,8 +7,11 @@ The web client and the relay on one HTTPS origin, behind Caddy.
   repository server's socket and `/server-agents/*` to buzz-agents' API
   (the Server agents plugin), and proxies everything else to the relay:
   WebSocket upgrades, NIP-11, `/media`, `/git` and the relay's HTTP API.
-  - `BUZZ_DOMAINS` sets the host names, one per community, space-separated
+  - `BUZZ_DOMAINS` sets the domains, one per community, space-separated
     (default `localhost`).
+  - `BUZZ_IP` (optional) is the server's IP address, for communities at it,
+    with or without a port. Its certificate comes from Let's Encrypt, lasts
+    six days and covers every port.
   - `BUZZ_TLS` is `internal` (Caddy's local authority, the default) or
     `acme` (Let's Encrypt, with no account email).
 - **`compose.web.yml`:** an override for the relay's compose stack
