@@ -1,14 +1,21 @@
 # Buzz web client and relay on one origin per community.
-#   BUZZ_DOMAINS  each community's host name, space-separated, e.g.
+#   BUZZ_DOMAINS  each community's domain, space-separated, e.g.
 #                 "buzz.example.com lab.example.com" (default localhost);
 #                 each gets its own certificate
+#   BUZZ_IP       the server's IP address, when communities are on it: one
+#                 certificate for every port (the relay tells the ports
+#                 apart), always from Let's Encrypt, which makes them for
+#                 an IP address with the 6-day "shortlived" profile only
 #   BUZZ_TLS     "internal" for Caddy's local authority (default), or "acme"
 #                for Let's Encrypt (no account email)
+# Without domains or without an IP address, that one is an http:// name
+# nothing asks for: Caddy needs a site there, and gets it no certificate.
+{
+	# Browsers don't name the site when they open an IP address.
+	default_sni {$BUZZ_IP:none}
+}
 
-{$BUZZ_DOMAINS:localhost} {
-	tls {
-		issuer {$BUZZ_TLS:internal}
-	}
+(community) {
 	encode zstd gzip
 
 	# The service worker must always be revalidated, or clients keep an old broker.
@@ -61,4 +68,20 @@
 	handle {
 		reverse_proxy relay:3000
 	}
+}
+
+{$BUZZ_DOMAINS:localhost} {
+	tls {
+		issuer {$BUZZ_TLS:internal}
+	}
+	import community
+}
+
+{$BUZZ_IP:http://no-ip.invalid} {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+	import community
 }

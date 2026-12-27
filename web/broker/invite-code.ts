@@ -5,7 +5,7 @@ const INVITE_CODE = /^v2\.[A-Za-z0-9_-]{43}$/;
 
 /** The code in what the user typed or pasted: a bare code, this community's
  * invite link (`https://<host>/invite/<code>`) or a `buzz://join` link. */
-export function readInvite(input: string, host = location.hostname) {
+export function readInvite(input: string, host = location.host) {
   const value = input.trim();
   if (!value) return { problem: "Enter your invite code." };
   let code = value;
@@ -14,9 +14,9 @@ export function readInvite(input: string, host = location.hostname) {
       const url = new URL(value);
       const match = /^\/invite\/([^/]+)\/?$/.exec(url.pathname);
       if (!match) return { problem: "That link is not an invite link." };
-      if (url.hostname !== host)
+      if (url.host !== host)
         return {
-          problem: `That invite is for ${url.hostname}. Open the link itself to join that community.`,
+          problem: `That invite is for ${url.host}. Open the link itself to join that community.`,
         };
       code = decodeURIComponent(match[1] ?? "");
     } else if (/^buzz:\/\//i.test(value))

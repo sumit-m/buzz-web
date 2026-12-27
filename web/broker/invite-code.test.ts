@@ -22,6 +22,10 @@ describe("readInvite", () => {
       readInvite(`https://other.example.com/invite/${code}`, "buzz.example.com")
         .problem,
     ).toMatch(/other\.example\.com/);
+    expect(
+      readInvite(`https://192.0.2.5:8444/invite/${code}`, "192.0.2.5:8443")
+        .problem,
+    ).toMatch(/192\.0\.2\.5:8444/);
     expect(readInvite(code.slice(0, -1), "buzz.example.com").problem).toMatch(
       /incomplete/,
     );
