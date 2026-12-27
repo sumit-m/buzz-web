@@ -9,8 +9,9 @@
 services:
   caddy:
     environment:
-      # Every community's host, space-separated.
+      # Every community's domain, space-separated, and the server's IP address.
       BUZZ_DOMAINS: ${BUZZ_DOMAINS:-localhost}
+      BUZZ_IP: ${BUZZ_IP:-http://no-ip.invalid}
       BUZZ_TLS: ${BUZZ_TLS:-internal}
     ports: !override
       - "${CADDY_BIND:-127.0.0.1}:${CADDY_HTTP_PORT:-80}:80"
