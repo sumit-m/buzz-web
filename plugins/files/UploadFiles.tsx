@@ -1,7 +1,10 @@
 /** Files added to a repository from the member's device: listed in the commit
  * dialog first, then sent as one commit under the card a Folder shows. */
 import { useRef, useState } from "react";
-import { XIcon } from "../../src/shared/design-system/icons/index";
+import {
+  CloudUploadIcon,
+  XIcon,
+} from "../../src/shared/design-system/icons/index";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { SmallFileIcon } from "../shared/FileIcon";
@@ -148,6 +151,8 @@ export function UploadFiles({
         open={asking}
         pending={commit.pending}
         ready={total <= MAX_BYTES}
+        icon={<CloudUploadIcon size={18} aria-hidden="true" />}
+        news={to.news}
         taken={to.taken}
         title={`Upload ${what}${folder ? ` into ${fileName(folder.slice(0, -1))}` : ""}`}
       >

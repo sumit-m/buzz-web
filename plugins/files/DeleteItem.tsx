@@ -1,6 +1,9 @@
 /** A file or folder of a repository deleted as one commit. */
 import { useState } from "react";
-import { FolderSimpleIcon } from "../../src/shared/design-system/icons/index";
+import {
+  FolderSimpleIcon,
+  TrashIcon,
+} from "../../src/shared/design-system/icons/index";
 import { SmallFileIcon } from "../shared/FileIcon";
 import { type CommitChoice, CommitDialog } from "./CommitDialog";
 import { deletionRefused } from "./deletion";
@@ -72,6 +75,8 @@ export function DeleteItem({
       onCommit={(choice) => void send(choice)}
       pending={commit.pending}
       ready={!gone}
+      icon={<TrashIcon size={18} aria-hidden="true" />}
+      news={committing.news}
       taken={committing.taken}
       title={folder ? "Delete folder?" : "Delete file?"}
     >

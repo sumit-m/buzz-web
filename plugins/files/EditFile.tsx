@@ -4,6 +4,7 @@ import { parsePatch } from "../../src/bundled/diffs/parse";
 import { SmallFileIcon } from "../shared/FileIcon";
 import { patchStats } from "../shared/PatchView";
 import { blobUrl } from "./client";
+import { GitCommitIcon } from "../../src/shared/design-system/icons/index";
 import { CommitDialog } from "./CommitDialog";
 import { EditorPage, useDraft, useDraftPatch } from "./EditorPage";
 import styles from "./Files.module.css";
@@ -101,6 +102,8 @@ export default function EditFile({
             })
           }
           pending={commit.pending}
+          icon={<GitCommitIcon size={18} aria-hidden="true" />}
+          news={committing.news}
           taken={committing.taken}
           title="Commit changes"
         >

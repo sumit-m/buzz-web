@@ -93,6 +93,7 @@ export function MoveItem({
       onCommit={(choice) => void send(choice)}
       pending={commit.pending}
       ready={!still && !problem}
+      news={committing.news}
       taken={committing.taken}
       title={`${action} ${entry.name}`}
     >

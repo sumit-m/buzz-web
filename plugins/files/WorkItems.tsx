@@ -41,7 +41,7 @@ import { AttachedFiles, withoutAttached } from "./Attached";
 import { useFileEyes } from "./PreviewTabs";
 import styles from "./Files.module.css";
 import { loadRepository } from "./repositories";
-import { commentOn, createTask, setItemStatus } from "./manage";
+import { commentOn, createTask, setItemStatus, useNewsChannel } from "./manage";
 import { parseCommit, useCommit } from "./commit";
 import {
   MergeDialog,
@@ -52,13 +52,23 @@ import {
   useReviewEvents,
 } from "./Review";
 import { AuthorAvatar, BackLink, EmptyState, timeAgo } from "./RepoParts";
+import {
+  maintainersOf,
+  mergedMessage,
+  newestStatuses,
+  openedMessage,
+  reviewsOf,
+  STATE_OF,
+  STATUS_KINDS,
+  type State,
+  subject,
+} from "./reviews";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { CommitPill, PatchView } from "../shared/PatchView";
 import { SegmentedToggle } from "../shared/SegmentedToggle";
 
 type Profiles = ReturnType<RelaySession["profiles"]["snapshot"]>;
 type Kind = "issues" | "prs";
-type State = "open" | "done" | "closed" | "draft";
 
 type Filter = "open" | "done" | "closed" | "all";
 const FILTERS: readonly Filter[] = ["open", "done", "closed", "all"];
@@ -71,19 +81,16 @@ export type BranchRemoval = Readonly<{
   remove(name: string, commit: string): Promise<void>;
 }>;
 
-const STATUS_KINDS = [1630, 1631, 1632, 1633];
-const STATE_OF: Record<number, State> = {
-  1630: "open",
-  1631: "done",
-  1632: "closed",
-  1633: "draft",
-};
-
-const subject = (item: EventData) =>
-  value(item, "subject") ?? item.content.split("\n")[0] ?? "";
-
-function StateIcon({ kind, state }: { kind: Kind; state: State }) {
-  const props = { size: 16, "aria-hidden": true as const };
+export function StateIcon({
+  kind,
+  size = 16,
+  state,
+}: {
+  kind: Kind;
+  size?: number;
+  state: State;
+}) {
+  const props = { size, "aria-hidden": true as const };
   if (state === "done")
     return kind === "prs" ? (
       <GitMergeIcon {...props} className={styles.stateDone} />
@@ -101,7 +108,7 @@ function StateIcon({ kind, state }: { kind: Kind; state: State }) {
   );
 }
 
-const stateLabel = (kind: Kind, state: State) =>
+export const stateLabel = (kind: Kind, state: State) =>
   state === "done"
     ? kind === "prs"
       ? "Merged"
@@ -132,29 +139,14 @@ export function useStates(
     if (!read || !detail || !ids) return;
     const controller = new AbortController();
     const entity = detail.entity;
-    const maintainers = entity.event.tags
-      .filter((tag) => tag[0] === "maintainers")
-      .flatMap((tag) => tag.slice(1));
     read([{ kinds: STATUS_KINDS, "#e": ids.split(","), limit: 500 }], {
       signal: controller.signal,
     }).then(
       (events) => {
-        const authors = new Map(detail.items.map((item) => [item.id, item]));
-        const newest = new Map<string, EventData>();
-        for (const event of events) {
-          const root = event.tags.find(
-            (tag) => tag[0] === "e" && tag[3] === "root",
-          )?.[1];
-          const item = root ? authors.get(root) : undefined;
-          if (
-            !item ||
-            ![item.pubkey, entity.owner, ...maintainers].includes(event.pubkey)
-          )
-            continue;
-          const seen = newest.get(item.id);
-          if (!seen || event.created_at >= seen.created_at)
-            newest.set(item.id, event);
-        }
+        const newest = newestStatuses(events, detail.items, [
+          entity.owner,
+          ...maintainersOf(entity.event),
+        ]);
         setStates(
           new Map(
             [...newest].map(([id, event]) => [
@@ -524,13 +516,9 @@ function ItemPage({
   const source = value(item, "branch-name");
   const canSet =
     !!viewer &&
-    [
-      item.pubkey,
-      owner,
-      ...detail.entity.event.tags
-        .filter((tag) => tag[0] === "maintainers")
-        .flatMap((tag) => tag.slice(1)),
-    ].includes(viewer);
+    [item.pubkey, owner, ...maintainersOf(detail.entity.event)].includes(
+      viewer,
+    );
   const mergeable =
     review &&
     current === "open" &&
@@ -543,6 +531,11 @@ function ItemPage({
     try {
       await work();
       reload();
+      if (review)
+        reviewsOf(session).want(
+          { owner, dtag, id: item.id },
+          Date.now() / 1000,
+        );
       return true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -553,10 +546,23 @@ function ItemPage({
   };
   const status = (next: 1630 | 1631 | 1632 | 1633) =>
     void act(() => setItemStatus(route, item, next));
-  const markMerged = (merge: { commit: string; base: string | null }) =>
-    void act(() => setItemStatus(route, item, 1631, merge)).then((done) =>
-      setUnmarked(done ? undefined : merge),
-    );
+  const markMerged = async (merge: { commit: string; base: string | null }) => {
+    const done = await act(() => setItemStatus(route, item, 1631, merge));
+    setUnmarked(done ? undefined : merge);
+    return done;
+  };
+  const news = useNewsChannel(
+    session,
+    value(detail.entity.event, "buzz-channel"),
+  );
+  const markReady = async () => {
+    const done = await act(() => setItemStatus(route, item, 1630));
+    if (done && news)
+      session.messages.send(
+        news.id,
+        openedMessage(subject(item), { owner, dtag, id: item.id }),
+      );
+  };
   const actions = !canSet ? null : shown === "done" ? (
     landed ? (
       <Button
@@ -591,7 +597,8 @@ function ItemPage({
           size="sm"
           variant="prominent"
           disabled={pending}
-          onClick={() => status(1630)}
+          title={news && `Also announces the review in ${news.name}`}
+          onClick={() => void markReady()}
         >
           Ready for review
         </Button>
@@ -600,7 +607,7 @@ function ItemPage({
           size="sm"
           variant="prominent"
           disabled={pending}
-          onClick={() => markMerged(unmarked)}
+          onClick={() => void markMerged(unmarked)}
         >
           Mark as merged
         </Button>
@@ -832,10 +839,21 @@ function ItemPage({
           description={item.content}
           name={profileName(viewer)}
           onClose={() => setMerging(false)}
-          onMerged={(commit, removeBranch) => {
+          news={news}
+          onMerged={(commit, { announce, removeBranch }) => {
             setMerging(false);
             setRefusal(undefined);
-            markMerged({ commit, base: compared.base });
+            void markMerged({ commit, base: compared.base }).then((done) => {
+              if (done && announce && news)
+                session.messages.send(
+                  news.id,
+                  mergedMessage(subject(item), target, {
+                    owner,
+                    dtag,
+                    id: item.id,
+                  }),
+                );
+            });
             if (removeBranch && source)
               branches
                 ?.remove(source, compared.tip)
