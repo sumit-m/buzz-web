@@ -778,7 +778,7 @@ button.row {
   background: var(--surface-inset);
   color: var(--text-standard);
 }
-:is(.branch, .reviewBranch, .reviewInto) > svg {
+:is(.branch, .linkChip, .linkInto) > svg {
   flex: none;
 }
 /* Copy shows with the row under the pointer or the keyboard, outside the
@@ -1067,7 +1067,7 @@ button.row {
   min-width: 0;
 }
 /* A review in a chat, as Channel Tasks draws a task there. */
-.reviewCard {
+.linkCard {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
@@ -1076,33 +1076,33 @@ button.row {
   padding: 0.6875rem 0.75rem;
   border: 1px solid color-mix(in srgb, var(--text-standard) 13%, transparent);
   border-radius: 0.75rem;
-  background: var(--review-card);
+  background: var(--link-card);
   color: var(--text-standard);
   text-align: start;
   cursor: pointer;
-  --review-card: light-dark(
+  --link-card: light-dark(
     #fff,
     color-mix(in srgb, var(--text-standard) 6%, var(--surface-panel))
   );
 }
-.reviewCard:hover {
-  background: color-mix(in srgb, var(--text-standard) 4%, var(--review-card));
+.linkCard:hover {
+  background: color-mix(in srgb, var(--text-standard) 4%, var(--link-card));
 }
 /* The app's slot below a message: two lines. */
-.reviewCard[data-short] {
+.linkCard[data-short] {
   justify-content: center;
   gap: 0.125rem;
-  width: 100%;
+  width: 24rem;
   height: 100%;
   padding-block: 0;
 }
-.reviewTop {
+.linkTop {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
 }
-.reviewFacts {
+.linkFacts {
   display: flex;
   align-items: center;
   gap: 0.4375rem;
@@ -1112,10 +1112,11 @@ button.row {
   font-weight: 500;
   line-height: 1.25rem;
 }
-.reviewFacts + .reviewFacts {
+.linkFacts + .linkFacts {
   flex: none;
+  max-width: 60%;
 }
-.reviewTile {
+.linkTile {
   display: grid;
   flex: none;
   place-items: center;
@@ -1125,40 +1126,49 @@ button.row {
   background: color-mix(in srgb, currentcolor 16%, transparent);
   color: light-dark(#5a50d8, #8b93f8);
 }
-.reviewTitle {
+.linkTile[data-kind="commit"] {
+  color: light-dark(#b45309, #f0a35e);
+}
+.linkTile[data-kind="task"] {
+  color: light-dark(#0369a1, #5cb8ea);
+}
+.linkTile:is([data-kind="folder"], [data-kind="directory"]) {
+  color: light-dark(#1d6fd8, #6aa8ff);
+}
+.linkTitle {
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.25rem;
   overflow-wrap: anywhere;
 }
-.reviewCard[data-short] > .reviewTitle {
+.linkCard[data-short] > .linkTitle {
   overflow: hidden;
   font-size: 0.8125rem;
   line-height: 1.125rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.reviewWay {
+.linkLine {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.3125rem;
   min-width: 0;
 }
-.reviewInto {
+.linkInto {
   display: inline-flex;
   align-items: center;
   gap: 0.3125rem;
   min-width: 0;
 }
-.reviewBy {
+.linkBy {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
   min-width: 0;
   font-size: 0.875rem;
 }
-.reviewBranch {
+.linkChip {
   display: inline-flex;
   align-items: center;
   gap: 0.3125rem;
@@ -1170,6 +1180,33 @@ button.row {
   color: var(--text-subtle);
   font-size: 0.75rem;
   font-weight: 500;
+}
+/* A message whose link leads nowhere: its text, as the chat writes it. */
+.linkAlone {
+  margin: 0;
+  white-space: pre-line;
+}
+.linkAlone > a {
+  color: var(--text-message-link);
+}
+.linkHash {
+  font-family: var(--font-mono);
+}
+.linkNote {
+  color: var(--text-metadata);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.linkCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.linesAdded {
+  color: var(--icon-success);
+}
+.linesRemoved {
+  color: var(--text-danger);
 }
 /* A review's commits: hash, subject, who and when, a hairline between. */
 .reviewCommits {

@@ -37,19 +37,16 @@ export const httpsUrl = (value: string) => {
  * as written. Dismissing a card finds its link by this address. */
 export const previewUrl = (raw: string) =>
   httpsUrl(raw) ??
-  (parseBuzzLink(raw)?.format === "plugin" || isReviewLink(raw)
+  (parseBuzzLink(raw)?.format === "plugin" || isEntityLink(raw)
     ? raw
     : undefined);
-/** LOCAL DIVERGENCE (buzz-web): a review's link gets a card too, drawn by
- * plugins/files/ReviewCard.tsx. */
-const isReviewLink = (raw: string) => {
-  const link = parseBuzzLink(raw);
-  return link?.format === "entity" && link.route.type === "pr";
-};
+/** LOCAL DIVERGENCE (buzz-web): links to repositories, commits, tasks and
+ * reviews get a card too, drawn by plugins/files/LinkCard.tsx. */
+const isEntityLink = (raw: string) => parseBuzzLink(raw)?.format === "entity";
 
 /** Whether `text` may name a link that gets a card; false skips parsing it. */
 export const mayHavePreviewLinks = (text: string) =>
-  /https:\/\/|buzz:\/\/(plugin|pr\?)/i.test(text); // LOCAL DIVERGENCE (buzz-web): pr
+  /https:\/\/|buzz:\/\/(plugin|(pr|issue|repo)\?)/i.test(text); // LOCAL DIVERGENCE (buzz-web): pr, issue, repo
 
 export type PreviewLink = Readonly<{
   url: string;

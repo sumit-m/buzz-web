@@ -259,14 +259,22 @@ a diff, such as a picture, gets a row (`shared/patch-files.ts`). Files attached 
 a review or an update (`buzz pr open|update --file`, `imeta` tags as a message's)
 are cards under its text (`files/Attached.tsx`).
 
-**Reviews in chats** (`files/ReviewCard.tsx`, `files/reviews.ts`): a review's
-link (`buzz://pr`) shows its title, with a card below the message; a message
-that is only the link, or that the review was opened or merged, is the card
-itself. A box offers to post it in the repository's channel wherever a review is
-opened or merged, the commit form included; marking a draft ready always posts
-it. Never in a Solo chat, where it would wake the agent. Without this plugin
-the message reads as text. A card asks the relay for the review's state when it
-is shown.
+**Links in chats** (`files/LinkCard.tsx`, `files/linked.ts`): a link to a
+repository, commit, task, review, Folder or subfolder shows its name, with a
+short card below the message. A message that is only the link is the full card.
+Both Buzz's links (`buzz://repo|issue|pr`) and Files' (`buzz://plugin`) work.
+A single file or archive has its own card (`files/LinkedFile.tsx`). A link to
+something missing, or that the viewer can't open, has no card. Cards read
+what they show when they come on screen: tasks, reviews and repositories
+together from the relay, the rest from the repository and Folder server. A
+commit is read once. Copy link on a commit, task or review, on its page and in
+its list, copies Buzz's link.
+
+A message that says a review was opened or merged is that review's card. A box
+offers to post it in the repository's channel wherever a review is opened or
+merged, the commit form included; marking a draft ready always posts it. Never
+in a Solo chat, where it would wake the agent. Without this plugin the message
+reads as text.
 
 - details: 0.X's rows, each with a tinted icon, its latest commit (subject ·
   author; a folder's is its newest file's), the size and when it changed; the
