@@ -60,6 +60,7 @@ import {
 import type { OpenedFile } from "./EditFile";
 import { FileHistory, OlderCommits } from "./FileHistory";
 import { FileSearch } from "./FileSearch";
+import { CopyLinkButton } from "./FilesLink";
 import { useHistory } from "./history";
 import { useSearch } from "./search";
 import type { Version } from "./OldVersion";
@@ -136,7 +137,7 @@ export const profileName = (profiles: Profiles, pubkey: string) => {
 };
 
 /** The profile a commit author's name belongs to, when one is loaded. */
-function authorKey(profiles: Profiles, name: string) {
+export function authorKey(profiles: Profiles, name: string) {
   for (const [pubkey, profile] of profiles)
     if (!profile.nameIsFallback && profile.name === name) return pubkey;
   return undefined;
@@ -354,6 +355,14 @@ function CommitPage({
           {date ? <span>committed {MOMENT.format(date * 1000)}</span> : null}
           <CommitPill hash={route.commit} />
           <CopyHash hash={route.commit} />
+          <CopyLinkButton
+            route={{
+              owner: route.owner,
+              dtag: route.dtag,
+              tab: "commits",
+              commit: route.commit,
+            }}
+          />
           {actions && state.status === "ready" ? (
             <span className={styles.metaEnd}>
               <UndoCommit
@@ -484,18 +493,17 @@ function Commits({
           <ul className={styles.rows}>
             {made.map((c) => {
               const pubkey = authorKey(profiles, c.author);
+              const commitRoute: FilesRoute = {
+                owner: route.owner,
+                dtag: route.dtag,
+                tab: "commits",
+                commit: c.hash,
+              };
               return (
                 <li key={c.hash}>
                   <button
                     className={styles.row}
-                    onClick={() =>
-                      go({
-                        owner: route.owner,
-                        dtag: route.dtag,
-                        tab: "commits",
-                        commit: c.hash,
-                      })
-                    }
+                    onClick={() => go(commitRoute)}
                     type="button"
                   >
                     <AuthorAvatar
@@ -516,6 +524,7 @@ function Commits({
                   </button>
                   <span className={styles.rowCopy}>
                     <CopyHash hash={c.hash} />
+                    <CopyLinkButton route={commitRoute} />
                   </span>
                 </li>
               );

@@ -76,7 +76,10 @@ export async function readRepository(
     const response = await fetch(inCommunity(`${ROUTES}/snapshot?${query}`), {
       signal,
     });
-    if (!response.ok) throw new Error("Couldn't load the branch");
+    if (!response.ok)
+      throw Object.assign(new Error("Couldn't load the branch"), {
+        status: response.status,
+      });
     return response.json();
   }
   if (!session.projectGit) throw new Error("Repository reads are unavailable");

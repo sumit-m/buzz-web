@@ -218,6 +218,9 @@ import TablerFolderOpenIcon from "@tabler/icons-react/dist/esm/icons/IconFolderO
 export const FolderOpenIcon = defineIcon("tabler", TablerFolderOpenIcon);
 import TablerFolderPlusIcon from "@tabler/icons-react/dist/esm/icons/IconFolderPlus.mjs";
 export const FolderPlusIcon = defineIcon("tabler", TablerFolderPlusIcon);
+// LOCAL DIVERGENCE (buzz-web): a repository task in chats (plugins/files).
+import TablerSquareCheckIcon from "@tabler/icons-react/dist/esm/icons/IconSquareCheck.mjs";
+export const CheckSquareIcon = defineIcon("tabler", TablerSquareCheckIcon);
 // LOCAL DIVERGENCE: 0.X's repository section glyphs (plugins/files): Files
 // and Tasks.
 import TablerFilesIcon from "@tabler/icons-react/dist/esm/icons/IconFiles.mjs";

@@ -10,10 +10,9 @@ import { useRelaySession } from "../shared/relay";
 import { DocumentCard } from "../viewer/DocumentCard";
 import { DocumentPanel } from "../viewer/DocumentPanel";
 import { useIsShown } from "../viewer/shown";
-import { readRepository } from "./client";
 import { FileContent } from "./FileContent";
-import { parseFilesLink } from "./FilesLink";
-import { listItems } from "./folders";
+import { linkedIn, parseFilesLink } from "./FilesLink";
+import { sharedItems, sharedSnapshot } from "./listings";
 import {
   fileFormat,
   fileName,
@@ -28,16 +27,18 @@ type Place =
   | Readonly<{ folder: string; path: string }>
   | Readonly<{ owner: string; dtag: string; ref?: string; path: string }>;
 
-/** The single file `url` links to, or null: a whole Folder, a directory, an
- * archive or a repository's other pages have no preview. */
+/** The single file `url` links to, which for something in an archive is the
+ * archive, or null: everything else has a card of its own (`LinkCard.tsx`). */
 export function linkedPlace(url: string): Place | null {
   const route = parseFilesLink(url);
-  if (!route || route.archive) return null;
-  if ("folder" in route)
-    return route.file ? { folder: route.folder, path: route.file } : null;
-  const { owner, dtag, ref, path } = route;
-  if (!path || path.endsWith("/") || route.tab || route.item || route.commit)
-    return null;
+  if (!route) return null;
+  if ("folder" in route) {
+    const path = route.archive ?? route.file;
+    return path ? { folder: route.folder, path } : null;
+  }
+  const { owner, dtag, ref } = route;
+  const path = route.archive ?? route.path;
+  if (!path || path.endsWith("/") || linkedIn(route)) return null;
   return { owner, dtag, path, ...(ref ? { ref } : {}) };
 }
 
@@ -49,45 +50,18 @@ export const linkedTarget = (target: string) =>
     ? target.slice(TARGET.length)
     : null;
 
-/** Listings read for the cards on screen, shared for a moment: messages often
- * link to several files of one place. */
-const KEEP_MS = 30_000;
-const reads = new Map<string, Promise<unknown>>();
-function shared<T>(key: string, read: () => Promise<T>): Promise<T> {
-  const known = reads.get(key) as Promise<T> | undefined;
-  if (known) return known;
-  const made = read();
-  reads.set(key, made);
-  setTimeout(() => reads.delete(key), KEEP_MS);
-  made.catch(() => reads.delete(key));
-  return made;
-}
-
 /** The file at `place`, or null when it isn't there. */
 async function findFile(session: RelaySession, place: Place) {
-  const community = session.scope;
   if ("folder" in place) {
     const dir = folderOf(place.path);
-    const items = await shared(
-      JSON.stringify([community, place.folder, dir]),
-      () => listItems(place.folder, dir),
-    );
+    const items = await sharedItems(session, place.folder, dir);
     const item = items.find(
       ({ name, type }) => type === "file" && name === fileName(place.path),
     );
     return item ? folderFile(place.folder, place.path, item) : null;
   }
-  const { owner, dtag, ref, path } = place;
-  const { files } = await shared(
-    JSON.stringify([community, owner, dtag, ref]),
-    () =>
-      readRepository(
-        session,
-        { owner, dtag },
-        new AbortController().signal,
-        ref,
-      ),
-  );
+  const { owner, dtag, path } = place;
+  const { files } = await sharedSnapshot(session, place);
   const file = files.find((candidate) => candidate.path === path);
   return file ? repositoryFile({ owner, dtag }, files, file) : null;
 }

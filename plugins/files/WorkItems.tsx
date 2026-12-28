@@ -38,6 +38,8 @@ import { Input } from "../../src/shared/design-system/ui/Input";
 import { Textarea } from "../../src/shared/design-system/ui/Textarea";
 import type { FilesRoute } from "./Browser";
 import { AttachedFiles, withoutAttached } from "./Attached";
+import { CopyLinkButton } from "./FilesLink";
+import { linksOf } from "./linked";
 import { useFileEyes } from "./PreviewTabs";
 import styles from "./Files.module.css";
 import { loadRepository } from "./repositories";
@@ -57,7 +59,6 @@ import {
   mergedMessage,
   newestStatuses,
   openedMessage,
-  reviewsOf,
   STATE_OF,
   STATUS_KINDS,
   type State,
@@ -531,11 +532,10 @@ function ItemPage({
     try {
       await work();
       reload();
-      if (review)
-        reviewsOf(session).want(
-          { owner, dtag, id: item.id },
-          Date.now() / 1000,
-        );
+      linksOf(session).want(
+        { kind: review ? "review" : "task", owner, dtag, id: item.id },
+        Date.now() / 1000,
+      );
       return true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -650,6 +650,14 @@ function ItemPage({
           />
           <span className={styles.metaName}>{profileName(item.pubkey)}</span>
           <span>opened {timeAgo(item.created_at)}</span>
+          <CopyLinkButton
+            route={{
+              owner,
+              dtag,
+              tab: review ? "review" : "tasks",
+              item: item.id,
+            }}
+          />
           {actions ? (
             <span className={styles.itemActions}>{actions}</span>
           ) : null}
@@ -1037,18 +1045,17 @@ export function WorkItems({
                 const commit = kind === "prs" ? value(item, "c") : undefined;
                 const source =
                   kind === "prs" ? value(item, "branch-name") : undefined;
+                const itemRoute: FilesRoute = {
+                  owner: route.owner,
+                  dtag: route.dtag,
+                  tab: kind === "prs" ? "review" : "tasks",
+                  item: item.id,
+                };
                 return (
                   <li key={item.id}>
                     <button
                       className={styles.row}
-                      onClick={() =>
-                        go({
-                          owner: route.owner,
-                          dtag: route.dtag,
-                          tab: kind === "prs" ? "review" : "tasks",
-                          item: item.id,
-                        })
-                      }
+                      onClick={() => go(itemRoute)}
                       type="button"
                     >
                       <span
@@ -1087,6 +1094,9 @@ export function WorkItems({
                         />
                       </span>
                     </button>
+                    <span className={styles.rowCopy}>
+                      <CopyLinkButton route={itemRoute} />
+                    </span>
                   </li>
                 );
               })}
