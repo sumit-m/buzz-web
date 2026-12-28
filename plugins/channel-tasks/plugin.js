@@ -1,4 +1,4 @@
-// Built from github.com/sumit-m/buzz-tasks at 6f93a0e by update.sh: change it there.
+// Built from github.com/sumit-m/buzz-tasks at cec2330 by update.sh: change it there.
 // biome-ignore-all lint: built
 // biome-ignore-all format: built
 const load = (React) => {
@@ -37,25 +37,6 @@ Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 
 let react$1 = __toESM(react, 1);
 react = __toESM(react);
-
-// src/order.ts
-	const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
-	const digit = (position, at) => Math.max(0, DIGITS.indexOf(position[at] ?? "0"));
-	function between(before = "", after = "") {
-		if (!after || before >= after) return following(before);
-		let shared = "";
-		for (let at = 0;; at++) {
-			const low = digit(before, at);
-			const high = at < after.length && after.startsWith(shared) ? digit(after, at) : 36;
-			if (high - low > 1) return shared + DIGITS[Math.floor((low + high) / 2)];
-			shared += DIGITS[low];
-		}
-	}
-	function following(last) {
-		if (!last) return "i";
-		const next = DIGITS[digit(last, last.length - 1) + 1];
-		return next ? last.slice(0, -1) + next : `${last}1`;
-	}
 
 // ../node_modules/.pnpm/@noble+hashes@2.0.1/node_modules/@noble/hashes/utils.js
 /*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) */
@@ -486,6 +467,510 @@ react = __toESM(react);
 		});
 	}
 
+// src/roles.ts
+	const ACTIONS = [
+		"addTasks",
+		"editTasks",
+		"deleteTasks",
+		"editLabels",
+		"deleteLabels",
+		"changeLanes"
+	];
+	const DEFAULT_PERMISSIONS = {
+		addTasks: "everyone",
+		editTasks: "everyone",
+		deleteTasks: "admins",
+		editLabels: "admins",
+		deleteLabels: "admins",
+		changeLanes: "admins"
+	};
+	const isAdmin = (role) => role === "owner" || role === "admin";
+	function may(role, action, permissions) {
+		if (isAdmin(role)) return true;
+		if (role !== "member" && role !== "bot") return false;
+		return action !== "changePermissions" && permissions[action] === "everyone";
+	}
+	const rosterOf = (event) => new Map(event?.tags.flatMap(([name, pubkey, , role]) => name === "p" && pubkey ? [[pubkey, role || "member"]] : []));
+	const PUT_MEMBER = 9e3;
+	const REMOVED = 9001;
+	const JOINED = 9021;
+	const LEFT = 9022;
+	const CREATED = 9007;
+	const MEMBER_CHANGES = [PUT_MEMBER, REMOVED];
+	const OWN_CHANGES = [JOINED, LEFT];
+	function roleAt(changes, pubkey, time) {
+		let role;
+		for (const event of [...changes].sort((a, b) => a.created_at - b.created_at)) {
+			if (event.created_at > time) break;
+			if (event.pubkey === pubkey && event.kind === 9007) role = "owner";
+			else if (event.pubkey === pubkey && event.kind === LEFT) role = void 0;
+			else if (event.pubkey === pubkey && event.kind === JOINED) role ??= "member";
+			else if (!MEMBER_CHANGES.includes(event.kind)) continue;
+			else if (tag(event, "p") === pubkey) role = event.kind === PUT_MEMBER ? tag(event, "role") ?? "member" : void 0;
+		}
+		return role;
+	}
+
+// src/settings.ts
+	const LANE_TYPES = [
+		"backlog",
+		"todo",
+		"doing",
+		"done",
+		"canceled"
+	];
+	const STATUS_OF = {
+		backlog: "open",
+		todo: "open",
+		doing: "active",
+		done: "done",
+		canceled: "canceled"
+	};
+	const DEFAULT_LANES = {
+		lanes: [
+			{
+				id: "backlog",
+				name: "Backlog",
+				type: "backlog"
+			},
+			{
+				id: "todo",
+				name: "To do",
+				type: "todo"
+			},
+			{
+				id: "doing",
+				name: "In progress",
+				type: "doing"
+			},
+			{
+				id: "review",
+				name: "Review",
+				type: "doing"
+			},
+			{
+				id: "done",
+				name: "Done",
+				type: "done"
+			},
+			{
+				id: "canceled",
+				name: "Canceled",
+				type: "canceled"
+			}
+		],
+		moved: {}
+	};
+	const isUnfinished = ({ type }) => type !== "done" && type !== "canceled";
+	const hasWhatItNeeds = (lanes) => lanes.some(({ type }) => type === "done") && lanes.some(isUnfinished);
+	function lanesOf(event) {
+		const content = contentOf(event);
+		if (!Array.isArray(content?.lanes)) return void 0;
+		const seen = /* @__PURE__ */ new Set();
+		const lanes = content.lanes.flatMap((lane) => {
+			if (!isObject(lane)) return [];
+			const { id, name, type } = lane;
+			if (typeof id !== "string" || typeof name !== "string" || seen.has(id)) return [];
+			if (!LANE_TYPES.includes(type)) return [];
+			seen.add(id);
+			return [{
+				id,
+				name,
+				type
+			}];
+		});
+		if (!hasWhatItNeeds(lanes)) return void 0;
+		const moved = isObject(content.moved) ? content.moved : {};
+		return {
+			lanes,
+			moved: Object.fromEntries(Object.entries(moved).filter((entry) => typeof entry[1] === "string"))
+		};
+	}
+	function laneFor({ lanes, moved }, task) {
+		const visited = /* @__PURE__ */ new Set();
+		for (let id = task.lane; id && !visited.has(id); id = moved[id]) {
+			visited.add(id);
+			const lane = lanes.find((other) => other.id === id);
+			if (lane) return lane;
+		}
+		const fitting = task.status === "open" ? ["todo", "backlog"] : task.status === "active" ? ["doing"] : [task.status, "done"];
+		for (const type of fitting) {
+			const lane = lanes.find((other) => other.type === type);
+			if (lane) return lane;
+		}
+		return lanes.find(isUnfinished) ?? lanes[0];
+	}
+	const place = (lanes, lane, before) => {
+		const rest = lanes.filter(({ id }) => id !== lane.id);
+		const at = rest.findIndex(({ id }) => id === before);
+		return rest.toSpliced(at === -1 ? rest.length : at, 0, lane);
+	};
+	function changeLanes(current, change) {
+		const lane = (id) => {
+			const found = current.lanes.find((other) => other.id === id);
+			if (!found) throw new Error("This lane was deleted.");
+			return found;
+		};
+		const having = (lanes, moved = current.moved) => {
+			if (!hasWhatItNeeds(lanes)) throw new Error("Keep at least one lane for finished tasks and one for open tasks.");
+			return {
+				lanes,
+				moved
+			};
+		};
+		if ("add" in change) return having(place(current.lanes, change.add, change.before));
+		if ("move" in change) return having(place(current.lanes, lane(change.move), change.before));
+		if ("remove" in change) {
+			const { remove, tasksTo } = change;
+			if (lane(remove) === lane(tasksTo)) throw new Error("Choose another lane for its tasks.");
+			return having(current.lanes.filter(({ id }) => id !== remove), {
+				...current.moved,
+				[remove]: tasksTo
+			});
+		}
+		const changed = "rename" in change ? {
+			...lane(change.rename),
+			name: named$1(change.name)
+		} : {
+			...lane(change.retype),
+			type: change.type
+		};
+		return having(current.lanes.map((other) => other.id === changed.id ? changed : other));
+	}
+	function permissionsOf(event) {
+		const content = contentOf(event);
+		if (!content) return void 0;
+		const audience = (action) => {
+			const value = content[action];
+			return value === "everyone" || value === "admins" ? value : DEFAULT_PERMISSIONS[action];
+		};
+		return Object.fromEntries(ACTIONS.map((action) => [action, audience(action)]));
+	}
+	const COLORS = [
+		"blue",
+		"green",
+		"yellow",
+		"red",
+		"teal",
+		"purple",
+		"orange",
+		"pink",
+		"indigo",
+		"gray"
+	];
+	function nameOf(event) {
+		const name = contentOf(event)?.name;
+		return typeof name === "string" && name.trim() ? name : void 0;
+	}
+	function moduleOf(event) {
+		const name = nameOf(event);
+		const { archived, description } = contentOf(event) ?? {};
+		return name ? {
+			id: recordOf(event),
+			name,
+			description: typeof description === "string" ? description : "",
+			archived: archived === true
+		} : void 0;
+	}
+	function labelOf(event) {
+		const name = nameOf(event);
+		const color = contentOf(event)?.color;
+		return name ? {
+			id: recordOf(event),
+			name,
+			color: COLORS.includes(color) ? color : "gray"
+		} : void 0;
+	}
+	function nextColor(labels) {
+		const uses = (color) => labels.filter((label) => label.color === color).length;
+		return COLORS.reduce((best, color) => uses(color) < uses(best) ? color : best);
+	}
+	function named$1(text) {
+		const name = text.replace(/\s+/g, " ").trim();
+		if (!name) throw new Error("Enter a name.");
+		if (new TextEncoder().encode(name).length > 512) throw new Error("This name is too long.");
+		return name;
+	}
+	const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+	const withFields = (content, fields) => JSON.stringify({
+		version: 1,
+		...content,
+		...fields
+	});
+
+// src/relations.ts
+	const RELATIONS = [
+		"blocks",
+		"blockedBy",
+		"relates"
+	];
+	const FROM_THE_OTHER = {
+		blocks: "blockedBy",
+		blockedBy: "blocks",
+		relates: "relates"
+	};
+	const GITHUB = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/(pull|issues)\/(\d+)\/?$/i;
+	const LINEAR = /^https:\/\/linear\.app\/[^/]+\/issue\/([a-z0-9]+-\d+)(\/|$)/i;
+	function refOf(address) {
+		const text = address.trim();
+		if (!URL.canParse(text) || /[\s<>]/.test(text)) return void 0;
+		const url = new URL(text);
+		if (url.protocol === "buzz:") return { key: `url:${url.href}` };
+		if (url.protocol !== "https:" && url.protocol !== "http:") return void 0;
+		const { href } = url;
+		url.hash = "";
+		const [, owner, repo, kind, number] = GITHUB.exec(url.href) ?? [];
+		if (owner && repo) return {
+			key: `github:${kind === "pull" ? "pr" : "issue"}:${`${owner}/${repo}`.toLowerCase()}#${number}`,
+			url: href
+		};
+		const issue = LINEAR.exec(url.href)?.[1];
+		return {
+			key: issue ? `linear:issue:${issue.toUpperCase()}` : `url:${url.href.replace(/#$/, "")}`,
+			url: href
+		};
+	}
+	const addressOf = ({ key, url }) => url ?? (/^url:(https?|buzz):/.test(key) ? key.slice(4) : void 0);
+	function relationsOf(task, tasks) {
+		const found = /* @__PURE__ */ new Map();
+		const add = (relation) => found.set(`${relation.kind} ${relation.task}`, relation);
+		task.links.forEach(add);
+		for (const other of tasks) for (const { kind, task: to } of other.links) if (to === task.id) add({
+			kind: FROM_THE_OTHER[kind],
+			task: other.id
+		});
+		return [...found.values()];
+	}
+	function unlinked(task, relation, tasks) {
+		const other = tasks.find(({ id }) => id === relation.task);
+		const without = (from, kind, to) => {
+			const links = from.links.filter((link) => link.kind !== kind || link.task !== to);
+			return links.length < from.links.length ? [{
+				task: from,
+				links
+			}] : [];
+		};
+		return [...without(task, relation.kind, relation.task), ...other ? without(other, FROM_THE_OTHER[relation.kind], task.id) : []];
+	}
+	function blockersOf(task, tasks, lanes) {
+		const ids = relationsOf(task, tasks).filter(({ kind }) => kind === "blockedBy").map((relation) => relation.task);
+		return tasks.filter((other) => ids.includes(other.id) && !other.archived && isUnfinished(laneFor(lanes, other)));
+	}
+	function blockedTasks(tasks, lanes) {
+		const unfinished = new Set(tasks.filter((task) => !task.archived && !["done", "canceled"].includes(laneFor(lanes, task).type)).map(({ id }) => id));
+		const blocked = /* @__PURE__ */ new Set();
+		for (const { id, links } of tasks) for (const { kind, task } of links) {
+			if (kind === "blockedBy" && unfinished.has(task)) blocked.add(id);
+			if (kind === "blocks" && unfinished.has(id)) blocked.add(task);
+		}
+		return new Set([...blocked].filter((id) => unfinished.has(id)));
+	}
+
+// src/dates.ts
+	const pad = (value) => String(value).padStart(2, "0");
+	const dayOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+	function dateOf$1(day, days = 0) {
+		const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
+		return new Date(year, month - 1, date + days);
+	}
+	const addDays = (day, days) => dayOf(dateOf$1(day, days));
+	const addMonths = (day, months) => {
+		const date = dateOf$1(day);
+		return dayOf(new Date(date.getFullYear(), date.getMonth() + months, 1));
+	};
+	const weekdayOf = (day) => dateOf$1(day).getDay();
+	const daysBetween = (from, to) => Math.round((dateOf$1(to).getTime() - dateOf$1(from).getTime()) / 864e5);
+	function monthDays(day) {
+		const first = addMonths(day, 0);
+		const start = addDays(first, -dateOf$1(first).getDay());
+		const past = addMonths(day, 1);
+		const days = [];
+		for (let at = start; at < past || days.length % 7; at = addDays(at, 1)) days.push(at);
+		return days;
+	}
+	const WEEKDAYS = monthDays("2026-02-01").slice(0, 7).map((day) => dateOf$1(day).toLocaleDateString(void 0, { weekday: "short" }));
+	const monthLabel = (day) => dateOf$1(day).toLocaleDateString(void 0, {
+		month: "long",
+		year: "numeric"
+	});
+	const longDay = (day) => dateOf$1(day).toLocaleDateString(void 0, { dateStyle: "full" });
+	function dayLabel(day, today) {
+		if (day === today) return "Today";
+		if (day === addDays(today, 1)) return "Tomorrow";
+		if (day === addDays(today, -1)) return "Yesterday";
+		return dateLabel(day, today);
+	}
+	function dateLabel(day, today) {
+		return dateOf$1(day).toLocaleDateString(void 0, {
+			day: "numeric",
+			month: "short",
+			...isNear(day, today) ? {} : { year: "numeric" }
+		});
+	}
+	const isNear = (day, today) => day.slice(0, 4) === today.slice(0, 4) || day > addDays(today, -90) && day < addDays(today, 90);
+	function clockLabel(seconds) {
+		const at = /* @__PURE__ */ new Date(seconds * 1e3);
+		const { hour12 } = new Intl.DateTimeFormat(void 0, { hour: "numeric" }).resolvedOptions();
+		return at.toLocaleTimeString(void 0, {
+			hour: "numeric",
+			...hour12 && !at.getMinutes() ? {} : { minute: "2-digit" }
+		});
+	}
+	const momentLabel = (seconds, today) => `${dayLabel(dayOf(/* @__PURE__ */ new Date(seconds * 1e3)), today)}, ${clockLabel(seconds)}`;
+	const pastMoment = (seconds) => `${dateLabel(dayOf(/* @__PURE__ */ new Date(seconds * 1e3)), dayOf(/* @__PURE__ */ new Date()))}, ${clockLabel(seconds)}`;
+	const momentAt = (day, clock) => Math.floor((/* @__PURE__ */ new Date(`${day}T${clock}`)).getTime() / 1e3);
+	const clockOf = (seconds) => {
+		const at = /* @__PURE__ */ new Date(seconds * 1e3);
+		return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+	};
+	const START_CLOCK = "09:00";
+	const zoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+	const wallAt = (seconds, zone) => (/* @__PURE__ */ new Date(seconds * 1e3)).toLocaleString("sv-SE", { timeZone: zone }).slice(0, 16).replace(" ", "T");
+	function momentIn$1(day, clock, zone) {
+		const read = (wall) => Date.parse(`${wall}Z`) / 1e3;
+		const wanted = read(`${day}T${clock}`);
+		return [0, 1].reduce((at) => at + wanted - read(wallAt(at, zone)), wanted);
+	}
+
+// src/start.ts
+	const PATIENCE_S = 300;
+	const seconds = () => Math.floor(Date.now() / 1e3);
+	const isUnstarted = (task, lanes) => !task.archived && !isStarted(task, lanes);
+	const isStarted = (task, lanes) => !["backlog", "todo"].includes(laneFor(lanes, task).type);
+	const isDeferred = (task, lanes) => task.start !== void 0 && isUnstarted(task, lanes);
+	const withoutTimer = ({ assignees, scheduled, start }, isAgent) => assignees.filter((pubkey) => isAgent(pubkey) && !scheduled.some((timer) => timer.by === pubkey && timer.for === start));
+	const scheduledBy = ({ assignees, scheduled, start }, by) => start === void 0 ? [] : [...scheduled.filter((timer) => timer.for === start && timer.by !== by && assignees.includes(timer.by)), {
+		by,
+		for: start
+	}];
+	const startDay = (start) => dayOf(/* @__PURE__ */ new Date(start * 1e3));
+	const isBeside = (day, today) => day >= addDays(today, -1) && day <= addDays(today, 1);
+	const dayText = (day, today) => isBeside(day, today) ? dayLabel(day, today).toLowerCase() : dayLabel(day, today);
+	const isPutOff = (start, today) => start !== void 0 && startDay(start) > today;
+	function lookOf(task, isAgent, today) {
+		if (startDay(task.start) < today) return "missed";
+		if (!task.assignees.some(isAgent)) return "plain";
+		return withoutTimer(task, isAgent).length ? "unset" : "set";
+	}
+	function startText({ start }, today) {
+		const day = startDay(start);
+		return day < today ? "Missed start" : `Starts ${dayText(day, today)}`;
+	}
+	function startHint(task, isAgent, name, today) {
+		const at = startDay(task.start);
+		const day = dayText(at, today);
+		const look = lookOf(task, isAgent, today);
+		if (look === "missed") return `Should have started ${isBeside(at, today) ? "" : "on "}${day}`;
+		if (look === "plain") return `Starts ${day}, ${clockLabel(task.start)}`;
+		const missing = withoutTimer(task, isAgent);
+		const have = task.assignees.filter((pubkey) => isAgent(pubkey) && !missing.includes(pubkey));
+		const named = (some) => some.map(name).join(" and ");
+		if (!missing.length) return `${named(have)} set a timer for ${day}`;
+		const verb = missing.length === 1 ? "hasn’t" : "haven’t";
+		return have.length ? `${named(have)} set a timer for ${day}, ${named(missing)} ${verb} yet` : `${named(missing)} ${verb} set a timer for ${day} yet`;
+	}
+	function startLine(task, who, now) {
+		const { asked = 0, assignees, start } = task;
+		const today = dayOf(/* @__PURE__ */ new Date(now * 1e3));
+		const look = lookOf(task, who.isAgent, today);
+		const agents = assignees.filter(who.isAgent);
+		const missing = withoutTimer(task, who.isAgent);
+		const [first = ""] = missing;
+		const several = (one) => missing.length === 1 ? who.name(first) ?? "You" : one;
+		const lately = (since) => now - since < PATIENCE_S;
+		if (look === "missed" || agents.length && start <= now && !lately(start)) return {
+			look,
+			text: notStarted(agents.length ? agents : assignees, who)
+		};
+		if (!missing.length) return {
+			look,
+			text: agents.length ? "Scheduled" : `Starts ${inDays(start, now)}`
+		};
+		if (start <= now) return {
+			look,
+			starting: true,
+			text: `Asked ${several(`${missing.length} agents`)} to start now`
+		};
+		if (lately(asked)) return {
+			look,
+			text: `Asked ${several(`${missing.length} agents`)} to set a timer`
+		};
+		return {
+			look,
+			again: true,
+			text: missing.length < agents.length ? `${several(`${missing.length} agents`)} ${missing.length === 1 ? "has" : "have"} no timer.` : agents.length === 1 ? "No timer yet." : "No timers yet."
+		};
+	}
+	function notStarted(people, { name }) {
+		const [first] = people;
+		if (!first || people.length > 1) return "Nobody has started yet";
+		const called = name(first);
+		return called ? `${called} hasn’t started yet` : "You haven’t started yet";
+	}
+	function inDays(start, now) {
+		const noon = (at) => (/* @__PURE__ */ new Date(`${startDay(at)}T12:00`)).getTime();
+		const days = Math.round((noon(start) - noon(now)) / 864e5);
+		if (days <= 0) return "today";
+		return days === 1 ? "tomorrow" : `in ${days} days`;
+	}
+
+// src/blocks.ts
+	function howEnded(task, lanes) {
+		if (!task) return "deleted";
+		if (task.archived) return "archived";
+		const { type } = laneFor(lanes, task);
+		if (type === "done") return "finished";
+		return type === "canceled" ? "canceled" : "unlinked";
+	}
+	function blocksOf(tasks, lanes, was, now) {
+		const id = (now ?? was)?.id;
+		const others = tasks.filter((task) => task.id !== id);
+		const before = was ? [...others, was] : others;
+		const after = now ? [...others, now] : others;
+		const freed = [];
+		const held = [];
+		for (const task of after) {
+			if (!isUnstarted(task, lanes) || (task.start ?? 0) > seconds()) continue;
+			const old = before.find((one) => one.id === task.id);
+			if (!old) continue;
+			const blockers = blockersOf(old, before, lanes);
+			const left = blockersOf(task, after, lanes);
+			if (blockers.length && !left.length) freed.push({
+				task,
+				by: blockers,
+				how: task.id === id ? "unlinked" : howEnded(now, lanes)
+			});
+			if (!blockers.length && left.length) held.push({
+				task,
+				by: left,
+				assignees: old.assignees
+			});
+		}
+		return {
+			freed,
+			held
+		};
+	}
+
+// src/order.ts
+	const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
+	const digit = (position, at) => Math.max(0, DIGITS.indexOf(position[at] ?? "0"));
+	function between(before = "", after = "") {
+		if (!after || before >= after) return following(before);
+		let shared = "";
+		for (let at = 0;; at++) {
+			const low = digit(before, at);
+			const high = at < after.length && after.startsWith(shared) ? digit(after, at) : 36;
+			if (high - low > 1) return shared + DIGITS[Math.floor((low + high) / 2)];
+			shared += DIGITS[low];
+		}
+	}
+	function following(last) {
+		if (!last) return "i";
+		const next = DIGITS[digit(last, last.length - 1) + 1];
+		return next ? last.slice(0, -1) + next : `${last}1`;
+	}
+
 // src/checklist.ts
 	const BOX = /^[\s>]*(?:[-*+]|\d{1,9}[.)])\s+\[([ xX])\]\s+(?=\S)/;
 	const FENCE = /^[\s>]*(?:[-*+]\s+)?(`{3,}|~{3,})(.*)/;
@@ -559,72 +1044,6 @@ react = __toESM(react);
 			to: start + line.length,
 			text: start ? "\n" : ""
 		};
-	}
-
-// src/dates.ts
-	const pad = (value) => String(value).padStart(2, "0");
-	const dayOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-	function dateOf$1(day, days = 0) {
-		const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
-		return new Date(year, month - 1, date + days);
-	}
-	const addDays = (day, days) => dayOf(dateOf$1(day, days));
-	const addMonths = (day, months) => {
-		const date = dateOf$1(day);
-		return dayOf(new Date(date.getFullYear(), date.getMonth() + months, 1));
-	};
-	const weekdayOf = (day) => dateOf$1(day).getDay();
-	const daysBetween = (from, to) => Math.round((dateOf$1(to).getTime() - dateOf$1(from).getTime()) / 864e5);
-	function monthDays(day) {
-		const first = addMonths(day, 0);
-		const start = addDays(first, -dateOf$1(first).getDay());
-		const past = addMonths(day, 1);
-		const days = [];
-		for (let at = start; at < past || days.length % 7; at = addDays(at, 1)) days.push(at);
-		return days;
-	}
-	const WEEKDAYS = monthDays("2026-02-01").slice(0, 7).map((day) => dateOf$1(day).toLocaleDateString(void 0, { weekday: "short" }));
-	const monthLabel = (day) => dateOf$1(day).toLocaleDateString(void 0, {
-		month: "long",
-		year: "numeric"
-	});
-	const longDay = (day) => dateOf$1(day).toLocaleDateString(void 0, { dateStyle: "full" });
-	function dayLabel(day, today) {
-		if (day === today) return "Today";
-		if (day === addDays(today, 1)) return "Tomorrow";
-		if (day === addDays(today, -1)) return "Yesterday";
-		return dateLabel(day, today);
-	}
-	function dateLabel(day, today) {
-		return dateOf$1(day).toLocaleDateString(void 0, {
-			day: "numeric",
-			month: "short",
-			...isNear(day, today) ? {} : { year: "numeric" }
-		});
-	}
-	const isNear = (day, today) => day.slice(0, 4) === today.slice(0, 4) || day > addDays(today, -90) && day < addDays(today, 90);
-	function clockLabel(seconds) {
-		const at = /* @__PURE__ */ new Date(seconds * 1e3);
-		const { hour12 } = new Intl.DateTimeFormat(void 0, { hour: "numeric" }).resolvedOptions();
-		return at.toLocaleTimeString(void 0, {
-			hour: "numeric",
-			...hour12 && !at.getMinutes() ? {} : { minute: "2-digit" }
-		});
-	}
-	const momentLabel = (seconds, today) => `${dayLabel(dayOf(/* @__PURE__ */ new Date(seconds * 1e3)), today)}, ${clockLabel(seconds)}`;
-	const pastMoment = (seconds) => `${dateLabel(dayOf(/* @__PURE__ */ new Date(seconds * 1e3)), dayOf(/* @__PURE__ */ new Date()))}, ${clockLabel(seconds)}`;
-	const momentAt = (day, clock) => Math.floor((/* @__PURE__ */ new Date(`${day}T${clock}`)).getTime() / 1e3);
-	const clockOf = (seconds) => {
-		const at = /* @__PURE__ */ new Date(seconds * 1e3);
-		return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
-	};
-	const START_CLOCK = "09:00";
-	const zoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-	const wallAt = (seconds, zone) => (/* @__PURE__ */ new Date(seconds * 1e3)).toLocaleString("sv-SE", { timeZone: zone }).slice(0, 16).replace(" ", "T");
-	function momentIn$1(day, clock, zone) {
-		const read = (wall) => Date.parse(`${wall}Z`) / 1e3;
-		const wanted = read(`${day}T${clock}`);
-		return [0, 1].reduce((at) => at + wanted - read(wallAt(at, zone)), wanted);
 	}
 
 // src/repeat.ts
@@ -912,319 +1331,6 @@ react = __toESM(react);
 		} : void 0;
 	}
 
-// src/roles.ts
-	const ACTIONS = [
-		"addTasks",
-		"editTasks",
-		"deleteTasks",
-		"editLabels",
-		"deleteLabels",
-		"changeLanes"
-	];
-	const DEFAULT_PERMISSIONS = {
-		addTasks: "everyone",
-		editTasks: "everyone",
-		deleteTasks: "admins",
-		editLabels: "admins",
-		deleteLabels: "admins",
-		changeLanes: "admins"
-	};
-	const isAdmin = (role) => role === "owner" || role === "admin";
-	function may(role, action, permissions) {
-		if (isAdmin(role)) return true;
-		if (role !== "member" && role !== "bot") return false;
-		return action !== "changePermissions" && permissions[action] === "everyone";
-	}
-	const rosterOf = (event) => new Map(event?.tags.flatMap(([name, pubkey, , role]) => name === "p" && pubkey ? [[pubkey, role || "member"]] : []));
-	const PUT_MEMBER = 9e3;
-	const REMOVED = 9001;
-	const JOINED = 9021;
-	const LEFT = 9022;
-	const CREATED = 9007;
-	const MEMBER_CHANGES = [PUT_MEMBER, REMOVED];
-	const OWN_CHANGES = [JOINED, LEFT];
-	function roleAt(changes, pubkey, time) {
-		let role;
-		for (const event of [...changes].sort((a, b) => a.created_at - b.created_at)) {
-			if (event.created_at > time) break;
-			if (event.pubkey === pubkey && event.kind === 9007) role = "owner";
-			else if (event.pubkey === pubkey && event.kind === LEFT) role = void 0;
-			else if (event.pubkey === pubkey && event.kind === JOINED) role ??= "member";
-			else if (!MEMBER_CHANGES.includes(event.kind)) continue;
-			else if (tag(event, "p") === pubkey) role = event.kind === PUT_MEMBER ? tag(event, "role") ?? "member" : void 0;
-		}
-		return role;
-	}
-
-// src/settings.ts
-	const LANE_TYPES = [
-		"backlog",
-		"todo",
-		"doing",
-		"done",
-		"canceled"
-	];
-	const STATUS_OF = {
-		backlog: "open",
-		todo: "open",
-		doing: "active",
-		done: "done",
-		canceled: "canceled"
-	};
-	const DEFAULT_LANES = {
-		lanes: [
-			{
-				id: "backlog",
-				name: "Backlog",
-				type: "backlog"
-			},
-			{
-				id: "todo",
-				name: "To do",
-				type: "todo"
-			},
-			{
-				id: "doing",
-				name: "In progress",
-				type: "doing"
-			},
-			{
-				id: "review",
-				name: "Review",
-				type: "doing"
-			},
-			{
-				id: "done",
-				name: "Done",
-				type: "done"
-			},
-			{
-				id: "canceled",
-				name: "Canceled",
-				type: "canceled"
-			}
-		],
-		moved: {}
-	};
-	const isUnfinished = ({ type }) => type !== "done" && type !== "canceled";
-	const hasWhatItNeeds = (lanes) => lanes.some(({ type }) => type === "done") && lanes.some(isUnfinished);
-	function lanesOf(event) {
-		const content = contentOf(event);
-		if (!Array.isArray(content?.lanes)) return void 0;
-		const seen = /* @__PURE__ */ new Set();
-		const lanes = content.lanes.flatMap((lane) => {
-			if (!isObject(lane)) return [];
-			const { id, name, type } = lane;
-			if (typeof id !== "string" || typeof name !== "string" || seen.has(id)) return [];
-			if (!LANE_TYPES.includes(type)) return [];
-			seen.add(id);
-			return [{
-				id,
-				name,
-				type
-			}];
-		});
-		if (!hasWhatItNeeds(lanes)) return void 0;
-		const moved = isObject(content.moved) ? content.moved : {};
-		return {
-			lanes,
-			moved: Object.fromEntries(Object.entries(moved).filter((entry) => typeof entry[1] === "string"))
-		};
-	}
-	function laneFor({ lanes, moved }, task) {
-		const visited = /* @__PURE__ */ new Set();
-		for (let id = task.lane; id && !visited.has(id); id = moved[id]) {
-			visited.add(id);
-			const lane = lanes.find((other) => other.id === id);
-			if (lane) return lane;
-		}
-		const fitting = task.status === "open" ? ["todo", "backlog"] : task.status === "active" ? ["doing"] : [task.status, "done"];
-		for (const type of fitting) {
-			const lane = lanes.find((other) => other.type === type);
-			if (lane) return lane;
-		}
-		return lanes.find(isUnfinished) ?? lanes[0];
-	}
-	const place = (lanes, lane, before) => {
-		const rest = lanes.filter(({ id }) => id !== lane.id);
-		const at = rest.findIndex(({ id }) => id === before);
-		return rest.toSpliced(at === -1 ? rest.length : at, 0, lane);
-	};
-	function changeLanes(current, change) {
-		const lane = (id) => {
-			const found = current.lanes.find((other) => other.id === id);
-			if (!found) throw new Error("This lane was deleted.");
-			return found;
-		};
-		const having = (lanes, moved = current.moved) => {
-			if (!hasWhatItNeeds(lanes)) throw new Error("Keep at least one lane for finished tasks and one for open tasks.");
-			return {
-				lanes,
-				moved
-			};
-		};
-		if ("add" in change) return having(place(current.lanes, change.add, change.before));
-		if ("move" in change) return having(place(current.lanes, lane(change.move), change.before));
-		if ("remove" in change) {
-			const { remove, tasksTo } = change;
-			if (lane(remove) === lane(tasksTo)) throw new Error("Choose another lane for its tasks.");
-			return having(current.lanes.filter(({ id }) => id !== remove), {
-				...current.moved,
-				[remove]: tasksTo
-			});
-		}
-		const changed = "rename" in change ? {
-			...lane(change.rename),
-			name: named$1(change.name)
-		} : {
-			...lane(change.retype),
-			type: change.type
-		};
-		return having(current.lanes.map((other) => other.id === changed.id ? changed : other));
-	}
-	function permissionsOf(event) {
-		const content = contentOf(event);
-		if (!content) return void 0;
-		const audience = (action) => {
-			const value = content[action];
-			return value === "everyone" || value === "admins" ? value : DEFAULT_PERMISSIONS[action];
-		};
-		return Object.fromEntries(ACTIONS.map((action) => [action, audience(action)]));
-	}
-	const COLORS = [
-		"blue",
-		"green",
-		"yellow",
-		"red",
-		"teal",
-		"purple",
-		"orange",
-		"pink",
-		"indigo",
-		"gray"
-	];
-	function nameOf(event) {
-		const name = contentOf(event)?.name;
-		return typeof name === "string" && name.trim() ? name : void 0;
-	}
-	function moduleOf(event) {
-		const name = nameOf(event);
-		const { archived, description } = contentOf(event) ?? {};
-		return name ? {
-			id: recordOf(event),
-			name,
-			description: typeof description === "string" ? description : "",
-			archived: archived === true
-		} : void 0;
-	}
-	function labelOf(event) {
-		const name = nameOf(event);
-		const color = contentOf(event)?.color;
-		return name ? {
-			id: recordOf(event),
-			name,
-			color: COLORS.includes(color) ? color : "gray"
-		} : void 0;
-	}
-	function nextColor(labels) {
-		const uses = (color) => labels.filter((label) => label.color === color).length;
-		return COLORS.reduce((best, color) => uses(color) < uses(best) ? color : best);
-	}
-	function named$1(text) {
-		const name = text.replace(/\s+/g, " ").trim();
-		if (!name) throw new Error("Enter a name.");
-		if (new TextEncoder().encode(name).length > 512) throw new Error("This name is too long.");
-		return name;
-	}
-	const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
-	const withFields = (content, fields) => JSON.stringify({
-		version: 1,
-		...content,
-		...fields
-	});
-
-// src/start.ts
-	const PATIENCE_S = 300;
-	const seconds = () => Math.floor(Date.now() / 1e3);
-	const isUnstarted = (task, lanes) => !task.archived && !isStarted(task, lanes);
-	const isStarted = (task, lanes) => !["backlog", "todo"].includes(laneFor(lanes, task).type);
-	const isDeferred = (task, lanes) => task.start !== void 0 && isUnstarted(task, lanes);
-	const withoutTimer = ({ assignees, scheduled, start }, isAgent) => assignees.filter((pubkey) => isAgent(pubkey) && !scheduled.some((timer) => timer.by === pubkey && timer.for === start));
-	const scheduledBy = ({ assignees, scheduled, start }, by) => start === void 0 ? [] : [...scheduled.filter((timer) => timer.for === start && timer.by !== by && assignees.includes(timer.by)), {
-		by,
-		for: start
-	}];
-	const startDay = (start) => dayOf(/* @__PURE__ */ new Date(start * 1e3));
-	const isBeside = (day, today) => day >= addDays(today, -1) && day <= addDays(today, 1);
-	const dayText = (day, today) => isBeside(day, today) ? dayLabel(day, today).toLowerCase() : dayLabel(day, today);
-	const isPutOff = (start, today) => start !== void 0 && startDay(start) > today;
-	function lookOf(task, isAgent, today) {
-		if (startDay(task.start) < today) return "missed";
-		if (!task.assignees.some(isAgent)) return "plain";
-		return withoutTimer(task, isAgent).length ? "unset" : "set";
-	}
-	function startText({ start }, today) {
-		const day = startDay(start);
-		return day < today ? "Missed start" : `Starts ${dayText(day, today)}`;
-	}
-	function startHint(task, isAgent, name, today) {
-		const at = startDay(task.start);
-		const day = dayText(at, today);
-		const look = lookOf(task, isAgent, today);
-		if (look === "missed") return `Should have started ${isBeside(at, today) ? "" : "on "}${day}`;
-		if (look === "plain") return `Starts ${day}, ${clockLabel(task.start)}`;
-		const missing = withoutTimer(task, isAgent);
-		const have = task.assignees.filter((pubkey) => isAgent(pubkey) && !missing.includes(pubkey));
-		const named = (some) => some.map(name).join(" and ");
-		if (!missing.length) return `${named(have)} set a timer for ${day}`;
-		const verb = missing.length === 1 ? "hasn’t" : "haven’t";
-		return have.length ? `${named(have)} set a timer for ${day}, ${named(missing)} ${verb} yet` : `${named(missing)} ${verb} set a timer for ${day} yet`;
-	}
-	function startLine(task, who, now) {
-		const { asked = 0, assignees, start } = task;
-		const today = dayOf(/* @__PURE__ */ new Date(now * 1e3));
-		const look = lookOf(task, who.isAgent, today);
-		const agents = assignees.filter(who.isAgent);
-		const missing = withoutTimer(task, who.isAgent);
-		const [first = ""] = missing;
-		const several = (one) => missing.length === 1 ? who.name(first) ?? "You" : one;
-		const lately = (since) => now - since < PATIENCE_S;
-		if (look === "missed" || agents.length && start <= now && !lately(start)) return {
-			look,
-			text: notStarted(agents.length ? agents : assignees, who)
-		};
-		if (!missing.length) return {
-			look,
-			text: agents.length ? "Scheduled" : `Starts ${inDays(start, now)}`
-		};
-		if (start <= now) return {
-			look,
-			starting: true,
-			text: `Asked ${several(`${missing.length} agents`)} to start now`
-		};
-		if (lately(asked)) return {
-			look,
-			text: `Asked ${several(`${missing.length} agents`)} to set a timer`
-		};
-		return {
-			look,
-			again: true,
-			text: missing.length < agents.length ? `${several(`${missing.length} agents`)} ${missing.length === 1 ? "has" : "have"} no timer.` : agents.length === 1 ? "No timer yet." : "No timers yet."
-		};
-	}
-	function notStarted(people, { name }) {
-		const [first] = people;
-		if (!first || people.length > 1) return "Nobody has started yet";
-		const called = name(first);
-		return called ? `${called} hasn’t started yet` : "You haven’t started yet";
-	}
-	function inDays(start, now) {
-		const noon = (at) => (/* @__PURE__ */ new Date(`${startDay(at)}T12:00`)).getTime();
-		const days = Math.round((noon(start) - noon(now)) / 864e5);
-		if (days <= 0) return "today";
-		return days === 1 ? "tomorrow" : `in ${days} days`;
-	}
-
 // src/files.ts
 	const NAME_BYTES = 255;
 	const isPicture = ({ type }) => /^image\/(png|jpeg|gif|webp)$/.test(type);
@@ -1302,70 +1408,6 @@ react = __toESM(react);
 			units.shift();
 		}
 		return `${Math.round(size)} ${units[0]}`;
-	}
-
-// src/relations.ts
-	const RELATIONS = [
-		"blocks",
-		"blockedBy",
-		"relates"
-	];
-	const FROM_THE_OTHER = {
-		blocks: "blockedBy",
-		blockedBy: "blocks",
-		relates: "relates"
-	};
-	const GITHUB = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/(pull|issues)\/(\d+)\/?$/i;
-	const LINEAR = /^https:\/\/linear\.app\/[^/]+\/issue\/([a-z0-9]+-\d+)(\/|$)/i;
-	function refOf(address) {
-		const text = address.trim();
-		if (!URL.canParse(text) || /[\s<>]/.test(text)) return void 0;
-		const url = new URL(text);
-		if (url.protocol === "buzz:") return { key: `url:${url.href}` };
-		if (url.protocol !== "https:" && url.protocol !== "http:") return void 0;
-		const { href } = url;
-		url.hash = "";
-		const [, owner, repo, kind, number] = GITHUB.exec(url.href) ?? [];
-		if (owner && repo) return {
-			key: `github:${kind === "pull" ? "pr" : "issue"}:${`${owner}/${repo}`.toLowerCase()}#${number}`,
-			url: href
-		};
-		const issue = LINEAR.exec(url.href)?.[1];
-		return {
-			key: issue ? `linear:issue:${issue.toUpperCase()}` : `url:${url.href.replace(/#$/, "")}`,
-			url: href
-		};
-	}
-	const addressOf = ({ key, url }) => url ?? (/^url:(https?|buzz):/.test(key) ? key.slice(4) : void 0);
-	function relationsOf(task, tasks) {
-		const found = /* @__PURE__ */ new Map();
-		const add = (relation) => found.set(`${relation.kind} ${relation.task}`, relation);
-		task.links.forEach(add);
-		for (const other of tasks) for (const { kind, task: to } of other.links) if (to === task.id) add({
-			kind: FROM_THE_OTHER[kind],
-			task: other.id
-		});
-		return [...found.values()];
-	}
-	function unlinked(task, relation, tasks) {
-		const other = tasks.find(({ id }) => id === relation.task);
-		const without = (from, kind, to) => {
-			const links = from.links.filter((link) => link.kind !== kind || link.task !== to);
-			return links.length < from.links.length ? [{
-				task: from,
-				links
-			}] : [];
-		};
-		return [...without(task, relation.kind, relation.task), ...other ? without(other, FROM_THE_OTHER[relation.kind], task.id) : []];
-	}
-	function blockedTasks(tasks, lanes) {
-		const unfinished = new Set(tasks.filter((task) => !task.archived && !["done", "canceled"].includes(laneFor(lanes, task).type)).map(({ id }) => id));
-		const blocked = /* @__PURE__ */ new Set();
-		for (const { id, links } of tasks) for (const { kind, task } of links) {
-			if (kind === "blockedBy" && unfinished.has(task)) blocked.add(id);
-			if (kind === "blocks" && unfinished.has(id)) blocked.add(task);
-		}
-		return new Set([...blocked].filter((id) => unfinished.has(id)));
 	}
 
 // src/task.ts
@@ -1673,7 +1715,7 @@ react = __toESM(react);
 	];
 	const READ_LIMIT = 500;
 	const NEXT_S = 60;
-	function openBoard(port, { now = () => Math.floor(Date.now() / 1e3), onNext, tends = false } = {}) {
+	function openBoard(port, { now = () => Math.floor(Date.now() / 1e3), onBlocks, onNext, tends = false } = {}) {
 		const { channel, viewer } = port;
 		const closed = new AbortController();
 		const listeners = /* @__PURE__ */ new Set();
@@ -2008,6 +2050,11 @@ react = __toESM(react);
 			}, at)));
 			return event ? taskOf(event) : void 0;
 		}
+		function changed(was, now) {
+			if (!onBlocks) return;
+			const blocks = blocksOf(state.tasks, state.lanes, was, now);
+			if (blocks.freed.length || blocks.held.length) onBlocks(blocks);
+		}
 		async function addTask(fields) {
 			check("addTasks");
 			const task = {
@@ -2018,6 +2065,7 @@ react = __toESM(react);
 			for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
 				const added = await create(task, number);
 				if (added) {
+					changed(void 0, added);
 					if (owes(added)) await editTask(added, {});
 					return added;
 				}
@@ -2079,6 +2127,7 @@ react = __toESM(react);
 		async function editTask(base, changes, forAll = false) {
 			check("editTasks");
 			const { id } = base;
+			const was = state.tasks.find((task) => task.id === id) ?? base;
 			const { lane } = changes;
 			const wanted = lane && changes.order === void 0 && lane !== base.lane ? {
 				...changes,
@@ -2099,6 +2148,7 @@ react = __toESM(react);
 			queues.set(id, settled);
 			return saving.then(async (result) => {
 				const { next } = result.task;
+				if (result.status === "saved") changed(was, result.task);
 				if (result.status === "saved" && next && !base.next && can("addTasks")) await addNext(result.task).catch(() => {});
 				return result;
 			});
@@ -2307,7 +2357,9 @@ react = __toESM(react);
 			editTask,
 			deleteTask: async (id) => {
 				check("deleteTasks");
+				const was = state.tasks.find((task) => task.id === id);
 				await remove(id);
+				changed(was, void 0);
 			},
 			deletedTasks,
 			restoreTask,
@@ -2445,7 +2497,8 @@ react = __toESM(react);
 				let entry = held.get(channel);
 				if (!entry) {
 					const board = openBoard(portOf(session, channel), {
-						onNext: (task) => announce(session, board, channel, task),
+						onNext: (task) => announce.next(session, board, channel, task),
+						onBlocks: (blocks) => announce.blocks(session, board, channel, blocks),
 						tends: true
 					});
 					entry = {
@@ -2555,12 +2608,27 @@ react = __toESM(react);
 	}
 	const LATER = "Set a timer for that time now, then mark the task as scheduled. When the timer goes off, read the task again: if it's still assigned to you and not finished, do it and answer in the task's chat. Otherwise leave it alone.";
 	const startsLater = (start) => `Don't start yet. This task starts on ${momentText(start)}. ${LATER}`;
-	function startMessage(names, task, was, now, channel) {
+	function startMessage(names, task, was, now, channel, by = []) {
 		const { number, start } = task;
 		const then = was === void 0 ? "" : momentText(was);
-		const text = start === void 0 ? `#${number} no longer has a start date. Delete your timer and start now.` : start > now ? then ? `#${number} now starts on ${momentText(start)} instead of ${then}. Move your timer to the new time, then mark the task as scheduled again.` : `#${number} now has a start date. ${startsLater(start)}` : was !== void 0 && was <= now ? `#${number} should have started on ${then}. Start it now. If you still have a timer for it, delete it.` : `Start #${number} now${then && ` instead of on ${then}`}. If you set a timer for it, delete it.`;
+		const text = start === void 0 ? `#${number} no longer has a start date. ${by.length ? `Delete your timer, but don't start yet: ${blockedBy(by)}` : "Delete your timer and start now."}` : start > now ? then ? `#${number} now starts on ${momentText(start)} instead of ${then}. Move your timer to the new time, then mark the task as scheduled again.` : `#${number} now has a start date. ${startsLater(start)}` : was !== void 0 && was <= now ? `#${number} should have started on ${then}. Start it now. If you still have a timer for it, delete it.` : `Start #${number} now${then && ` instead of on ${then}`}. If you set a timer for it, delete it.`;
 		return `${called(names)} ${text}\n${at(task, channel)}`;
 	}
+	const tasksNamed = (tasks) => {
+		const numbers = tasks.map(({ number }) => `#${number}`);
+		const last = numbers.pop();
+		return numbers.length ? `Tasks ${numbers.join(", ")} and ${last}` : `Task ${last}`;
+	};
+	const blockedBy = (by, where = "here") => `${tasksNamed(by)} ${by.length > 1 ? "have" : "has"} to be finished first. You'll get a message ${where} when ${by.length > 1 ? "they are" : "it is"}.`;
+	const heldMessage = (names, { task, by }, channel) => `${called(names)} Don't start Task #${task.number} yet: ${blockedBy(by)}\n${at(task, channel)}`;
+	function freedText({ task, by, how }) {
+		const [it, was] = [`Task #${task.number}`, tasksNamed(by)];
+		const many = by.length > 1;
+		if (how === "unlinked") return `${it} is no longer blocked by ${was}, so you can start it now.`;
+		if (how === "finished") return `${was} ${many ? "are" : "is"} finished, so you can start ${it} now.`;
+		return `${was} ${many ? "are" : "is"} ${how} and no longer ${many ? "block" : "blocks"} ${it}. Confirm that ${it} remains valid without ${was}'s results, then proceed to start it.`;
+	}
+	const freedMessage = (names, freed, channel) => `${called(names)} ${freedText(freed)}\n${at(freed.task, channel)}`;
 	const againMessage = (names, task, channel) => `${called(names)} #${task.number} starts on ${momentText(task.start)}, but it isn't marked as scheduled yet. Make sure you have a timer for that time, then mark the task as scheduled.\n${at(task, channel)}`;
 	const waitingMessage = (name, reason, { id, number }, channel) => `@${name} #${number} is waiting for you: ${reason}\n${linkTo({
 		channel,
@@ -2680,7 +2748,11 @@ react = __toESM(react);
 		const signal = AbortSignal.any([AbortSignal.timeout(most), ...client.signal ? [client.signal] : []]);
 		signal.throwIfAborted();
 		const added = [];
-		const board = openBoard(agentPort(client, relay, channel, signal), { onNext: (task) => added.push(task) });
+		const blocks = [];
+		const board = openBoard(agentPort(client, relay, channel, signal), {
+			onBlocks: (some) => blocks.push(some),
+			onNext: (task) => added.push(task)
+		});
 		signal.addEventListener("abort", board.close);
 		try {
 			await new Promise((ready, fail) => {
@@ -2703,6 +2775,7 @@ react = __toESM(react);
 				today: dayOf(/* @__PURE__ */ new Date()),
 				read,
 				added,
+				blocks,
 				async names(pubkeys) {
 					const authors = [...new Set(pubkeys)];
 					const names = /* @__PURE__ */ new Map();
@@ -2781,18 +2854,43 @@ react = __toESM(react);
 		});
 	}
 	const handles = (people) => people.map(({ handle }) => handle);
+	const blockersNow = (board, task) => {
+		const { lanes, tasks } = board.snapshot();
+		return isUnstarted(task, lanes) ? blockersOf(task, tasks, lanes) : [];
+	};
 	async function tellAssigned(board, channel, task, people, post) {
 		const { start = 0 } = task;
-		const waits = start > seconds() && isUnstarted(task, board.snapshot().lanes) ? people.filter(({ agent }) => agent) : [];
+		const later = start > seconds() && isUnstarted(task, board.snapshot().lanes);
+		const blockers = blockersNow(board, task);
+		const waits = later || blockers.length ? people.filter(({ agent }) => agent) : [];
 		const rest = people.filter((one) => !waits.includes(one));
 		const chatting = waits.length && rest.length && !board.snapshot().solo ? {
 			...task,
 			thread: await chatOf(board, channel, task, post)
 		} : task;
-		for (const [some, more] of [[rest, ""], [waits, `\n\n${startsLater(start)}`]]) if (some.length) await tell$1(board, channel, chatting, some, `${assignedMessage(handles(some), task, channel)}${more}`, post);
+		for (const [some, more] of [[rest, ""], [waits, `\n\n${later ? startsLater(start) : `Don't start yet: ${blockedBy(blockers)}`}`]]) if (some.length) await tell$1(board, channel, chatting, some, `${assignedMessage(handles(some), task, channel)}${more}`, post);
 	}
 	const startConcerns = (board, before, after, isAgent) => before.start !== after.start && isUnstarted(after, board.snapshot().lanes) ? after.assignees.filter((pubkey) => isAgent(pubkey) && before.assignees.includes(pubkey)) : [];
-	const tellStart = (board, channel, task, before, agents, post) => tell$1(board, channel, task, agents, startMessage(handles(agents), task, before.start, seconds(), channel), post);
+	const tellStart = (board, channel, task, before, agents, post) => tell$1(board, channel, task, agents, startMessage(handles(agents), task, before.start, seconds(), channel, blockersNow(board, task)), post);
+	async function tellBlocks(board, channel, { freed, held }, viewer, known, post) {
+		const { roster } = board.snapshot();
+		const others = (pubkeys) => known(pubkeys.filter((who) => who !== viewer && roster.has(who)));
+		const told = [];
+		const say = async (task, people, message) => {
+			if (!people.length) return;
+			await tell$1(board, channel, task, people, message, post);
+			told.push(...people);
+		};
+		for (const one of freed) {
+			const people = await others(one.task.assignees);
+			await say(one.task, people, freedMessage(handles(people), one, channel));
+		}
+		for (const one of held) {
+			const agents = (await others(one.assignees)).filter(({ agent, pubkey }) => agent && one.task.assignees.includes(pubkey));
+			await say(one.task, agents, heldMessage(handles(agents), one, channel));
+		}
+		return told;
+	}
 	async function askAgain(board, channel, task, people, post) {
 		const { start } = task;
 		const missing = withoutTimer(task, (pubkey) => people.some((one) => one.agent && one.pubkey === pubkey));
@@ -3253,8 +3351,8 @@ react = __toESM(react);
 	}
 	const dayAt = (seconds) => (/* @__PURE__ */ new Date(seconds * 1e3)).toISOString().slice(0, 10);
 	const show = async (desk, args) => {
-		const { board, channel, opener, read } = desk;
-		const { labels, modules, tasks } = board.snapshot();
+		const { board, channel, opener, read, viewer } = desk;
+		const { labels, lanes, modules, solo, tasks } = board.snapshot();
 		const task = taskGiven(desk, args);
 		read.set(task.id, task);
 		const { waiting } = task;
@@ -3266,6 +3364,7 @@ react = __toESM(react);
 		const nameOf = (id, all) => all.find((one) => one.id === id)?.name;
 		const relations = relationsOf(task, tasks);
 		const next = tasks.find(({ previous }) => previous === task.id);
+		const blockers = task.assignees.includes(viewer) && isUnstarted(task, lanes) ? blockersOf(task, tasks, lanes) : [];
 		const lines = [
 			["Assigned to", task.assignees.map(person).join(", ") || "nobody"],
 			["Waiting for", waiting && `${waiting.person ? `${person(waiting.person)}: ` : ""}${waiting.reason} (asked by ${person(waiting.by)})`],
@@ -3298,7 +3397,11 @@ react = __toESM(react);
 			})],
 			["Notes", task.notes && `\n${task.notes}`]
 		];
-		return [lineOf(desk, task), ...lines.flatMap(([name, value]) => value ? [`${name}: ${value}`] : [])].join("\n");
+		return [
+			lineOf(desk, task),
+			...blockers.length ? [`Don't start yet: ${blockedBy(blockers, solo ? "in this chat" : "in the task's chat")}`] : [],
+			...lines.flatMap(([name, value]) => value ? [`${name}: ${value}`] : [])
+		].join("\n");
 	};
 	function likeness(a, b) {
 		const [mine, theirs] = [a, b].map((title) => new Set(wordsIn(title)));
@@ -3359,6 +3462,37 @@ react = __toESM(react);
 			return `Saved, but the message to ${told} couldn't be sent.`;
 		}
 	}
+	async function tellFreed(desk) {
+		const { board, channel, post, viewer } = desk;
+		const { roster, solo } = board.snapshot();
+		const lines = [];
+		for (const blocks of desk.blocks.splice(0)) {
+			for (const freed of blocks.freed) if (freed.task.assignees.includes(viewer)) lines.push(freedText(freed));
+			const known = async (pubkeys) => {
+				const names = await desk.names(pubkeys);
+				return pubkeys.map((pubkey) => ({
+					pubkey,
+					handle: names.get(pubkey) ?? pubkey.slice(0, 8),
+					agent: roster.get(pubkey) === "bot"
+				}));
+			};
+			const numbers = [...blocks.freed, ...blocks.held].map(({ task }) => `#${task.number}`).join(", ");
+			try {
+				const told = await tellBlocks(board, channel, blocks, viewer, known, post);
+				const who = [...new Set(told.map(({ handle }) => handle))].join(", ");
+				if (who) lines.push(`Told ${who} in ${solo ? "this chat" : `the chat of ${numbers}`}.`);
+			} catch {
+				lines.push(`Saved, but the message about ${numbers} couldn't be sent.`);
+			}
+		}
+		return lines;
+	}
+	function aboutBlockers({ board }, task, before) {
+		const { lanes, tasks } = board.snapshot();
+		if (!(isUnfinished(laneFor(lanes, task)) && isStarted(task, lanes)) || before && isStarted(before, lanes)) return "";
+		const by = blockersOf(task, tasks, lanes).map((one) => `Task #${one.number} (${laneFor(lanes, one).name})`);
+		return by.length ? `Task #${task.number} is still blocked by ${by.join(" and ")}. Unless you were asked to start anyway, move it back and wait.` : "";
+	}
 	function aboutTimer({ board, viewer }, args, task) {
 		const { number, start = 0 } = task;
 		if (start <= seconds() || !isUnstarted(task, board.snapshot().lanes)) return "";
@@ -3402,6 +3536,8 @@ react = __toESM(react);
 			filesLeft(args, task),
 			await tell(desk, args, task, NEW_TASK),
 			aboutTimer(desk, args, task),
+			aboutBlockers(desk, task, void 0),
+			...await tellFreed(desk),
 			...await nextUp(desk, task)
 		].filter(Boolean).join("\n");
 	};
@@ -3495,6 +3631,8 @@ react = __toESM(react);
 			filesLeft(args, task),
 			await tell(desk, args, task, before),
 			aboutTimer(desk, args, task),
+			aboutBlockers(desk, task, before),
+			...await tellFreed(desk),
 			...forAll && next ? await changeNext(desk, task, next, changes) : await nextUp(desk, task, before)
 		].filter(Boolean).join("\n");
 	};
@@ -3515,6 +3653,7 @@ react = __toESM(react);
 			`Finished ${lineOf(desk, task)}`,
 			filesLeft(args, task),
 			open.length ? `Still unticked in the task's checklist: ${listed(open.map((item) => item.text))}` : "",
+			...await tellFreed(desk),
 			...await nextUp(desk, task, before)
 		].filter(Boolean).join("\n");
 	};
@@ -3522,7 +3661,7 @@ react = __toESM(react);
 		allow(desk, "deleteTasks");
 		const task = taskGiven(desk, args);
 		await desk.board.deleteTask(task.id);
-		return `Deleted ${lineOf(desk, task)}`;
+		return [`Deleted ${lineOf(desk, task)}`, ...await tellFreed(desk)].join("\n");
 	};
 
 // src/tools.ts
@@ -3663,13 +3802,10 @@ react = __toESM(react);
 		if (!id) throw new Error("The message couldn't be sent.");
 		return id;
 	};
-	async function announceNext(session, board, channel, task) {
-		const { profiles, viewer } = session;
-		const others = task.assignees.filter((pubkey) => pubkey !== viewer);
-		if (!others.length) return;
-		await profiles.ensure(others).catch(() => {});
+	async function toldIn({ profiles }, board, pubkeys) {
+		if (pubkeys.length) await profiles.ensure(pubkeys).catch(() => {});
 		const { roster } = board.snapshot();
-		const people = others.map((pubkey) => {
+		return pubkeys.map((pubkey) => {
 			const profile = profiles.snapshot().get(pubkey);
 			return {
 				pubkey,
@@ -3677,7 +3813,12 @@ react = __toESM(react);
 				agent: roster.get(pubkey) === "bot" || !!profile?.isAgent
 			};
 		});
-		await tellAssigned(board, channel, task, people, postIn(session, channel)).catch(() => {});
+	}
+	const announceBlocks = (session, board, channel, blocks) => tellBlocks(board, channel, blocks, session.viewer ?? "", (pubkeys) => toldIn(session, board, pubkeys), postIn(session, channel));
+	async function announceNext(session, board, channel, task) {
+		const others = task.assignees.filter((pubkey) => pubkey !== session.viewer);
+		if (!others.length) return;
+		await tellAssigned(board, channel, task, await toldIn(session, board, others), postIn(session, channel)).catch(() => {});
 	}
 
 // src/ui/styles.css
@@ -13155,7 +13296,13 @@ react = __toESM(react);
 		const { conversation, navigation, pages, panels, relay } = ctx;
 		const ui = ctx.reflect.get("ui");
 		if (!ui) throw new Error("Update Buzz to use Channel Tasks.");
-		const boards = createBoards(announceNext);
+		const boards = createBoards({
+			next: announceNext,
+			blocks: (...change) => void announceBlocks(...change).catch(() => ui.toast({
+				message: "Saved, but the message couldn't be sent.",
+				tone: "error"
+			}))
+		});
 		const homes = createHomes(boards);
 		ctx.effect(() => () => {
 			homes.close();
