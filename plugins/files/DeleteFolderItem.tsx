@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { deletionRefused } from "./deletion";
+import { TrashIcon } from "../../src/shared/design-system/icons/index";
 import styles from "./Files.module.css";
+import { DialogTitle } from "./RepoParts";
 import { countItems, deleteItem, type FolderItem, versionOf } from "./folders";
 import { type Entry, failureText } from "./paths";
 
@@ -84,7 +86,11 @@ export function DeleteFolderItem({
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}
-      title={directory ? "Delete folder?" : "Delete file?"}
+      title={
+        <DialogTitle icon={<TrashIcon size={18} aria-hidden="true" />}>
+          {directory ? "Delete folder?" : "Delete file?"}
+        </DialogTitle>
+      }
       description={
         directory
           ? `Are you sure you want to delete ${entry.name}? ${files === 0 ? "The folder" : `The folder and ${inside}`} will be permanently erased. They can only be restored from a backup if one exists.`

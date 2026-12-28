@@ -17,6 +17,13 @@ import {
   linkedTarget,
 } from "./LinkedFile";
 import {
+  isAboutReview,
+  ReviewLink,
+  ReviewLinkCard,
+  ReviewMessage,
+} from "./ReviewCard";
+import { reviewIn } from "./reviews";
+import {
   FilesPage,
   PAGE_ID,
   parseFilesRoute,
@@ -68,6 +75,33 @@ export const apply: PluginModule["apply"] = (ctx) => {
     title: "Files of Folders and repositories",
     matches: (url) => linkedPlace(url) !== null,
     component: (props) => <LinkedFileCard {...props} relay={relay} />,
+  });
+  ctx.conversation.registerMessage({
+    id: "review",
+    title: "Reviews",
+    ownsSurface: true,
+    matches: isAboutReview,
+    component: ({ message }) => (
+      <ReviewMessage
+        message={message}
+        open={ctx.navigation.open}
+        relay={relay}
+      />
+    ),
+  });
+  ctx.conversation.registerLink({
+    id: "review-link",
+    title: "Review links",
+    matches: (url) => reviewIn(url) !== undefined,
+    order: -10,
+    className: inline.link,
+    component: ({ url }) => <ReviewLink relay={relay} url={url} />,
+  });
+  ctx.conversation.registerLinkPreview({
+    id: "review-link-card",
+    title: "Reviews of repositories",
+    matches: (url) => reviewIn(url) !== undefined,
+    component: (props) => <ReviewLinkCard {...props} relay={relay} />,
   });
   ctx.panels.register({
     id: "file",

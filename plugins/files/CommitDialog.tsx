@@ -13,12 +13,16 @@ import {
 import { Textarea } from "../../src/shared/design-system/ui/Textarea";
 import styles from "./Files.module.css";
 import { branchNameProblem, newBranchFor } from "./refs";
+import { DialogTitle } from "./RepoParts";
+import { AnnounceChoice, type NewsChannel } from "./Review";
 
 export type CommitChoice = Readonly<{
   subject: string;
   description: string;
   /** A new branch to commit to, with a review; the branch shown otherwise. */
   branch?: string;
+  /** Tell the channel about the review. */
+  announce?: boolean;
 }>;
 
 export function CommitDialog({
@@ -31,7 +35,9 @@ export function CommitDialog({
   error,
   first = false,
   focusMessage = true,
+  icon,
   message,
+  news,
   onClose,
   onCommit,
   open = true,
@@ -57,8 +63,11 @@ export function CommitDialog({
   first?: boolean;
   /** The message takes the keyboard as it opens. */
   focusMessage?: boolean;
+  icon?: ReactNode;
   /** Written for the member, who may change it. */
   message: string;
+  /** Where the member can announce a review. */
+  news: NewsChannel | undefined;
   onClose(): void;
   onCommit(choice: CommitChoice): void;
   /** Closed, it keeps what was written in it. */
@@ -73,6 +82,7 @@ export function CommitDialog({
   const subject = edited ?? message;
   const [description, setDescription] = useState("");
   const [picked, setPicked] = useState<"branch" | "review">("branch");
+  const [announce, setAnnounce] = useState(true);
   const [named, setNamed] = useState<string>();
   const name = named ?? newBranchFor(message, taken);
   const review = blocked !== undefined || picked === "review";
@@ -88,7 +98,7 @@ export function CommitDialog({
         if (!next && !pending) onClose();
       }}
       size="compact"
-      title={title}
+      title={icon ? <DialogTitle icon={icon}>{title}</DialogTitle> : title}
       actions={
         <>
           <Button type="button" disabled={pending} onClick={onClose}>
@@ -104,7 +114,9 @@ export function CommitDialog({
               onCommit({
                 subject: subject.trim(),
                 description: description.trim(),
-                ...(review ? { branch: wanted } : {}),
+                ...(review
+                  ? { branch: wanted, announce: news !== undefined && announce }
+                  : {}),
               })
             }
           >
@@ -173,6 +185,17 @@ export function CommitDialog({
               onChange={(event) => setNamed(event.target.value)}
             />
           </Field>
+        ) : null}
+        {review && news ? (
+          <div className={styles.dialogChoices}>
+            <AnnounceChoice
+              checked={announce}
+              disabled={pending}
+              news={news}
+              onChange={setAnnounce}
+              what="review"
+            />
+          </div>
         ) : null}
         {error ? (
           <p className={`${styles.error} ${styles.commitError}`} role="alert">

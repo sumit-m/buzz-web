@@ -36,11 +36,20 @@ export const httpsUrl = (value: string) => {
 /** The address a link's card gets: its HTTPS URL, or a `buzz://plugin` link
  * as written. Dismissing a card finds its link by this address. */
 export const previewUrl = (raw: string) =>
-  httpsUrl(raw) ?? (parseBuzzLink(raw)?.format === "plugin" ? raw : undefined);
+  httpsUrl(raw) ??
+  (parseBuzzLink(raw)?.format === "plugin" || isReviewLink(raw)
+    ? raw
+    : undefined);
+/** LOCAL DIVERGENCE (buzz-web): a review's link gets a card too, drawn by
+ * plugins/files/ReviewCard.tsx. */
+const isReviewLink = (raw: string) => {
+  const link = parseBuzzLink(raw);
+  return link?.format === "entity" && link.route.type === "pr";
+};
 
 /** Whether `text` may name a link that gets a card; false skips parsing it. */
 export const mayHavePreviewLinks = (text: string) =>
-  /https:\/\/|buzz:\/\/plugin/i.test(text);
+  /https:\/\/|buzz:\/\/(plugin|pr\?)/i.test(text); // LOCAL DIVERGENCE (buzz-web): pr
 
 export type PreviewLink = Readonly<{
   url: string;

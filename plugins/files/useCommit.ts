@@ -7,6 +7,7 @@ import type { CommitChoice } from "./CommitDialog";
 import { cloneUrl, openReview } from "./manage";
 import { branchRef } from "./refs";
 import type { Repository } from "./relocate";
+import type { NewsChannel } from "./Review";
 import { readComparison } from "./review";
 
 /** What a member who can push commits as, and where. */
@@ -19,6 +20,10 @@ export type Committing = Readonly<{
   branch: string;
   /** Why they can't commit to it themselves, when they can't. */
   blocked: string | undefined;
+  /** Where they can announce a review. */
+  news: NewsChannel | undefined;
+  /** Tells that channel about review `id`. */
+  announce(id: string, title: string): void;
   /** Whether a branch has this name. */
   taken(name: string): boolean;
   onBranch(name: string): void;
@@ -30,7 +35,7 @@ export type Committing = Readonly<{
 const SHOWN_MS = 8_000;
 
 export function useCommit({
-  committing: { author, branch, onBranch, onReview },
+  committing: { announce, author, branch, onBranch, onReview },
   onCommitted,
   reload,
   repository,
@@ -126,6 +131,7 @@ export function useCommit({
         base,
         clone: cloneUrl(repository),
       });
+      if (choice.announce) announce(review, subject);
       if (mounted.current) onReview(review);
       else
         notify(

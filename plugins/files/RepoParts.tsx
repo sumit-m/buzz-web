@@ -37,6 +37,19 @@ export function SectionHeader({
   );
 }
 
+export const DialogTitle = ({
+  children,
+  icon,
+}: {
+  children: ReactNode;
+  icon: ReactNode;
+}) => (
+  <span className={styles.dialogTitle}>
+    {icon}
+    <span>{children}</span>
+  </span>
+);
+
 /** Back to a section's list, above one of its pages. */
 export function BackLink({
   label,

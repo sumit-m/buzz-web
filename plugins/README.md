@@ -259,6 +259,15 @@ a diff, such as a picture, gets a row (`shared/patch-files.ts`). Files attached 
 a review or an update (`buzz pr open|update --file`, `imeta` tags as a message's)
 are cards under its text (`files/Attached.tsx`).
 
+**Reviews in chats** (`files/ReviewCard.tsx`, `files/reviews.ts`): a review's
+link (`buzz://pr`) shows its title, with a card below the message; a message
+that is only the link, or that the review was opened or merged, is the card
+itself. A box offers to post it in the repository's channel wherever a review is
+opened or merged, the commit form included; marking a draft ready always posts
+it. Never in a Solo chat, where it would wake the agent. Without this plugin
+the message reads as text. A card asks the relay for the review's state when it
+is shown.
+
 - details: 0.X's rows, each with a tinted icon, its latest commit (subject ·
   author; a folder's is its newest file's), the size and when it changed; the
   repository server's `dates` read returns each file's latest commit;

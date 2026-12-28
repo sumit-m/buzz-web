@@ -12,12 +12,14 @@ export type SegmentedOption<T extends string> = Readonly<{
 }>;
 
 export function SegmentedToggle<T extends string>({
+  disabled,
   label,
   onChange,
   options,
   testId,
   value,
 }: {
+  disabled?: boolean;
   label: string;
   onChange(value: T): void;
   options: readonly SegmentedOption<T>[];
@@ -39,6 +41,7 @@ export function SegmentedToggle<T extends string>({
           className={styles.option}
           data-icon={option.icon ? "" : undefined}
           data-testid={option.testId}
+          disabled={disabled}
           key={option.value}
           onClick={() => onChange(option.value)}
           title={option.icon ? option.label : undefined}
