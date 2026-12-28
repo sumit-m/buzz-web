@@ -49,7 +49,7 @@ import { SegmentedToggle } from "../shared/SegmentedToggle";
 import type { FilesRoute, RepoMove } from "./Browser";
 import styles from "./Files.module.css";
 import { cloneUrl, openReview, setItemStatus } from "./manage";
-import { EmptyState } from "./RepoParts";
+import { DialogTitle, EmptyState } from "./RepoParts";
 import {
   allowBranchDelete,
   branchNameProblem,
@@ -66,7 +66,12 @@ import {
   tipOf,
   validBranchName,
 } from "./refs";
-import { type ComparisonState, useComparison } from "./Review";
+import {
+  AnnounceChoice,
+  type ComparisonState,
+  type NewsChannel,
+  useComparison,
+} from "./Review";
 
 export type BranchAccess = Readonly<{
   /** A member or above of the repository's channel: may push. */
@@ -467,7 +472,11 @@ function NewBranchDialog({
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}
-      title="New branch"
+      title={
+        <DialogTitle icon={<GitBranchIcon size={18} aria-hidden="true" />}>
+          New branch
+        </DialogTitle>
+      }
       actions={
         <>
           <Button type="button" disabled={pending} onClick={onClose}>
@@ -580,7 +589,11 @@ function DeleteBranchDialog({
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}
-      title={`Delete ${branch.name}?`}
+      title={
+        <DialogTitle icon={<TrashIcon size={18} aria-hidden="true" />}>
+          Delete {branch.name}?
+        </DialogTitle>
+      }
       description={
         compared?.merged
           ? `Everything on this branch is already in ${main}. You cannot undo this action.`
@@ -674,6 +687,7 @@ const SHOWN_COMMITS = 5;
 export function OpenReviewDialog({
   branch,
   main,
+  news,
   onClose,
   onOpened,
   route,
@@ -681,8 +695,11 @@ export function OpenReviewDialog({
 }: {
   branch: RepoRef;
   main: string;
+  /** Where the member can announce the review. */
+  news: NewsChannel | undefined;
   onClose(): void;
-  onOpened(id: string): void;
+  /** `announce`: the title to tell the channel. */
+  onOpened(id: string, announce?: string): void;
   route: FilesRoute;
   viewer: string;
 }) {
@@ -697,6 +714,7 @@ export function OpenReviewDialog({
   const [edited, setEdited] = useState<string>();
   const [body, setBody] = useState("");
   const [draft, setDraft] = useState(false);
+  const [announce, setAnnounce] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   /** The review, when it opened but could not be marked a draft. */
@@ -725,7 +743,8 @@ export function OpenReviewDialog({
       setPending(false);
       return;
     }
-    if (!draft) return onOpened(id);
+    if (!draft)
+      return onOpened(id, news && announce ? title.trim() : undefined);
     try {
       await setItemStatus(route, { id, pubkey: viewer }, 1633);
       onOpened(id);
@@ -742,7 +761,11 @@ export function OpenReviewDialog({
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}
-      title="Open review"
+      title={
+        <DialogTitle icon={<GitPullRequestIcon size={18} aria-hidden="true" />}>
+          Open review
+        </DialogTitle>
+      }
       actions={
         opened ? (
           <Button
@@ -817,12 +840,24 @@ export function OpenReviewDialog({
             ) : null}
           </div>
         ) : null}
-        <Checkbox
-          label="Open as draft"
-          checked={draft}
-          disabled={pending || opened !== undefined}
-          onCheckedChange={(checked) => setDraft(checked === true)}
-        />
+        <div className={styles.dialogChoices}>
+          <Checkbox
+            size="sm"
+            label="Open as draft"
+            checked={draft}
+            disabled={pending || opened !== undefined}
+            onCheckedChange={(checked) => setDraft(checked === true)}
+          />
+          {news && !draft ? (
+            <AnnounceChoice
+              checked={announce}
+              disabled={pending}
+              news={news}
+              onChange={setAnnounce}
+              what="review"
+            />
+          ) : null}
+        </div>
         {error ? (
           <p className={styles.error} role="alert">
             {error}

@@ -9,6 +9,7 @@ import type { RelaySession } from "../../src/features/relay/session";
 import {
   EyeIcon,
   FolderSimpleIcon,
+  TrashIcon,
   XIcon,
 } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
@@ -37,7 +38,7 @@ import {
   ListToolbar,
 } from "./ListCards";
 import { useAccessChannels, useChannelChip } from "./manage";
-import { timeAgo } from "./RepoParts";
+import { DialogTitle, timeAgo } from "./RepoParts";
 import { failureText, formatSize } from "./paths";
 import { useOwnerNames } from "./RepositoryList";
 import styles from "./Files.module.css";
@@ -117,7 +118,11 @@ function DeleteFolderDialog({
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      title={`Delete “${folder?.name ?? ""}”?`}
+      title={
+        <DialogTitle icon={<TrashIcon size={18} aria-hidden="true" />}>
+          Delete “{folder?.name ?? ""}”?
+        </DialogTitle>
+      }
       description={`This will permanently delete ${inside}. You cannot undo this action.`}
       actions={
         <>

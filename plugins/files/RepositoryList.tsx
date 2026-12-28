@@ -14,7 +14,7 @@ import {
 import { formatPublicKey } from "../../src/shared/identity/public-key";
 import { useProfileGeneration } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
-import { XIcon } from "../../src/shared/design-system/icons/index";
+import { TrashIcon, XIcon } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { EmptyState } from "../../src/shared/design-system/ui/EmptyState";
@@ -27,7 +27,7 @@ import type { FilesRoute } from "./Browser";
 import styles from "./Files.module.css";
 import { ChannelChip, DeleteMenu, ListCard, ListToolbar } from "./ListCards";
 import { type Repository, repositoryId } from "./relocate";
-import { timeAgo } from "./RepoParts";
+import { DialogTitle, timeAgo } from "./RepoParts";
 import {
   createRepository,
   deleteRepository,
@@ -147,7 +147,11 @@ function DeleteRepositoryDialog({
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      title="Delete repository?"
+      title={
+        <DialogTitle icon={<TrashIcon size={18} aria-hidden="true" />}>
+          Delete repository?
+        </DialogTitle>
+      }
       description={`Are you sure you want to delete ${repository?.name ?? ""}? All its files, commit history, tasks and reviews will be permanently erased. They can only be restored from a backup if one exists.`}
       actions={
         <>

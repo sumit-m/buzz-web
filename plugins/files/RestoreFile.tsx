@@ -138,6 +138,7 @@ export default function RestoreFile({
       onCommit={(choice) => void send(choice)}
       pending={commit.pending}
       ready={!back}
+      news={committing.news}
       taken={committing.taken}
       title={version ? "Restore this version" : "Restore deleted file"}
     >

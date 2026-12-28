@@ -199,6 +199,27 @@ export function useChannelChip(session: RelaySession) {
   };
 }
 
+/** Channel `id` when the viewer can post news in it. Not in a Solo chat,
+ * where every message wakes the agent. */
+export function useNewsChannel(
+  session: RelaySession,
+  id: string | null | undefined,
+) {
+  const list = useChannelList(session.channels);
+  const chip = useChannelChip(session);
+  const channel = (
+    (list.status === "ready" ? list.channels : []) as readonly (Listed & {
+      readOnly?: true;
+    })[]
+  ).find((known) => known.id === id);
+  return channel?.viewerMembership?.joined &&
+    !channel.readOnly &&
+    !channel.archived &&
+    channel.channelType !== "solo"
+    ? { id: channel.id, ...chip(channel.id) }
+    : undefined;
+}
+
 /** The viewer's role in channel `id`, as their channel list has it; until
  * its members are read, "member" for a channel they have joined. */
 export function useChannelRole(

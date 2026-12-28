@@ -139,6 +139,7 @@ export function UndoCommit({
           onClose={close}
           onCommit={(choice) => void send(choice)}
           pending={commit.pending}
+          news={committing.news}
           taken={committing.taken}
           title="Undo this commit"
         >

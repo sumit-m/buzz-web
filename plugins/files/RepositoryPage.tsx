@@ -68,7 +68,8 @@ import type { Committing } from "./useCommit";
 import { PreviewsProvider, useFileEyes, usePreviewTabs } from "./PreviewTabs";
 import styles from "./Files.module.css";
 import { parseCommit, useCommit } from "./commit";
-import { useChannelName, useChannelRole } from "./manage";
+import { useChannelName, useChannelRole, useNewsChannel } from "./manage";
+import { openedMessage } from "./reviews";
 import {
   AuthorAvatar,
   BackLink,
@@ -114,7 +115,7 @@ const LABELS: Record<RepositoryTab, string> = {
 
 type Profiles = ReturnType<RelaySession["profiles"]["snapshot"]>;
 
-function useProfiles(session: RelaySession, pubkeys: readonly string[]) {
+export function useProfiles(session: RelaySession, pubkeys: readonly string[]) {
   const profiles = useSyncExternalStore(
     session.profiles.subscribe,
     session.profiles.snapshot,
@@ -127,7 +128,7 @@ function useProfiles(session: RelaySession, pubkeys: readonly string[]) {
   return profiles;
 }
 
-const profileName = (profiles: Profiles, pubkey: string) => {
+export const profileName = (profiles: Profiles, pubkey: string) => {
   const profile = profiles.get(pubkey);
   return profile && !profile.nameIsFallback
     ? profile.name
@@ -819,6 +820,7 @@ export function RepositoryPage({
   const channel = useChannelName(session)(repository.channelId);
   const rules =
     detail.status === "ready" ? detail.detail.entity.event.tags : undefined;
+  const news = useNewsChannel(session, repository.channelId);
   const [reviewing, setReviewing] = useState<RepoRef>();
   const [opened, setOpened] = useState<OpenedFile>();
   const [version, setVersion] = useState<Version>();
@@ -877,6 +879,13 @@ export function RepositoryPage({
       ? shown
       : undefined;
   const shownRef = route.ref ?? (branch ? branchRef(branch) : undefined);
+  const announceReview = (id: string, title: string) => {
+    if (news)
+      session.messages.send(
+        news.id,
+        openedMessage(title, { owner: route.owner, dtag: route.dtag, id }),
+      );
+  };
   const openedReview = (id: string) => {
     setChanges((n) => n + 1);
     go({
@@ -901,6 +910,8 @@ export function RepositoryPage({
           author: profileName(profiles, viewer),
           branch: onto.name,
           blocked: pushBlocked(rules ?? [], ontoRef, role),
+          news,
+          announce: announceReview,
           taken: (name) =>
             listed?.branches.some((known) => known.name === name) === true,
           onBranch: (name) => {
@@ -1255,9 +1266,11 @@ export function RepositoryPage({
             <OpenReviewDialog
               branch={reviewing}
               main={branch ?? "main"}
+              news={news}
               onClose={() => setReviewing(undefined)}
-              onOpened={(id) => {
+              onOpened={(id, announce) => {
                 setReviewing(undefined);
+                if (announce) announceReview(id, announce);
                 openedReview(id);
               }}
               route={route}

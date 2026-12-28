@@ -10,7 +10,9 @@ import {
 import {
   CheckCircleIcon,
   CircleDashedIcon,
+  GitBranchIcon,
   GitMergeIcon,
+  HashIcon,
   LockIcon,
   WarningCircleIcon,
   XCircleIcon,
@@ -20,13 +22,12 @@ import { Checkbox } from "../../src/shared/design-system/ui/Checkbox";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { Input } from "../../src/shared/design-system/ui/Input";
-import { Select } from "../../src/shared/design-system/ui/Select";
 import { Textarea } from "../../src/shared/design-system/ui/Textarea";
 import type { FilesRoute } from "./Browser";
 import { useCommit } from "./commit";
 import { useFileEyes } from "./PreviewTabs";
 import styles from "./Files.module.css";
-import { timeAgo } from "./RepoParts";
+import { DialogTitle, timeAgo } from "./RepoParts";
 import {
   type Comparison,
   type MergeMethod,
@@ -35,6 +36,7 @@ import {
 } from "./review";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { CommitPill, PatchView } from "../shared/PatchView";
+import { SegmentedToggle } from "../shared/SegmentedToggle";
 
 export type ComparisonState =
   | { status: "none" }
@@ -383,11 +385,48 @@ const METHODS: Record<MergeMethod, { label: string; description: string }> = {
   },
 };
 
+export type NewsChannel = Readonly<{ name: string; locked: boolean }>;
+
+export function AnnounceChoice({
+  checked,
+  disabled,
+  news,
+  onChange,
+  what,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  news: NewsChannel;
+  onChange(checked: boolean): void;
+  what: "merge" | "review";
+}) {
+  const Icon = news.locked ? LockIcon : HashIcon;
+  return (
+    <Checkbox
+      size="sm"
+      aria-label={`Announce ${what} in ${news.name}`}
+      label={
+        <span className={styles.namedChoice}>
+          Announce {what} in
+          <span className={styles.branch} title={news.name}>
+            <Icon size={14} aria-hidden="true" />
+            <span className={styles.truncate}>{news.name}</span>
+          </span>
+        </span>
+      }
+      checked={checked}
+      disabled={disabled}
+      onCheckedChange={(next) => onChange(next === true)}
+    />
+  );
+}
+
 /** Confirms a merge: how, the new commit's message, and whose it is. */
 export function MergeDialog({
   comparison,
   description,
   name,
+  news,
   onClose,
   onMerged,
   onRefused,
@@ -400,9 +439,15 @@ export function MergeDialog({
   description: string;
   /** The merging member's name, on the commit. */
   name: string;
+  /** Where the member can announce the merge. */
+  news: NewsChannel | undefined;
   onClose(): void;
-  /** `removeBranch`: the member asked to delete the review's branch too. */
-  onMerged(commit: string, removeBranch: boolean): void;
+  /** What else the member asked for: to tell the channel, and to delete the
+   * review's branch. */
+  onMerged(
+    commit: string,
+    also: Readonly<{ announce: boolean; removeBranch: boolean }>,
+  ): void;
   onRefused(reason: string, stale: boolean): void;
   /** The viewer may delete the review's branch, which still ends at it. */
   removable: boolean;
@@ -418,6 +463,7 @@ export function MergeDialog({
   const [edited, setEdited] = useState<{ subject?: string; body?: string }>({});
   const [pending, setPending] = useState(false);
   const [remove, setRemove] = useState(false);
+  const [announce, setAnnounce] = useState(false);
   // A squash leaves the review's commits on its branch alone, so the branch
   // stays for the review to keep showing them.
   const offerRemove = removable && method !== "squash";
@@ -437,7 +483,7 @@ export function MergeDialog({
         message: [subject.trim(), body.trim()].filter(Boolean).join("\n\n"),
         name,
       });
-      onMerged(commit, offerRemove && remove);
+      onMerged(commit, { announce, removeBranch: offerRemove && remove });
     } catch (failure) {
       onRefused(
         failure instanceof Error ? failure.message : String(failure),
@@ -453,7 +499,11 @@ export function MergeDialog({
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}
-      title={`Merge into ${comparison.branch}`}
+      title={
+        <DialogTitle icon={<GitMergeIcon size={18} aria-hidden="true" />}>
+          Merge into {comparison.branch}
+        </DialogTitle>
+      }
       actions={
         <>
           <Button type="button" disabled={pending} onClick={onClose}>
@@ -472,21 +522,19 @@ export function MergeDialog({
       }
     >
       <div className={styles.mergeForm}>
-        <Select
-          label="Method"
-          value={method}
-          disabled={pending}
-          groups={[
-            {
-              label: "",
-              options: methods.map((known) => ({
-                value: known,
-                ...METHODS[known],
-              })),
-            },
-          ]}
-          onValueChange={(next) => setMethod(next as MergeMethod)}
-        />
+        <div className={styles.mergeMethod}>
+          <SegmentedToggle<MergeMethod>
+            label="How to merge"
+            value={method}
+            disabled={pending}
+            options={methods.map((known) => ({
+              value: known,
+              label: METHODS[known].label,
+            }))}
+            onChange={setMethod}
+          />
+          <p className={styles.subtle}>{METHODS[method].description}</p>
+        </div>
         {method === "ff" ? null : (
           <>
             <Field label="Commit message">
@@ -508,23 +556,43 @@ export function MergeDialog({
                 }
               />
             </Field>
+            <p className={styles.subtle}>
+              {method === "squash"
+                ? `Committed by ${name}. If one person wrote all the commits, they stay the author. Otherwise it's ${name}.`
+                : `The merge commit is by ${name}. The review's commits keep their authors.`}
+            </p>
           </>
         )}
-        <p className={styles.subtle}>
-          {method === "ff"
-            ? `${comparison.branch} moves to the review's last commit as it is.`
-            : method === "squash"
-              ? `Committed by ${name}. If one person wrote all the commits, they stay the author. Otherwise it's ${name}.`
-              : `The merge commit is by ${name}. The review's commits keep their authors.`}
-        </p>
-        {offerRemove ? (
-          <Checkbox
-            label={`Delete branch ${source ?? ""} after merging`}
-            checked={remove}
-            disabled={pending}
-            onCheckedChange={(checked) => setRemove(checked === true)}
-          />
-        ) : null}
+        <div className={styles.dialogChoices}>
+          {offerRemove ? (
+            <Checkbox
+              size="sm"
+              aria-label={`Delete branch ${source ?? ""} after merging`}
+              label={
+                <span className={styles.namedChoice}>
+                  Delete
+                  <span className={styles.branch} title={source}>
+                    <GitBranchIcon size={14} aria-hidden="true" />
+                    <span className={styles.truncate}>{source}</span>
+                  </span>
+                  after merging
+                </span>
+              }
+              checked={remove}
+              disabled={pending}
+              onCheckedChange={(checked) => setRemove(checked === true)}
+            />
+          ) : null}
+          {news ? (
+            <AnnounceChoice
+              checked={announce}
+              disabled={pending}
+              news={news}
+              onChange={setAnnounce}
+              what="merge"
+            />
+          ) : null}
+        </div>
       </div>
     </Dialog>
   );
