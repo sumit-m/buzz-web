@@ -87,13 +87,17 @@ async function call<T>(
   return value as T;
 }
 
-/** The viewer's Folders; with `summary`, what each holds, which has the
- * server walk them all. */
-export const listFolders = (signal?: AbortSignal, summary = false) =>
+/** The viewer's Folders, or only `channel`'s; with `summary`, what each
+ * holds, which has the server walk them all. */
+export const listFolders = (
+  signal?: AbortSignal,
+  summary = false,
+  channel?: string,
+) =>
   call<{ folders: Folder[] }>(
     "GET",
     "folders",
-    summary ? { summary: "1" } : {},
+    { channel, ...(summary ? { summary: "1" } : {}) },
     signal ? { signal } : {},
   ).then((r) => r.folders);
 

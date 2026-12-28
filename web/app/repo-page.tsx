@@ -7,18 +7,10 @@ import { useLayoutEffect } from "react";
 import { RepoPage as UpstreamRepoPage } from "../../src/bundled/repos/RepoPage";
 import type { PageProps } from "../../src/features/pages/service";
 import { parseEntityRoute } from "../../src/features/repos/routes";
-import { type FilesRoute, filesTarget } from "../../plugins/files/Browser";
+import { filesTarget } from "../../plugins/files/Browser";
+import { entityRoute } from "../../plugins/files/page";
 
 export * from "../../src/bundled/repos/RepoPage";
-
-const TABS = {
-  files: undefined,
-  commits: "commits",
-  issues: "tasks",
-  prs: "review",
-  contributors: "contributors",
-  channels: "channels",
-} as const;
 
 export function RepoPage(props: Parameters<typeof UpstreamRepoPage>[0]) {
   const navigation: PageProps["navigation"] = props.navigation;
@@ -26,24 +18,7 @@ export function RepoPage(props: Parameters<typeof UpstreamRepoPage>[0]) {
   const route =
     target?.kind === "page" ? parseEntityRoute(target.route?.params) : null;
   // A repository, or one of its tasks or reviews, opens in the Files view.
-  const repository: FilesRoute | null = !route
-    ? null
-    : route.type === "repo"
-      ? (() => {
-          const tab = route.tab ? TABS[route.tab] : "overview";
-          return {
-            owner: route.owner,
-            dtag: route.dtag,
-            ...(tab ? { tab } : {}),
-            ...(route.commit ? { commit: route.commit } : {}),
-          };
-        })()
-      : {
-          owner: route.owner,
-          dtag: route.dtag,
-          tab: route.type === "pr" ? "review" : "tasks",
-          item: route.id,
-        };
+  const repository = route ? entityRoute(route) : null;
   const scope = target?.kind === "page" ? target.scope : undefined;
   useLayoutEffect(() => {
     if (repository)

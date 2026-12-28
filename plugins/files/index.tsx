@@ -9,7 +9,7 @@ import {
 } from "../../web/app/outgoing-tags";
 import { ChatTools } from "./chat/ChatPane";
 import { chatSource } from "./chat/source";
-import { FilesLink, parseFilesLink } from "./FilesLink";
+import { linkRoute } from "./FilesLink";
 import {
   LinkedFileCard,
   LinkedFilePanel,
@@ -17,12 +17,12 @@ import {
   linkedTarget,
 } from "./LinkedFile";
 import {
-  isAboutReview,
-  ReviewLink,
-  ReviewLinkCard,
-  ReviewMessage,
-} from "./ReviewCard";
-import { reviewIn } from "./reviews";
+  FilesLink,
+  hasLinkCard,
+  isAboutLink,
+  LinkMessage,
+  LinkPreviewCard,
+} from "./LinkCard";
 import {
   FilesPage,
   PAGE_ID,
@@ -62,46 +62,35 @@ export const apply: PluginModule["apply"] = (ctx) => {
     title: "Repository chat",
     component: ChatTools,
   });
+  const { relay } = ctx;
   ctx.conversation.registerLink({
     id: "files-link",
-    title: "Folder and file links",
-    matches: (url) => parseFilesLink(url) !== null,
+    title: "Links to repositories, Folders and what's in them",
+    matches: (url) => linkRoute(url) !== null,
+    order: -10,
     className: inline.link,
-    component: FilesLink,
+    component: ({ url }) => <FilesLink relay={relay} url={url} />,
   });
-  const { relay } = ctx;
   ctx.conversation.registerLinkPreview({
     id: "files-link-card",
     title: "Files of Folders and repositories",
     matches: (url) => linkedPlace(url) !== null,
     component: (props) => <LinkedFileCard {...props} relay={relay} />,
   });
-  ctx.conversation.registerMessage({
-    id: "review",
-    title: "Reviews",
-    ownsSurface: true,
-    matches: isAboutReview,
-    component: ({ message }) => (
-      <ReviewMessage
-        message={message}
-        open={ctx.navigation.open}
-        relay={relay}
-      />
-    ),
-  });
-  ctx.conversation.registerLink({
-    id: "review-link",
-    title: "Review links",
-    matches: (url) => reviewIn(url) !== undefined,
-    order: -10,
-    className: inline.link,
-    component: ({ url }) => <ReviewLink relay={relay} url={url} />,
-  });
   ctx.conversation.registerLinkPreview({
-    id: "review-link-card",
-    title: "Reviews of repositories",
-    matches: (url) => reviewIn(url) !== undefined,
-    component: (props) => <ReviewLinkCard {...props} relay={relay} />,
+    id: "link-card",
+    title: "Repositories, commits, tasks, reviews and folders",
+    matches: hasLinkCard,
+    component: (props) => <LinkPreviewCard {...props} relay={relay} />,
+  });
+  ctx.conversation.registerMessage({
+    id: "link",
+    title: "Links to repositories, Folders and what's in them",
+    ownsSurface: true,
+    matches: isAboutLink,
+    component: ({ message }) => (
+      <LinkMessage message={message} open={ctx.navigation.open} relay={relay} />
+    ),
   });
   ctx.panels.register({
     id: "file",
