@@ -50,6 +50,8 @@
 //   GET  /buzz-files/folder/archive/list?folder&path  an archive's entries
 //   GET  /buzz-files/folder/archive/entry?folder&path&entry[&type][&download]
 //                                                    one of its files
+//   GET  /buzz-files/folder/sqlite?folder&path&q[&job]   what `q` asks of a
+//                                                    SQLite database (sqlite.ts)
 //   GET  /buzz-files/folder/archive/clashes?folder&path  its files already
 //                                                    beside it
 //   POST /buzz-files/folder/archive/extract?folder&path&to=new|here
@@ -87,6 +89,7 @@ import {
   stemOf,
   streamExtract,
 } from "./archives";
+import { answerDatabase } from "./sqlite";
 import {
   openChild,
   openFolders,
@@ -175,7 +178,7 @@ async function ask(relay: string, token: string, viewer: string) {
   if (response.status === 429)
     throw failure("Too many requests. Try again in a moment.", 429);
   if (!response.ok)
-    throw failure("Couldn't check which channels you're in. Try again.", 502);
+    throw failure("Unable to check which channels you're in. Try again.", 502);
   const answer = (await response.json()) as {
     event?: { kind?: number; content?: string };
   };
@@ -186,10 +189,10 @@ async function ask(relay: string, token: string, viewer: string) {
   try {
     content = JSON.parse(answer.event?.content ?? "");
   } catch {
-    throw failure("Couldn't check which channels you're in. Try again.", 502);
+    throw failure("Unable to check which channels you're in. Try again.", 502);
   }
   if (answer.event?.kind !== 39008 || content.viewer !== viewer)
-    throw failure("Couldn't check which channels you're in. Try again.", 502);
+    throw failure("Unable to check which channels you're in. Try again.", 502);
   return {
     viewer,
     channels: new Map(
@@ -219,7 +222,7 @@ async function registry(): Promise<Entry[]> {
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw failure("The Folders list cannot be read", 500);
+    throw failure("Unable to read the Folders list", 500);
   }
 }
 
@@ -903,6 +906,7 @@ async function archiveAt(dir: string, path: string | null) {
     if (!(await handle.stat()).isFile()) throw failure("Not a file", 400);
     const beside = await openFolderIn(dir, relative(dir, dirname(real)));
     return {
+      handle,
       file: via(handle),
       name: basename(real),
       beside: beside.handle,
@@ -960,7 +964,7 @@ async function extract(
       folder = await freeIn(via(beside), await stemOf(name));
       await mkdir(via(beside, folder), { mode: 0o770 });
       made = await openChild(beside, folder, true);
-      if (!made) throw failure("The new folder could not be made", 409);
+      if (!made) throw failure("Unable to create the new folder", 409);
       into = made;
     }
     const clash = query.get("clash") === "replace" ? "replace" : "keep";
@@ -1117,6 +1121,15 @@ export async function folders(
         send(response, 200, await listArchive(file, name));
       } finally {
         await close();
+      }
+      return true;
+    }
+    case "GET /buzz-files/folder/sqlite": {
+      const at = await archiveAt(dir, query.get("path"));
+      try {
+        await answerDatabase(response, query, at.handle, at);
+      } finally {
+        await at.close();
       }
       return true;
     }

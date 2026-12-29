@@ -64,6 +64,12 @@
 //                                                     (archives.ts; the blob
 //                                                     is copied out of the
 //                                                     clone, kept with it)
+//   GET  /buzz-files/sqlite?owner&dtag&oid&name&q[&job]
+//                                                     what `q`, JSON, asks of a
+//                                                     SQLite database: its
+//                                                     tables, a page of rows, a
+//                                                     download (sqlite.ts)
+//   POST /buzz-files/sqlite/stop?job                  gives up on one
 //   GET  /buzz-files/capabilities                     the archive formats
 //                                                     this server opens
 //   GET  /buzz-files/health
@@ -78,13 +84,20 @@
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  open,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import {
   createServer,
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { readGitSnapshot } from "../../browser-host/project-git.mjs";
@@ -121,9 +134,12 @@ import {
   entityHex,
   gitHash,
 } from "../../src/features/repos/routes.ts";
-import { failure, send } from "./reply";
+import { failure, reasonOf, send } from "./reply";
+import { ROOT } from "./root";
 import { addFiles, type Change, changeFiles, fileIn, savedPaths } from "./save";
 import { findFiles, linesFound } from "./search";
+import { answerDatabase, READ_SQLITE, stopReading } from "./sqlite";
+import { runReader } from "./sqlite-reader.ts";
 import { readUndo, undoCommit } from "./undo";
 import {
   cancelUpload,
@@ -133,12 +149,14 @@ import {
   wholeBody,
 } from "./uploads";
 
+// A reader of one SQLite database (sqlite.ts) is this same file, started again.
+if (process.argv[2] === READ_SQLITE) runReader();
+
 const env = process.env;
 const RELAY_LIST = (env.BUZZ_RELAY_URLS ?? env.BUZZ_RELAY_URL ?? "")
   .split(",")
   .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
-const ROOT = env.BUZZ_FILES_DIR ?? join(homedir(), ".cache", "buzz-files");
 const IDLE_MS = Number(env.BUZZ_FILES_IDLE_MINUTES ?? 120) * 60_000;
 const MAX_CLONES = Number(env.BUZZ_FILES_MAX_CLONES ?? 8);
 const TOKEN_MS = 50_000;
@@ -274,9 +292,12 @@ function gitResult(
         const err = stderr.toString("utf8").replace(/Nostr \S+/g, "Nostr …");
         if (error && typeof error.code !== "number")
           reject(
-            Object.assign(failure("Repository command failed", 502), {
-              detail: err,
-            }),
+            Object.assign(
+              failure("Unable to run the repository command", 502),
+              {
+                detail: err,
+              },
+            ),
           );
         else
           resolve({ code: error ? Number(error.code) : 0, out: stdout, err });
@@ -293,7 +314,7 @@ async function git(
 ): Promise<Buffer> {
   const { code, out, err } = await gitResult(dir, args, options);
   if (code)
-    throw Object.assign(failure("Repository command failed", 502), {
+    throw Object.assign(failure("Unable to run the repository command", 502), {
       detail: err,
     });
   return out;
@@ -1247,7 +1268,8 @@ async function* blobBody(entry: Clone, oid: string): AsyncGenerator<Buffer> {
   });
   try {
     yield* child.stdout as AsyncIterable<Buffer>;
-    if ((await exit) !== 0) throw failure("Repository command failed", 502);
+    if ((await exit) !== 0)
+      throw failure("Unable to run the repository command", 502);
   } finally {
     if (child.exitCode === null) child.kill();
   }
@@ -1281,7 +1303,8 @@ async function blobCopy(entry: Clone, oid: string) {
   });
   try {
     await pipeline(child.stdout, createWriteStream(temporary));
-    if ((await exit) !== 0) throw failure("Repository command failed", 502);
+    if ((await exit) !== 0)
+      throw failure("Unable to run the repository command", 502);
     await rename(temporary, path);
   } catch (error) {
     await rm(temporary, { force: true });
@@ -1464,7 +1487,10 @@ function requestUrl(path = "/") {
   }
 }
 
-const server = createServer(async (request, response) => {
+/** A SQLite query is part of its request's address. */
+const MAX_HEADERS = 256 * 1024;
+
+async function answer(request: IncomingMessage, response: ServerResponse) {
   inFlight++;
   lastRequest = Date.now();
   let url = new URL("/", REQUEST_BASE);
@@ -1498,6 +1524,21 @@ const server = createServer(async (request, response) => {
         request.headers.authorization,
       );
       send(response, 200, await listArchive(file, name));
+    } else if (route === "GET /buzz-files/sqlite") {
+      const { file } = await repoArchive(
+        relayFor(request),
+        url.searchParams,
+        request.headers.authorization,
+      );
+      const handle = await open(file);
+      try {
+        await answerDatabase(response, url.searchParams, handle);
+      } finally {
+        await handle.close();
+      }
+    } else if (route === "POST /buzz-files/sqlite/stop") {
+      stopReading(url.searchParams.get("job"));
+      send(response, 200, { ok: true });
     } else if (route === "GET /buzz-files/archive/entry")
       await archiveEntry(
         relayFor(request),
@@ -1654,8 +1695,8 @@ const server = createServer(async (request, response) => {
       send(response, status, {
         error:
           status === 500
-            ? "Couldn't load the repository"
-            : (error as Error).message,
+            ? "Unable to load the repository."
+            : reasonOf(error as Error),
         ...((error as { stale?: boolean }).stale ? { stale: true } : {}),
         ...((error as { exists?: boolean }).exists ? { exists: true } : {}),
         ...((error as { changed?: boolean }).changed ? { changed: true } : {}),
@@ -1665,7 +1706,9 @@ const server = createServer(async (request, response) => {
     inFlight--;
     lastRequest = Date.now();
   }
-});
+}
+
+const server = createServer({ maxHeaderSize: MAX_HEADERS }, answer);
 
 await mkdir(ROOT, { recursive: true, mode: 0o700 });
 await clearRoot();

@@ -28,7 +28,7 @@ async function text(
 ): Promise<string> {
   const { code, out, err } = await git(args, options);
   if (code)
-    throw Object.assign(refused("Repository command failed"), {
+    throw Object.assign(refused("Unable to run the repository command"), {
       status: 502,
       detail: err,
     });

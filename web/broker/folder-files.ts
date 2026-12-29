@@ -18,6 +18,8 @@
 //   POST /api/web/folder/mkdir?folder&path
 //   POST /api/web/folder/move?folder&from&to[&create]
 //   POST /api/web/folder/delete?folder&path
+//   GET  /api/web/folder/sqlite?folder&path&q[&job]   what `q` asks of a SQLite
+//                                                    database
 //   GET  /api/web/folder/archive/list?folder&path     an archive's entries
 //   GET  /api/web/folder/archive/entry?folder&path&entry[&type][&download]
 //   GET  /api/web/folder/archive/clashes?folder&path  its files already there
@@ -124,6 +126,7 @@ const ROUTES: Record<string, "GET" | "POST"> = {
   mkdir: "POST",
   move: "POST",
   delete: "POST",
+  sqlite: "GET",
   "archive/list": "GET",
   "archive/entry": "GET",
   "archive/clashes": "GET",
@@ -208,6 +211,6 @@ export async function folderFiles(
     return passOn(response);
   } catch (error) {
     console.warn(`${request.method} ${path} failed:`, error);
-    return json(502, { error: "The folder server is unavailable" });
+    return json(502, { error: "Unable to reach the folder server." });
   }
 }

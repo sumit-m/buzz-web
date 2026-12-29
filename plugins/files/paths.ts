@@ -4,6 +4,8 @@
  * (the type tables); keep them in step. Pure: no React.
  */
 
+import { sentence } from "../shared/sentence";
+
 export type RepoFile = Readonly<{ path: string; hash: string; size: number }>;
 
 /** What Files leaves out: names starting with a dot, but for the folder that
@@ -59,9 +61,14 @@ const AUDIO_MIME_BY_EXTENSION: Record<string, string> = {
 
 /** Formats that are never text, so their bytes aren't read to find out. */
 const BINARY_EXTENSIONS = new Set(
-  "7z a apk bin bz2 class db deb dll dmg doc docx dylib eot exe gz heic iso jar mkv o odp ods odt otf ppt pptx psd rar rpm so sqlite tar tgz tif tiff ttf wasm woff woff2 xls xlsx xz zip zst".split(
+  "7z a apk bin bz2 class deb dll dmg doc docx dylib eot exe gz heic iso jar mkv o odp ods odt otf ppt pptx psd rar rpm so tar tgz tif tiff ttf wasm woff woff2 xls xlsx xz zip zst".split(
     " ",
   ),
+);
+
+/** SQLite's; the file server looks at the file itself to be sure. */
+const DATABASE_EXTENSIONS = new Set(
+  "db db3 s3db sl3 sqlite sqlite3 sqlitedb".split(" "),
 );
 
 const extension = (path: string) =>
@@ -86,6 +93,7 @@ export type FileFormat =
   | "video"
   | "audio"
   | "pdf"
+  | "database"
   | "binary"
   | "text";
 
@@ -96,6 +104,7 @@ export function fileFormat(path: string): FileFormat {
   if (VIDEO_MIME_BY_EXTENSION[type]) return "video";
   if (AUDIO_MIME_BY_EXTENSION[type]) return "audio";
   if (type === "pdf") return "pdf";
+  if (DATABASE_EXTENSIONS.has(type)) return "database";
   return BINARY_EXTENSIONS.has(type) ? "binary" : "text";
 }
 
@@ -283,7 +292,7 @@ export function writeViewMode(mode: ViewMode) {
  * stop. */
 export function failureText(failure: unknown): string {
   const text = failure instanceof Error ? failure.message : String(failure);
-  return /[.!?…]$/.test(text) ? text : `${text}.`;
+  return sentence(text);
 }
 
 export function formatSize(bytes: number): string {
