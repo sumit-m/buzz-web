@@ -1,0 +1,44 @@
+# System unit: /etc/systemd/system/buzz-terminal.service (deploy/terminal/install.sh)
+# Started by buzz-terminal.socket; never enabled on its own. It runs `buzz`
+# commands members type (server/terminal), with a user that exists only while
+# it runs. It holds no key and keeps nothing: every folder it sees is
+# read-only and none is anyone's.
+[Unit]
+Description=Buzz web client terminal
+Requires=buzz-terminal.socket
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStart=@NODE@ /opt/buzz-terminal/terminal.mjs
+# The communities on this server, as the file server has them.
+EnvironmentFile=/etc/buzz-files/env
+# Exits by itself when idle; the socket starts it again.
+Restart=no
+TimeoutStopSec=5
+UMask=0077
+MemoryMax=1G
+CPUQuota=100%
+TasksMax=128
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+ProtectKernelLogs=yes
+PrivateDevices=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+InaccessiblePaths=-/srv/buzz-folders -/srv/buzz-data -/var/lib/buzz-folders -/var/lib/buzz-agents
+# An empty /mnt hides WSL's Windows drives; WSL's resolver config, which
+# /etc/resolv.conf points at, is bound back.
+TemporaryFileSystem=/mnt:ro
+BindReadOnlyPaths=-/mnt/wsl/resolv.conf
+IPAddressDeny=169.254.169.254

@@ -17,6 +17,7 @@ step with.
 | `agent-colours/` (`buzz-web.agent-colours`) | Your agents' avatars in different colours until all nine tints are used |
 | `key-backup/` (`buzz-web.key-backup`) | Settings → Private key: after the password, the key with Show, Copy and Download |
 | `dashboard/` (`buzz-web.dashboard`) | The owner's Dashboard, from a server icon in the account row (shown only to the community's owner): server, community, activity, agents, storage and backups (switch, download, restore) |
+| `terminal/` (`buzz-web.terminal`) | `buzz` commands run as yourself, in a drawer below every page (Ctrl+J) |
 | `server-agents/` (`buzz-web.server-agents`) | The server's agents in Agents as yours (a hosted agent type), so New message can DM them; Settings → Server agents adds them; Stop, Restart, Activity and Runtime on their profile |
 
 ## Dashboard (`dashboard/`)
@@ -34,6 +35,22 @@ the password that locks the key here (the broker's `verify`; nothing leaves
 the browser); a download is a single-use link the browser fetches itself.
 Restore puts back everything in the snapshot, for every community on the
 server, and the dialog lists them.
+
+## Terminal (`terminal/`)
+
+A drawer below the page, on every page, for one `buzz` command at a time: no
+shell, no git, no files. `server/terminal` runs the command beside the relay
+and is its credential provider; each signature it wants goes to the broker
+(`web/broker/terminal.ts`), which signs as the viewer while the command runs,
+and signs in only to this community's relay (`terminal-signer.ts`). Which
+commands and options are left out is in `server/terminal/policy.ts`. The
+drawer and its button are a slot of the shell (`web/app/shell-drawer.tsx`, a
+`LOCAL DIVERGENCE` in `AppShell`), shown when the server says it has the
+service (`/buzz-terminal/on`). Output that is JSON is laid out and coloured
+(`json.ts`); Tab's suggestions come from `buzz … -h` (`suggest.ts`,
+`server/terminal/help.ts`). Commands and output stay in memory. Upstream's own
+Terminal opens a shell on the person's computer and is left out of the web
+build.
 
 ## Server agents (`server-agents/`)
 

@@ -1,0 +1,10 @@
+{
+  "id": "buzz-web.terminal",
+  "name": "Terminal",
+  "apiVersion": 1,
+  "description": "Test and troubleshoot buzz commands directly in the app's built-in terminal.",
+  "discovery": {
+    "category": "web",
+    "tags": []
+  }
+}

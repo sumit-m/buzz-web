@@ -1,0 +1,259 @@
+.drawer {
+  --term-prompt: #287a33;
+  --term-key: #2f66c9;
+  --term-string: #2f7d4a;
+  --term-number: #a6570c;
+  --term-error: #c9353a;
+  --term-card: #fff;
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 80%;
+  border-radius: 12px;
+  background: var(--surface-panel);
+  color: var(--text-standard);
+}
+[data-color-mode="dark"] .drawer {
+  --term-prompt: #98c379;
+  --term-key: #7ab7f5;
+  --term-string: #a5cf8a;
+  --term-number: #e0a05a;
+  --term-error: #ec7f87;
+  --term-card: #343943;
+}
+.drawer[data-shell-drawer="bottom"] {
+  border-block-start: 1px solid var(--border-standard);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+.drawer[data-shell-drawer="center"] {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  max-height: none;
+}
+.drawer[data-shell-drawer="center"][data-beside-pane] {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* Around the divider, where one reaches for an edge. */
+.handle {
+  position: absolute;
+  inset: -5px 0 auto;
+  z-index: 1;
+  height: 9px;
+  cursor: row-resize;
+  touch-action: none;
+}
+.handle::after {
+  content: "";
+  position: absolute;
+  inset: 3px 0 auto;
+  height: 2px;
+}
+.handle:is(:hover, :active, :focus-visible)::after {
+  background: var(--border-strong, var(--text-metadata));
+}
+.handle:focus-visible {
+  outline: none;
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  height: 2.5rem;
+  padding-inline: 0.875rem 0.375rem;
+}
+/* Level with the heading's letters, which sit below the middle of its box. */
+.header > svg {
+  flex: none;
+  translate: 0 1px;
+}
+.header h2 {
+  margin: 0 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.name {
+  overflow: hidden;
+  color: var(--text-metadata);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header > button:first-of-type {
+  margin-inline-start: auto;
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0.625rem 0.875rem;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  cursor: text;
+  font: 400 13px / 20px var(--font-mono);
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+}
+.body,
+.entry > div,
+.hint {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ruler {
+  position: absolute;
+  visibility: hidden;
+}
+.hint {
+  margin-block-end: 0.5rem;
+  color: var(--text-metadata);
+}
+.entry {
+  margin-block-end: 0.5rem;
+}
+.typed {
+  display: flex;
+}
+.typed > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.prompt {
+  flex: none;
+  color: var(--term-prompt);
+  font-weight: 700;
+  white-space: pre;
+  user-select: none;
+}
+.muted {
+  color: var(--text-metadata);
+}
+.key {
+  color: var(--term-key);
+}
+.string {
+  color: var(--term-string);
+}
+.number {
+  color: var(--term-number);
+}
+.error {
+  color: var(--term-error);
+}
+.trace {
+  color: var(--text-metadata);
+  font-size: 12px;
+}
+
+/* A quick command never flashes it. */
+.running {
+  display: flex;
+  gap: 1ch;
+  color: var(--text-metadata);
+  animation: appear 0s 700ms both;
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+.stop {
+  color: var(--text-standard);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.line {
+  position: relative;
+}
+/* It keeps the focus while a command runs, for Ctrl+C. */
+.line[data-running] {
+  opacity: 0;
+}
+.field {
+  display: grid;
+}
+.field::after {
+  content: attr(data-text);
+  visibility: hidden;
+}
+.field::after,
+.field > textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.field > textarea {
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  outline: none;
+  background: none;
+  caret-color: var(--text-standard);
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  resize: none;
+}
+
+.card {
+  --from: min(var(--typed), 40%);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  width: max-content;
+  max-width: calc(100% - var(--from));
+  max-height: 188px;
+  margin-block-start: 0.25rem;
+  margin-inline-start: var(--from);
+  padding: 0.25rem;
+  overflow-y: auto;
+  border: 1px solid color-mix(in srgb, var(--text-standard) 12%, transparent);
+  border-radius: 0.625rem;
+  background: var(--term-card);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 30%);
+  cursor: default;
+}
+.card > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 1.25rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: 0.375rem;
+}
+.card > div > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card > [aria-selected="true"] {
+  background: color-mix(in srgb, var(--text-standard) 12%, transparent);
+}
+
+@media (max-width: 40.625rem) {
+  .card {
+    --from: 0px;
+  }
+  /* Smaller text makes iOS zoom in on the line. */
+  .field > textarea,
+  .field::after {
+    font-size: 16px;
+  }
+}
+@media (forced-colors: active) {
+  .card > [aria-selected="true"] {
+    outline: 1px solid Highlight;
+  }
+}

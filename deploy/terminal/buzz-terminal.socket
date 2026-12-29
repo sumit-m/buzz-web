@@ -1,0 +1,18 @@
+# System unit: /etc/systemd/system/buzz-terminal.socket (deploy/terminal/install.sh)
+# systemd holds the socket and starts buzz-terminal.service on the first
+# command. While the socket is there, so is the file `on` beside it, by which
+# Caddy tells the web app that this server has the terminal. The folder is
+# root's: only Caddy (mounting it) and root reach the socket.
+[Unit]
+Description=Buzz web client terminal (socket)
+
+[Socket]
+ListenStream=/run/buzz-terminal/terminal.sock
+SocketMode=0660
+DirectoryMode=0750
+RemoveOnStop=yes
+ExecStartPost=/usr/bin/touch /run/buzz-terminal/on
+ExecStopPre=/usr/bin/rm -f /run/buzz-terminal/on
+
+[Install]
+WantedBy=sockets.target

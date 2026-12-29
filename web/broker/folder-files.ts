@@ -45,10 +45,15 @@ export function forgetFolderTokens() {
   tokens.clear();
 }
 
-/** The current token, or a new one when it's old or is `refused`. */
-function token({ community, key }: Context, refused?: string) {
+/** The current token, or a new one when it's old or is `refused`. Each service
+ * that hands it to the relay has its own, since the relay takes one once. */
+export function membershipToken(
+  { community, key }: Context,
+  refused?: string,
+  service: "files" | "terminal" = "files",
+) {
   const viewer = getPublicKey(key);
-  const cacheKey = `${community.origin} ${viewer}`;
+  const cacheKey = `${service} ${community.origin} ${viewer}`;
   const now = Math.floor(Date.now() / 1000);
   const kept = tokens.get(cacheKey);
   if (kept && now - kept.at < TOKEN_REUSE_S) {
@@ -183,7 +188,7 @@ export async function folderFiles(
       : undefined;
   let used = "";
   const send = async (refused?: string) => {
-    used = await token(context, refused);
+    used = await membershipToken(context, refused);
     return fetch(target, {
       method,
       headers: {

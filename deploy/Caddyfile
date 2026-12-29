@@ -43,6 +43,23 @@
 	handle /buzz-files/* {
 		reverse_proxy unix//run/buzz-files/files.sock
 	}
+	# The web client's Terminal (deploy/terminal), the same way. The app asks
+	# /on whether this server has it: a file its socket unit makes, so asking
+	# starts nothing.
+	handle /buzz-terminal/on {
+		@installed file {
+			root /run/buzz-terminal
+			try_files /on
+		}
+		header Access-Control-Allow-Origin *
+		respond @installed 204
+		respond 404
+	}
+	handle /buzz-terminal/* {
+		reverse_proxy unix//run/buzz-terminal/terminal.sock {
+			flush_interval -1
+		}
+	}
 	# The Server agents plugin's requests, signed by the agents' owner:
 	# buzz-agents' API (buzz-agents-api.socket), over a mounted socket.
 	handle /server-agents/* {
