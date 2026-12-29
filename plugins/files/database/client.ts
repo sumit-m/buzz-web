@@ -3,15 +3,30 @@
 import type { Question } from "../../../server/files/sqlite-types";
 import { inCommunity } from "../../../web/app/community";
 
-/** Where the file at `blob` (its bytes' address) is asked as a database; null
- * for one inside an archive, which can't be. */
+/** Where the file at `blob` (its bytes' address: a repository's, a Folder's or
+ * an upload's) is asked as a database; null for one inside an archive, which
+ * can't be. */
 export function databaseUrl(blob: string): string | null {
   const [path = "", search] = blob.split("?");
+  if (/^(https?:\/\/[^/]+)?\/api\/relay\/([^/]+\/)?media$/.test(path))
+    return uploadUrl(new URLSearchParams(search).get("url") ?? "");
   if (!/\/(repo|folder)\/blob$/.test(path)) return null;
   const query = new URLSearchParams(search);
   query.delete("type");
   query.set("name", "database");
   return `${path.slice(0, -"blob".length)}sqlite?${query}`;
+}
+
+/** The same for the relay's upload at `media`. */
+function uploadUrl(media: string): string | null {
+  const { origin, pathname } = URL.canParse(media)
+    ? new URL(media)
+    : { origin: "", pathname: "" };
+  const file = /^\/media\/([0-9a-f]{64}(\.[a-z0-9]{1,8})?)$/.exec(pathname);
+  if (!file?.[1]) return null;
+  const query = new URLSearchParams({ blob: file[1] });
+  if (origin !== location.origin) query.set("community", origin);
+  return `/api/web/media/sqlite?${query}`;
 }
 
 export class DatabaseError extends Error {

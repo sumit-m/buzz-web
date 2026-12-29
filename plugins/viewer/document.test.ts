@@ -30,7 +30,7 @@ test("which files open in the viewer", () => {
   expect(viewKind("Dockerfile", undefined)).toBe("code");
   expect(viewKind("upload", "text/plain")).toBe("code");
   expect(viewKind("archive.zip", "application/zip")).toBe(null);
-  expect(viewKind("app.db", "application/octet-stream")).toBe(null);
+  expect(viewKind("app.db", "application/octet-stream")).toBe("database");
   expect(viewKind("song.mp3", "audio/mpeg")).toBe(null);
 });
 

@@ -487,8 +487,9 @@ what Files shows in the browser, with the same views:
   `viewer/Pdf.tsx`);
 - a download button. Text files over 5 MB only download.
 
-Zip and other archives and SQLite databases open only in Files, which reads them on
-the file server; attachments live with the relay.
+A SQLite database opens as in Files: the file server copies the upload from the
+relay while it is in use, with a token signed for that file
+(`web/broker/media-files.ts`). Zip and other archives open only in Files.
 
 A link in message text to such a file on this server (where
 the relay keeps media) gets the same card under the message, pictures and

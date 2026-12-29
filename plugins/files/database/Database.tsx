@@ -1,7 +1,13 @@
 /** A SQLite database: its tables and views, one of them open, a query of one's
  * own, and the SQL that makes it all. */
 import { CutHint } from "../../shared/Hint";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Schema, Table } from "../../../server/files/sqlite-types";
 import { useColorMode } from "../../../src/shared/color-mode";
 import {
@@ -104,7 +110,11 @@ export default function Database({
   const box = useVisibleBox(frame);
   const narrow = !!box && box.width < NARROW;
   return (
-    <div className={viewerStyles.document} data-color-mode={colorMode}>
+    <div
+      className={viewerStyles.document}
+      data-color-mode={colorMode}
+      data-wide-preview=""
+    >
       <FileToolbar
         download={download}
         name={name}
@@ -134,7 +144,11 @@ export default function Database({
         data-color-mode={colorMode}
         data-testid="files-database"
         ref={frame}
-        style={{ height: Math.max(LOWEST, box?.height ?? 0) }}
+        style={
+          {
+            "--room": `${Math.max(LOWEST, box?.height ?? 0)}px`,
+          } as CSSProperties
+        }
       >
         {error ? (
           error.status === 415 ? (

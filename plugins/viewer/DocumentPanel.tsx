@@ -69,7 +69,13 @@ export function DocumentPanel({
   const header = useSelectedTabHeader(panel);
   useShowing(target, header !== null);
   return (
-    <div className={styles.panel} data-testid="viewer-panel" ref={ref}>
+    <div
+      className={styles.panel}
+      data-preview-panel=""
+      data-preview-shown={header ? "" : undefined}
+      data-testid="viewer-panel"
+      ref={ref}
+    >
       <ToolbarSlot value={header}>{children}</ToolbarSlot>
     </div>
   );

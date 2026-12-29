@@ -18,6 +18,7 @@ import { AGENT_ROUTES, serverAgents } from "./server-agents.ts";
 import { ADMIN_ROUTES, serverAdmin } from "./server-admin.ts";
 import { TERMINAL_ROUTES, terminal } from "./terminal.ts";
 import { type Community, communityOf } from "./community.ts";
+import { MEDIA_ROUTES, mediaFiles } from "./media-files.ts";
 import { configureRelaySocket } from "./relay-socket.ts";
 import { forgetRepositoryTokens } from "./replacements/project-git.ts";
 import { sealKey, storedPubkey, unsealKey } from "./vault.ts";
@@ -54,6 +55,10 @@ const OWN_ROUTES: readonly (readonly [
   [
     CHANNEL_ROUTES,
     (community, _key, request) => channelAdmin(community, request),
+  ],
+  [
+    MEDIA_ROUTES,
+    (community, key, request) => mediaFiles({ community, key }, request),
   ],
   [AGENT_ROUTES, serverAgents],
   [ADMIN_ROUTES, serverAdmin],

@@ -11,6 +11,7 @@ describe("a navigation", () => {
     expect(navigable("GET", "/api/web/folder/blob")).toBe(true);
     expect(navigable("GET", "/api/web/repo/archive/entry")).toBe(true);
     expect(navigable("GET", "/api/web/folder/sqlite")).toBe(true);
+    expect(navigable("GET", "/api/web/media/sqlite")).toBe(true);
     expect(navigable("GET", "/api/relay/media")).toBe(true);
     expect(navigable("GET", "/api/relay/abc/media")).toBe(true);
     expect(navigable("POST", "/api/web/folder/blob")).toBe(false);
