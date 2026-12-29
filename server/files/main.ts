@@ -69,6 +69,9 @@
 //                                                     SQLite database: its
 //                                                     tables, a page of rows, a
 //                                                     download (sqlite.ts)
+//   GET  /buzz-files/media/sqlite?blob&q[&job]        the same of an upload of
+//                                                     the relay's, with the
+//                                                     token that reads it there
 //   POST /buzz-files/sqlite/stop?job                  gives up on one
 //   GET  /buzz-files/capabilities                     the archive formats
 //                                                     this server opens
@@ -138,7 +141,12 @@ import { failure, reasonOf, send } from "./reply";
 import { ROOT } from "./root";
 import { addFiles, type Change, changeFiles, fileIn, savedPaths } from "./save";
 import { findFiles, linesFound } from "./search";
-import { answerDatabase, READ_SQLITE, stopReading } from "./sqlite";
+import {
+  answerDatabase,
+  answerUpload,
+  READ_SQLITE,
+  stopReading,
+} from "./sqlite";
 import { runReader } from "./sqlite-reader.ts";
 import { readUndo, undoCommit } from "./undo";
 import {
@@ -1536,6 +1544,13 @@ async function answer(request: IncomingMessage, response: ServerResponse) {
       } finally {
         await handle.close();
       }
+    } else if (route === "GET /buzz-files/media/sqlite") {
+      await answerUpload(
+        response,
+        relayFor(request),
+        url.searchParams,
+        request.headers.authorization,
+      );
     } else if (route === "POST /buzz-files/sqlite/stop") {
       stopReading(url.searchParams.get("job"));
       send(response, 200, { ok: true });

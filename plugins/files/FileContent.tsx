@@ -2,14 +2,7 @@
  * player (the app's own, as in messages), a PDF in the browser's own viewer, text in its own view, a
  * SQLite database as its tables, and anything else as a note. Every state keeps the download icon at the top
  * right. */
-import {
-  lazy,
-  type ReactNode,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AudioAttachment } from "../../src/features/messages/AudioAttachment";
 import { useColorMode } from "../../src/shared/color-mode";
 import {
@@ -38,15 +31,13 @@ import {
 import { PdfBlob, usePdfBlob } from "../viewer/Pdf";
 import viewerStyles from "../viewer/Viewer.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
-import { databaseUrl } from "./database/client";
+import { DatabaseFile } from "./database/DatabaseFile";
 import {
   audioMimeForPath,
   fileFormat,
   imageMimeForPath,
   videoMimeForPath,
 } from "./paths";
-
-const Database = lazy(() => import("./database/Database"));
 
 type Shown = { status: "loading" } | { status: "error" } | TextRead;
 
@@ -278,7 +269,6 @@ export function FileContent({
       : format === "video"
         ? videoMimeForPath(name)
         : null;
-  const database = format === "database" ? databaseUrl(url("")) : null;
   if (format === "text")
     return (
       <Text
@@ -290,23 +280,8 @@ export function FileContent({
         url={url}
       />
     );
-  if (database)
-    return (
-      <Suspense
-        fallback={
-          <WithToolbar download={download} name={name}>
-            <Loading />
-          </WithToolbar>
-        }
-      >
-        <Database
-          database={database}
-          download={download}
-          key={database}
-          name={name}
-        />
-      </Suspense>
-    );
+  if (format === "database")
+    return <DatabaseFile download={download} name={name} source={url("")} />;
   return (
     <WithToolbar download={download} name={name}>
       {(format === "image" || format === "video") && media ? (

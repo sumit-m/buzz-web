@@ -5,7 +5,7 @@
 import { relayOrigin } from "../../src/features/communities/destination.ts";
 
 const NAVIGABLE =
-  /^\/api\/(web\/(repo|folder)\/(blob|archive\/entry|sqlite)|relay\/([^/]+\/)?media)$/;
+  /^\/api\/(web\/((repo|folder)\/(blob|archive\/entry|sqlite)|media\/sqlite)|relay\/([^/]+\/)?media)$/;
 
 /** Whether a navigation may reach the broker at all: reads only. */
 export const navigable = (method: string, path: string) =>

@@ -47,7 +47,9 @@ activation) and installed with `deploy/files/install.sh`; see
   at once, 4; `BUZZ_SQLITE_MAX_TEMP_GB` of temporary disk, 2). A Folder's
   database is read in place and nothing is written beside it; one that another
   program is changing (a `-wal` or `-journal` beside it) is copied first, at
-  most every 30 seconds. `sql-text.ts` and `sqlite-types.ts` are shared with
+  most every 30 seconds. One attached to a message
+  (`/buzz-files/media/sqlite`) is copied from the relay with the viewer's own
+  token, which the relay checks again for each question. `sql-text.ts` and `sqlite-types.ts` are shared with
   the page.
 - `preview.ts`: link previews (`/buzz-files/preview/page` and `/image`). For
   a signed-in community member it reads a public HTTPS page's head or a

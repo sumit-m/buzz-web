@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   writeFileSync,
 } from "node:fs";
 import { open } from "node:fs/promises";
@@ -330,4 +331,52 @@ it("says when a database is damaged", async () => {
     422,
     "The database is damaged",
   ]);
+});
+
+it("reads an upload once, and asks the relay each time who may", async () => {
+  const { answerUpload } = await import("./sqlite");
+  const blob = `${"ab".repeat(32)}.db`;
+  const asked: string[] = [];
+  const relay = createServer((request, response) => {
+    asked.push(`${request.method} ${request.headers.authorization}`);
+    const known = request.url === `/media/${blob}`;
+    const bytes = readFileSync(join(folder, "shop.db"));
+    response.writeHead(
+      !known ? 404 : request.headers.authorization === "Nostr bWU=" ? 200 : 403,
+      { "content-length": bytes.byteLength },
+    );
+    response.end(request.method === "GET" ? bytes : undefined);
+  });
+  const front = createServer((request, response) => {
+    const { searchParams } = new URL(request.url ?? "", "http://x");
+    const { port } = relay.address() as AddressInfo;
+    answerUpload(
+      response,
+      `http://127.0.0.1:${port}`,
+      searchParams,
+      request.headers.authorization,
+    ).catch((error: { status?: number }) => {
+      response.writeHead(error.status ?? 500);
+      response.end();
+    });
+  });
+  for (const one of [relay, front])
+    await new Promise<void>((done) => one.listen(0, "127.0.0.1", done));
+  const open = (who: string, name = blob) =>
+    fetch(
+      `http://127.0.0.1:${(front.address() as AddressInfo).port}/?${new URLSearchParams({ blob: name, q: JSON.stringify({ op: "rows", table: "customers", page: 0 }) })}`,
+      { headers: { Authorization: `Nostr ${who}` } },
+    );
+  try {
+    expect((await open("eW91")).status).toBe(403);
+    const together = await Promise.all([open("bWU="), open("bWU=")]);
+    for (const one of together) expect((await one.json()).total).toBe(2);
+    expect((await open("eW91")).status).toBe(403);
+    expect(asked.filter((one) => one.startsWith("GET"))).toHaveLength(1);
+    expect((await open("bWU=", "../secret")).status).toBe(400);
+    expect((await open("bWU=", "cd".repeat(32))).status).toBe(404);
+  } finally {
+    relay.close();
+    front.close();
+  }
 });

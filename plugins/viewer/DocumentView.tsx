@@ -24,6 +24,7 @@ import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { formatFileSize } from "../../src/features/messages/FileAttachment";
 import { useColorMode } from "../../src/shared/color-mode";
 import { saveFile } from "../shared/save-file";
+import { DatabaseFile } from "../files/database/DatabaseFile";
 import { CodeFile, type ShownLine } from "./CodeFile";
 import {
   type ViewKind,
@@ -357,6 +358,8 @@ export function DocumentFromUrl({
   source: string;
 }) {
   if (kind === "pdf") return <PdfFromUrl name={name} source={source} />;
+  if (kind === "database")
+    return <DatabaseFile download={source} name={name} source={source} />;
   if (kind === "image" || kind === "video")
     return (
       <div className={styles.document}>

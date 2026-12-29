@@ -25,6 +25,7 @@
   --data-head: color-mix(in srgb, var(--text-standard) 4%, var(--data-page));
   --data-open: color-mix(in srgb, #4c7ff7 20%, var(--data-page));
   container: database / inline-size;
+  height: var(--room);
   display: flex;
   min-width: 0;
   overflow: hidden;
@@ -34,6 +35,12 @@
   color: var(--text-standard);
   font-size: 0.8125rem;
   line-height: 1.25rem;
+}
+/* At the side it is the panel itself, under the tabs. */
+[data-preview-panel] .database {
+  height: 100%;
+  border-width: 1px 0 0;
+  border-radius: 0;
 }
 .database[data-color-mode="dark"] {
   --border-standard: var(--neutral-6);
@@ -107,10 +114,10 @@
 }
 /* Beside a path, before Copy link, so that the icons stay where every file has
    them. */
-header div:has(> .whole) {
+header[data-plain] div:has(> .whole) {
   display: contents;
 }
-header .whole {
+header[data-plain] .whole {
   order: -1;
 }
 .whole button[aria-pressed="true"] {
