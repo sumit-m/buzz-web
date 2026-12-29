@@ -1,6 +1,7 @@
 // SQLite databases in Files, read here on the server: only the pages of the
 // file a question needs are read, so the database has no size cap. A Folder's
-// is read where it is, a repository's from its copy beside the clone.
+// is read where it is, a repository's from its copy beside the clone, and one
+// attached to a message from a copy of the relay's upload.
 //
 // Each question is answered by a process of its own (sqlite-reader.ts), started
 // at a low priority and killed when it takes too long, when its page stops it or
@@ -12,7 +13,7 @@
 // nothing is written or locked in the Folder.
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { constants, existsSync } from "node:fs";
+import { constants, createWriteStream, existsSync } from "node:fs";
 import {
   copyFile,
   type FileHandle,
@@ -23,8 +24,10 @@ import {
 } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { fileURLToPath } from "node:url";
 import { openChild, via } from "./anchored";
 import { failure, quoted, send } from "./reply";
@@ -272,9 +275,14 @@ async function settled(
 
 const discard = ({ path }: Copy) => rm(path, { recursive: true, force: true });
 
-async function roomFor(files: readonly FileHandle[]) {
+async function sizeOf(files: readonly FileHandle[]) {
   let size = 0;
   for (const file of files) size += (await file.stat()).size;
+  return size;
+}
+
+/** Whether a copy of `size` bytes leaves the disk's free space floor. */
+async function roomFor(size: number) {
   await mkdir(ROOT, { recursive: true, mode: 0o700 });
   const disk = await statfs(ROOT);
   const floor = Math.max(MIN_FREE, disk.blocks * disk.bsize * 0.05);
@@ -286,7 +294,8 @@ async function copied(
   parts: readonly [string, FileHandle][],
   stamp: () => Promise<string>,
 ): Promise<Copy> {
-  if (!(await roomFor([handle, ...parts.map(([, part]) => part)])))
+  const size = await sizeOf([handle, ...parts.map(([, part]) => part)]);
+  if (!(await roomFor(size)))
     throw Object.assign(failure("No room", 507), { full: true });
   const path = join(ROOT, "sqlite", randomUUID());
   await mkdir(path, { recursive: true, mode: 0o700 });
@@ -322,6 +331,76 @@ setInterval(() => {
       () => {},
     );
 }, 60_000).unref();
+
+/** A database attached to a message: the relay's upload `blob`, copied here
+ * while it is in use. An upload never changes, so neither does its copy. */
+async function uploadCopy(url: string, token: string): Promise<Copy> {
+  const response = await fetch(url, {
+    headers: { Authorization: `Nostr ${token}` },
+    redirect: "error",
+  });
+  if (!response.ok || !response.body) throw refusal(response.status);
+  const size = Number(response.headers.get("content-length"));
+  if (!(await roomFor(size))) {
+    await response.body.cancel();
+    throw failure("The server is out of space", 507);
+  }
+  const path = join(ROOT, "sqlite", randomUUID());
+  await mkdir(path, { recursive: true, mode: 0o700 });
+  try {
+    await pipeline(
+      Readable.fromWeb(response.body as NodeReadableStream),
+      createWriteStream(join(path, "database")),
+    );
+  } catch (error) {
+    await rm(path, { recursive: true, force: true });
+    throw error;
+  }
+  return { path, stamp: "", at: Date.now(), used: Date.now() };
+}
+
+const refusal = (status: number) =>
+  status === 401 || status === 403
+    ? failure("You cannot open this file", 403)
+    : status === 404
+      ? failure("This file is no longer on the server", 404)
+      : failure("Unable to load the file", 502);
+
+/** Answers what `query` asks of an upload. The relay decides who may read it,
+ * and is asked again each time, with the token the viewer signed for it. */
+export async function answerUpload(
+  response: ServerResponse,
+  relay: string,
+  query: URLSearchParams,
+  header: string | undefined,
+) {
+  const blob = query.get("blob") ?? "";
+  const token = header?.match(/^Nostr ([A-Za-z0-9+/=_-]+)$/)?.[1];
+  if (!/^[0-9a-f]{64}(\.[a-z0-9]{1,8})?$/.test(blob))
+    throw failure("Invalid file", 400);
+  if (!token) throw failure("Sign-in required", 401);
+  const url = `${relay}/media/${blob}`;
+  const allowed = await fetch(url, {
+    method: "HEAD",
+    headers: { Authorization: `Nostr ${token}` },
+    redirect: "error",
+  });
+  if (!allowed.ok) throw refusal(allowed.status);
+  let copy = copies.get(url);
+  if (!copy) {
+    copy = uploadCopy(url, token);
+    copies.set(url, copy);
+    copy.catch(() => copies.delete(url));
+  }
+  const made = await copy;
+  made.used = Date.now();
+  const handle = await open(join(made.path, "database"));
+  try {
+    await answerDatabase(response, query, handle);
+  } finally {
+    await handle.close();
+  }
+}
 
 function questionIn(query: URLSearchParams): Question {
   try {

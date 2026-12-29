@@ -137,7 +137,7 @@ const ROUTES: Record<string, "GET" | "POST"> = {
   "preview/image": "POST",
 };
 
-const json = (status: number, value: unknown): BrokerResponse => ({
+export const json = (status: number, value: unknown): BrokerResponse => ({
   status,
   statusText: "",
   headers: [
@@ -147,7 +147,7 @@ const json = (status: number, value: unknown): BrokerResponse => ({
   body: new Response(JSON.stringify(value)).body,
 });
 
-function passOn(response: Response): BrokerResponse {
+export function passOn(response: Response): BrokerResponse {
   const keep = [
     "content-type",
     "content-length",

@@ -1375,6 +1375,12 @@ html[data-keyboard-navigation] .settingsTitleAction:focus-visible {
 .board:not([data-companion]) {
   --split-default: 28rem;
 }
+/* A database's rows start with about half (plugins/files/database). */
+.board:not([data-companion]):has(
+  > [data-panel-dock] [data-preview-shown] [data-wide-preview]
+) {
+  --split-default: 48cqw;
+}
 .panelStack {
   border-inline-start: 1px solid var(--border-standard);
   row-gap: 0;

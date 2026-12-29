@@ -5,7 +5,7 @@
  * `htmlDocumentPanel`). Pure: no React.
  */
 
-import { imageMimeForPath, videoMimeForPath } from "../files/paths";
+import { fileFormat, imageMimeForPath, videoMimeForPath } from "../files/paths";
 
 export type DocumentKind = "html" | "json";
 
@@ -143,7 +143,7 @@ export function documentKind(
 }
 
 /** How a file opens in the side tab: as Files shows it. */
-export type ViewKind = TextView | "pdf" | "image" | "video";
+export type ViewKind = TextView | "pdf" | "image" | "video" | "database";
 
 const VIEW_KINDS: ReadonlySet<string> = new Set<ViewKind>([
   "html",
@@ -156,6 +156,7 @@ const VIEW_KINDS: ReadonlySet<string> = new Set<ViewKind>([
   "pdf",
   "image",
   "video",
+  "database",
 ]);
 
 const isViewKind = (kind: string): kind is ViewKind => VIEW_KINDS.has(kind);
@@ -195,6 +196,11 @@ function kindOf(
   const extension = base.includes(".") ? (base.split(".").pop() ?? "") : "";
   if (mime === "application/pdf" || extension === "pdf") return "pdf";
   if (videoMimeForPath(base)) return "video";
+  if (
+    fileFormat(base) === "database" ||
+    /^application\/(vnd\.|x-)sqlite3$/.test(mime ?? "")
+  )
+    return "database";
   if (extension !== "svg" && imageMimeForPath(base)) return "image";
   if (["md", "markdown", "csv", "tsv", "svg"].includes(extension))
     return textView(base);
