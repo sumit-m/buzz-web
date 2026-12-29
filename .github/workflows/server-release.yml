@@ -3,7 +3,8 @@
 # workflows are disabled on this fork. Every push to main builds one, and
 # so does a web-<date> tag (buzz-agents server/release.sh tags every repo).
 # buzz-web-linux.tar.gz: deploy/, the built client in web/dist/, and the
-# repository server bundled into server/files/dist/files.mjs.
+# repository server and the Terminal's service bundled into
+# server/files/dist/files.mjs and server/terminal/dist/terminal.mjs.
 name: Server release
 
 on:
@@ -35,9 +36,10 @@ jobs:
         working-directory: web
       - run: BUZZ_WEB_OUT=web/dist node web/build.mjs
       - run: node server/files/build.mjs server/files/dist
+      - run: node server/terminal/build.mjs server/terminal/dist
       - name: Package
         run: |
-          { git ls-files deploy; find web/dist -type f; echo server/files/dist/files.mjs; } > files
+          { git ls-files deploy; find web/dist -type f; echo server/files/dist/files.mjs; echo server/terminal/dist/terminal.mjs; } > files
           tar -czf buzz-web-linux.tar.gz -T files
           sha256sum buzz-web-linux.tar.gz > SHA256SUMS
       - name: Publish

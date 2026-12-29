@@ -11,10 +11,12 @@ import "./tint-palette";
 
 /** Community Marketplace finds plugins to install, and a browser can't
  * load an external plugin (its Add to Buzz would go nowhere). Moderation's
- * relay admin calls exist only in the desktop app. */
+ * relay admin calls exist only in the desktop app. Terminal opens a shell on
+ * the person's own computer; ours (plugins/terminal) runs `buzz` alone. */
 const DESKTOP_ONLY = new Set([
   "buzz.community-marketplace",
   "buzz.relay-staff",
+  "buzz.terminal",
 ]);
 
 /** Upstream plugins a browser runs with a module of our own, by id. */

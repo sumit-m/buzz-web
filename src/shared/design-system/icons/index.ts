@@ -392,6 +392,9 @@ export const TrashIcon = defineIcon("tabler", TablerTrashIcon);
 // LOCAL DIVERGENCE: 0.X's Clear channel glyph (plugins/channel-admin).
 import TablerEraserIcon from "@tabler/icons-react/dist/esm/icons/IconEraser.mjs";
 export const EraserIcon = defineIcon("tabler", TablerEraserIcon);
+// LOCAL DIVERGENCE (buzz-web): the Terminal's trace (plugins/terminal).
+import TablerActivityIcon from "@tabler/icons-react/dist/esm/icons/IconActivity.mjs";
+export const ActivityIcon = defineIcon("tabler", TablerActivityIcon);
 // LOCAL DIVERGENCE (buzz-web): a file the viewers can't show
 // (plugins/viewer, plugins/files).
 import TablerFileUnknownIcon from "@tabler/icons-react/dist/esm/icons/IconFileUnknown.mjs";

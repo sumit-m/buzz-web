@@ -48,6 +48,8 @@ import { BestieNavigationProvider } from "./BestieNavigation";
 import { AgentTabMemoryProvider } from "../../../web/app/agent-tab-memory";
 // LOCAL DIVERGENCE (buzz-web): plugins' buttons in the account row.
 import { AccountTileButtons } from "../../../web/app/account-tile";
+// LOCAL DIVERGENCE (buzz-web): a plugin's drawer below the page (the Terminal).
+import { ShellDrawer, ShellDrawerButton } from "../../../web/app/shell-drawer";
 import type {
   Navigation,
   NavigationOpenOptions,
@@ -421,6 +423,8 @@ function AppShellContent({
         >
           <div className="shell-actions-fixed">
             {launchers}
+            {/* LOCAL DIVERGENCE: the drawer's button, left of the pane's. */}
+            <ShellDrawerButton />
             {/* LOCAL DIVERGENCE: the page's tab pane toggle, as 0.X's. */}
             <ShellPaneToggle />
             <WindowControls />
@@ -597,6 +601,8 @@ function AppShellContent({
                       </div>
                     </PanelFrame>
                   </Panel>
+                  {/* LOCAL DIVERGENCE: a plugin's drawer below the page. */}
+                  <ShellDrawer />
                 </main>
               </div>
             </Panel>
