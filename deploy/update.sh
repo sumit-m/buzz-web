@@ -83,6 +83,10 @@ BUZZ_WEB_OUT="$staging" node web/build.mjs
 if [[ -f /etc/systemd/system/buzz-files.socket ]]; then
   deploy/files/install.sh
 fi
+# The Terminal's service (deploy/terminal), the same way.
+if [[ -f /etc/systemd/system/buzz-terminal.socket ]]; then
+  deploy/terminal/install.sh
+fi
 
 mkdir -p web/dist
 rsync -a --exclude index.html --exclude sw.js "$staging"/ web/dist/

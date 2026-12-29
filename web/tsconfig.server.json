@@ -6,5 +6,5 @@
     "allowJs": true,
     "checkJs": false
   },
-  "include": ["../server/files/*.ts", "../src/**/*.d.ts"]
+  "include": ["../server/files/*.ts", "../server/terminal/*.ts", "../src/**/*.d.ts"]
 }

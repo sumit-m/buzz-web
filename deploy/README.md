@@ -4,8 +4,8 @@ The web client and the relay on one HTTPS origin, behind Caddy.
 
 - **`Caddyfile`:** serves `web/dist` (page loads of `/` and of invite links,
   `/invite/<code>`, get the client, which starts the join), passes `/buzz-files/*` to the
-  repository server's socket and `/server-agents/*` to buzz-agents' API
-  (the Server agents plugin), and proxies everything else to the relay:
+  repository server's socket, `/buzz-terminal/*` to the Terminal's and
+  `/server-agents/*` to buzz-agents' API (the Server agents plugin), and proxies everything else to the relay:
   WebSocket upgrades, NIP-11, `/media`, `/git` and the relay's HTTP API.
   - `BUZZ_DOMAINS` sets the domains, one per community, space-separated
     (default `localhost`).
@@ -24,6 +24,8 @@ The web client and the relay on one HTTPS origin, behind Caddy.
     and `BUZZ_CORS_ORIGINS=https://<domain>[:port]`
   - `BUZZ_FILES_RUN` (optional): the folder holding the repository
     server's socket, mounted into Caddy (default `/run/buzz-files`).
+  - `BUZZ_TERMINAL_RUN` (optional): the folder holding the Terminal's socket,
+    mounted into Caddy (default `/run/buzz-terminal`).
   - `BUZZ_AGENTS_API_RUN` (optional): the folder holding buzz-agents' API
     socket (`sudo buzz-agents install` sets it up), mounted into Caddy
     (default `/run/buzz-agents-api`).
@@ -46,6 +48,19 @@ The web client and the relay on one HTTPS origin, behind Caddy.
     repository, which the server hands to the relay with each git call; a
     shared clone is served only for a token the relay accepted in the last
     50 s. The server holds no key.
+- **`terminal/`:** the service behind the web client's Terminal
+  (`server/terminal`), which runs the `buzz` commands members type.
+  `sudo install.sh --system` once, after `files/`: it reads the communities
+  from `/etc/buzz-files/env` and runs `/opt/buzz-agents/bin/buzz`. Its socket
+  starts it on the first command, and it exits after 5 minutes without one.
+  - It has a user of its own only while it runs (`DynamicUser`), sees no
+    Folder, home or key, writes nothing, and gets 1 GB of memory and one CPU.
+  - Access: only members the relay confirms run anything, one command each at
+    a time, for at most 2 minutes and 1 MB of output. What a command signs is
+    signed in the member's browser, so it can do what they can.
+  - Off for everyone: `sudo systemctl disable --now buzz-terminal.socket`
+    (`buzz-server terminal off`). The app then hides it, and it stays off
+    through updates.
 - **`update.sh`:** merges `upstream/main`, then runs install, type-check and
   tests, builds, publishes into `web/dist`, reinstalls the repository server
   where it is installed, and smoke-checks the result. `--no-pull` rebuilds

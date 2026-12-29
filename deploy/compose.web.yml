@@ -4,6 +4,8 @@
 # BUZZ_WEB_DIST is the absolute path of the built client (web/dist).
 # BUZZ_FILES_RUN is the folder holding the repository server's socket
 # (deploy/files; default /run/buzz-files).
+# BUZZ_TERMINAL_RUN is the folder holding the Terminal's socket
+# (deploy/terminal; default /run/buzz-terminal).
 # BUZZ_AGENTS_API_RUN is the folder holding buzz-agents' API socket
 # (`buzz-agents install`; default /run/buzz-agents-api).
 services:
@@ -20,4 +22,5 @@ services:
       - ${BUZZ_WEB_CADDYFILE:?set BUZZ_WEB_CADDYFILE to deploy/Caddyfile}:/etc/caddy/Caddyfile:ro
       - ${BUZZ_WEB_DIST:?set BUZZ_WEB_DIST to the built web/dist}:/srv/web:ro
       - ${BUZZ_FILES_RUN:-/run/buzz-files}:/run/buzz-files
+      - ${BUZZ_TERMINAL_RUN:-/run/buzz-terminal}:/run/buzz-terminal
       - ${BUZZ_AGENTS_API_RUN:-/run/buzz-agents-api}:/run/buzz-agents-api

@@ -1339,3 +1339,24 @@ diffs-container {
   --diffs-dark-bg: var(--surface-inset);
   --diffs-light-bg: var(--surface-inset);
 }
+
+/* A plugin's drawer below the page (web/app/shell-drawer.tsx). */
+#main-content:has(> [data-shell-drawer]) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+#main-content:has(> [data-shell-drawer]) > .panel {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+/* Joined to the page, as its side pane is: one surface with a divider. */
+#main-content:has(> [data-shell-drawer="bottom"]) > .panel {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+/* The top row's right icons as close together as its left ones. */
+.shell-actions-fixed {
+  gap: 0;
+}
