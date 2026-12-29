@@ -44,7 +44,8 @@ export async function readTextFile(
   limit = MAX_TEXT_BYTES,
 ): Promise<TextRead> {
   const response = await fetch(url, { signal });
-  if (!response.ok || !response.body) throw new Error("Couldn't load the file");
+  if (!response.ok || !response.body)
+    throw new Error("Unable to load the file.");
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -84,7 +85,7 @@ export async function readEditable(
   signal: AbortSignal,
 ): Promise<string | null> {
   const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error("Couldn't load the file");
+  if (!response.ok) throw new Error("Unable to load the file.");
   const bytes = await response.arrayBuffer();
   try {
     const text = new TextDecoder("utf-8", {

@@ -46,7 +46,7 @@ export async function run(
     const { error } = (await response.json().catch(() => ({}))) as {
       error?: string;
     };
-    throw new Error(error ?? "The command couldn't be started.");
+    throw new Error(error ?? "Unable to start the command.");
   }
   const reader = response.body
     .pipeThrough(new TextDecoderStream() as TransformStream<Uint8Array, string>)

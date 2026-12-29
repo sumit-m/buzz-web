@@ -2,6 +2,7 @@
  * tinted by the channel that gives access, a title, a line about it, then
  * its channel and what else is known. Actions wait in the corner until the
  * card has the pointer or the keyboard. */
+import { Hint } from "../shared/Hint";
 import { type ReactNode, useEffect, useState } from "react";
 import {
   DotsThreeIcon,
@@ -42,13 +43,12 @@ export function ChannelChip({
 }) {
   const Icon = locked ? LockIcon : HashIcon;
   return (
-    <span
-      className={styles.chip}
-      title={locked ? "Private channel" : "Channel"}
-    >
-      <Icon size={12} aria-hidden="true" />
-      <span className={styles.truncate}>{name}</span>
-    </span>
+    <Hint text={locked ? "Private channel" : "Channel"}>
+      <span className={styles.chip}>
+        <Icon size={12} aria-hidden="true" />
+        <span className={styles.truncate}>{name}</span>
+      </span>
+    </Hint>
   );
 }
 

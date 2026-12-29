@@ -94,7 +94,7 @@ export function useArchive(url: string): ArchiveState {
           error?: string;
         };
         if (!response.ok || !body.entries)
-          throw new Error(body.error ?? "Couldn't load the archive.");
+          throw new Error(body.error ?? "Unable to load the archive.");
         const files: RepoFile[] = [];
         const dates: Record<string, [number, number]> = {};
         const last: Record<string, [string, string]> = {};
@@ -115,7 +115,7 @@ export function useArchive(url: string): ArchiveState {
           setState({
             status: "error",
             message: failureText(
-              error instanceof Error ? error : "Couldn't load the archive.",
+              error instanceof Error ? error : "Unable to load the archive.",
             ),
           });
       }

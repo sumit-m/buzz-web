@@ -19,7 +19,7 @@ export async function nativeRelayInfo(community: string, signal?: AbortSignal) {
       AbortSignal.timeout(30_000),
     ]),
   });
-  if (!response.ok) throw new Error("Community discovery failed");
+  if (!response.ok) throw new Error("Unable to reach the community.");
   const info: unknown = await response.json().catch(() => undefined);
   if (!info || typeof info !== "object" || Array.isArray(info))
     throw new Error(NOT_A_COMMUNITY_ERROR);

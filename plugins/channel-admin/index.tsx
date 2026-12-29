@@ -54,7 +54,7 @@ async function clearChannel(channelId: string) {
   };
   if (!response.ok)
     throw new Error(
-      body.error ?? `Couldn't clear it (error ${response.status})`,
+      body.error ?? `Unable to clear it (error ${response.status})`,
     );
 }
 

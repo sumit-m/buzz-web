@@ -36,7 +36,7 @@ async function boot() {
   defaultAppearance();
   if (!("serviceWorker" in navigator) || typeof SharedWorker === "undefined") {
     fatal(
-      "This browser can't run Buzz. Use a current version of Chrome, Edge or Firefox.",
+      "Unable to run Buzz in this browser. Use a current version of Chrome, Edge or Firefox.",
     );
     return;
   }

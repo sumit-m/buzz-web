@@ -1,6 +1,7 @@
 /** A review against its repository's branch, and merging it: asked of the
  * repository server through the worker (`web/broker/repo-files.ts`), as the
  * signed-in user. */
+import { sentence } from "../shared/sentence";
 import { inCommunity } from "../../web/app/community";
 
 type Coordinate = Readonly<{ owner: string; dtag: string }>;
@@ -40,7 +41,7 @@ export async function readComparison(
   const response = await fetch(inCommunity(`/api/web/repo/compare?${query}`), {
     signal,
   });
-  if (!response.ok) throw new Error("The review could not be compared");
+  if (!response.ok) throw new Error("Unable to compare the review.");
   return response.json();
 }
 
@@ -70,7 +71,9 @@ export async function mergeReview(
   if (!response.ok || !answer.commit || !answer.branch)
     throw Object.assign(
       new Error(
-        answer.error ?? `The server returned an error (${response.status})`,
+        sentence(
+          answer.error ?? `The server returned an error (${response.status})`,
+        ),
       ),
       { stale: answer.stale === true },
     );

@@ -112,7 +112,7 @@ async function readAnnounced(
   const names = [...new Set(wanted.map(({ dtag }) => dtag))];
   const owners = [...new Set(wanted.map(({ owner }) => owner))];
   const { relayAuthor, snapshotRead } = session;
-  if (!snapshotRead) throw new Error("Repositories cannot be read here");
+  if (!snapshotRead) throw new Error("Unable to read repositories here.");
   const signal = AbortSignal.timeout(RELAY_MS);
   // The host sends at most four filters in one read.
   const reads = await Promise.all([
@@ -208,7 +208,7 @@ async function readCommit(
   { owner, dtag, commit }: Commit,
 ): Promise<Answer> {
   const git = session.projectGit;
-  if (!git) throw new Error("Repository reads are unavailable");
+  if (!git) throw new Error("Unable to read repositories here.");
   const { commits, diff } = await inTurn(() =>
     git.read({ owner, dtag, commit }, AbortSignal.timeout(SERVER_MS)),
   );

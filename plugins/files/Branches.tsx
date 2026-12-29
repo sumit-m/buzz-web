@@ -2,6 +2,7 @@
  * tab reading files follows, the Branches tab that lists them, and starting
  * a branch, deleting one and opening a review from one. The relay decides
  * who may do each; its refusal is shown as it says it. */
+import { Hint } from "../shared/Hint";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { type ReactNode, useState } from "react";
 import type { EventData } from "../../src/features/relay/events";
@@ -198,24 +199,25 @@ export function RefPicker({
       open={open}
       onOpenChange={(next) => (next ? setOpen(true) : close())}
     >
-      <PopoverTrigger
-        render={
-          <button
-            className={styles.refButton}
-            data-other={route.ref ? "" : undefined}
-            title={shown.kind === "tag" ? "Tag shown" : "Branch shown"}
-            type="button"
+      <Hint text={shown.kind === "tag" ? "Tag shown" : "Branch shown"}>
+        <PopoverTrigger
+          render={
+            <button
+              className={styles.refButton}
+              data-other={route.ref ? "" : undefined}
+              type="button"
+            />
+          }
+        >
+          <Mark className={styles.refIcon} size={14} aria-hidden="true" />
+          <span className={styles.truncate}>{shown.name}</span>
+          <CaretDownIcon
+            className={styles.refIcon}
+            size={12}
+            aria-hidden="true"
           />
-        }
-      >
-        <Mark className={styles.refIcon} size={14} aria-hidden="true" />
-        <span className={styles.truncate}>{shown.name}</span>
-        <CaretDownIcon
-          className={styles.refIcon}
-          size={12}
-          aria-hidden="true"
-        />
-      </PopoverTrigger>
+        </PopoverTrigger>
+      </Hint>
       <PopoverPopup padding="none" aria-label="Branches and tags">
         <div className={styles.refPicker}>
           <SearchField
@@ -393,7 +395,7 @@ export function RefStrip({
             }`
           )
         ) : comparison.status === "error" ? (
-          `Couldn't compare with ${main}`
+          `Unable to compare with ${main}`
         ) : (
           `Comparing with ${main}…`
         )}
@@ -622,7 +624,7 @@ function DeleteBranchDialog({
     >
       {error ? (
         <p className={`text-body ${styles.error}`} role="alert">
-          Couldn't delete the branch. {error}
+          Unable to delete the branch. {error}
         </p>
       ) : null}
     </Dialog>
@@ -649,7 +651,7 @@ function CompareLine({
   if (comparison.status === "error")
     return line(
       <WarningCircleIcon {...icon} className={styles.stateWarning} />,
-      `Couldn't compare with ${main}.`,
+      `Unable to compare with ${main}.`,
     );
   if (comparison.status !== "ready")
     return line(<LoadingSpinner />, `Comparing with ${main}…`);
@@ -750,7 +752,7 @@ export function OpenReviewDialog({
       onOpened(id);
     } catch {
       setOpened(id);
-      setError("The review is open, but couldn't be marked as a draft.");
+      setError("The review is open, but unable to mark it as a draft.");
       setPending(false);
     }
   };
@@ -938,7 +940,7 @@ export function BranchesTab({
   if (state.status === "error")
     return (
       <div className={styles.note} role="alert">
-        <p className="text-body">Couldn't load the branches.</p>
+        <p className="text-body">Unable to load the branches.</p>
         <Button onClick={onChanged}>Retry</Button>
       </div>
     );
@@ -1045,14 +1047,15 @@ export function BranchesTab({
                     />
                     <span className={styles.rowMain}>
                       <span className={styles.refTitle}>
-                        <button
-                          className={`${styles.refName} ${styles.refOpen} ${styles.truncate}`}
-                          onClick={() => browse(isDefault ? undefined : full)}
-                          title="Browse files"
-                          type="button"
-                        >
-                          {branch.name}
-                        </button>
+                        <Hint text="Browse files">
+                          <button
+                            className={`${styles.refName} ${styles.refOpen} ${styles.truncate}`}
+                            onClick={() => browse(isDefault ? undefined : full)}
+                            type="button"
+                          >
+                            {branch.name}
+                          </button>
+                        </Hint>
                         {isDefault ? (
                           <span className={styles.chip}>Default</span>
                         ) : null}
@@ -1202,14 +1205,15 @@ export function BranchesTab({
                   <div className={styles.row}>
                     <TagIcon className={styles.rowIcon} size={16} />
                     <span className={styles.rowMain}>
-                      <button
-                        className={`${styles.refName} ${styles.refOpen} ${styles.truncate}`}
-                        onClick={() => browse(tagRef(tag.name))}
-                        title="Browse files"
-                        type="button"
-                      >
-                        {tag.name}
-                      </button>
+                      <Hint text="Browse files">
+                        <button
+                          className={`${styles.refName} ${styles.refOpen} ${styles.truncate}`}
+                          onClick={() => browse(tagRef(tag.name))}
+                          type="button"
+                        >
+                          {tag.name}
+                        </button>
+                      </Hint>
                     </span>
                     <CommitPill
                       hash={tag.commit}

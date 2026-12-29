@@ -74,7 +74,7 @@ function useCopyLink(route: LinkRoute) {
   return () =>
     writeClipboardText(filesLink(route)).then(
       () => notify("Link copied.", "success"),
-      () => notify("Couldn't copy the link.", "error"),
+      () => notify("Unable to copy the link.", "error"),
     );
 }
 

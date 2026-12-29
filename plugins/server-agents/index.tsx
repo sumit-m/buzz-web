@@ -199,11 +199,11 @@ export const apply: PluginModule["apply"] = (ctx) => {
           );
           if (!found)
             throw new Error(
-              "This agent is no longer on this community's server",
+              "This agent is no longer on this community's server.",
             );
           return { pubkey: wanted.pubkey };
         }
-        if (!wanted.harness) throw new Error("Pick a provider");
+        if (!wanted.harness) throw new Error("Pick a provider.");
         const made = await createAgent(
           community,
           {
@@ -223,7 +223,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
       // profile; pictures aren't kept there.
       profile: async ({ pubkey, community, name, picture, signal }) => {
         if (picture)
-          throw new Error("A server agent's picture cannot be changed yet");
+          throw new Error("A server agent's picture cannot be changed yet.");
         await editAgent(community, pubkey, { displayName: name }, signal);
       },
       remove: async ({ pubkey, community, signal }) => {

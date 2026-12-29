@@ -1,6 +1,7 @@
 /** Creating, moving and deleting the viewer's own repositories. The worker
  * signs them (web/broker/repo-files.ts): upstream's broker signs neither a
  * repository announcement nor its deletion. */
+import { sentence } from "../shared/sentence";
 import { useChannelList } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
 import { communityOrigin, inCommunity } from "../../web/app/community";
@@ -15,7 +16,9 @@ async function post(route: string, body: unknown, failed: string) {
     error?: string;
   };
   if (!response.ok)
-    throw new Error(answer.error ?? `${failed} (error ${response.status})`);
+    throw new Error(
+      sentence(answer.error ?? `${failed} (error ${response.status})`),
+    );
 }
 
 /** A new repository `dtag` for `channelId`, whose members get access. */
@@ -23,7 +26,7 @@ export const createRepository = (
   dtag: string,
   name: string,
   channelId: string,
-) => post("announce", { dtag, name, channelId }, "Couldn't create it");
+) => post("announce", { dtag, name, channelId }, "Unable to create it");
 
 /** Moves a repository, history and all, to `channelId`: announced again with
  * its current `tags`, bound there. */
@@ -31,7 +34,7 @@ export const moveRepository = (
   dtag: string,
   tags: readonly (readonly string[])[],
   channelId: string,
-) => post("announce", { dtag, tags, channelId }, "Couldn't move it");
+) => post("announce", { dtag, tags, channelId }, "Unable to move it");
 
 async function postItem(
   kind: number,
@@ -48,7 +51,9 @@ async function postItem(
     id?: string;
   };
   if (!response.ok || !answer.id)
-    throw new Error(answer.error ?? `Couldn't save (error ${response.status})`);
+    throw new Error(
+      sentence(answer.error ?? `Unable to save (error ${response.status})`),
+    );
   return answer.id;
 }
 
@@ -130,7 +135,7 @@ export const commentOn = (
  * (buzz-relay `handlers/repo_delete.rs`). `owner` for a repository of an
  * agent the viewer owns, which the relay lets its owner delete. */
 export const deleteRepository = (dtag: string, owner?: string) =>
-  post("delete", { dtag, ...(owner ? { owner } : {}) }, "Couldn't delete it");
+  post("delete", { dtag, ...(owner ? { owner } : {}) }, "Unable to delete it");
 
 /** Whether the viewer already announced a repository `dtag`; announcing it
  * again would move that one rather than start a new one. */
@@ -140,7 +145,7 @@ export async function ownsRepository(
   dtag: string,
 ) {
   const read = session.snapshotRead;
-  if (!read) throw new Error("Repositories cannot be read here");
+  if (!read) throw new Error("Unable to read repositories here.");
   const events = await read(
     [{ kinds: [30617], authors: [viewer], "#d": [dtag], limit: 1 }],
     {},

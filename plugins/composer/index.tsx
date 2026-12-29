@@ -10,6 +10,7 @@
  * - a send gate: refuses what the panel can't send, and republishes the
  *   message with the hidden `["buzz-composer", harness, json]` tag.
  */
+import { sentence } from "../shared/sentence";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type {
   ComposerAnnotatorProps,
@@ -278,7 +279,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
           ctx.conversation.publish(session, message),
         ).catch((error: unknown) =>
           updateDraft(key, {
-            error: `Couldn't send to ${active.name}: ${error instanceof Error ? error.message : String(error)}`,
+            error: `Unable to send to ${active.name}: ${sentence(error instanceof Error ? error.message : String(error))}`,
           }),
         );
       });

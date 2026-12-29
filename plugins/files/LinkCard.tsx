@@ -2,6 +2,7 @@
  * folder: the name in a sentence, the card below it, and the message that is
  * only about one, such as that a review was opened or merged. One file's card
  * is `LinkedFile.tsx`'s. */
+import { CutHint, Hint } from "../shared/Hint";
 import { type ReactNode, useEffect } from "react";
 import { LinkLabel } from "../../src/bundled/links/InlineLink";
 import type { LinkPreviewProps } from "../../src/features/conversation/contracts";
@@ -92,12 +93,19 @@ const Chip = ({
   children: string;
   icon?: ReactNode;
   title?: string;
-}) => (
-  <span className={styles.linkChip} title={title ?? children}>
-    {icon}
-    <span className={styles.truncate}>{children}</span>
-  </span>
-);
+}) => {
+  const chip = (
+    <span className={styles.linkChip}>
+      {icon}
+      <span className={styles.truncate}>{children}</span>
+    </span>
+  );
+  return title ? (
+    <Hint text={title}>{chip}</Hint>
+  ) : (
+    <CutHint text={children}>{chip}</CutHint>
+  );
+};
 
 const Branch = ({ name }: { name: string }) => (
   <Chip icon={<GitBranchIcon size={12} aria-hidden="true" />}>{name}</Chip>
@@ -206,12 +214,11 @@ function Foremost({
       return <ItemState kind="issues" state={facts.state} />;
     case "commit":
       return linked.kind === "commit" ? (
-        <span
-          className={`${styles.linkChip} ${styles.linkHash}`}
-          title={linked.commit}
-        >
-          {linked.commit.slice(0, 7)}
-        </span>
+        <Hint text={linked.commit}>
+          <span className={`${styles.linkChip} ${styles.linkHash}`}>
+            {linked.commit.slice(0, 7)}
+          </span>
+        </Hint>
       ) : null;
     case "directory":
       return itemCount(facts.items);
@@ -246,13 +253,12 @@ function Line({ facts, session }: InSession & { facts: Facts }) {
           {facts.comments ? (
             <Note>
               ·{" "}
-              <span
-                className={styles.linkCount}
-                title={facts.comments === 1 ? "Comment" : "Comments"}
-              >
-                <ChatCircleIcon size={14} aria-hidden="true" />
-                {facts.comments}
-              </span>
+              <Hint text={facts.comments === 1 ? "Comment" : "Comments"}>
+                <span className={styles.linkCount}>
+                  <ChatCircleIcon size={14} aria-hidden="true" />
+                  {facts.comments}
+                </span>
+              </Hint>
             </Note>
           ) : null}
         </>
@@ -362,7 +368,7 @@ function LinkCard({
         <span className={styles.linkFacts}>
           <Tile kind={linked.kind} />
           {status === "failed"
-            ? `Couldn't load this ${name}`
+            ? `Unable to load this ${name}`
             : `Loading ${name}…`}
         </span>
       )}

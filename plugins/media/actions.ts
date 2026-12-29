@@ -105,9 +105,10 @@ export function edit(
 ): string | null {
   const draft = getDraft(key);
   const commands = draft.commands;
-  if (!commands) return "Open this conversation's message box first, then edit";
+  if (!commands)
+    return "Open this conversation's message box first, then edit.";
   if (draft.text.trim() && !commands.clearText())
-    return "The message box cannot be changed right now";
+    return "Unable to change the message box right now.";
   if (draft.media.images.length || draft.media.videos) commands.detach();
   const { pubkey } = request.panel;
   updateDraft(key, (current) => ({

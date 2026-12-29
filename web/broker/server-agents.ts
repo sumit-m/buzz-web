@@ -110,7 +110,7 @@ export async function serverAgents(
       ...(body ? { body } : {}),
     });
   } catch {
-    return json(502, { error: "The server's agents cannot be reached" });
+    return json(502, { error: "Unable to reach the server's agents." });
   }
   // A no-content reply must reach the page without a body, or the service
   // worker can't build its Response.

@@ -1,5 +1,6 @@
 /** Search beside the files: names, then a card for each file with the text in
  * it, its lines opening the file there. */
+import { Hint } from "../shared/Hint";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   CaretDownIcon,
@@ -85,32 +86,33 @@ function NameTile({
     { name, path: file.path, type: "file", ...(pictured ? { file } : {}) },
   );
   return (
-    <button
-      className={styles.iconTile}
-      onClick={() => onOpen(file.path)}
-      ref={ref}
-      title={file.path}
-      type="button"
-    >
-      <span
-        className={`${styles.iconTileIcon} ${tints.tinted}`}
-        data-kind={fileKind(name)}
+    <Hint text={file.path}>
+      <button
+        className={styles.iconTile}
+        onClick={() => onOpen(file.path)}
+        ref={ref}
+        type="button"
       >
-        {state ? (
-          <img alt="" className={styles.foundPicture} src={state.src} />
-        ) : (
-          <FileIcon kind={fileKind(name)} />
-        )}
-      </span>
-      <span className={styles.iconTileText}>
-        <span className={`${styles.iconTileName} ${styles.truncate}`}>
-          <Marked marks={marksIn(name, words)} runs={[{ content: name }]} />
+        <span
+          className={`${styles.iconTileIcon} ${tints.tinted}`}
+          data-kind={fileKind(name)}
+        >
+          {state ? (
+            <img alt="" className={styles.foundPicture} src={state.src} />
+          ) : (
+            <FileIcon kind={fileKind(name)} />
+          )}
         </span>
-        <span className={`${styles.iconTileDetail} ${styles.truncate}`}>
-          {folderLabel(file.path)}
+        <span className={styles.iconTileText}>
+          <span className={`${styles.iconTileName} ${styles.truncate}`}>
+            <Marked marks={marksIn(name, words)} runs={[{ content: name }]} />
+          </span>
+          <span className={`${styles.iconTileDetail} ${styles.truncate}`}>
+            {folderLabel(file.path)}
+          </span>
         </span>
-      </span>
-    </button>
+      </button>
+    </Hint>
   );
 }
 
@@ -207,21 +209,22 @@ function Card({
             <CaretDownIcon size={14} aria-hidden="true" />
           )}
         </button>
-        <button
-          className={styles.foundName}
-          disabled={editing}
-          onClick={() => onOpen(path)}
-          title={path}
-          type="button"
-        >
-          <SmallFileIcon name={name} />
-          <span className={`${styles.foundLabel} ${styles.truncate}`}>
-            {name}
-          </span>
-          <span className={`${styles.foundFolder} ${styles.truncate}`}>
-            {folderLabel(path)}
-          </span>
-        </button>
+        <Hint text={path}>
+          <button
+            className={styles.foundName}
+            disabled={editing}
+            onClick={() => onOpen(path)}
+            type="button"
+          >
+            <SmallFileIcon name={name} />
+            <span className={`${styles.foundLabel} ${styles.truncate}`}>
+              {name}
+            </span>
+            <span className={`${styles.foundFolder} ${styles.truncate}`}>
+              {folderLabel(path)}
+            </span>
+          </button>
+        </Hint>
         <span className={styles.foundCount}>
           {count.toLocaleString()} {count === 1 ? "match" : "matches"}
         </span>
@@ -376,7 +379,7 @@ export function FileSearch({
         ) : null}
         {status === "failed" ? (
           <div className={styles.foundHint} role="alert">
-            The search failed.
+            Unable to search the files.
             <Button size="sm" onClick={search.retry}>
               Retry
             </Button>

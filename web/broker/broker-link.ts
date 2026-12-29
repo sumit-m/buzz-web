@@ -16,7 +16,7 @@ export function connectBroker() {
   let broken: string | undefined;
   worker.onerror = () => {
     broken =
-      "Buzz couldn't start. Reload the page. If it keeps failing, check the browser console.";
+      "Unable to start Buzz. Reload the page. If it keeps failing, check the browser console.";
     for (const done of waiting.values())
       done({ id: 0, ok: false, error: broken });
     waiting.clear();
@@ -32,7 +32,11 @@ export function connectBroker() {
       const id = ++serial;
       const timer = setTimeout(() => {
         waiting.delete(id);
-        reject(new BrokerUnavailable("Buzz didn't respond. Reload the page."));
+        reject(
+          new BrokerUnavailable(
+            "Unable to get an answer from Buzz. Reload the page.",
+          ),
+        );
       }, CALL_TIMEOUT_MS);
       waiting.set(id, (reply) => {
         clearTimeout(timer);

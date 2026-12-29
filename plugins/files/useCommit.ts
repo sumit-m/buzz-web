@@ -140,7 +140,7 @@ export function useCommit({
         );
     } catch {
       notify(
-        `Committed to ${landed.branch}, but the review could not be opened.`,
+        `Committed to ${landed.branch}, but unable to open the review.`,
         "error",
       );
       if (mounted.current) onBranch(landed.branch);
