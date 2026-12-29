@@ -52,6 +52,9 @@
   gap: var(--space-2);
   margin-block: var(--space-3);
 }
+.tiles > .iconGrid:first-child {
+  margin-top: var(--space-2);
+}
 /* As the chat's HTML attachment card (plugins/viewer/Viewer.module.css). */
 .iconTile {
   display: flex;
@@ -600,6 +603,9 @@
   color: var(--zx-muted-foreground);
 }
 .section[data-plain] {
+  min-height: 2.5rem;
+  margin-bottom: 0.25rem;
+  padding-block: 0.25rem;
   background: transparent;
 }
 /* The plain folder glyph is shorter than the repository's, so centred it
@@ -1301,6 +1307,13 @@ button.row {
 }
 
 /* A Folder's page: its name in the place of a repository's tabs. */
+/* A Folder's name right above its path: no tabs come between them. */
+.tabs:has(> .folderTitle):has(+ .tabBody) {
+  padding-bottom: 0.25rem;
+}
+.tabs:has(> .folderTitle) + .tabBody {
+  padding-top: 0;
+}
 .folderTitle {
   margin: 0;
   overflow: hidden;
