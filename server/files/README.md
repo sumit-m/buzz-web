@@ -40,6 +40,15 @@ activation) and installed with `deploy/files/install.sh`; see
   `BUZZ_ARCHIVE_MAX_FILES`, `BUZZ_ARCHIVE_MAX_DIRS`,
   `BUZZ_ARCHIVE_MAX_MINUTES`, `BUZZ_ARCHIVE_MAX_JOBS`,
   `BUZZ_ARCHIVE_MIN_FREE_GB`).
+- `sqlite.ts`: SQLite databases in Files, for repositories and Folders. Each
+  question runs in a process of its own (`sqlite-reader.ts`, this same bundle
+  started again), which can only read and is stopped when it takes too long or
+  its page gives up (`BUZZ_SQLITE_MAX_SECONDS`, 30; `BUZZ_SQLITE_MAX_READERS`
+  at once, 4; `BUZZ_SQLITE_MAX_TEMP_GB` of temporary disk, 2). A Folder's
+  database is read in place and nothing is written beside it; one that another
+  program is changing (a `-wal` or `-journal` beside it) is copied first, at
+  most every 30 seconds. `sql-text.ts` and `sqlite-types.ts` are shared with
+  the page.
 - `preview.ts`: link previews (`/buzz-files/preview/page` and `/image`). For
   a signed-in community member it reads a public HTTPS page's head or a
   picture, so this server, not the reader, contacts the linked site: port 443

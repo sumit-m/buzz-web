@@ -1,8 +1,15 @@
 /** A repository or Folder file: a picture or video whole, audio in a
- * player (the app's own, as in messages), a PDF in the browser's own viewer, text in its own view, and
- * anything else as a note. Every state keeps the download icon at the top
+ * player (the app's own, as in messages), a PDF in the browser's own viewer, text in its own view, a
+ * SQLite database as its tables, and anything else as a note. Every state keeps the download icon at the top
  * right. */
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { AudioAttachment } from "../../src/features/messages/AudioAttachment";
 import { useColorMode } from "../../src/shared/color-mode";
 import {
@@ -31,6 +38,7 @@ import {
 import { PdfBlob, usePdfBlob } from "../viewer/Pdf";
 import viewerStyles from "../viewer/Viewer.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { databaseUrl } from "./database/client";
 import {
   audioMimeForPath,
   fileFormat,
@@ -38,9 +46,11 @@ import {
   videoMimeForPath,
 } from "./paths";
 
+const Database = lazy(() => import("./database/Database"));
+
 type Shown = { status: "loading" } | { status: "error" } | TextRead;
 
-const UNREADABLE = "Couldn't load the file.";
+const UNREADABLE = "Unable to load the file.";
 
 function Note({ alert, children }: { alert?: boolean; children: ReactNode }) {
   return (
@@ -94,7 +104,7 @@ function BlobPdf({ name, url }: { name: string; url: FileUrl }) {
       name={name}
       testId="files-pdf"
       url={shown}
-      fallback={<Note>This browser cannot view PDFs.</Note>}
+      fallback={<Note>Unable to show PDFs in this browser.</Note>}
     />
   );
 }
@@ -268,6 +278,7 @@ export function FileContent({
       : format === "video"
         ? videoMimeForPath(name)
         : null;
+  const database = format === "database" ? databaseUrl(url("")) : null;
   if (format === "text")
     return (
       <Text
@@ -278,6 +289,23 @@ export function FileContent({
         size={size}
         url={url}
       />
+    );
+  if (database)
+    return (
+      <Suspense
+        fallback={
+          <WithToolbar download={download} name={name}>
+            <Loading />
+          </WithToolbar>
+        }
+      >
+        <Database
+          database={database}
+          download={download}
+          key={database}
+          name={name}
+        />
+      </Suspense>
     );
   return (
     <WithToolbar download={download} name={name}>

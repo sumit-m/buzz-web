@@ -26,7 +26,7 @@ const LITERAL = { GIT_LITERAL_PATHSPECS: "1" };
 async function text(git: Git, args: string[], env?: Record<string, string>) {
   const { code, out, err } = await git(args, env ? { env } : {});
   if (code)
-    throw Object.assign(refused("Repository command failed", 502), {
+    throw Object.assign(refused("Unable to run the repository command", 502), {
       detail: err,
     });
   return out.toString("utf8");

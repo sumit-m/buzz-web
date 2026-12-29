@@ -397,6 +397,11 @@ export const EraserIcon = defineIcon("tabler", TablerEraserIcon);
 // LOCAL DIVERGENCE (buzz-web): the Terminal's trace (plugins/terminal).
 import TablerActivityIcon from "@tabler/icons-react/dist/esm/icons/IconActivity.mjs";
 export const ActivityIcon = defineIcon("tabler", TablerActivityIcon);
+// LOCAL DIVERGENCE (buzz-web): the SQLite viewer (plugins/files/database).
+import TablerListSearchIcon from "@tabler/icons-react/dist/esm/icons/IconListSearch.mjs";
+export const ListSearchIcon = defineIcon("tabler", TablerListSearchIcon);
+import TablerColumns3Icon from "@tabler/icons-react/dist/esm/icons/IconColumns3.mjs";
+export const Columns3Icon = defineIcon("tabler", TablerColumns3Icon);
 // LOCAL DIVERGENCE (buzz-web): a file the viewers can't show
 // (plugins/viewer, plugins/files).
 import TablerFileUnknownIcon from "@tabler/icons-react/dist/esm/icons/IconFileUnknown.mjs";

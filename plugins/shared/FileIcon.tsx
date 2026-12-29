@@ -33,7 +33,10 @@ const KIND_BY_EXTENSION = new Map<string, FileKind>(
   (
     [
       ["pdf", "pdf"],
-      ["table", "csv tsv xls xlsx ods numbers"],
+      [
+        "table",
+        "csv tsv xls xlsx ods numbers db db3 s3db sl3 sqlite sqlite3 sqlitedb",
+      ],
       ["document", "md markdown txt doc docx odt rtf pages tex adoc rst log"],
       [
         "code",

@@ -1,0 +1,429 @@
+// SQLite databases in Files, read here on the server: only the pages of the
+// file a question needs are read, so the database has no size cap. A Folder's
+// is read where it is, a repository's from its copy beside the clone.
+//
+// Each question is answered by a process of its own (sqlite-reader.ts), started
+// at a low priority and killed when it takes too long, when its page stops it or
+// is gone; a query can't be stopped from within. At most MAX_READERS run at
+// once, each with a cap on memory and on temporary disk.
+//
+// A database another program is changing has files beside it (`-wal` or
+// `-journal`) with what isn't in it yet. It is copied with them first, so that
+// nothing is written or locked in the Folder.
+import { type ChildProcess, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { constants, existsSync } from "node:fs";
+import {
+  copyFile,
+  type FileHandle,
+  mkdir,
+  open,
+  rm,
+  statfs,
+} from "node:fs/promises";
+import type { ServerResponse } from "node:http";
+import { join } from "node:path";
+import { text } from "node:stream/consumers";
+import { pipeline } from "node:stream/promises";
+import { fileURLToPath } from "node:url";
+import { openChild, via } from "./anchored";
+import { failure, quoted, send } from "./reply";
+import { ROOT } from "./root";
+import type { Question, Rows } from "./sqlite-types.ts";
+
+const env = process.env;
+const GB = 1024 * 1024 * 1024;
+const MAX_READERS = Number(env.BUZZ_SQLITE_MAX_READERS ?? 4);
+/** What a reader may take; a download goes on as long as it is being read. */
+const MAX_MS = Number(env.BUZZ_SQLITE_MAX_SECONDS ?? 30) * 1000;
+const MAX_DOWNLOAD_MS = 60 * 60_000;
+/** After its rows are read, how long counting them all may take. */
+const COUNT_MS = 3_000;
+/** The largest temporary file of a query (a sort that doesn't fit in memory). */
+const TEMPORARY = Number(env.BUZZ_SQLITE_MAX_TEMP_GB ?? 2) * GB;
+const MIN_FREE = 1 * GB;
+const MAX_ANSWER = 64 * 1024 * 1024;
+const MAGIC = "SQLite format 3\0";
+
+export const READ_SQLITE = "read-sqlite";
+/** This file built is files.mjs, which starts as a reader when asked to; in
+ * tests the reader is a program of its own. */
+const PROGRAM = fileURLToPath(
+  import.meta.url.endsWith(".ts")
+    ? new URL("./sqlite-run.ts", import.meta.url)
+    : import.meta.url,
+);
+const PRLIMIT = "/usr/bin/prlimit";
+
+/** What the page is told, by the reader's word for what went wrong. */
+const PROBLEMS: Record<string, [message: string, status: number]> = {
+  empty: ["Write a SELECT query, then press Run", 422],
+  several: ["Only one query can be run at a time", 422],
+  writes: ["Only SELECT queries run here", 422],
+  damaged: ["The database is damaged", 422],
+  memory: ["This operation exceeds the server’s memory limit", 413],
+  disk: ["This operation exceeds the server’s temporary storage limit", 413],
+  moved: [
+    "The file was modified while it was being opened. Try opening it again.",
+    409,
+  ],
+  "no-column": ["The table changed since it was opened", 409],
+  "no-row": ["This row is no longer there", 404],
+  invalid: ["Invalid request", 400],
+};
+
+let running = 0;
+const waiting: (() => void)[] = [];
+const jobs = new Map<string, () => void>();
+
+async function turn() {
+  if (running >= MAX_READERS)
+    await new Promise<void>((resolve) => waiting.push(resolve));
+  else running++;
+}
+function done() {
+  const next = waiting.shift();
+  if (next) next();
+  else running--;
+}
+
+/** Gives up on the question asked as `job`, a secret of the page that asked. */
+export const stopReading = (job: string | null) => {
+  if (job) jobs.get(job)?.();
+};
+
+/** Without a database, it settles a copy, whose size has no cap either. */
+function start(question: unknown, database: number | "ignore"): ChildProcess {
+  const temporary = join(ROOT, "sqlite");
+  const program = [
+    process.execPath,
+    "--no-warnings",
+    "--max-old-space-size=256",
+    PROGRAM,
+    READ_SQLITE,
+  ];
+  const [command = "", ...args] = [
+    "nice",
+    ...(database !== "ignore" && existsSync(PRLIMIT)
+      ? [PRLIMIT, `--fsize=${TEMPORARY}`]
+      : []),
+    ...program,
+  ];
+  const child = spawn(command, args, {
+    stdio: ["pipe", "pipe", "pipe", database],
+    env: { PATH: env.PATH, SQLITE_TMPDIR: temporary },
+  });
+  child.stdin?.on("error", () => {});
+  child.stdin?.end(JSON.stringify(question));
+  return child;
+}
+
+async function problemOf(child: ChildProcess, said: Promise<string>) {
+  const { kind, message } = JSON.parse((await said) || "{}") as {
+    kind?: string;
+    message?: string;
+  };
+  const known = PROBLEMS[kind ?? ""];
+  if (known) return failure(...known);
+  if (kind === "sql" && message) return quoted(message, 422);
+  // Past its memory or its temporary disk, the system may end it.
+  return child.signalCode
+    ? failure(...(PROBLEMS.memory as [string, number]))
+    : failure("Unable to read the database", 502);
+}
+
+/** Runs a reader until it ends, `stop` is called or its time is up. `line` is
+ * given each answer as it comes and may return how long to wait for the next. */
+async function read(
+  question: unknown,
+  database: number | "ignore",
+  {
+    onStop,
+    line,
+    into,
+    limit = MAX_MS,
+  }: {
+    /** Told how to stop it, for as long as it runs. */
+    onStop?: (stop: () => void) => void;
+    line?: (answer: unknown) => number | undefined;
+    into?: (child: ChildProcess) => Promise<void>;
+    limit?: number;
+  },
+) {
+  let ended: "stopped" | "late" | "enough" | undefined;
+  let child: ChildProcess | undefined;
+  const end = (why: typeof ended) => {
+    ended ??= why;
+    child?.kill("SIGKILL");
+  };
+  onStop?.(() => end("stopped"));
+  await turn();
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    if (ended) throw failure("Stopped", 499);
+    await mkdir(join(ROOT, "sqlite"), { recursive: true, mode: 0o700 });
+    child = start(question, database);
+    const closed = new Promise<number | null>((resolve, reject) => {
+      child?.on("error", reject);
+      child?.on("close", resolve);
+    });
+    const said = text(child.stderr as NodeJS.ReadableStream);
+    timer = setTimeout(() => end("late"), limit);
+    if (into) await into(child);
+    else {
+      let rest = "";
+      let size = 0;
+      child.stdout?.setEncoding("utf8");
+      child.stdout?.on("data", (chunk: string) => {
+        size += chunk.length;
+        if (size > MAX_ANSWER) return end("enough");
+        const lines = (rest + chunk).split("\n");
+        rest = lines.pop() ?? "";
+        for (const one of lines) {
+          const next = line?.(JSON.parse(one));
+          if (next === undefined) continue;
+          clearTimeout(timer);
+          timer = setTimeout(() => end("enough"), next);
+        }
+      });
+    }
+    const code = await closed;
+    if (ended === "stopped") throw failure("Stopped", 499);
+    if (ended === "late")
+      throw failure(`Stopped after ${limit / 1000} seconds`, 504);
+    if (code !== 0 && ended !== "enough") throw await problemOf(child, said);
+  } finally {
+    clearTimeout(timer);
+    child?.kill("SIGKILL");
+    done();
+  }
+}
+
+type Beside = { beside: FileHandle; name: string };
+type Copy = {
+  path: string;
+  /** What it was a copy of. */
+  stamp: string;
+  at: number;
+  used: number;
+};
+const copies = new Map<string, Promise<Copy>>();
+/** A copy is good for this long, even of a database that changes all the time:
+ * so its pages, and a big one, aren't copied at every step. */
+const FRESH_MS = 30_000;
+const UNUSED_MS = 10 * 60_000;
+
+const stampOf = async (handle: FileHandle | null) => {
+  if (!handle) return "";
+  const { size, mtimeNs, ino } = await handle.stat({ bigint: true });
+  return `${ino}:${size}:${mtimeNs}`;
+};
+
+/** The database's file as it is, or a copy with what is beside it put in. */
+async function settled(
+  handle: FileHandle,
+  at: Beside | undefined,
+): Promise<{ handle: FileHandle; close(): Promise<void>; stale?: true }> {
+  const asIs = { handle, close: async () => {} };
+  if (!at) return asIs;
+  const parts: [string, FileHandle][] = [];
+  try {
+    for (const suffix of ["-wal", "-journal"]) {
+      const part = await openChild(at.beside, `${at.name}${suffix}`);
+      if (!part) continue;
+      const info = await part.stat();
+      if (info.isFile() && info.size) parts.push([suffix, part]);
+      else await part.close();
+    }
+    if (!parts.length) return asIs;
+    const { dev, ino } = await handle.stat();
+    const key = `${dev}:${ino}`;
+    const stamp = async () =>
+      (
+        await Promise.all(
+          [handle, ...parts.map(([, part]) => part)].map(stampOf),
+        )
+      ).join(" ");
+    const now = await stamp();
+    let copy = copies.get(key);
+    const kept = await copy?.catch(() => undefined);
+    if (copies.get(key) !== copy) copy = copies.get(key);
+    else if (!kept || (kept.stamp !== now && Date.now() - kept.at > FRESH_MS)) {
+      copy = copied(handle, parts, stamp);
+      copies.set(key, copy);
+      copy.then(
+        // Whoever was just given the old one opens it first.
+        () => kept && setTimeout(() => void discard(kept), 10_000).unref(),
+        () => copies.delete(key),
+      );
+    }
+    const made = await copy?.catch((error) => {
+      if ((error as { full?: true }).full) return undefined;
+      throw error;
+    });
+    if (!made) return { ...asIs, stale: true };
+    made.used = Date.now();
+    const own = await open(join(made.path, "database"));
+    return { handle: own, close: () => own.close() };
+  } finally {
+    for (const [, part] of parts) await part.close().catch(() => {});
+  }
+}
+
+const discard = ({ path }: Copy) => rm(path, { recursive: true, force: true });
+
+async function roomFor(files: readonly FileHandle[]) {
+  let size = 0;
+  for (const file of files) size += (await file.stat()).size;
+  await mkdir(ROOT, { recursive: true, mode: 0o700 });
+  const disk = await statfs(ROOT);
+  const floor = Math.max(MIN_FREE, disk.blocks * disk.bsize * 0.05);
+  return disk.bavail * disk.bsize - size > floor;
+}
+
+async function copied(
+  handle: FileHandle,
+  parts: readonly [string, FileHandle][],
+  stamp: () => Promise<string>,
+): Promise<Copy> {
+  if (!(await roomFor([handle, ...parts.map(([, part]) => part)])))
+    throw Object.assign(failure("No room", 507), { full: true });
+  const path = join(ROOT, "sqlite", randomUUID());
+  await mkdir(path, { recursive: true, mode: 0o700 });
+  const file = join(path, "database");
+  try {
+    // The database first: what is written into it while it is copied shows in
+    // its time, and then it is copied again.
+    for (let tries = 0; ; tries++) {
+      const before = await stampOf(handle);
+      await copyFile(via(handle), file, constants.COPYFILE_FICLONE);
+      for (const [suffix, part] of parts)
+        await copyFile(via(part), `${file}${suffix}`);
+      if ((await stampOf(handle)) === before || tries === 3) break;
+    }
+    const of = await stamp();
+    await read({ op: "settle", path: file }, "ignore", {});
+    return { path, stamp: of, at: Date.now(), used: Date.now() };
+  } catch (error) {
+    await rm(path, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+setInterval(() => {
+  for (const [key, copy] of copies)
+    void copy.then(
+      (made) => {
+        if (Date.now() - made.used < UNUSED_MS || copies.get(key) !== copy)
+          return;
+        copies.delete(key);
+        return discard(made);
+      },
+      () => {},
+    );
+}, 60_000).unref();
+
+function questionIn(query: URLSearchParams): Question {
+  try {
+    const question = JSON.parse(query.get("q") ?? "") as Question;
+    if (typeof question.op === "string") return question;
+  } catch {
+    // Said below.
+  }
+  throw failure("Invalid request", 400);
+}
+
+/** Answers what `query` asks of the database open as `handle`; `at` is where
+ * it is, for one that can have changes beside it. */
+export async function answerDatabase(
+  response: ServerResponse,
+  query: URLSearchParams,
+  handle: FileHandle,
+  at?: Beside,
+) {
+  const question = questionIn(query);
+  const info = await handle.stat();
+  if (!info.isFile()) throw failure("Not a file", 400);
+  const start = Buffer.alloc(MAGIC.length);
+  await handle.read(start, 0, start.length, 0);
+  // An empty file is a database without tables.
+  if (info.size && start.toString("latin1") !== MAGIC)
+    throw failure("Not a SQLite database", 415);
+  const job = query.get("job");
+  let stop = () => {};
+  const gone = () => stop();
+  response.on("close", gone);
+  if (job) jobs.set(job, gone);
+  const onStop = (how: () => void) => {
+    stop = how;
+  };
+  const source = await settled(handle, at);
+  try {
+    if (question.op === "csv" || question.op === "value") {
+      await read(question, source.handle.fd, {
+        onStop,
+        limit: MAX_DOWNLOAD_MS,
+        into: (child) => download(response, child, query.get("as")),
+      });
+      return;
+    }
+    const answers: unknown[] = [];
+    await read(question, source.handle.fd, {
+      onStop,
+      line: (answer) => {
+        answers.push(answer);
+        return question.op === "rows" ? COUNT_MS : undefined;
+      },
+    });
+    if (question.op === "counts")
+      return send(response, 200, {
+        counts: Object.fromEntries(
+          (answers as { table: string; count: number }[]).map((one) => [
+            one.table,
+            one.count,
+          ]),
+        ),
+      });
+    const [first, second] = answers as [Rows?, Partial<Rows>?];
+    if (!first) throw failure("The answer is too large to show", 413);
+    send(response, 200, {
+      ...first,
+      ...second,
+      ...(source.stale ? { stale: true } : {}),
+    });
+  } finally {
+    if (job) jobs.delete(job);
+    response.off("close", gone);
+    await source.close();
+  }
+}
+
+/** Sends what the reader writes as a file, once it has begun: before that it
+ * can still fail with a reason. */
+async function download(
+  response: ServerResponse,
+  child: ChildProcess,
+  name: string | null,
+) {
+  const out = child.stdout;
+  if (!out) return;
+  await new Promise<void>((resolve) => {
+    out.once("readable", resolve);
+    out.once("end", resolve);
+  });
+  if (!out.readableLength) {
+    // Nothing to send: it failed, or the value is empty.
+    out.resume();
+    const code =
+      child.exitCode ??
+      (await new Promise((resolve) => child.once("exit", resolve)));
+    if (code !== 0) return;
+  }
+  response.writeHead(200, {
+    "content-type": "application/octet-stream",
+    "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name || "data")}`,
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+  });
+  await pipeline(out, response);
+}
