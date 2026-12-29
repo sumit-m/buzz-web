@@ -504,7 +504,7 @@ export function RepositoryList({
         </p>
       ) : status === "failed" && !repositories.length ? (
         <div className={styles.note} role="alert">
-          <p className="text-body">Couldn't load repositories.</p>
+          <p className="text-body">Unable to load repositories.</p>
           <Button onClick={refresh}>Retry</Button>
         </div>
       ) : (
@@ -512,7 +512,7 @@ export function RepositoryList({
           {status === "failed" ? (
             <div className={styles.note} role="status">
               <p className="text-body-sm">
-                Couldn't load some channels' repositories.
+                Unable to load some channels' repositories.
               </p>
               <Button size="sm" onClick={refresh}>
                 Retry

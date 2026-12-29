@@ -55,7 +55,7 @@ export async function readText(
   file: Pick<RepoFile, "hash">,
 ) {
   const response = await fetch(blobUrl(repository, file, "text/plain"));
-  if (!response.ok) throw new Error("Couldn't load the file");
+  if (!response.ok) throw new Error("Unable to load the file.");
   return response.text();
 }
 
@@ -77,12 +77,12 @@ export async function readRepository(
       signal,
     });
     if (!response.ok)
-      throw Object.assign(new Error("Couldn't load the branch"), {
+      throw Object.assign(new Error("Unable to load the branch."), {
         status: response.status,
       });
     return response.json();
   }
-  if (!session.projectGit) throw new Error("Repository reads are unavailable");
+  if (!session.projectGit) throw new Error("Unable to read repositories here.");
   return session.projectGit.read(
     { owner: repository.owner, dtag: repository.dtag },
     signal,
@@ -144,7 +144,7 @@ export async function findLocation(
       next();
     },
   );
-  if (found === undefined) throw new Error("Couldn't load some repositories");
+  if (found === undefined) throw new Error("Unable to load some repositories.");
   return found;
 }
 
@@ -164,7 +164,7 @@ export async function readDates(
   const response = await fetch(inCommunity(`${ROUTES}/dates?${query}`), {
     signal,
   });
-  if (!response.ok) throw new Error("File dates are unavailable");
+  if (!response.ok) throw new Error("Unable to load the file dates.");
   const body = await response.json();
   return { ...body, last: body.last ?? {} };
 }
@@ -286,7 +286,7 @@ export async function commitFiles(
   };
   if (!response.ok || !answer.commit || !answer.branch)
     throw Object.assign(
-      new Error(answer.error ?? `Couldn't commit (error ${response.status})`),
+      new Error(answer.error ?? `Unable to commit (error ${response.status})`),
       {
         changed: answer.changed === true,
         cancelled: response.status === 499,

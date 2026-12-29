@@ -1,6 +1,7 @@
 /** A file or folder of a repository renamed or moved as one commit: to the
  * path given, by a rename in place or a drop on a folder, or to one picked
  * here. */
+import { Hint } from "../shared/Hint";
 import { useState } from "react";
 import {
   ArrowRightIcon,
@@ -119,12 +120,14 @@ export function MoveItem({
             {entry.name}
           </span>
           <ArrowRightIcon size={14} aria-label="to" />
-          <span className={styles.truncate} title={target}>
-            {
-              // A drop goes deeper and a rename stays: both start here.
-              target.slice(folderOf(from).length)
-            }
-          </span>
+          <Hint text={target}>
+            <span className={styles.truncate}>
+              {
+                // A drop goes deeper and a rename stays: both start here.
+                target.slice(folderOf(from).length)
+              }
+            </span>
+          </Hint>
         </div>
       )}
     </CommitDialog>

@@ -179,7 +179,7 @@ export async function createAgent(
     signal,
     creation,
   );
-  if (!made) throw new Error("The server didn't create the agent. Try again.");
+  if (!made) throw new Error("Unable to create the agent. Try again.");
   return made;
 }
 
@@ -205,7 +205,7 @@ export async function offer(
     harnessRoute(community, `/${harness}/offer`, model ? { model } : {}),
     signal,
   );
-  if (!found) throw new Error("The provider didn't respond. Try again.");
+  if (!found) throw new Error("Unable to reach the provider. Try again.");
   return found;
 }
 

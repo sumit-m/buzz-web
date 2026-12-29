@@ -1,3 +1,4 @@
+import { Hint } from "../../shared/Hint";
 import { RobotIcon } from "../../../src/shared/design-system/icons";
 import type { AgentRow, Usage } from "../client";
 import { costOf, usePrices } from "../cost";
@@ -76,16 +77,18 @@ function CostCell({ agent }: { agent: AgentRow }) {
     return <span className={styles.muted}>Unknown</span>;
   if (!cost.known) return <span className={styles.muted}>—</span>;
   return (
-    <span
-      title={
+    <Hint
+      text={
         cost.partial
           ? "Some tokens have no known price, so the real cost is higher"
           : undefined
       }
     >
-      {cost.partial ? "≥ " : ""}
-      {formatUsd(cost.usd)}
-    </span>
+      <span>
+        {cost.partial ? "≥ " : ""}
+        {formatUsd(cost.usd)}
+      </span>
+    </Hint>
   );
 }
 
@@ -132,16 +135,18 @@ function UsageTiles({
       <Tile
         label="Est. cost, 30 days"
         value={
-          <span
-            title={
+          <Hint
+            text={
               partial
                 ? "Some tokens have no known price, so the real cost is higher"
                 : undefined
             }
           >
-            {partial ? "≥ " : ""}
-            {formatUsd(cost)}
-          </span>
+            <span>
+              {partial ? "≥ " : ""}
+              {formatUsd(cost)}
+            </span>
+          </Hint>
         }
         large
         detail={
@@ -216,17 +221,18 @@ export function AgentsSection({
                     >
                       <td>
                         {pubkey ? (
-                          <button
-                            type="button"
-                            className={styles.rowLink}
-                            title={`Open ${agent.name}'s runtime`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              openAgent(pubkey);
-                            }}
-                          >
-                            {agent.name}
-                          </button>
+                          <Hint text={`Open ${agent.name}'s runtime`}>
+                            <button
+                              type="button"
+                              className={styles.rowLink}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openAgent(pubkey);
+                              }}
+                            >
+                              {agent.name}
+                            </button>
+                          </Hint>
                         ) : (
                           agent.name
                         )}

@@ -1,5 +1,6 @@
 /** The commits that touched the file or folder on screen, beside it: a file's
  * across renames, each opening on what it did to that file. */
+import { CutHint } from "../shared/Hint";
 import { type ReactNode, useEffect, useState } from "react";
 import {
   ArrowRightIcon,
@@ -63,7 +64,7 @@ function Change({
         Loading…
       </Note>
     );
-  if (read === "failed") return <Note alert>Couldn't load this change.</Note>;
+  if (read === "failed") return <Note alert>Unable to load this change.</Note>;
   const { patch } = read;
   if (patch === null)
     return <Note>There are too many changes to show here.</Note>;
@@ -121,9 +122,11 @@ export function FileHistory({
         ) : (
           <FolderSimpleIcon size={16} aria-hidden="true" />
         )}
-        <span className={styles.truncate} title={path || repository.name}>
-          {fileName(path) || repository.name}
-        </span>
+        <CutHint text={path || repository.name}>
+          <span className={styles.truncate}>
+            {fileName(path) || repository.name}
+          </span>
+        </CutHint>
         {history.ready ? (
           <span className={styles.historyCount}>
             {commits.length}
@@ -145,7 +148,7 @@ export function FileHistory({
       <div className={styles.historyBody}>
         {history.failed && !history.ready ? (
           <div className={styles.note}>
-            <Note alert>Couldn't load the history.</Note>
+            <Note alert>Unable to load the history.</Note>
             <Button size="sm" onClick={history.retry}>
               Retry
             </Button>
@@ -260,7 +263,7 @@ export function OlderCommits({
   if (!ready || !more) return null;
   return (
     <div className={styles.olderCommits}>
-      {failed ? <Note alert>Couldn't load the older commits.</Note> : null}
+      {failed ? <Note alert>Unable to load the older commits.</Note> : null}
       <Button
         disabled={loading}
         loading={loading}

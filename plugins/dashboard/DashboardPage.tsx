@@ -1,3 +1,4 @@
+import { Hint } from "../shared/Hint";
 import {
   useCallback,
   useEffect,
@@ -112,7 +113,7 @@ export function createDashboardPage(deps: {
               title={
                 error instanceof ServerError && error.status === 403
                   ? "Only the community's owner can see the Dashboard"
-                  : "The Dashboard did not load"
+                  : "Unable to load the Dashboard"
               }
               description={error.message}
               action={
@@ -184,7 +185,7 @@ export function createDashboardPage(deps: {
         )}
         {dashboard.community.errors.length > 0 && (
           <p className={`${styles.warning} ${styles.notice} text-body-sm`}>
-            Some metrics could not be gathered:{" "}
+            Unable to gather some metrics:{" "}
             {dashboard.community.errors.join("; ")}
           </p>
         )}
@@ -238,11 +239,10 @@ function Updated({ at }: { at: number }) {
     return () => clearInterval(timer);
   }, []);
   return (
-    <span
-      className={`${styles.updated} text-caption`}
-      title={formatDateTime(at)}
-    >
-      Updated {formatAge(now - at)}
-    </span>
+    <Hint text={formatDateTime(at)}>
+      <span className={`${styles.updated} text-caption`}>
+        Updated {formatAge(now - at)}
+      </span>
+    </Hint>
   );
 }

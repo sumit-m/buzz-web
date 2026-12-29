@@ -306,7 +306,7 @@ export function ProviderConfiguration({
             <DefaultModel />
           ) : first.error ? (
             <PreferenceRow
-              title="Couldn't load the models"
+              title="Unable to load the models"
               subtitle={first.error}
               trailing={
                 <Button size="sm" onClick={first.retry}>

@@ -58,7 +58,8 @@ export function Tooltip({
   hint = "helpful",
   closeOnClick = true,
   disableHoverablePopup = false,
-  side = "top",
+  // LOCAL DIVERGENCE (buzz-web): below, not above; above only without room.
+  side = "bottom",
   follow = "trigger",
   open: controlledOpen,
   onOpenChange,
@@ -213,15 +214,14 @@ export function Tooltip({
           <BaseTooltip.Positioner
             popover={topLayer ? "manual" : undefined}
             ref={positioned}
-            // A host can keep hints inside its pane, including when a sibling
-            // pane contains native content above the document's paint layer.
-            collisionBoundary={
-              trigger?.closest<HTMLElement>("[data-overlay-boundary]") ??
-              undefined
-            }
+            // LOCAL DIVERGENCE (buzz-web): the window is the limit, not the pane
+            // (`data-overlay-boundary`): no native content is above a web page.
             side={follow === "pointer" ? "bottom" : side}
             align={follow === "pointer" ? "start" : "center"}
             // Clear the physical pointer silhouette; these offsets are not layout spacing.
+            // LOCAL DIVERGENCE (buzz-web): down to the window's edge, for the
+            // composer's buttons.
+            collisionPadding={{ top: 5, right: 5, bottom: 1, left: 5 }}
             sideOffset={follow === "pointer" ? 18 : 4}
             alignOffset={follow === "pointer" ? 10 : 0}
             // Fixed hints never add page scroll width, even while WebKit keeps
@@ -252,5 +252,6 @@ export const plugin = pluginProps<ComponentProps<typeof Tooltip>>()({
   children: anchor,
   content: node,
   hint: oneOf("helpful", "familiar").or("helpful"),
-  side: oneOf("top", "right", "bottom").or("top"),
+  // LOCAL DIVERGENCE (buzz-web): as the component.
+  side: oneOf("top", "right", "bottom").or("bottom"),
 });

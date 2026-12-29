@@ -623,7 +623,7 @@ export function FilesTab({
             </p>
           ) : state.status === "error" ? (
             <div role="alert">
-              <p className="text-body">Couldn't load this repository.</p>
+              <p className="text-body">Unable to load this repository.</p>
               <Button onClick={reload}>Retry</Button>
             </div>
           ) : file ? (

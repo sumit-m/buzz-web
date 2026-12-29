@@ -478,7 +478,7 @@ export function unlockScreen(
 export function fatal(message: string) {
   const root = document.createElement("div");
   root.className = "buzz-unlock";
-  const { form, body } = card("Buzz cannot start");
+  const { form, body } = card("Unable to start Buzz");
   body.append(paragraph(message, "buzz-unlock-lead"));
   root.append(form);
   document.body.append(root);

@@ -134,7 +134,7 @@ function FolderPicker({
         ) : null}
         {folders.status === "error" ? (
           <p className={`${styles.folderNote} ${styles.error}`}>
-            Couldn't load folders. Type a folder instead.
+            Unable to load folders. Type a folder instead.
           </p>
         ) : null}
         {rows.map((row) => (

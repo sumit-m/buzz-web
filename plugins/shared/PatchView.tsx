@@ -2,6 +2,7 @@
  * download, then the files, as wide as the longest line. With `fileAction`, a file
  * with no lines to compare, such as a picture, has a row of its own. A diff message in chat, a
  * commit and a review's changes in Files all draw it. */
+import { Hint } from "./Hint";
 import {
   type CSSProperties,
   type ReactNode,
@@ -99,9 +100,11 @@ export function CommitPill({
           {short}
         </a>
       ) : onOpen ? (
-        <button onClick={onOpen} title="Open commit" type="button">
-          {short}
-        </button>
+        <Hint text="Open commit">
+          <button onClick={onOpen} type="button">
+            {short}
+          </button>
+        </Hint>
       ) : (
         short
       )}

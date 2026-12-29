@@ -59,7 +59,7 @@ async function brokerPort(clientId: string): Promise<MessagePort> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       portWaiters.delete(done);
-      reject(new Error("The broker did not answer"));
+      reject(new Error("Unable to get an answer from Buzz. Reload the page."));
     }, PORT_WAIT_MS);
     const done = (value: MessagePort) => {
       clearTimeout(timer);
@@ -84,7 +84,11 @@ function call(
         // A port that stops answering belongs to a broker that has gone
         // away; one still taking a body may just be on a slow link.
         if (port === target && !bodyBytes) port = undefined;
-        resolve({ id, ok: false, error: "The broker did not answer in time" });
+        resolve({
+          id,
+          ok: false,
+          error: "Unable to get an answer from Buzz in time. Reload the page.",
+        });
       },
       HEADERS_WAIT_MS + bodyBytes / SLOWEST_BODY_BYTES_PER_MS,
     );
@@ -165,7 +169,7 @@ async function remember(community: string) {
  * this origin's community or one our pages use, never run as our page. */
 async function navigate(event: FetchEvent, url: URL): Promise<Response> {
   if (!navigable(event.request.method, url.pathname))
-    return failure(403, "This address cannot be opened as a page");
+    return failure(403, "This address cannot be opened as a page.");
   const community = namedCommunity(url);
   if (
     community === undefined ||

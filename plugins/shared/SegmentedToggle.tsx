@@ -1,6 +1,7 @@
 /** One choice of a few, as a pill of buttons: the composer's mode switch
  * (0.X's look), shared by every view toggle in our plugins. An option with
  * an icon shows only the icon, its label as name and tooltip. */
+import { Hint } from "./Hint";
 import type { ReactNode } from "react";
 import styles from "./SegmentedToggle.module.css";
 
@@ -35,20 +36,20 @@ export function SegmentedToggle<T extends string>({
       role="group"
     >
       {options.map((option) => (
-        <button
-          aria-label={option.icon ? option.label : undefined}
-          aria-pressed={option.value === value}
-          className={styles.option}
-          data-icon={option.icon ? "" : undefined}
-          data-testid={option.testId}
-          disabled={disabled}
-          key={option.value}
-          onClick={() => onChange(option.value)}
-          title={option.icon ? option.label : undefined}
-          type="button"
-        >
-          {option.icon ?? option.label}
-        </button>
+        <Hint key={option.value} text={option.icon ? option.label : undefined}>
+          <button
+            aria-label={option.icon ? option.label : undefined}
+            aria-pressed={option.value === value}
+            className={styles.option}
+            data-icon={option.icon ? "" : undefined}
+            data-testid={option.testId}
+            disabled={disabled}
+            onClick={() => onChange(option.value)}
+            type="button"
+          >
+            {option.icon ?? option.label}
+          </button>
+        </Hint>
       ))}
     </div>
   );

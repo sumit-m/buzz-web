@@ -1,5 +1,6 @@
 /** What a Folder and a repository show alike while files are added: where they
  * can be dropped, and the card that counts them up. */
+import { CutHint } from "../shared/Hint";
 import { type ReactNode, useState } from "react";
 import { CloudUploadIcon } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
@@ -53,9 +54,9 @@ export function UploadCard({
         valueText={`${formatSize(progress.done)} of ${formatSize(progress.total)}`}
       />
       <div className={`text-caption ${styles.uploadFile}`}>
-        <span className={styles.uploadName} title={progress.name}>
-          {progress.name}
-        </span>
+        <CutHint text={progress.name}>
+          <span className={styles.uploadName}>{progress.name}</span>
+        </CutHint>
         {progress.count > 1 ? (
           <span className={styles.uploadSize}>
             {formatSize(progress.sent)} of {formatSize(progress.size)}

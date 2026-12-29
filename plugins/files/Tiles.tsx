@@ -5,6 +5,7 @@
  * `RepositoryFileTiles.tsx`; thumbnails are drawn in the browser as tiles
  * scroll near the view.
  */
+import { CutHint } from "../shared/Hint";
 import {
   type DragEvent,
   type ReactElement,
@@ -343,12 +344,11 @@ function IconTile({
       </span>
       <span className={styles.iconTileText}>
         {nameField || (
-          <span
-            className={`${styles.iconTileName} ${styles.truncate}`}
-            title={entry.name}
-          >
-            {entry.name}
-          </span>
+          <CutHint text={entry.name}>
+            <span className={`${styles.iconTileName} ${styles.truncate}`}>
+              {entry.name}
+            </span>
+          </CutHint>
         )}
         <span className={`${styles.iconTileDetail} ${styles.truncate}`}>
           {entryDetail(entry, change)}

@@ -34,7 +34,7 @@ export function downloadThroughFrame(
       try {
         reason = (JSON.parse(text) as { error?: string }).error ?? "";
       } catch {}
-      onError(reason || "The file could not be downloaded");
+      onError(reason || "Unable to download the file.");
       frame.remove();
     },
     { once: true },

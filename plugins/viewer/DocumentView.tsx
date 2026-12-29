@@ -2,6 +2,7 @@
  * that runs only its inline scripts, Markdown rendered, CSV as a table, SVG as
  * its picture, each with a Source toggle; JSON formatted and highlighted;
  * anything else as code. With a download link. */
+import { Hint } from "../shared/Hint";
 import {
   createContext,
   type ReactNode,
@@ -236,19 +237,20 @@ export function FileToolbar({
       {actions}
       {children}
       {download ? (
-        <a
-          aria-label={`Download ${name}`}
-          className={styles.download}
-          download={name}
-          href={download}
-          onClick={(event) => {
-            event.preventDefault();
-            void saveFile(download, name);
-          }}
-          title={`Download ${name}`}
-        >
-          <DownloadIcon size={16} aria-hidden="true" />
-        </a>
+        <Hint text={`Download ${name}`}>
+          <a
+            aria-label={`Download ${name}`}
+            className={styles.download}
+            download={name}
+            href={download}
+            onClick={(event) => {
+              event.preventDefault();
+              void saveFile(download, name);
+            }}
+          >
+            <DownloadIcon size={16} aria-hidden="true" />
+          </a>
+        </Hint>
       ) : null}
     </div>
   );

@@ -6,6 +6,7 @@
  * Delete. Everything goes through the folder server (folders.ts); nothing is
  * kept in the browser.
  */
+import { Hint } from "../shared/Hint";
 import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
 import {
@@ -544,7 +545,7 @@ export function FolderPage({
       note(`Upload cancelled. ${run.ok} of ${files(run.count)} uploaded.`);
     else if (run.failed.length)
       fail(
-        `${run.ok} of ${files(run.count)} uploaded. Failed: ${run.failed.map((one) => `${one.name}: ${one.why}`).join(" ")}`,
+        `${run.ok} of ${files(run.count)} uploaded. Unable to upload ${run.failed.map((one) => `${one.name}: ${one.why}`).join(" ")}`,
       );
     else if (run.ok)
       notify(
@@ -849,15 +850,16 @@ export function FolderPage({
     <div className={styles.repoSplit} data-chat={side.shown} ref={side.ref}>
       <div className={styles.repository}>
         <div className={styles.tabs}>
-          <button
-            aria-label="Back"
-            className={styles.back}
-            onClick={back}
-            title="Back"
-            type="button"
-          >
-            <ArrowLeftIcon size={16} aria-hidden="true" />
-          </button>
+          <Hint text="Back">
+            <button
+              aria-label="Back"
+              className={styles.back}
+              onClick={back}
+              type="button"
+            >
+              <ArrowLeftIcon size={16} aria-hidden="true" />
+            </button>
+          </Hint>
           <h2 className={styles.folderTitle}>{title}</h2>
           {side.toggle}
         </div>
