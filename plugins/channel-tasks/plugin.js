@@ -1,4 +1,4 @@
-// Built from github.com/sumit-m/buzz-tasks at cec2330 by update.sh: change it there.
+// Built from github.com/sumit-m/buzz-tasks at b0ba8ab by update.sh: change it there.
 // biome-ignore-all lint: built
 // biome-ignore-all format: built
 const load = (React) => {
@@ -1873,7 +1873,7 @@ react = __toESM(react);
 					open(true);
 					return;
 				}
-				throw new Error(failed.error ?? "Couldn't load this channel's tasks.");
+				throw new Error(failed.error ?? "Unable to load this channel's tasks.");
 			}
 			if (!sets.length || sets.some(({ status }) => status === "loading")) return;
 			const current = heads();
@@ -1964,7 +1964,7 @@ react = __toESM(react);
 			if (refusal === "conflict") return false;
 			if (refusal === "denied") throw new Error("You can't change tasks in this channel.");
 			if (refusal === "unsent") throw new Error("Not saved. Check your connection and try again.");
-			if (refusal === "unknown" && (await readHead(recordOf(event)))?.id !== event.id) throw new Error("The server didn't respond. Check whether your change was saved.");
+			if (refusal === "unknown" && (await readHead(recordOf(event)))?.id !== event.id) throw new Error("Unable to reach the server. Check whether your change was saved.");
 			if (refusal && refusal !== "unknown") throw new Error(message ?? "The server refused this change.");
 			const id = recordOf(event);
 			const prev = tag(event, "prev");
@@ -2759,7 +2759,7 @@ react = __toESM(react);
 				const look = () => {
 					const { error, status } = board.snapshot();
 					if (status === "ready") ready();
-					if (status === "error") fail(new Error(error ?? "Couldn't load this channel's tasks."));
+					if (status === "error") fail(new Error(error ?? "Unable to load this channel's tasks."));
 				};
 				signal.addEventListener("abort", () => fail(signal.reason));
 				board.subscribe(look);
@@ -2838,7 +2838,7 @@ react = __toESM(react);
 // src/chat.ts
 	async function newChat(board, channel, task, post) {
 		const thread = await post(chatMessage(task, channel));
-		if (!await board.messageArrives(thread)) throw new Error("The message couldn't be sent.");
+		if (!await board.messageArrives(thread)) throw new Error("Unable to send the message.");
 		if (board.can("editTasks")) await board.editTask(task, { thread });
 		return thread;
 	}
@@ -3064,7 +3064,7 @@ react = __toESM(react);
 		const [, day, clock = START_CLOCK, utc, hours, minutes] = MOMENT.exec(value) ?? [];
 		const zone = utc ? "Z" : hours ? `${hours}:${minutes}` : "";
 		const moment = day && momentAt(dayIn(day), `${clock}${zone}`);
-		if (!moment) throw new Error(`Can't read the start date "${value}". Write it as 2026-12-31, which starts at 9:00, or with a time, as 2026-12-31T14:00Z.`);
+		if (!moment) throw new Error(`Unable to read the start date "${value}". Write it as 2026-12-31, which starts at 9:00, or with a time, as 2026-12-31T14:00Z.`);
 		return moment;
 	}
 	const secondsTo = (start) => start - seconds();
@@ -3165,7 +3165,7 @@ react = __toESM(react);
 		};
 		const today = dayOf(/* @__PURE__ */ new Date((start ?? seconds()) * 1e3));
 		const rule = words ? ruleIn(words, today) : was.repeat;
-		if (!rule) throw new Error(words ? `Can't read the repeat "${words}". Write it as "every wednesday", "every 2 weeks on mon, thu", "every month on 30" or "every month on the last day". "never" stops it.` : "This task doesn't repeat yet. Give repeat too.");
+		if (!rule) throw new Error(words ? `Unable to read the repeat "${words}". Write it as "every wednesday", "every 2 weeks on mon, thu", "every month on 30" or "every month on the last day". "never" stops it.` : "This task doesn't repeat yet. Give repeat too.");
 		const until = !end ? was.repeat?.until : sameName(end, "never") ? void 0 : dayIn(end);
 		const given = {
 			...rule,
@@ -3459,7 +3459,7 @@ react = __toESM(react);
 			}
 			return `Told ${told} in ${solo ? "this chat" : "the task's chat"}.`;
 		} catch {
-			return `Saved, but the message to ${told} couldn't be sent.`;
+			return `Saved, but unable to send the message to ${told}.`;
 		}
 	}
 	async function tellFreed(desk) {
@@ -3482,7 +3482,7 @@ react = __toESM(react);
 				const who = [...new Set(told.map(({ handle }) => handle))].join(", ");
 				if (who) lines.push(`Told ${who} in ${solo ? "this chat" : `the chat of ${numbers}`}.`);
 			} catch {
-				lines.push(`Saved, but the message about ${numbers} couldn't be sent.`);
+				lines.push(`Saved, but unable to send the message about ${numbers}.`);
 			}
 		}
 		return lines;
@@ -3514,7 +3514,7 @@ react = __toESM(react);
 			await tell(desk, {}, added, NEW_TASK),
 			aboutNextTimer(desk, task, added, true)
 		];
-		if (task.next && !before?.next) return ["The next one couldn't be added yet. That happens by itself when someone opens the channel's tasks."];
+		if (task.next && !before?.next) return [`Unable to add the next task for repeating task #${task.number}. No action is needed: it will be added automatically the next time someone opens this channel's tasks.`];
 		const next = desk.board.snapshot().tasks.find(isNext);
 		return next ? [aboutNextTimer(desk, task, next, false)] : [];
 	}
@@ -3799,7 +3799,7 @@ react = __toESM(react);
 // src/ui/announce.ts
 	const postIn = ({ messages }, channel) => async (content, to) => {
 		const id = to?.root ? messages?.reply(channel, to.root, content, to.mentions) : messages?.send(channel, content, to?.mentions);
-		if (!id) throw new Error("The message couldn't be sent.");
+		if (!id) throw new Error("Unable to send the message.");
 		return id;
 	};
 	async function toldIn({ profiles }, board, pubkeys) {
@@ -3837,11 +3837,11 @@ react = __toESM(react);
 		return board.can("editTasks") && !task.newer;
 	}
 	const UiContext = react$1.createContext(void 0);
-	function Hint({ below = false, children, text }) {
+	function Hint({ children, text }) {
 		const ui = react$1.useContext(UiContext);
 		return ui && text ? /* @__PURE__ */ react$1.createElement(ui.Tooltip, {
 			content: text,
-			side: below ? "bottom" : "top"
+			side: "bottom"
 		}, children) : children;
 	}
 	function useWidth(element) {
@@ -3989,10 +3989,10 @@ react = __toESM(react);
 			try {
 				await tellAssigned(board, channel, task, people, post);
 			} catch {
-				failed(/* @__PURE__ */ new Error("Assigned, but the message couldn't be sent."));
+				failed(/* @__PURE__ */ new Error("Assigned, but unable to send the message."));
 			}
 		};
-		const unsent = () => failed(/* @__PURE__ */ new Error("Saved, but the message couldn't be sent."));
+		const unsent = () => failed(/* @__PURE__ */ new Error("Saved, but unable to send the message."));
 		const setStart = async (task, start, more = {}) => {
 			const changes = {
 				...more,
@@ -4058,7 +4058,7 @@ react = __toESM(react);
 				channel,
 				task: task.id
 			})}` : ""}`, post);
-			if (!await board.messageArrives(sent)) throw new Error("The message couldn't be sent.");
+			if (!await board.messageArrives(sent)) throw new Error("Unable to send the message.");
 			const over = { waiting: void 0 };
 			if (board.can("editTasks")) settle(await board.editTask(task, over), over);
 			ui.toast({ message: state.solo ? "Replied in the chat." : "Replied in the task's chat." });
@@ -4159,7 +4159,7 @@ react = __toESM(react);
 		const today = useToday();
 		const { lanes, tasks } = state;
 		const blocked = react$1.useMemo(() => blockedTasks(tasks, lanes), [tasks, lanes]);
-		if (state.status === "error" && !state.tasks.length) return frame(/* @__PURE__ */ react$1.createElement(Note, { text: state.error ?? "Couldn't load tasks." }, /* @__PURE__ */ react$1.createElement(ui.Button, {
+		if (state.status === "error" && !state.tasks.length) return frame(/* @__PURE__ */ react$1.createElement(Note, { text: state.error ?? "Unable to load tasks." }, /* @__PURE__ */ react$1.createElement(ui.Button, {
 			onClick: () => void board.retry(),
 			size: "sm",
 			variant: "subtle"
@@ -7400,10 +7400,7 @@ react = __toESM(react);
 			ref: button,
 			type: "button"
 		}, trigger);
-		return /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, hint ? /* @__PURE__ */ react$1.createElement(Hint, {
-			below: true,
-			text: label
-		}, opener) : opener, open && button.current ? /* @__PURE__ */ react$1.createElement(CloseMenu.Provider, { value: close }, /* @__PURE__ */ react$1.createElement(Popup, {
+		return /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, hint ? /* @__PURE__ */ react$1.createElement(Hint, { text: label }, opener) : opener, open && button.current ? /* @__PURE__ */ react$1.createElement(CloseMenu.Provider, { value: close }, /* @__PURE__ */ react$1.createElement(Popup, {
 			align,
 			anchor: button.current,
 			label,
@@ -7794,7 +7791,7 @@ react = __toESM(react);
 		const known = opened.get(session);
 		if (known) return known;
 		const reviews = openReviews(async (filters, signal) => {
-			if (!session.snapshotRead) throw new Error("Reviews can't be read here.");
+			if (!session.snapshotRead) throw new Error("Unable to read reviews here.");
 			return session.snapshotRead(filters, { signal });
 		}, onReturn);
 		opened.set(session, reviews);
@@ -8954,12 +8951,9 @@ react = __toESM(react);
 		};
 	}
 	const mayEdit = ({ state }, { channel, task }) => !task.newer && !!state.channels.get(channel)?.can("editTasks");
-	function ChannelButton({ below = false, children, hint, id, onClick }) {
+	function ChannelButton({ children, hint, id, onClick }) {
 		const about = useChannels();
-		return /* @__PURE__ */ react$1.createElement(Hint, {
-			below,
-			text: hint(about(id).name)
-		}, /* @__PURE__ */ react$1.createElement("button", {
+		return /* @__PURE__ */ react$1.createElement(Hint, { text: hint(about(id).name) }, /* @__PURE__ */ react$1.createElement("button", {
 			className: "cht-where",
 			onClick,
 			type: "button"
@@ -9139,7 +9133,7 @@ react = __toESM(react);
 				if (/^restricted/.test(failed.error ?? "") && state.status === "ready") return;
 				return set({
 					status: "error",
-					error: failed.error ?? "Couldn't load your tasks."
+					error: failed.error ?? "Unable to load your tasks."
 				});
 			}
 			if (sets.some(({ status }) => status === "loading")) return;
@@ -9366,7 +9360,7 @@ react = __toESM(react);
 				stop();
 				ended.removeEventListener("abort", look);
 				if (status === "ready") done();
-				else fail(new Error(error ?? "Couldn't load this channel's tasks."));
+				else fail(new Error(error ?? "Unable to load this channel's tasks."));
 			};
 			const stop = board.subscribe(look);
 			ended.addEventListener("abort", look);
@@ -10636,7 +10630,6 @@ react = __toESM(react);
 				"aria-label": about(id).name,
 				key: id
 			}, /* @__PURE__ */ react$1.createElement(Head, { count: its.length }, /* @__PURE__ */ react$1.createElement(ChannelButton, {
-				below: true,
 				hint: (name) => `All tasks in ${name}`,
 				id,
 				onClick: () => openPage({ channel: id })
@@ -10861,7 +10854,7 @@ react = __toESM(react);
 		const source = session.media(file.url);
 		const save = async () => {
 			const answer = source ? await fetch(source).catch(() => void 0) : void 0;
-			if (!answer?.ok) throw new Error(`Couldn't download ${file.name}.`);
+			if (!answer?.ok) throw new Error(`Unable to download ${file.name}.`);
 			const address = URL.createObjectURL(await answer.blob());
 			const link = document.createElement("a");
 			link.href = address;
@@ -11292,7 +11285,7 @@ react = __toESM(react);
 		const start = await file.slice(0, 65536).arrayBuffer();
 		if (MOVES.test(new TextDecoder("latin1").decode(start))) return file;
 		const image = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
-			throw new Error("This picture can't be read. It may be damaged.");
+			throw new Error("Unable to read this picture. It may be damaged.");
 		});
 		const { height, width } = image;
 		const scale = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)));
@@ -11303,7 +11296,7 @@ react = __toESM(react);
 		image.close();
 		const type = file.type === "image/jpeg" ? file.type : "image/png";
 		const drawn = await new Promise((done) => canvas.toBlob(done, type, .95));
-		if (!drawn) throw new Error("This picture couldn't be prepared.");
+		if (!drawn) throw new Error("Unable to prepare this picture.");
 		const bytes = new Uint8Array(await drawn.arrayBuffer());
 		return new File([await bare(bytes)], file.name.replace(/\.webp$/i, ".png"), { type });
 	}
@@ -12369,10 +12362,7 @@ react = __toESM(react);
 		const { overview } = display;
 		const shown = overview ? "overview" : wide ? display.layout : "list";
 		const [pressed, setPressed] = react$1.useState(false);
-		const tool = (name, label, pressed, onClick) => /* @__PURE__ */ react$1.createElement(Hint, {
-			below: true,
-			text: label
-		}, /* @__PURE__ */ react$1.createElement("button", {
+		const tool = (name, label, pressed, onClick) => /* @__PURE__ */ react$1.createElement(Hint, { text: label }, /* @__PURE__ */ react$1.createElement("button", {
 			"aria-label": label,
 			"aria-pressed": pressed,
 			className: "cht-tool",
@@ -12380,7 +12370,6 @@ react = __toESM(react);
 			type: "button"
 		}, /* @__PURE__ */ react$1.createElement(Icon, { name })));
 		const choice = (icon, label, on, change) => /* @__PURE__ */ react$1.createElement(Hint, {
-			below: true,
 			key: label,
 			text: label
 		}, /* @__PURE__ */ react$1.createElement("button", {
@@ -12396,10 +12385,7 @@ react = __toESM(react);
 		}) : null, view("list", "List", {
 			...wide ? { layout: "list" } : {},
 			overview: false
-		})), shown === "kanban" ? /* @__PURE__ */ react$1.createElement("span", { className: "cht-layouts" }, SWIMLANES.map((by) => choice(SWIMLANES_ICON[by], `Swimlanes - ${SWIMLANES_NAME[by]}`, display.swimlanes === by, { swimlanes: by }))) : null, overview ? null : /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Hint, {
-			below: true,
-			text: display.filters ? "Hide filters" : "Show filters"
-		}, /* @__PURE__ */ react$1.createElement("button", {
+		})), shown === "kanban" ? /* @__PURE__ */ react$1.createElement("span", { className: "cht-layouts" }, SWIMLANES.map((by) => choice(SWIMLANES_ICON[by], `Swimlanes - ${SWIMLANES_NAME[by]}`, display.swimlanes === by, { swimlanes: by }))) : null, overview ? null : /* @__PURE__ */ react$1.createElement(react$1.Fragment, null, /* @__PURE__ */ react$1.createElement(Hint, { text: display.filters ? "Hide filters" : "Show filters" }, /* @__PURE__ */ react$1.createElement("button", {
 			"aria-expanded": display.filters,
 			"aria-label": "Filters",
 			"aria-pressed": display.filters,
@@ -12881,11 +12867,10 @@ react = __toESM(react);
 	}
 	function RestItem({ one }) {
 		const wait = useWait(one);
-		return /* @__PURE__ */ react$1.createElement("div", {
+		return /* @__PURE__ */ react$1.createElement(Hint, { text: wait?.text ?? "" }, /* @__PURE__ */ react$1.createElement("div", {
 			...useDragged(one),
-			className: "cht-hline",
-			title: wait?.text
-		}, /* @__PURE__ */ react$1.createElement(Ring, { one }), /* @__PURE__ */ react$1.createElement(TitleLine, { one }), /* @__PURE__ */ react$1.createElement(ChannelPill, { id: one.channel }));
+			className: "cht-hline"
+		}, /* @__PURE__ */ react$1.createElement(Ring, { one }), /* @__PURE__ */ react$1.createElement(TitleLine, { one }), /* @__PURE__ */ react$1.createElement(ChannelPill, { id: one.channel })));
 	}
 
 // src/ui/Home.tsx
@@ -12914,7 +12899,7 @@ react = __toESM(react);
 		if (!found) return /* @__PURE__ */ react$1.createElement(Note, { text: error ?? "Loading tasks…" });
 		const { home, state } = found;
 		if (state.status === "loading") return /* @__PURE__ */ react$1.createElement(Note, { text: "Loading tasks…" });
-		if (state.status === "error" && !state.tasks.length) return /* @__PURE__ */ react$1.createElement(Note, { text: state.error ?? "Couldn't load your tasks." }, /* @__PURE__ */ react$1.createElement(services.ui.Button, {
+		if (state.status === "error" && !state.tasks.length) return /* @__PURE__ */ react$1.createElement(Note, { text: state.error ?? "Unable to load your tasks." }, /* @__PURE__ */ react$1.createElement(services.ui.Button, {
 			onClick: home.retry,
 			size: "sm",
 			variant: "subtle"
@@ -13299,7 +13284,7 @@ react = __toESM(react);
 		const boards = createBoards({
 			next: announceNext,
 			blocks: (...change) => void announceBlocks(...change).catch(() => ui.toast({
-				message: "Saved, but the message couldn't be sent.",
+				message: "Saved, but unable to send the message.",
 				tone: "error"
 			}))
 		});
