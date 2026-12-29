@@ -35,6 +35,11 @@
 //   GET  /api/web/repo/archive/list?owner&dtag&oid&name   an archive's entries
 //   GET  /api/web/repo/archive/entry?owner&dtag&oid&name&entry&type[&download]
 //                                                 one of its files
+//   GET  /api/web/repo/sqlite?owner&dtag&oid&name&q[&job]
+//                                                 what `q` asks of a SQLite
+//                                                 database
+//   POST /api/web/repo/sqlite/stop?job            gives up on it, or on a
+//                                                 Folder's
 //   GET  /api/web/repo/capabilities               the archive formats the
 //                                                 server opens
 //   GET  /api/web/repo/compare?owner&dtag&commit  a review's commit against
@@ -159,7 +164,8 @@ async function read(
     | "search"
     | "search/lines"
     | "archive/list"
-    | "archive/entry",
+    | "archive/entry"
+    | "sqlite",
 ) {
   const query = new URL(request.url, "https://web.invalid").searchParams;
   query.delete("community");
@@ -178,17 +184,18 @@ async function read(
   );
 }
 
-/** How far a commit's upload is, or its Cancel; its id is the secret. */
-async function commitJob(
+/** How far a commit's upload is, its Cancel, or a database query's Stop (a
+ * Folder's too); its id is the secret. */
+async function job(
   context: Context,
   request: BrokerRequest,
-  route: "progress" | "cancel",
+  route: "commit/progress" | "commit/cancel" | "sqlite/stop",
 ) {
-  const job =
+  const id =
     new URL(request.url, "https://web.invalid").searchParams.get("job") ?? "";
   return passOn(
     await fetch(
-      `${context.community.origin}/buzz-files/commit/${route}?${new URLSearchParams({ job })}`,
+      `${context.community.origin}/buzz-files/${route}?${new URLSearchParams({ job: id })}`,
       { method: request.method, redirect: "error" },
     ),
   );
@@ -386,7 +393,7 @@ async function announce(context: Context, request: BrokerRequest) {
   if (typeof body.channelId !== "string" || !CHANNEL.test(body.channelId))
     return json(400, { error: "Invalid channel" });
   if (body.tags === undefined && dtag.toLowerCase().endsWith(".git"))
-    return json(400, { error: "A name cannot end in .git" });
+    return json(400, { error: "A name cannot end in .git." });
   const tags = announcementTags(dtag, body.channelId, body.name, body.tags);
   try {
     if (body.tags !== undefined) await bind(context, dtag, body.channelId);
@@ -427,7 +434,7 @@ async function protect(context: Context, request: BrokerRequest) {
   )
     return json(400, { error: "Invalid announcement" });
   const at = tags.findIndex((tag) => sameTag(tag, LOCKED));
-  if (at < 0) return json(409, { error: "The rule has already changed" });
+  if (at < 0) return json(409, { error: "The rule has already changed." });
   const next = tags.filter((tag) => !sameTag(tag, LOCKED));
   next.splice(at, 0, ...protection(branch));
   try {
@@ -614,15 +621,19 @@ export async function repoFiles(
     if (path === `${REPO_ROUTES}commit` && request.method === "POST")
       return await sendBytes(context, request, "commit", ["plan", "job"]);
     if (path === `${REPO_ROUTES}commit/progress` && request.method === "GET")
-      return await commitJob(context, request, "progress");
+      return await job(context, request, "commit/progress");
     if (path === `${REPO_ROUTES}commit/cancel` && request.method === "POST")
-      return await commitJob(context, request, "cancel");
+      return await job(context, request, "commit/cancel");
     if (path === `${REPO_ROUTES}protect` && request.method === "POST")
       return await protect(context, request);
     if (path === `${REPO_ROUTES}archive/list` && request.method === "GET")
       return await read(context, request, "archive/list");
     if (path === `${REPO_ROUTES}archive/entry` && request.method === "GET")
       return await read(context, request, "archive/entry");
+    if (path === `${REPO_ROUTES}sqlite` && request.method === "GET")
+      return await read(context, request, "sqlite");
+    if (path === `${REPO_ROUTES}sqlite/stop` && request.method === "POST")
+      return await job(context, request, "sqlite/stop");
     if (path === `${REPO_ROUTES}capabilities` && request.method === "GET")
       return await capabilities(context);
     if (path === `${REPO_ROUTES}watch` && request.method === "GET")
@@ -640,7 +651,7 @@ export async function repoFiles(
     return json(status ?? 502, {
       error: status
         ? (error as Error).message
-        : "The repository server is unavailable",
+        : "Unable to reach the repository server.",
     });
   }
 }

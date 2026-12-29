@@ -41,7 +41,7 @@ const refused = (message: string, status = 409) =>
 async function text(git: Git, args: string[]) {
   const { code, out, err } = await git(args);
   if (code)
-    throw Object.assign(refused("Repository command failed", 502), {
+    throw Object.assign(refused("Unable to run the repository command", 502), {
       detail: err,
     });
   return out.toString("utf8").trim();
@@ -70,7 +70,7 @@ export async function mergeTree(
     tip,
   ]);
   if (code > 1)
-    throw Object.assign(refused("Repository command failed", 502), {
+    throw Object.assign(refused("Unable to run the repository command", 502), {
       detail: err,
     });
   const [tree = "", ...files] = out.toString("utf8").split("\0");
@@ -120,7 +120,7 @@ export async function compare(
     tip,
   ]);
   if (diff.code)
-    throw Object.assign(refused("Repository command failed", 502), {
+    throw Object.assign(refused("Unable to run the repository command", 502), {
       detail: diff.err,
     });
   const merged = shared === tip;
@@ -215,7 +215,7 @@ export async function buildMerge(
     },
   );
   if (made.code)
-    throw Object.assign(refused("Repository command failed", 502), {
+    throw Object.assign(refused("Unable to run the repository command", 502), {
       detail: made.err,
     });
   return made.out.toString("utf8").trim();

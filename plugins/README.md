@@ -20,6 +20,17 @@ step with.
 | `terminal/` (`buzz-web.terminal`) | `buzz` commands run as yourself, in a drawer below every page (Ctrl+J) |
 | `server-agents/` (`buzz-web.server-agents`) | The server's agents in Agents as yours (a hosted agent type), so New message can DM them; Settings → Server agents adds them; Stop, Restart, Activity and Runtime on their profile |
 
+## Texts
+
+- A failure starts with "Unable to…": "Unable to load the file." What a person
+  may not do is no failure: "You cannot change this Folder."
+- A full sentence ends with a full stop; a label or a status doesn't: "No
+  matching rows", "Unable to compare with main" beside a branch.
+
+`shared/sentence.ts` and `failureText` (`files/paths.ts`) give a reason its full
+stop where it is shown; the file server does it as it answers
+(`server/files/reply.ts`), but for SQLite's own messages.
+
 ## Dashboard (`dashboard/`)
 
 For the community's owner. The server icon in the account row (a slot the
@@ -343,6 +354,16 @@ reads as text.
   Here (files already there stay, and the extracted ones take new names);
   the server unpacks it, skipping links and paths that leave the folder, up
   to 20 GB, 100,000 files or an hour, with progress and Cancel.
+- SQLite databases (`files/database/`), by their extension (`paths.ts`) and
+  then by what the server finds in the file: tables and views in a list, each
+  with its rows (100 a page, sorted, filtered, saved as CSV; a row opens
+  whole beside them, and a foreign key opens the row it names), its columns
+  and its SQL; Query runs one SELECT of the member's own. Everything is read
+  on the file server (`server/files/sqlite.ts`), which never changes the
+  database and has no size cap, but stops a query after 30 seconds. Colours
+  each have one meaning (`Database.module.css`), in the SQL, the types and an
+  open row. Queries are kept only while the database is open. One inside an
+  archive is a download. Icons: LOCAL DIVERGENCE in `icons/index.ts`.
 
 - a Folder's file operations ask as little as they can: New folder makes
   `New Folder` (or `New Folder (2)`) and names it in place; an upload or an
@@ -466,7 +487,7 @@ what Files shows in the browser, with the same views:
   `viewer/Pdf.tsx`);
 - a download button. Text files over 5 MB only download.
 
-Zip and other archives and SQLite open only in Files, which reads them on
+Zip and other archives and SQLite databases open only in Files, which reads them on
 the file server; attachments live with the relay.
 
 A link in message text to such a file on this server (where

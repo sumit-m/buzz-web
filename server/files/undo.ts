@@ -29,7 +29,7 @@ async function text(
 ): Promise<string> {
   const { code, out, err } = await git(args, options);
   if (code)
-    throw Object.assign(refused("Repository command failed", 502), {
+    throw Object.assign(refused("Unable to run the repository command", 502), {
       detail: err,
     });
   return out.toString("utf8").trim();

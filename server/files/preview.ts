@@ -160,7 +160,7 @@ async function publicAddresses(url: URL): Promise<Pinned[]> {
   try {
     found = await resolve(url.hostname, { all: true, verbatim: true });
   } catch {
-    throw failure("The site did not resolve", 502);
+    throw failure("Unable to find the site", 502);
   }
   if (!found.length || !found.every(({ address }) => isPublicAddress(address)))
     throw failure("Not a public page", 400);
@@ -214,7 +214,7 @@ function get(url: URL, pinned: Pinned[], accept: string, timeoutMs: number) {
     );
     req.on("error", (error: NodeJS.ErrnoException) =>
       fail(
-        Object.assign(failure("The site could not be read", 502), {
+        Object.assign(failure("Unable to read the site", 502), {
           detail: error.code ?? error.message,
         }),
       ),

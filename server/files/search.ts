@@ -55,7 +55,7 @@ async function grep(git: Git, commit: string, terms: string[], all = false) {
   );
   // 1 says that nothing matched.
   if (code > 1)
-    throw Object.assign(refused("Repository command failed", 502), {
+    throw Object.assign(refused("Unable to run the repository command", 502), {
       detail: err,
     });
   const found: FoundFile[] = [];

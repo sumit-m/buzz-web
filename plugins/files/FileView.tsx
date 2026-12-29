@@ -5,13 +5,7 @@
  * folder's other images and videos; any other file as `FileContent` shows
  * it. Ported from 0.X's `RepositoryImageView.tsx`.
  */
-import {
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
 import { parseImageSidecar, sidecarPathFor } from "../media/sidecar";
 import { blobUrl, readText } from "./client";
@@ -28,52 +22,8 @@ import {
 import type { FileLocation, Repository } from "./relocate";
 import { repositoryFilesBeside } from "./shown-file";
 import { type MediaSteps, SteppedMedia } from "./SteppedMedia";
+import { useVisibleBox } from "./visible-box";
 import styles from "./Files.module.css";
-
-/** Below the media, matching the page's padding. */
-const BOTTOM_PADDING_PX = 24;
-
-type Box = { height: number; width: number };
-
-function scrollParent(element: HTMLElement): HTMLElement {
-  for (let at = element.parentElement; at; at = at.parentElement) {
-    if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
-  }
-  return document.documentElement;
-}
-
-/** The element's width, and the height from its top (scrolled to the top)
- * to the bottom of the pane that scrolls it. */
-function useVisibleBox(ref: RefObject<HTMLElement | null>) {
-  const [box, setBox] = useState<Box | null>(null);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const pane = scrollParent(element);
-    const measure = () => {
-      const top =
-        element.getBoundingClientRect().top -
-        pane.getBoundingClientRect().top +
-        pane.scrollTop;
-      const width = Math.floor(element.clientWidth);
-      const height = Math.max(
-        160,
-        Math.floor(pane.clientHeight - top - BOTTOM_PADDING_PX),
-      );
-      setBox((current) =>
-        current?.width === width && current.height === height
-          ? current
-          : { height, width },
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    observer.observe(pane);
-    return () => observer.disconnect();
-  }, [ref]);
-  return box;
-}
 
 /** A file's text, read again only when the blob changes: callers rebuild
  * `repository` and `file` on every render. */

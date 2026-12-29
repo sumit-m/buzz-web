@@ -38,7 +38,7 @@ import { pipeline } from "node:stream/promises";
 import { createGunzip, createInflateRaw } from "node:zlib";
 import { openFolders, openPath, via } from "./anchored";
 import { byteRange } from "./range";
-import { failure } from "./reply";
+import { failure, reasonOf } from "./reply";
 
 const env = process.env;
 const GB = 1024 * 1024 * 1024;
@@ -67,7 +67,7 @@ const CHUNK = 256 * 1024;
 
 const tooSlow = () => failure("This archive takes too long to read", 413);
 const unreadable = (detail?: string) =>
-  Object.assign(failure("Couldn't read the archive", 422), {
+  Object.assign(failure("Unable to read the archive", 422), {
     ...(detail ? { detail } : {}),
   });
 
@@ -1563,7 +1563,9 @@ export async function streamExtract(
     if (!status) console.warn(`unpacking failed: ${(error as Error).message}`);
     line({
       ...((error as { progress?: Progress }).progress ?? {}),
-      error: status ? (error as Error).message : "Couldn't extract the archive",
+      error: status
+        ? reasonOf(error as Error)
+        : "Unable to extract the archive.",
       ...(status === 499 ? { cancelled: true } : {}),
     });
   } finally {

@@ -10,11 +10,13 @@ describe("a navigation", () => {
   test("may only read a file or media", () => {
     expect(navigable("GET", "/api/web/folder/blob")).toBe(true);
     expect(navigable("GET", "/api/web/repo/archive/entry")).toBe(true);
+    expect(navigable("GET", "/api/web/folder/sqlite")).toBe(true);
     expect(navigable("GET", "/api/relay/media")).toBe(true);
     expect(navigable("GET", "/api/relay/abc/media")).toBe(true);
     expect(navigable("POST", "/api/web/folder/blob")).toBe(false);
     expect(navigable("POST", "/api/web/repo/delete")).toBe(false);
     expect(navigable("GET", "/api/web/folder/list")).toBe(false);
+    expect(navigable("POST", "/api/web/repo/sqlite/stop")).toBe(false);
     expect(navigable("GET", "/api/relay/identity")).toBe(false);
   });
 
