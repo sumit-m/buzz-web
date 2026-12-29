@@ -1,6 +1,7 @@
 /** How an agent's assets (mage characters and references, imagine voices)
  * look in the panel's menus, the `@` suggestions and the tiles above the
  * composer. Ported from 0.X's `HarnessAssets.tsx`. */
+import { Hint } from "../shared/Hint";
 import { useState } from "react";
 import { XIcon } from "../../src/shared/design-system/icons/index";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
@@ -82,25 +83,26 @@ export function HandleTile({
   const round = entry?.control.id === VOICE_CONTROL;
   return (
     <div className={styles.tileItem}>
-      <div
-        className={`${styles.tile} ${round ? styles.round : ""} ${entry ? "" : styles.missing}`}
-        data-testid={`composer-handle-tile-${handle}`}
-        title={title}
-      >
-        {entry ? (
-          <>
-            <AssetThumb option={entry.option} size="fill" />
-            <span className={`text-caption ${styles.tileLabel}`}>
-              @{handle}
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="text-caption">@{handle}</span>
-            <span className={`text-caption ${styles.subtle}`}>Not found</span>
-          </>
-        )}
-      </div>
+      <Hint text={title}>
+        <div
+          className={`${styles.tile} ${round ? styles.round : ""} ${entry ? "" : styles.missing}`}
+          data-testid={`composer-handle-tile-${handle}`}
+        >
+          {entry ? (
+            <>
+              <AssetThumb option={entry.option} size="fill" />
+              <span className={`text-caption ${styles.tileLabel}`}>
+                @{handle}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-caption">@{handle}</span>
+              <span className={`text-caption ${styles.subtle}`}>Not found</span>
+            </>
+          )}
+        </div>
+      </Hint>
       <span className={styles.tileRemove}>
         <IconButton
           size="xs"

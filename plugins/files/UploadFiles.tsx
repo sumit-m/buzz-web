@@ -1,5 +1,6 @@
 /** Files added to a repository from the member's device: listed in the commit
  * dialog first, then sent as one commit under the card a Folder shows. */
+import { CutHint, Hint } from "../shared/Hint";
 import { useRef, useState } from "react";
 import {
   CloudUploadIcon,
@@ -160,19 +161,16 @@ export function UploadFiles({
           {rows.map(({ file, path, was }) => (
             <li className={styles.pickedRow} key={path}>
               <SmallFileIcon name={file.name} />
-              <span className={styles.truncate} title={file.name}>
-                {file.name}
-              </span>
+              <CutHint text={file.name}>
+                <span className={styles.truncate}>{file.name}</span>
+              </CutHint>
               <span className={styles.pickedSize}>
                 {was !== null ? (
                   <span className={styles.chip}>Replaces</span>
                 ) : isHidden(file.name) ? (
-                  <span
-                    className={styles.chip}
-                    title="Files doesn't list names starting with a dot."
-                  >
-                    Hidden
-                  </span>
+                  <Hint text="Files doesn't list names starting with a dot.">
+                    <span className={styles.chip}>Hidden</span>
+                  </Hint>
                 ) : null}
                 {formatSize(file.size)}
               </span>

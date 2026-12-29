@@ -109,7 +109,7 @@ export function UndoCommit({
     setUndo("reading");
     readUndo(repository, { commit: hash, ref: refName }).then(setUndo, () => {
       close();
-      notify("Couldn't check this commit. Try again.", "error");
+      notify("Unable to check this commit. Try again.", "error");
     });
   };
   const send = async (choice: CommitChoice) => {

@@ -6,6 +6,7 @@
  * chooses the branch or tag that Overview, Files, Commits and Contributors
  * show (Branches.tsx).
  */
+import { Hint } from "../shared/Hint";
 import {
   type ComponentProps,
   lazy,
@@ -191,7 +192,7 @@ function Loading({ state }: { state: SnapshotState }) {
 function Failed({ retry }: { retry?: () => void }) {
   return (
     <div className={styles.note} role="alert">
-      <p className="text-body">Couldn't load this repository.</p>
+      <p className="text-body">Unable to load this repository.</p>
       {retry ? <Button onClick={retry}>Retry</Button> : null}
     </div>
   );
@@ -667,18 +668,24 @@ function Contributors({
             <span className={`${styles.personKey} ${styles.truncate}`}>
               {person.pubkey ?? "Buzz contributor"}
             </span>
-            <span className={styles.stat} title="Commits">
-              <GitCommitIcon size={14} aria-hidden="true" />
-              {person.commits}
-            </span>
-            <span className={styles.stat} title="Reviews">
-              <GitPullRequestIcon size={14} aria-hidden="true" />
-              {count(prs, person.pubkey)}
-            </span>
-            <span className={styles.stat} title="Tasks">
-              <CircleDotIcon size={14} aria-hidden="true" />
-              {count(issues, person.pubkey)}
-            </span>
+            <Hint text="Commits">
+              <span className={styles.stat}>
+                <GitCommitIcon size={14} aria-hidden="true" />
+                {person.commits}
+              </span>
+            </Hint>
+            <Hint text="Reviews">
+              <span className={styles.stat}>
+                <GitPullRequestIcon size={14} aria-hidden="true" />
+                {count(prs, person.pubkey)}
+              </span>
+            </Hint>
+            <Hint text="Tasks">
+              <span className={styles.stat}>
+                <CircleDotIcon size={14} aria-hidden="true" />
+                {count(issues, person.pubkey)}
+              </span>
+            </Hint>
           </div>
         </li>
       ))}
@@ -1047,15 +1054,16 @@ export function RepositoryPage({
       <div className={styles.repoSplit} data-chat={side.shown} ref={side.ref}>
         <div className={styles.repository} ref={page}>
           <header className={styles.tabs}>
-            <button
-              aria-label="Back"
-              className={styles.back}
-              onClick={back}
-              title="Back"
-              type="button"
-            >
-              <ArrowLeftIcon size={16} aria-hidden="true" />
-            </button>
+            <Hint text="Back">
+              <button
+                aria-label="Back"
+                className={styles.back}
+                onClick={back}
+                type="button"
+              >
+                <ArrowLeftIcon size={16} aria-hidden="true" />
+              </button>
+            </Hint>
             <FolderGitIcon size={16} aria-hidden="true" />
             <h2 className={styles.folderTitle}>{repository.name}</h2>
             {listed?.branch ? (
@@ -1124,7 +1132,7 @@ export function RepositoryPage({
             {state.status === "ready" && state.stale && !gone ? (
               <div className={styles.note} role="status">
                 <p className="text-body-sm">
-                  Could not refresh the repository.
+                  Unable to refresh the repository.
                 </p>
                 <Button size="sm" onClick={reload}>
                   Retry

@@ -1,6 +1,7 @@
 /** A repository's branches and tags, the rules its announcement sets on
  * them, and starting or deleting a branch: asked of the repository server
  * through the worker (`web/broker/repo-files.ts`), as the signed-in user. */
+import { sentence } from "../shared/sentence";
 import { useEffect, useState } from "react";
 import { inCommunity } from "../../web/app/community";
 
@@ -83,7 +84,7 @@ export async function readRefs(
   const response = await fetch(inCommunity(`/api/web/repo/refs?${query}`), {
     signal,
   });
-  if (!response.ok) throw new Error("Couldn't load the branches");
+  if (!response.ok) throw new Error("Unable to load the branches.");
   return response.json();
 }
 
@@ -99,7 +100,9 @@ async function write(route: string, body: unknown, failed: string) {
   };
   if (!response.ok)
     throw Object.assign(
-      new Error(answer.error ?? `${failed} (error ${response.status})`),
+      new Error(
+        sentence(answer.error ?? `${failed} (error ${response.status})`),
+      ),
       { stale: answer.stale === true },
     );
 }
@@ -113,7 +116,7 @@ export const createBranch = (
   write(
     "branch",
     { owner: repository.owner, dtag: repository.dtag, name, from },
-    "Couldn't create the branch",
+    "Unable to create the branch",
   );
 
 /** Deletes branch `name`, still at `commit`; `stale` when it moved first. */
@@ -125,7 +128,7 @@ export const deleteBranch = (
   write(
     "branch/delete",
     { owner: repository.owner, dtag: repository.dtag, name, commit },
-    "Couldn't delete the branch",
+    "Unable to delete the branch",
   );
 
 /** Announces the viewer's repository again with the rule that lets channel
@@ -134,7 +137,7 @@ export const allowBranchDelete = (
   dtag: string,
   tags: readonly (readonly string[])[],
   branch: string,
-) => write("protect", { dtag, tags, branch }, "Couldn't change the rule");
+) => write("protect", { dtag, tags, branch }, "Unable to change the rule");
 
 /** Whether rule pattern `pattern` covers `ref`, as the relay matches them:
  * part by part, `*` any one part, a closing `**` one or more. */

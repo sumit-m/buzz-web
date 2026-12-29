@@ -73,7 +73,7 @@ export function CommunityMenu({
                     communityDestination(activeCommunity.id).url,
                   ).then(
                     () => notify("Community URL copied.", "success"),
-                    () => notify("Couldn’t copy the community URL.", "error"),
+                    () => notify("Unable to copy the community URL.", "error"),
                   )
                 }
               >

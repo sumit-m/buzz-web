@@ -71,7 +71,7 @@ export default function EditFolderFile({
       );
     } catch (failure) {
       if ((failure as { changed?: boolean }).changed) setClash({ leave });
-      else notify(`Couldn't save: ${failureText(failure)}`, "error");
+      else notify(`Unable to save: ${failureText(failure)}`, "error");
       setSaving(undefined);
       return;
     }

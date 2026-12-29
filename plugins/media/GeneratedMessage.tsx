@@ -226,7 +226,7 @@ function Info({
     setSaving(true);
     const read = (url: string) =>
       fetch(url).then((response) => {
-        if (!response.ok) throw new Error("The file couldn't be loaded");
+        if (!response.ok) throw new Error("Unable to load the file.");
         return response.blob();
       });
     Promise.all([read(download.url), read(sidecarUrl)])
@@ -244,10 +244,10 @@ function Info({
       .then((saved) =>
         saved
           ? notify(`Saved to ${place}`, "success")
-          : notify(`This file is already in ${place}`, "info"),
+          : notify(`This file is already in ${place}.`, "info"),
       )
       .catch((error: unknown) =>
-        notify(`Couldn't save: ${failureText(error)}`, "error"),
+        notify(`Unable to save: ${failureText(error)}`, "error"),
       )
       .finally(() => setSaving(false));
   };
@@ -288,9 +288,7 @@ function Info({
             )
             .then(() => setNotice(`Regenerating with ${request.name}`))
             .catch((error: unknown) =>
-              setNotice(
-                `Couldn't regenerate: ${error instanceof Error ? error.message : String(error)}`,
-              ),
+              setNotice(`Unable to regenerate: ${failureText(error)}`),
             )
             .finally(() => setBusy(false));
         },

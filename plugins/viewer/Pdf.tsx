@@ -86,14 +86,16 @@ export function PdfFromUrl({ name, source }: { name: string; source: string }) {
       <FileToolbar download={source} name={name} />
       {shown === "error" ? (
         <p className="text-body" role="alert">
-          Couldn't load this file.
+          Unable to load this file.
         </p>
       ) : shown ? (
         <PdfBlob
           name={name}
           testId="viewer-pdf"
           url={shown}
-          fallback={<p className="text-body">This browser cannot view PDFs.</p>}
+          fallback={
+            <p className="text-body">Unable to show PDFs in this browser.</p>
+          }
         />
       ) : (
         <p className="text-body" role="status">

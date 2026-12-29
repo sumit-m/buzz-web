@@ -125,7 +125,7 @@ export function OldVersion({
         />
       ) : files ? (
         <p className="text-body" role="alert">
-          Couldn't load this version.
+          Unable to load this version.
         </p>
       ) : (
         <p className="text-body" role="status">

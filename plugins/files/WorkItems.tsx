@@ -6,6 +6,8 @@
  * rooted on them (kind 1), as 0.X wrote them. The worker signs what the
  * viewer writes (`manage.ts`).
  */
+import { Hint } from "../shared/Hint";
+import { failureText } from "./paths";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
@@ -334,7 +336,7 @@ function TipChanges({
         {state.status === "loading"
           ? "Loading changes…"
           : state.status === "error"
-            ? "Couldn't load the changes."
+            ? "Unable to load the changes."
             : "No changes."}
       </p>
     </div>
@@ -403,7 +405,7 @@ function ItemView({
     return (
       <div className={styles.note} role="alert">
         <p className="text-body">
-          Couldn't load this {kind === "prs" ? "review" : "task"}.
+          Unable to load this {kind === "prs" ? "review" : "task"}.
         </p>
         <Button onClick={back}>Back</Button>
       </div>
@@ -867,7 +869,7 @@ function ItemPage({
                 ?.remove(source, compared.tip)
                 .catch((failure) =>
                   setRefusal(
-                    `Merged, but ${source} could not be deleted. ${failure instanceof Error ? failure.message : String(failure)}`,
+                    `Merged, but unable to delete ${source}. ${failureText(failure)}`,
                   ),
                 );
           }}
@@ -1010,7 +1012,7 @@ export function WorkItems({
         </p>
       ) : state.status === "error" ? (
         <p className={styles.note} role="alert">
-          Couldn't load this repository.
+          Unable to load this repository.
         </p>
       ) : !items.length ? (
         kind === "issues" ? (
@@ -1058,12 +1060,11 @@ export function WorkItems({
                       onClick={() => go(itemRoute)}
                       type="button"
                     >
-                      <span
-                        className={styles.rowIcon}
-                        title={stateLabel(kind, itemState)}
-                      >
-                        <StateIcon kind={kind} state={itemState} />
-                      </span>
+                      <Hint text={stateLabel(kind, itemState)}>
+                        <span className={styles.rowIcon}>
+                          <StateIcon kind={kind} state={itemState} />
+                        </span>
+                      </Hint>
                       <span className={styles.rowMain}>
                         <span
                           className={`${styles.rowTitle} ${styles.truncate}`}
@@ -1087,12 +1088,14 @@ export function WorkItems({
                       {commit && /^[0-9a-f]{7,64}$/i.test(commit) ? (
                         <CommitPill hash={commit} />
                       ) : null}
-                      <span title={profileName(item.pubkey)}>
-                        <AuthorAvatar
-                          name={profileName(item.pubkey)}
-                          picture={profiles.get(item.pubkey)?.picture}
-                        />
-                      </span>
+                      <Hint text={profileName(item.pubkey)}>
+                        <span>
+                          <AuthorAvatar
+                            name={profileName(item.pubkey)}
+                            picture={profiles.get(item.pubkey)?.picture}
+                          />
+                        </span>
+                      </Hint>
                     </button>
                     <span className={styles.rowCopy}>
                       <CopyLinkButton route={itemRoute} />

@@ -38,7 +38,7 @@ export async function ask<T>(
   const response = await fetch(inCommunity(`/api/web/repo/${route}?${query}`), {
     signal,
   });
-  if (!response.ok) throw new Error("Couldn't load the repository");
+  if (!response.ok) throw new Error("Unable to load the repository.");
   return response.json();
 }
 

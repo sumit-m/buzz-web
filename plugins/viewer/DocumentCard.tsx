@@ -1,6 +1,7 @@
 /** A file in a chat or a review: its icon by type, or a small picture of it,
  * its name and a line on it, and, when it can be shown, an eye that opens it at
  * the right. */
+import { CutHint } from "../shared/Hint";
 import { useEffect, useState } from "react";
 import { EyeIcon } from "../../src/shared/design-system/icons";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
@@ -62,9 +63,9 @@ export function DocumentCard({
         {small ? <img alt="" src={small} /> : <FileIcon kind={kind} />}
       </span>
       <span className={styles.cardText}>
-        <span className={styles.cardName} title={name}>
-          {name}
-        </span>
+        <CutHint text={name}>
+          <span className={styles.cardName}>{name}</span>
+        </CutHint>
         {detail && <span className={styles.cardDetail}>{detail}</span>}
       </span>
       {onPreview && (

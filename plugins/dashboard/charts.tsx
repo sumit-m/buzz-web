@@ -1,5 +1,6 @@
 // The Dashboard's charts, drawn as inline SVG and CSS in the app's chart
 // colours. Each mark carries its numbers in a native hover title.
+import { Hint } from "../shared/Hint";
 import type { CSSProperties, ReactNode } from "react";
 import { formatChange } from "./format";
 import styles from "./Dashboard.module.css";
@@ -286,13 +287,13 @@ function HeatmapRow({
         const from = String(slot * 2).padStart(2, "0");
         const to = String(slot * 2 + 2).padStart(2, "0");
         return (
-          <span
+          <Hint
             // biome-ignore lint/suspicious/noArrayIndexKey: a fixed time slot
             key={slot}
-            className={styles.heatCell}
-            style={style}
-            title={`${name} ${from}:00–${to}:00 UTC: ${count} messages`}
-          />
+            text={`${name} ${from}:00–${to}:00 UTC: ${count} messages`}
+          >
+            <span className={styles.heatCell} style={style} />
+          </Hint>
         );
       })}
     </>
@@ -361,14 +362,14 @@ export function StackedBar({
         {total > 0 &&
           parts.map((part) =>
             part.value > 0 ? (
-              <span
-                key={part.label}
-                title={`${part.label}: ${part.text}`}
-                style={{
-                  flexGrow: part.value / total,
-                  background: part.color,
-                }}
-              />
+              <Hint key={part.label} text={`${part.label}: ${part.text}`}>
+                <span
+                  style={{
+                    flexGrow: part.value / total,
+                    background: part.color,
+                  }}
+                />
+              </Hint>
             ) : null,
           )}
       </div>

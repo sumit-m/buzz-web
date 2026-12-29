@@ -1,6 +1,7 @@
 // Calls to the APIs beside the relay that the broker signs for the viewer
 // (buzz-agents' `/server-agents/` and `/server-admin/`), and the read hook
 // the pages built on them share.
+import { sentence } from "./sentence";
 import { useEffect, useRef, useState } from "react";
 import { relayOrigin } from "../../src/features/communities/destination";
 
@@ -55,9 +56,11 @@ export async function callServer<T>(
       .then((value: { error?: unknown }) => value.error)
       .catch(() => undefined);
     throw new ServerError(
-      typeof reason === "string" && reason
-        ? reason
-        : `The server returned an error (${response.status})`,
+      sentence(
+        typeof reason === "string" && reason
+          ? reason
+          : `The server returned an error (${response.status})`,
+      ),
       response.status,
     );
   }

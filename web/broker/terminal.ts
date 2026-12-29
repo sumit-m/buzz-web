@@ -134,6 +134,6 @@ export async function terminal(
       );
     return respond(response.status, response.body);
   } catch {
-    return refuse(502, "The server can't be reached.");
+    return refuse(502, "Unable to reach the server.");
   }
 }

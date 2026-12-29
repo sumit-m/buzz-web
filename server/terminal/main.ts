@@ -163,7 +163,7 @@ const server = createServer(async (request, response) => {
       send(response, status, {
         error:
           status === 500
-            ? "The command couldn't be started."
+            ? "Unable to start the command."
             : (error as Error).message,
       });
   }

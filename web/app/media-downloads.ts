@@ -18,6 +18,6 @@ window.addEventListener("click", (event) => {
   if (!address) return;
   event.preventDefault();
   downloadThroughFrame(address, () =>
-    showHostToast("Couldn’t download. Try again.", "error"),
+    showHostToast("Unable to download. Try again.", "error"),
   );
 });

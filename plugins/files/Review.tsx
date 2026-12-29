@@ -1,5 +1,6 @@
 /** What makes a review more than a task: its commits against the branch,
  * whether it merges, the merge itself, and what happened to it over time. */
+import { CutHint } from "../shared/Hint";
 import { type ReactNode, useEffect, useState } from "react";
 import type { EventData } from "../../src/features/relay/events";
 import type { RelaySession } from "../../src/features/relay/session";
@@ -237,8 +238,8 @@ export function MergeLine({
       <Line
         icon={<WarningCircleIcon {...icon} className={styles.stateWarning} />}
       >
-        Merged into {target} as {unmarked.slice(0, 7)}, but the review couldn't
-        be marked as merged.
+        Merged into {target} as {unmarked.slice(0, 7)}, but unable to mark the
+        review as merged.
       </Line>
     );
   if (ready?.merged)
@@ -277,7 +278,7 @@ export function MergeLine({
         icon={<XCircleIcon {...icon} className={styles.error} />}
         note={<p className={styles.subtle}>{refusal}</p>}
       >
-        Couldn't merge. Nothing changed.
+        Unable to merge. Nothing changed.
       </Line>
     );
   if (comparison.status === "none")
@@ -301,7 +302,7 @@ export function MergeLine({
       <Line
         icon={<WarningCircleIcon {...icon} className={styles.stateClosed} />}
       >
-        Couldn't check whether this merges into {target}
+        Unable to check whether this merges into {target}
       </Line>
     );
   if (!ready.base)
@@ -315,7 +316,7 @@ export function MergeLine({
           </p>
         }
       >
-        Can't compare with {target}
+        Unable to compare with {target}
       </Line>
     );
   if (ready.conflicts.length)
@@ -408,10 +409,12 @@ export function AnnounceChoice({
       label={
         <span className={styles.namedChoice}>
           Announce {what} in
-          <span className={styles.branch} title={news.name}>
-            <Icon size={14} aria-hidden="true" />
-            <span className={styles.truncate}>{news.name}</span>
-          </span>
+          <CutHint text={news.name}>
+            <span className={styles.branch}>
+              <Icon size={14} aria-hidden="true" />
+              <span className={styles.truncate}>{news.name}</span>
+            </span>
+          </CutHint>
         </span>
       }
       checked={checked}
@@ -571,10 +574,12 @@ export function MergeDialog({
               label={
                 <span className={styles.namedChoice}>
                   Delete
-                  <span className={styles.branch} title={source}>
-                    <GitBranchIcon size={14} aria-hidden="true" />
-                    <span className={styles.truncate}>{source}</span>
-                  </span>
+                  <CutHint text={source}>
+                    <span className={styles.branch}>
+                      <GitBranchIcon size={14} aria-hidden="true" />
+                      <span className={styles.truncate}>{source}</span>
+                    </span>
+                  </CutHint>
                   after merging
                 </span>
               }
@@ -680,9 +685,9 @@ export function ReviewChanges({
             {comparison.status === "loading"
               ? "Loading changes…"
               : comparison.status === "error"
-                ? "Couldn't load the changes."
+                ? "Unable to load the changes."
                 : ready && !ready.base
-                  ? `The changes can't be shown because the branch split from ${ready.branch} too long ago.`
+                  ? `Unable to show the changes because the branch split from ${ready.branch} too long ago.`
                   : ready && ready.diff === null
                     ? "The changes are too large to show here."
                     : "No changes."}

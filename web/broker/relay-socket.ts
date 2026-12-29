@@ -171,7 +171,7 @@ class Link {
         waiting.settle(
           message[2] === true
             ? null
-            : new Error(String(message[3] || "The relay refused it")),
+            : new Error(String(message[3] || "The relay refused it.")),
         );
         this.idle();
       } else if (type === "CLOSED") {
@@ -292,7 +292,7 @@ export function publishEvent(relay: string, event: Event): Promise<string> {
     const timer = setTimeout(() => {
       on.pending.delete(event.id);
       on.idle();
-      reject(new Error("The relay did not answer"));
+      reject(new Error("Unable to get an answer from the relay."));
     }, PUBLISH_TIMEOUT_MS);
     on.pending.set(event.id, {
       event,

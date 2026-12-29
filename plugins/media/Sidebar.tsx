@@ -4,6 +4,7 @@
  * Download, the sidecar's fields, and the sources an edit started from. Ported from 0.X's
  * `ImageInfoSidebar.tsx`.
  */
+import { CutHint } from "../shared/Hint";
 import {
   type ReactNode,
   useEffect,
@@ -302,9 +303,9 @@ export function Sidebar({
           {sidecar.fields.map((field) => (
             <div className={styles.field} key={field.label}>
               <dt className={`text-caption ${styles.label}`}>{field.label}</dt>
-              <dd className="text-body" title={field.value}>
-                {field.value}
-              </dd>
+              <CutHint text={field.value}>
+                <dd className="text-body">{field.value}</dd>
+              </CutHint>
             </div>
           ))}
         </dl>
