@@ -29,6 +29,7 @@ export type Invite = {
   max_uses: number | null;
   uses_remaining: number | null;
 };
+export type InviteRole = "member" | "guest";
 /** A listed invite; the relay never returns its code. */
 export type InviteSummary = {
   id: string;
@@ -39,19 +40,26 @@ export type InviteSummary = {
   use_count: number;
   revoked_at: number | null;
   status: "active" | "revoked" | "expired" | "exhausted";
+  role?: InviteRole;
 };
 export type InvitePage = {
   invites: InviteSummary[];
   next_before: string | null;
 };
 export type MemberChange =
-  | { action: "add" | "role"; pubkey: string; role: "admin" | "member" }
+  // LOCAL DIVERGENCE: and `guest`, throughout this file.
+  | {
+      action: "add" | "role";
+      pubkey: string;
+      role: "admin" | "member" | "guest";
+    }
   | { action: "remove"; pubkey: string }
   | { action: "grant"; pubkey: string; grant: string; enabled: boolean };
 
 export type Action =
   | "promote"
   | "demote"
+  | "guest"
   | "appoint-maintainer"
   | "remove-maintainer"
   | "remove";
@@ -75,12 +83,10 @@ export function allowedActions(
         ]
       : [];
   if (actor === "admin")
-    return target.role === "member" ? [...maintainer, "remove"] : [];
-  return [
-    target.role === "admin" ? "demote" : "promote",
-    ...maintainer,
-    "remove",
-  ];
+    return target.role === "admin" ? [] : [...maintainer, "remove"];
+  if (target.role === "member")
+    return ["promote", "guest", ...maintainer, "remove"];
+  return ["demote", "remove"];
 }
 
 /**
@@ -92,6 +98,7 @@ export const mintInvite = (
   ttl_secs: number | null,
   max_uses: number | null,
   confirm = false,
+  role: InviteRole = "member",
 ) =>
   communityRequest<Invite>(
     community,
@@ -101,8 +108,9 @@ export const mintInvite = (
           never_expires: true,
           ...(confirm && { confirm_never_expires: true }),
           max_uses,
+          ...(role === "guest" && { role }),
         }
-      : { ttl_secs, max_uses },
+      : { ttl_secs, max_uses, ...(role === "guest" && { role }) },
   );
 
 /** One page of the community's invites, newest first. */

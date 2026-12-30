@@ -14,6 +14,7 @@ import type {
   ManagementAction,
   PluginInfo,
 } from "./types";
+import { onGuestChange, runsForReader } from "../../web/app/guest";
 
 export function canRetryPlugin(
   plugin: PluginInfo | undefined,
@@ -149,6 +150,10 @@ export function createPluginManager(
     for (const listener of listeners) listener();
   };
   const unsubscribe = runtime.subscribe(publish);
+  // LOCAL DIVERGENCE: becoming or no longer being a guest starts or stops them.
+  const unwatchGuest = onGuestChange(() => {
+    if (!closed && !preloading) runtime.reconcile(desiredPlugins());
+  });
 
   function accept(next: StorageResult) {
     const nextKey = JSON.stringify(next);
@@ -212,6 +217,8 @@ export function createPluginManager(
               plugin.enabled &&
               !plugin.error &&
               !builtInIds.has(plugin.manifest.id) &&
+              // LOCAL DIVERGENCE: few plugins run for a guest (web/app/guest.ts).
+              runsForReader(plugin.manifest.id) &&
               !(current.externalPluginsPaused && plugin.source === "external"),
           )
         : [];
@@ -437,6 +444,7 @@ export function createPluginManager(
       unbindInstallation();
       clearTimeout(timer);
       unsubscribe();
+      unwatchGuest();
       listeners.clear();
       await runtime.dispose();
     },

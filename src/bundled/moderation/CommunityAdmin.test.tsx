@@ -118,16 +118,27 @@ it("recognizes each accepted change in a roster, including a no-op add", () => {
 });
 
 it("offers only actions the relay permission matrix allows", () => {
-  const m = (role: "owner" | "admin" | "member", grants: string[] = []) => ({
+  // LOCAL DIVERGENCE: and guests.
+  const m = (
+    role: "owner" | "admin" | "member" | "guest",
+    grants: string[] = [],
+  ) => ({
     pubkey: member,
     role,
     grants,
   });
   expect(allowedActions("owner", m("member"), false, true)).toEqual([
     "promote",
+    "guest",
     "appoint-maintainer",
     "remove",
   ]);
+  expect(allowedActions("owner", m("guest"), false, true)).toEqual([
+    "demote",
+    "remove",
+  ]);
+  expect(allowedActions("admin", m("guest"), false, true)).toEqual(["remove"]);
+  expect(allowedActions("guest", m("guest"), false, true)).toEqual([]);
   expect(allowedActions("owner", m("admin"), false, true)).toEqual([
     "demote",
     "remove",

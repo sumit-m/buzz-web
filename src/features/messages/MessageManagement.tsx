@@ -49,6 +49,7 @@ import { readingDocumentActive } from "./use-reading";
 import { isVerifiedRelay } from "./activity-groups";
 import { canClaimThreadTitle, isThreadTitleLine } from "./thread-title-line";
 import styles from "./Messages.module.css";
+import { useGuest } from "../../../web/app/guest";
 
 // A channel tab and its thread can coexist, but unread state owns one visit.
 const visits = new WeakMap<
@@ -646,6 +647,7 @@ function FollowThreadItem({
   session: RelaySession;
 }) {
   const management = useManagedMessage(row, session);
+  const guest = useGuest();
   const dm = useListedChannel(
     session.channels,
     row.channelId,
@@ -655,7 +657,8 @@ function FollowThreadItem({
   const following = useSyncExternalStore(session.unread.subscribeSync, () =>
     session.unread.following(row.channelId, threadRootId),
   );
-  if (!management || dm) return null;
+  // LOCAL DIVERGENCE: guests have no Activity to follow a thread for.
+  if (!management || dm || guest) return null;
   return (
     <MenuItem
       onClick={() => {

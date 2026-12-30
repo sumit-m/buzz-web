@@ -3,14 +3,15 @@
 import type { EventData, ReadFilter } from "../relay/events";
 import type { ReadOptions } from "../relay/reader";
 
-export type Role = "owner" | "admin" | "member";
+// LOCAL DIVERGENCE: and guests, who only read (web/app/guest.ts).
+export type Role = "owner" | "admin" | "member" | "guest";
 /** A community grant held independently of `role`, such as `maintainer`. */
 export type Grant = string;
 export type Member = { pubkey: string; role: Role; grants: readonly Grant[] };
 
 export const MEMBERSHIP_KIND = 13534;
 export const MAINTAINER: Grant = "maintainer";
-const ROLES: readonly string[] = ["owner", "admin", "member"];
+const ROLES: readonly string[] = ["owner", "admin", "member", "guest"];
 const GRANT = /^[a-z][a-z0-9_-]{0,31}$/;
 
 /** Members from the relay-signed snapshot (`["member", pubkey, role]` tags),

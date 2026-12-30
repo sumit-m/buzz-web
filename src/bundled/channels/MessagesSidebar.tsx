@@ -50,6 +50,7 @@ import {
 } from "../../features/federated-identity/CommunitySignIn";
 import type { FederatedIdentity } from "../../features/federated-identity/service";
 import type { Membership } from "../../features/communities/service";
+import { useGuest } from "../../../web/app/guest";
 
 const noSubscription = () => () => {};
 
@@ -96,6 +97,7 @@ function ScopedSidebar({
   scope: string;
   connection: ReturnType<typeof useRelayConnection>;
 }) {
+  const guest = useGuest();
   const preserveSidebar = useSyncExternalStore(
     props.navigator.subscribe,
     () => props.navigator.snapshot().attempt.sidebar === "preserve",
@@ -297,7 +299,8 @@ function ScopedSidebar({
                         {after}
                       </props.Frame>
                       {dialogs}
-                      {!restriction && (
+                      {/* LOCAL DIVERGENCE: the tour is about arranging chats. */}
+                      {!restriction && !guest && (
                         <SidebarTour
                           listRef={sidebar.list}
                           ready={committedSlots?.generation === slotGeneration}
