@@ -10,6 +10,7 @@ import { SwitchPreferenceRow } from "../../shared/design-system/ui/SwitchPrefere
 import { Switch } from "../../shared/design-system/ui/Switch";
 import { Select } from "../../shared/design-system/ui/Select";
 import { Button } from "../../shared/design-system/ui/Button";
+import { isGuest } from "../../../web/app/guest";
 
 const entries = [
   {
@@ -319,7 +320,8 @@ export function useSearchSettings({
       label: "Plugins",
       tone: "plugin",
       rank: pluginRows[0]?.rank ?? Infinity,
-      destinations: pluginRows,
+      // LOCAL DIVERGENCE: guests choose no plugins.
+      destinations: isGuest() ? [] : pluginRows,
       notice: (
         <>
           {pluginState?.error && (

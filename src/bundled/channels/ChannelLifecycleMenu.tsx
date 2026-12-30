@@ -23,6 +23,7 @@ import {
   useLifecycleOwnerPending,
   type LifecycleSession,
 } from "./useLifecycleOffer";
+import { useGuest } from "../../../web/app/guest";
 
 type LifecycleGrant =
   | "canHide"
@@ -56,7 +57,9 @@ export function ChannelLifecycleMenu({
   const opened = useValueAtMenuOpen(
     offer && ownerPending ? ownerAgentGrant(offer, !!channel.archived) : offer,
   );
-  const shows = (can: LifecycleGrant) => !!opened?.[can];
+  // LOCAL DIVERGENCE: guests are in every public channel and can't leave one.
+  const guest = useGuest();
+  const shows = (can: LifecycleGrant) => !guest && !!opened?.[can];
   const blocked = (can: LifecycleGrant) => disabled || !offer?.[can];
   // Archive never turns into Unarchive in place: that's a different action.
   const archive = opened?.canUnarchive ? "canUnarchive" : "canArchive";

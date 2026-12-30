@@ -3,11 +3,12 @@
 import type { EventData, ReadFilter } from "../relay/events";
 import type { ReadOptions } from "../relay/reader";
 
-export type Role = "owner" | "admin" | "member";
+// LOCAL DIVERGENCE: and guests, who only read (web/app/guest.ts).
+export type Role = "owner" | "admin" | "member" | "guest";
 export type Member = { pubkey: string; role: Role };
 
 export const MEMBERSHIP_KIND = 13534;
-const ROLES: readonly string[] = ["owner", "admin", "member"];
+const ROLES: readonly string[] = ["owner", "admin", "member", "guest"];
 
 /** Members from the relay-signed snapshot (`["member", pubkey, role]` tags). */
 export function membersFromSnapshot(

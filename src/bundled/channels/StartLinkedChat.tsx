@@ -13,6 +13,7 @@ import { writeView } from "../../shared/view-state";
 import { MenuItem, MenuIcon } from "../../shared/design-system/ui/Menu";
 import { useToastNotification } from "../../shared/design-system/ui/Toast";
 import { soloDraftTarget } from "../../features/channel-navigation/routes";
+import { useGuest } from "../../../web/app/guest";
 
 /** Any message or conversation can start one: the source link is ordinary
  * draft text, so nothing is written to the source and its type, membership,
@@ -45,6 +46,7 @@ export function StartLinkedChat({
   message?: ChannelMessage;
 }) {
   const [busy, setBusy] = useState(false);
+  const guest = useGuest();
   const notify = useToastNotification();
   async function start() {
     if (busy || !canStartLinkedChat(session)) return;
@@ -82,6 +84,8 @@ export function StartLinkedChat({
       setBusy(false);
     }
   }
+  // LOCAL DIVERGENCE: guests start no chats.
+  if (guest) return null;
   return (
     <MenuItem
       disabled={busy || !canStartLinkedChat(session)}

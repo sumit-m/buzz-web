@@ -4,7 +4,8 @@
 const MIN_TTL = 60;
 const MAX_TTL = 30 * 24 * 60 * 60;
 const MAX_USES = 10_000;
-const ROLES = ["admin", "member"];
+// LOCAL DIVERGENCE: `guest`, here and in invites.
+const ROLES = ["admin", "member", "guest"];
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const KINDS: Record<string, number> = { add: 9030, remove: 9031, role: 9032 };
 
@@ -15,12 +16,17 @@ export function inviteRequest(value: unknown) {
     max_uses: uses = null,
     never_expires: never,
     confirm_never_expires: confirm,
+    role,
   } = (value ?? {}) as {
     ttl_secs?: unknown;
     max_uses?: unknown;
     never_expires?: unknown;
     confirm_never_expires?: unknown;
+    role?: unknown;
   };
+  if (role !== undefined && role !== "member" && role !== "guest")
+    throw new Error("Invalid invite role");
+  const joins = role === "guest" ? { role } : {};
   if (
     (never !== undefined && (never !== true || ttl !== undefined)) ||
     (confirm !== undefined && (confirm !== true || never !== true))
@@ -47,8 +53,9 @@ export function inviteRequest(value: unknown) {
         never_expires: true,
         ...(confirm === true && { confirm_never_expires: true }),
         max_uses: uses,
+        ...joins,
       }
-    : { ttl_secs: ttl as number, max_uses: uses };
+    : { ttl_secs: ttl as number, max_uses: uses, ...joins };
 }
 
 /** `GET /api/invites` path for one page; `before` is the relay's opaque cursor. */

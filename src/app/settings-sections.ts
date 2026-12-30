@@ -24,6 +24,7 @@ import {
 } from "../shared/design-system/icons/index";
 import type { SettingsCard } from "../features/settings/service";
 import type { Contribution } from "../plugins/contributions";
+import { settingShownToReader } from "../../web/app/guest";
 
 type Community = {
   name: string;
@@ -135,7 +136,7 @@ export function settingsSections(
         .filter((card) => card.section === "administration")
         .map((card) => section(card, UsersIcon))
     : [];
-  const groups: SettingsGroup[] = [
+  const everyGroup: SettingsGroup[] = [
     ...(community
       ? [
           {
@@ -223,6 +224,13 @@ export function settingsSections(
         .map((card) => section(card)),
     })),
   ];
+  // LOCAL DIVERGENCE: a guest's Settings are short (web/app/guest.ts).
+  const groups = everyGroup
+    .map((group) => ({
+      ...group,
+      sections: group.sections.filter(({ id }) => settingShownToReader(id)),
+    }))
+    .filter((group) => group.sections.length > 0);
   return {
     groups,
     sections: groups.flatMap((group) => group.sections),

@@ -204,6 +204,7 @@ import {
   channelTyping,
   useChannelTypingSubscription,
 } from "../relay/use-channel-typing";
+import { isGuest } from "../../../web/app/guest";
 
 export type MessageLinkOrigin = Readonly<{
   rootId?: string;
@@ -1045,7 +1046,8 @@ function MessageRowContent({
     (!row.delivery || ["accepted", "seen"].includes(row.delivery))
       ? session?.messages.report
       : undefined;
-  const reportItem = openReport && report && (
+  // LOCAL DIVERGENCE: guests send nothing, reports included.
+  const reportItem = openReport && report && !isGuest() && (
     <MenuItem
       onClick={() =>
         openReport({

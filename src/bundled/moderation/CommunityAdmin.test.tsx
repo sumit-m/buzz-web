@@ -66,11 +66,22 @@ it("reads roles only from the relay-signed member list", () => {
 });
 
 it("offers only actions the relay permission matrix allows", () => {
-  const m = (role: "owner" | "admin" | "member") => ({ pubkey: member, role });
+  // LOCAL DIVERGENCE: and guests.
+  const m = (role: "owner" | "admin" | "member" | "guest") => ({
+    pubkey: member,
+    role,
+  });
   expect(allowedActions("owner", m("member"), false)).toEqual([
     "promote",
+    "guest",
     "remove",
   ]);
+  expect(allowedActions("owner", m("guest"), false)).toEqual([
+    "demote",
+    "remove",
+  ]);
+  expect(allowedActions("admin", m("guest"), false)).toEqual(["remove"]);
+  expect(allowedActions("guest", m("guest"), false)).toEqual([]);
   expect(allowedActions("owner", m("admin"), false)).toEqual([
     "demote",
     "remove",

@@ -34,6 +34,15 @@ it("mints either a bounded expiry or one that never expires", () => {
     {},
   ])
     expect(() => inviteRequest(body)).toThrow("Invalid invite expiry");
+  // LOCAL DIVERGENCE: an invite can be for a guest.
+  expect(inviteRequest({ ttl_secs: 60, role: "guest" })).toEqual({
+    ttl_secs: 60,
+    max_uses: null,
+    role: "guest",
+  });
+  expect(() => inviteRequest({ ttl_secs: 60, role: "admin" })).toThrow(
+    "Invalid invite role",
+  );
 });
 
 it("pages the invite list only by the relay's cursor", () => {

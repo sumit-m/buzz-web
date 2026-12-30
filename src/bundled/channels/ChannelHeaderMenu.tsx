@@ -24,6 +24,7 @@ import {
 import { ChannelLifecycleMenu } from "./ChannelLifecycleMenu";
 import { lifecycleNoun } from "./ChannelLifecycleDialog";
 import { ThreadTitlePresentationMenuItems } from "./ThreadTitlePresentationMenuItems";
+import { useGuest } from "../../../web/app/guest";
 
 /** Entry points only: editors and the sidebar retain dialog and mutation ownership. */
 export function ChannelHeaderMenu({
@@ -58,6 +59,7 @@ export function ChannelHeaderMenu({
   /** Opens the same menu on right-click of these, instead of a `…` button. */
   children?: ReactNode;
 }) {
+  const guest = useGuest();
   const [open, setOpen] = useState(false);
   const finalFocus = useRef<(() => HTMLElement | false) | undefined>(undefined);
   const handoff = useChannelNavigation();
@@ -97,23 +99,26 @@ export function ChannelHeaderMenu({
           Finish conversion
         </MenuItem>
       )}
-      <MenuItem
-        onClick={() => {
-          // WebKit can drop the tab's focus before the menu finishes closing.
-          finalFocus.current = () =>
-            document.querySelector<HTMLElement>(
-              '[data-panel-workspace] [data-tab-value="settings"]',
-            ) ??
-            trigger.current ??
-            false;
-          openDetails();
-        }}
-      >
-        <MenuIcon>
-          <InfoIcon size={16} />
-        </MenuIcon>
-        View channel details
-      </MenuItem>
+      {/* LOCAL DIVERGENCE: guests see neither members nor settings. */}
+      {!guest && (
+        <MenuItem
+          onClick={() => {
+            // WebKit can drop the tab's focus before the menu finishes closing.
+            finalFocus.current = () =>
+              document.querySelector<HTMLElement>(
+                '[data-panel-workspace] [data-tab-value="settings"]',
+              ) ??
+              trigger.current ??
+              false;
+            openDetails();
+          }}
+        >
+          <MenuIcon>
+            <InfoIcon size={16} />
+          </MenuIcon>
+          View channel details
+        </MenuItem>
+      )}
       {afterDetails?.(surface.close)}
       {menuPanels?.map((panel) => (
         <MenuItem key={panel.key} onClick={() => openMenuPanel?.(panel)}>

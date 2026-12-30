@@ -16,6 +16,7 @@ import {
   pagePresentation,
   resolvePluginPins,
 } from "./presentation";
+import { useGuest } from "../../../web/app/guest";
 
 /** The Plugins card's pins and its All plugins row, which lists every plugin
  * that is on and has a page. */
@@ -34,6 +35,7 @@ export function usePluginNavigation({
   explorePlugins?: (() => void) | undefined;
   exploringPlugins?: boolean;
 }) {
+  const guest = useGuest();
   const { configuration, activation } = useSyncExternalStore(
     plugins.subscribe,
     plugins.snapshot,
@@ -124,7 +126,8 @@ export function usePluginNavigation({
   );
   const allPlugins = useMemo(
     () =>
-      pins || explorePlugins ? (
+      // LOCAL DIVERGENCE: guests choose no plugins.
+      !guest && (pins || explorePlugins) ? (
         <AllPlugins
           plugins={entries}
           onOpen={onSelect}
@@ -134,7 +137,16 @@ export function usePluginNavigation({
           onPinnedOrderChange={reorder}
         />
       ) : undefined,
-    [pins, entries, onSelect, explorePlugins, exploringPlugins, pin, reorder],
+    [
+      guest,
+      pins,
+      entries,
+      onSelect,
+      explorePlugins,
+      exploringPlugins,
+      pin,
+      reorder,
+    ],
   );
   return { pins, allPlugins };
 }

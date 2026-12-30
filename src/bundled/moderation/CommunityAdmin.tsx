@@ -49,6 +49,7 @@ import {
   changeMember,
   mintInvite,
   type Action,
+  type InviteRole,
   type Member,
   type MemberChange,
 } from "./api";
@@ -86,6 +87,11 @@ const USES = [
     value: String(uses),
     label: uses === 1 ? "1 use" : `${uses} uses`,
   })),
+];
+// LOCAL DIVERGENCE: an invite is for a member or for a guest, who only reads.
+const JOIN_AS: { value: InviteRole; label: string }[] = [
+  { value: "member", label: "Member" },
+  { value: "guest", label: "Guest" },
 ];
 const message = (reason: unknown) =>
   reason instanceof Error ? reason.message : String(reason);
@@ -286,8 +292,8 @@ function Members({
     )
     .sort(
       (a, b) =>
-        ["owner", "admin", "member"].indexOf(a.role) -
-          ["owner", "admin", "member"].indexOf(b.role) ||
+        ["owner", "admin", "member", "guest"].indexOf(a.role) -
+          ["owner", "admin", "member", "guest"].indexOf(b.role) ||
         name(a.pubkey).localeCompare(name(b.pubkey)),
     );
   // Revalidate the captured intent against the current roster on every render.
@@ -304,8 +310,20 @@ function Members({
   const verb = {
     promote: "Make admin",
     demote: "Make member",
+    guest: "Make guest",
     remove: "Remove",
   } as const;
+  // LOCAL DIVERGENCE: guests are listed apart.
+  const groups = [
+    { title: "Members", of: (member: Member) => member.role !== "guest" },
+    { title: "Guests", of: (member: Member) => member.role === "guest" },
+  ]
+    .map(({ title, of }) => ({
+      title,
+      total: members.filter(of).length,
+      shown: shown.filter(of),
+    }))
+    .filter(({ title, total }) => title === "Members" || total > 0);
   return (
     <MembershipContent
       selectedMethod={selectedMethod}
@@ -339,84 +357,87 @@ function Members({
           </div>
           {refreshButton}
         </div>
-        <div>
-          <h3 className="m-0 pb-2 text-caption text-subtle">
-            Members · {members.length}
-          </h3>
-          <ul className={styles.members} aria-label="Members">
-            {shown.map((member) => {
-              // A stale list must not offer another destructive command.
-              const actions = stale
-                ? []
-                : allowedActions(role, member, member.pubkey === viewer);
-              const label = name(member.pubkey);
-              const picture = profiles.get(member.pubkey)?.picture;
-              return (
-                <li key={member.pubkey} className={styles.member}>
-                  <Avatar
-                    src={avatarMedia(picture, session.media)}
-                    alt=""
-                    fallback={label}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="m-0 flex min-w-0 items-center gap-1.5 text-body-sm">
-                      <span className="truncate">{label}</span>
-                      {member.role === "owner" && (
-                        <CrownIcon className="shrink-0 text-warning" />
-                      )}
-                      {member.role === "admin" && (
-                        <ShieldIcon className="shrink-0 text-accent" />
-                      )}
-                    </p>
-                  </div>
-                  {actions.length > 0 && (
-                    <div className={styles.memberAction}>
-                      <MenuRoot>
-                        <MenuTrigger
-                          render={
-                            <IconButton
-                              aria-label={`Actions for ${label}`}
-                              icon={<DotsThreeIcon />}
-                              disabled={busy || refreshing}
-                            />
-                          }
-                        />
-                        <MenuPopup align="end">
-                          {actions.map((action) => (
-                            <MenuItem
-                              key={action}
-                              onClick={() => setPending({ member, action })}
-                            >
-                              <MenuIcon>
-                                {action === "promote" ? (
-                                  <ShieldIcon size={14} />
-                                ) : action === "demote" ? (
-                                  <UserIcon size={14} />
-                                ) : (
-                                  <MinusIcon size={14} />
-                                )}
-                              </MenuIcon>
-                              {verb[action]}
-                            </MenuItem>
-                          ))}
-                        </MenuPopup>
-                      </MenuRoot>
+        {groups.map((group) => (
+          <div key={group.title}>
+            <h3 className="m-0 pb-2 text-caption text-subtle">
+              {group.title} · {group.total}
+            </h3>
+            <ul className={styles.members} aria-label={group.title}>
+              {group.shown.map((member) => {
+                // A stale list must not offer another destructive command.
+                const actions = stale
+                  ? []
+                  : allowedActions(role, member, member.pubkey === viewer);
+                const label = name(member.pubkey);
+                const picture = profiles.get(member.pubkey)?.picture;
+                return (
+                  <li key={member.pubkey} className={styles.member}>
+                    <Avatar
+                      src={avatarMedia(picture, session.media)}
+                      alt=""
+                      fallback={label}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="m-0 flex min-w-0 items-center gap-1.5 text-body-sm">
+                        <span className="truncate">{label}</span>
+                        {member.role === "owner" && (
+                          <CrownIcon className="shrink-0 text-warning" />
+                        )}
+                        {member.role === "admin" && (
+                          <ShieldIcon className="shrink-0 text-accent" />
+                        )}
+                      </p>
                     </div>
-                  )}
-                  <span className="shrink-0 text-caption text-subtle">
-                    {member.role[0]?.toUpperCase() + member.role.slice(1)}
-                    {member.pubkey === viewer ? " · You" : ""}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          {!shown.length && (
-            <p role="status" className="text-body-sm text-muted">
-              No members match.
-            </p>
-          )}
-        </div>
+                    {actions.length > 0 && (
+                      <div className={styles.memberAction}>
+                        <MenuRoot>
+                          <MenuTrigger
+                            render={
+                              <IconButton
+                                aria-label={`Actions for ${label}`}
+                                icon={<DotsThreeIcon />}
+                                disabled={busy || refreshing}
+                              />
+                            }
+                          />
+                          <MenuPopup align="end">
+                            {actions.map((action) => (
+                              <MenuItem
+                                key={action}
+                                onClick={() => setPending({ member, action })}
+                              >
+                                <MenuIcon>
+                                  {action === "promote" ? (
+                                    <ShieldIcon size={14} />
+                                  ) : action === "demote" ||
+                                    action === "guest" ? (
+                                    <UserIcon size={14} />
+                                  ) : (
+                                    <MinusIcon size={14} />
+                                  )}
+                                </MenuIcon>
+                                {verb[action]}
+                              </MenuItem>
+                            ))}
+                          </MenuPopup>
+                        </MenuRoot>
+                      </div>
+                    )}
+                    <span className="shrink-0 text-caption text-subtle">
+                      {member.role[0]?.toUpperCase() + member.role.slice(1)}
+                      {member.pubkey === viewer ? " · You" : ""}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+        {!shown.length && (
+          <p role="status" className="text-body-sm text-muted">
+            No members match.
+          </p>
+        )}
       </div>
       {pending && (
         <AlertDialog
@@ -428,7 +449,11 @@ function Members({
                 ? "They lose access to this community until they are invited again."
                 : pending.action === "promote"
                   ? "Admins can invite people and remove members."
-                  : "They will no longer be able to invite people or manage members."
+                  : pending.action === "guest"
+                    ? "They keep their channels but can only read, and they no longer see other members. Their agents lose access."
+                    : pending.member.role === "guest"
+                      ? "They can post in public channels and see other members. Private channels stay read-only until a channel admin changes their role."
+                      : "They will no longer be able to invite people or manage members."
           }
           pending={busy}
           initialFocus={pending.action === "remove" ? undefined : proceed}
@@ -453,7 +478,11 @@ function Members({
                           action: "role",
                           pubkey: pending.member.pubkey,
                           role:
-                            pending.action === "promote" ? "admin" : "member",
+                            pending.action === "promote"
+                              ? "admin"
+                              : pending.action === "guest"
+                                ? "guest"
+                                : "member",
                         },
                   )
                     .then(() => setPending(null))
@@ -564,6 +593,7 @@ function MembershipContent({
   if (method === "links" && !linksVisited) setLinksVisited(true);
   const [ttl, setTtl] = useState(String(30 * DAY));
   const [uses, setUses] = useState("");
+  const [joinAs, setJoinAs] = useState<InviteRole>("member");
   const [identity, setIdentity] = useState("");
   const [role, setRole] = useState<"admin" | "member">("member");
   const [adding, setAdding] = useState(false);
@@ -580,7 +610,7 @@ function MembershipContent({
   } | null>(null);
   // One minted link per settings. A missing entry mints automatically for an
   // expiring link; a permanent link waits for the admin to create it.
-  const settings = `${ttl}:${uses}`;
+  const settings = `${ttl}:${uses}:${joinAs}`;
   const never = ttl === NEVER;
   const [link, setLink] = useState<{
     settings: string;
@@ -615,6 +645,7 @@ function MembershipContent({
         never ? null : Number(ttl),
         uses ? Number(uses) : null,
         confirm,
+        joinAs,
       ).then(
         (invite) => {
           if (minting.current !== request) return;
@@ -637,7 +668,7 @@ function MembershipContent({
         },
       );
     },
-    [active, locked, community, settings, never, ttl, uses],
+    [active, locked, community, settings, never, ttl, uses, joinAs],
   );
   // New settings discard the previous link and any request still in flight.
   function choose(set: (value: string) => void) {
@@ -902,6 +933,23 @@ function MembershipContent({
               </p>
             )}
             <SettingsGroup>
+              <div className="flex items-center justify-between gap-4 py-3">
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-body-sm">Join as</span>
+                  {joinAs === "guest" && (
+                    <span className="text-caption text-subtle">
+                      Guests can only read public channels.
+                    </span>
+                  )}
+                </span>
+                <Choice
+                  label="Choose what people join as"
+                  value={joinAs}
+                  options={JOIN_AS}
+                  onChange={choose((value) => setJoinAs(value as InviteRole))}
+                  disabled={locked}
+                />
+              </div>
               <div className="flex items-center justify-between gap-4 py-3">
                 <span className="text-body-sm">Expires after</span>
                 <Choice

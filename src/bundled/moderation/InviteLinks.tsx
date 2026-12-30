@@ -267,8 +267,9 @@ export function InviteLinks({
                   <div className="min-w-0 flex-1">
                     <p className="m-0 truncate text-body-sm">{label}</p>
                     <p className="m-0 truncate text-caption text-subtle">
-                      {STATUS[invite.status]} · {uses(invite)} ·{" "}
-                      {inviteExpiry(invite.expires_at)}
+                      {STATUS[invite.status]} ·{" "}
+                      {invite.role === "guest" && "For guests · "}
+                      {uses(invite)} · {inviteExpiry(invite.expires_at)}
                     </p>
                   </div>
                   {invite.status !== "revoked" && (
