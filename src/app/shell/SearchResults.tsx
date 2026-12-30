@@ -205,6 +205,7 @@ import {
   directMessageWith,
   messagePerson,
 } from "../../features/direct-messages/message-person";
+import { useGuest } from "../../../web/app/guest";
 
 function conversationName(
   channel: ChannelSummary,
@@ -380,6 +381,7 @@ export function SearchResults({
    * and open-channel lookups wait for the connection instead of failing. */
   offline?: ReactNode;
 } & SearchInputProps) {
+  const guest = useGuest();
   const resolveName = useIdentityNames(session.names);
   const list = useChannelList(session.channels);
   const profiles = useSyncExternalStore(
@@ -3212,6 +3214,8 @@ export function SearchResults({
   const exactChats =
     onlyExact?.tone === "chat" && !otherExact.length ? onlyExact : undefined;
   const namedGroups = markedGroups
+    // LOCAL DIVERGENCE: a guest messages no one, so search names no one.
+    .filter(({ tone }) => !guest || (tone !== "person" && tone !== "agent"))
     .map((group) => ({
       ...group,
       tieOrder:
@@ -3357,7 +3361,7 @@ export function SearchResults({
   // A plugin still answering may yet name the destination, so search offers
   // no Ask until it does.
   const offerAsk =
-    !!parsed.text && !pluginPending && (words >= 4 || settledEmpty);
+    !guest && !!parsed.text && !pluginPending && (words >= 4 || settledEmpty);
   const resultGroups: readonly SearchGroup[] =
     pickerPrompt || showAmbiguousPicker
       ? [

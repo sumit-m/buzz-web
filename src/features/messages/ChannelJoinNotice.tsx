@@ -12,6 +12,7 @@ import { idleJoin } from "../relay/channel-join";
 import { Button } from "../../shared/design-system/ui/Button";
 import { RequestedReceipt } from "../../shared/RequestedReceipt";
 import styles from "./Messages.module.css";
+import { useGuest } from "../../../web/app/guest";
 
 const noSubscription = () => () => {};
 
@@ -62,6 +63,7 @@ export function ChannelJoinNotice({
   children?: ReactNode;
 }) {
   const notice = useRef<HTMLElement>(null);
+  const communityGuest = useGuest();
   const [revealedChannel, setRevealedChannel] = useState<string>();
   const visible =
     (archived && showArchivedWhileLoading) ||
@@ -158,6 +160,8 @@ export function ChannelJoinNotice({
   };
   const readOnly = guest || joinRole === "guest";
   const canJoin = !archived && !guest && joinable && !!lifecycle?.available;
+  // LOCAL DIVERGENCE: guests of the community only ever read; no need to say so.
+  if (communityGuest && !archived) return null;
   return (
     <section
       ref={notice}

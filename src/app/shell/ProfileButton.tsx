@@ -68,6 +68,7 @@ import {
   reconcileProfile,
 } from "../../features/profiles/share-time-zone";
 import { TimeZoneChangePrompt } from "../../features/profiles/TimeZoneChangePrompt";
+import { useGuest } from "../../../web/app/guest";
 
 const noSubscription = () => () => {};
 // The parent row retains the icon for the saved appearance preference.
@@ -332,6 +333,7 @@ export function ProfileButton({
   const appearanceTrigger = useRef<HTMLDivElement>(null);
   const openingStatus = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const guest = useGuest();
   // Settings takes focus once the menu has closed.
   const handoff = useRef(false);
   const actions = useSyncExternalStore(
@@ -553,7 +555,8 @@ export function ProfileButton({
               {presence.error}
             </p>
           )}
-          {viewer && session?.statuses && (
+          {/* LOCAL DIVERGENCE: guests set no status and choose no plugins. */}
+          {viewer && session?.statuses && !guest && (
             <div className={styles.statusAction}>
               <MenuItem
                 aria-label={
@@ -596,7 +599,7 @@ export function ProfileButton({
               </MenuItem>
             </div>
           )}
-          {session?.statuses && !session.statuses.writable && (
+          {session?.statuses && !session.statuses.writable && !guest && (
             <p
               id={statusUnavailable}
               className="mx-3 my-2 max-w-56 text-body-sm text-muted"
@@ -669,14 +672,16 @@ export function ProfileButton({
               )}
             </MenuSubmenuPopup>
           </MenuSubmenu>
-          <PluginUpdatesMenu
-            recommendations={pluginRecommendations}
-            returnFocus={() => profileTrigger.current}
-            onManage={() => {
-              handoff.current = true;
-              onSettings("plugins");
-            }}
-          />
+          {!guest && (
+            <PluginUpdatesMenu
+              recommendations={pluginRecommendations}
+              returnFocus={() => profileTrigger.current}
+              onManage={() => {
+                handoff.current = true;
+                onSettings("plugins");
+              }}
+            />
+          )}
           {actions
             .filter((action) => action.placement === "before-settings")
             .map(renderAction)}

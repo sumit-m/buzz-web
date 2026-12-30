@@ -28,6 +28,7 @@ import {
   MenuSubmenuTrigger,
 } from "../../src/shared/design-system/ui/Menu";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
+import { useGuest } from "./guest";
 
 export function CommunityMenu({
   communities,
@@ -54,6 +55,7 @@ export function CommunityMenu({
     ? communityName(activeCommunity)
     : "Personal space";
   const notify = useToastNotification();
+  const guest = useGuest();
   return (
     <>
       <MenuSeparator />
@@ -82,12 +84,14 @@ export function CommunityMenu({
                 </MenuIcon>
                 Copy community URL
               </MenuItem>
-              <MenuItem onClick={onSettings}>
-                <MenuIcon>
-                  <SlidersHorizontalIcon size={16} aria-hidden="true" />
-                </MenuIcon>
-                Community settings
-              </MenuItem>
+              {!guest && (
+                <MenuItem onClick={onSettings}>
+                  <MenuIcon>
+                    <SlidersHorizontalIcon size={16} aria-hidden="true" />
+                  </MenuIcon>
+                  Community settings
+                </MenuItem>
+              )}
             </>
           )}
           <MenuItem onClick={() => onCommunity("join")}>

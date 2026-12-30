@@ -52,6 +52,8 @@ import {
   keptHandle,
   withDeviceTimeZone,
 } from "../features/profiles/share-time-zone";
+import { Avatar } from "../shared/design-system/ui/Avatar";
+import { useGuest } from "../../web/app/guest";
 
 type LoadedProfile = Awaited<ReturnType<typeof communityApi.inspectProfile>>;
 
@@ -114,6 +116,7 @@ export function ProfileSettings({
   community?: Membership | undefined;
   onUnsavedChange?: ((unsaved: boolean) => void) | undefined;
 }) {
+  const guest = useGuest();
   const client = useSyncExternalStore(
     communities.subscribe,
     communities.snapshot,
@@ -374,25 +377,37 @@ export function ProfileSettings({
               <section aria-label="Profile preview" className={hero.hero}>
                 <ProfileBackdrop src={backdrop} />
                 <div>
-                  <AvatarEditor
-                    personal
-                    size="compact"
-                    value={profile.picture}
-                    name={verifiedName?.name ?? profile.name}
-                    community={community?.id}
-                    {...(thumbnailMedia ? { thumbnailMedia } : {})}
-                    disabled={saving || !previewReady}
-                    onBusyChange={setUploading}
-                    onChange={(picture) => {
-                      // Apply only the completed picture, never the upload's old name/bio.
-                      setDraft((current) => ({
-                        ...(current ?? latestPersisted.current),
-                        picture,
-                      }));
-                      setSaved(false);
-                      setError("");
-                    }}
-                  />
+                  {/* LOCAL DIVERGENCE: a guest can't upload a picture. */}
+                  {guest ? (
+                    <div className="size-20">
+                      <Avatar
+                        src={backdrop}
+                        alt="Avatar"
+                        fallback={verifiedName?.name ?? profile.name}
+                        size="fill"
+                      />
+                    </div>
+                  ) : (
+                    <AvatarEditor
+                      personal
+                      size="compact"
+                      value={profile.picture}
+                      name={verifiedName?.name ?? profile.name}
+                      community={community?.id}
+                      {...(thumbnailMedia ? { thumbnailMedia } : {})}
+                      disabled={saving || !previewReady}
+                      onBusyChange={setUploading}
+                      onChange={(picture) => {
+                        // Apply only the completed picture, never the upload's old name/bio.
+                        setDraft((current) => ({
+                          ...(current ?? latestPersisted.current),
+                          picture,
+                        }));
+                        setSaved(false);
+                        setError("");
+                      }}
+                    />
+                  )}
                 </div>
                 <div className={styles.previewCopy}>
                   <h3 className="text-body-lg">

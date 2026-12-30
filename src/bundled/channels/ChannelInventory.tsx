@@ -221,6 +221,7 @@ import {
   useWaitingChannels,
 } from "./SidebarUnreadsFirst";
 import { useBestieConversation } from "../../app/shell/bestie-context";
+import { useGuest } from "../../../web/app/guest";
 
 // Opening a DM quiets its row before read dwell; messages remain unread.
 /** LOCAL DIVERGENCE: a row menu in 0.X's groups (copy and move, read state,
@@ -1126,6 +1127,7 @@ export function ChannelInventory({
         return next;
       });
   }, []);
+  const guest = useGuest();
   const hasPages = !!pages;
   const cards = useMemo(
     () =>
@@ -1137,8 +1139,10 @@ export function ChannelInventory({
         new Set<string>(JSON.parse(activeDraftSections)),
         regions.managed,
         hasPages,
-      ),
+        // LOCAL DIVERGENCE: a guest's sidebar has no empty headings.
+      ).filter(({ key, rows }) => !guest || key === "channels" || rows.length),
     [
+      guest,
       hasPages,
       sidebarChannels,
       preferences.data,
@@ -2199,7 +2203,8 @@ export function ChannelInventory({
         <MenuSeparator key="after-chat-tools" />,
       );
     }
-    if (preferences.starWritable && !regions.managed.has(channel.id))
+    // LOCAL DIVERGENCE: a guest has no workspaces to move a channel to.
+    if (preferences.starWritable && !regions.managed.has(channel.id) && !guest)
       actions.push(
         <MoveToSubmenu
           key="move-channel"
@@ -4191,6 +4196,7 @@ const TeamSectionCard = memo(function TeamSectionCard({
   openWorkingAgent: CardItemProps["onOpenWorkingAgent"];
   openAgentActivity: CardItemProps["onOpenAgentActivity"];
 }) {
+  const guest = useGuest();
   const { key, title } = section;
   const keepIds = useMemo(() => readIds(keep), [keep]);
   const heldIds = useMemo(() => readIds(held), [held]);
@@ -4312,8 +4318,9 @@ const TeamSectionCard = memo(function TeamSectionCard({
           '[data-sidebar-section="channels"] button',
         )
       }
+      // LOCAL DIVERGENCE: guests create neither channels nor workspaces.
       createChannel={
-        key === "channels"
+        key === "channels" && !guest
           ? {
               available: channelAvailable,
               open: (trigger) => host.current.createChannel(trigger),
@@ -4321,7 +4328,7 @@ const TeamSectionCard = memo(function TeamSectionCard({
           : undefined
       }
       createSection={
-        key === "channels"
+        key === "channels" && !guest
           ? {
               available: sectionCreationWritable,
               open: (trigger) => host.current.createSection(trigger),
