@@ -43,14 +43,21 @@ import { selectProfiles } from "../../features/relay/profile-selection";
 import { useIdentityNames } from "../../features/identity-names/react";
 import { avatarMedia } from "../../shared/avatar-source";
 import {
-  CaretLeftIcon,
+  ArrowLeftIcon,
+  AtIcon,
   CaretRightIcon,
   DotsThreeIcon,
   InfoIcon,
-  PlusIcon,
+  PencilSimpleIcon,
+  SignOutIcon,
+  TrashIcon,
   UsersIcon,
   UsersPlusIcon,
 } from "../../shared/design-system/icons";
+// LOCAL DIVERGENCE (buzz-web): the lists as pills with their counts, one blue
+// button for New group and a plain back arrow, as on Agents and Files.
+import { CountedTabs } from "../../../plugins/shared/CountedTabs";
+import { NewButton } from "../../../plugins/shared/NewButton";
 import { AlertDialog } from "../../shared/design-system/ui/AlertDialog";
 import { Avatar } from "../../shared/design-system/ui/Avatar";
 import { AvatarStack } from "../../shared/design-system/ui/AvatarStack";
@@ -60,11 +67,12 @@ import { Dialog } from "../../shared/design-system/ui/Dialog";
 import { EmptyState } from "../../shared/design-system/ui/EmptyState";
 import { FullPageSurface } from "../../shared/design-system/ui/FullPageSurface";
 import { Field } from "../../shared/design-system/ui/Field";
-import { Header, InlineHeader } from "../../shared/design-system/ui/Header";
+import { Header } from "../../shared/design-system/ui/Header";
 import { IconButton } from "../../shared/design-system/ui/IconButton";
 import { Input } from "../../shared/design-system/ui/Input";
 import { LoadingRegion } from "../../shared/design-system/ui/LoadingRegion";
 import {
+  MenuIcon,
   MenuItem,
   MenuPopup,
   MenuRoot,
@@ -163,11 +171,7 @@ export function GroupsPage({
       ? `${partition}:${connection.generation}`
       : "";
   const [creating, setCreating] = useState(false);
-  // Without a group lookup there's no list to add to, nor any read to retry.
-  const listing =
-    connection.status === "ready" &&
-    !group &&
-    !!connection.session.channels.findGroups;
+  const [tab, setTab] = useState<GroupTab>();
   return (
     <div className="h-full min-h-0">
       <FullPageSurface aria-label="Groups">
@@ -178,18 +182,6 @@ export function GroupsPage({
                 title="Groups"
                 icon={<UsersIcon size="1rem" />}
               />
-            }
-            actions={
-              listing ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-haspopup="dialog"
-                  onClick={() => setCreating(true)}
-                >
-                  <PlusIcon size={14} aria-hidden="true" /> New group
-                </Button>
-              ) : undefined
             }
           />
           <div className={styles.body}>
@@ -214,6 +206,8 @@ export function GroupsPage({
                 scope={partition}
                 creating={creating}
                 onCreating={setCreating}
+                tab={tab}
+                onTab={setTab}
                 onOpen={open}
               />
             )}
@@ -312,17 +306,24 @@ function useGroupFaces(
     });
 }
 
+type GroupTab = "mine" | "others";
+
 function GroupList({
   session,
   scope,
   creating,
   onCreating: setCreating,
+  tab: chosen,
+  onTab,
   onOpen,
 }: {
   session: RelaySession;
   scope: string;
   creating: boolean;
   onCreating(creating: boolean): void;
+  /** The list last chosen, kept while a group is open. */
+  tab: GroupTab | undefined;
+  onTab(tab: GroupTab): void;
   onOpen(id: string): void;
 }) {
   const { groups, error, retry } = useGroups(session);
@@ -333,8 +334,10 @@ function GroupList({
     group.members
       ? !!viewer && group.members.includes(viewer)
       : !!group.viewerMembership?.joined;
-  const mine = groups?.filter(joined);
-  const others = groups?.filter((group) => !joined(group));
+  const mine = groups?.filter(joined) ?? [];
+  const others = groups?.filter((group) => !joined(group)) ?? [];
+  const tab = chosen ?? (mine.length || !others.length ? "mine" : "others");
+  const listed = tab === "mine" ? mine : others;
   const row = (group: ChannelSummary) => {
     const role = group.viewerRole && roleLabel[group.viewerRole];
     return (
@@ -357,17 +360,37 @@ function GroupList({
       />
     );
   };
-  const newGroup = (
-    <Button onClick={() => setCreating(true)}>
-      <PlusIcon size={14} aria-hidden="true" /> New group
-    </Button>
-  );
   return (
-    <section aria-label="Groups" className={styles.stack}>
-      <p className="text-body text-subtle">
-        Named lists of people in this community. Anyone here can see who's in a
-        group.
-      </p>
+    <section aria-label="Groups" className={styles.lists}>
+      {/* LOCAL DIVERGENCE (buzz-web): the tabs and New group in place of the
+          line on what groups are. They stay while the lists load or are
+          empty; without a group lookup there's no list to add to. */}
+      {session.channels.findGroups && (
+        <div className={styles.listHead}>
+          <CountedTabs
+            label="Group lists"
+            value={tab}
+            onChange={(value) => onTab(value as GroupTab)}
+            items={[
+              {
+                value: "mine",
+                label: "Your groups",
+                ...(groups ? { count: mine.length } : {}),
+              },
+              {
+                value: "others",
+                label: "Other groups",
+                ...(groups ? { count: others.length } : {}),
+              },
+            ]}
+          />
+          <NewButton
+            label="New group"
+            aria-haspopup="dialog"
+            onClick={() => setCreating(true)}
+          />
+        </div>
+      )}
       <LoadingRegion
         statusVisibility="screen-reader"
         pending={!groups && !error}
@@ -388,27 +411,19 @@ function GroupList({
         }
       >
         {groups &&
-          (groups.length ? (
-            <div className={styles.stack}>
-              {!!mine?.length && (
-                <div className={styles.section}>
-                  <InlineHeader title="Your groups" />
-                  <SettingsGroup>{mine.map(row)}</SettingsGroup>
-                </div>
-              )}
-              {!!others?.length && (
-                <div className={styles.section}>
-                  <InlineHeader title="Other groups" />
-                  <SettingsGroup>{others.map(row)}</SettingsGroup>
-                </div>
-              )}
-            </div>
+          (listed.length ? (
+            <SettingsGroup>{listed.map(row)}</SettingsGroup>
+          ) : tab === "mine" ? (
+            <EmptyState
+              icon={<UsersIcon />}
+              title="No groups yet."
+              description="Create a new group to keep a list of people you work with."
+            />
           ) : (
             <EmptyState
               icon={<UsersIcon />}
-              title="No groups yet"
-              description="Create a group to keep a list of people you work with. You'll be its owner."
-              action={newGroup}
+              title="No other groups yet."
+              description="Groups that you aren't in appear here."
             />
           ))}
       </LoadingRegion>
@@ -620,6 +635,7 @@ type Confirming =
   | { kind: "remove"; pubkey: string; name: string; role: MemberRole }
   | { kind: "leave" }
   | { kind: "last-owner" }
+  | { kind: "delete" }
   | { kind: "rename" }
   | { kind: "mentions" };
 
@@ -799,11 +815,15 @@ function GroupDetail({
   return (
     <section aria-labelledby="group-page-title" className={styles.stack}>
       <div className={styles.pageHeader}>
-        <div>
-          <Button variant="ghost" size="sm" onClick={onBack}>
-            <CaretLeftIcon size={14} aria-hidden="true" /> All groups
-          </Button>
-        </div>
+        <span className={styles.back}>
+          <IconButton
+            aria-label="Back"
+            title="Back"
+            hint="familiar"
+            onClick={onBack}
+            icon={<ArrowLeftIcon size={16} aria-hidden="true" />}
+          />
+        </span>
         <Header
           id="group-page-title"
           title={<span className={styles.pageTitle}>{title}</span>}
@@ -830,19 +850,42 @@ function GroupDetail({
                       <MenuItem
                         onClick={() => setConfirming({ kind: "rename" })}
                       >
+                        <MenuIcon>
+                          <PencilSimpleIcon size={14} />
+                        </MenuIcon>
                         Rename group
                       </MenuItem>
                       {session.channelDetails.mentionableGroups && (
                         <MenuItem
                           onClick={() => setConfirming({ kind: "mentions" })}
                         >
+                          <MenuIcon>
+                            <AtIcon size={14} />
+                          </MenuIcon>
                           Mention settings
                         </MenuItem>
                       )}
                       <MenuSeparator />
                     </>
                   )}
-                  <MenuItem onClick={leave}>Leave group</MenuItem>
+                  <MenuItem onClick={leave}>
+                    <MenuIcon>
+                      <SignOutIcon size={14} />
+                    </MenuIcon>
+                    Leave group
+                  </MenuItem>
+                  {/* LOCAL DIVERGENCE (buzz-web): upstream has no Delete. */}
+                  {viewerRole === "owner" && (
+                    <MenuItem
+                      tone="danger"
+                      onClick={() => setConfirming({ kind: "delete" })}
+                    >
+                      <MenuIcon>
+                        <TrashIcon size={14} />
+                      </MenuIcon>
+                      Delete group
+                    </MenuItem>
+                  )}
                 </MenuPopup>
               </MenuRoot>
             ) : undefined
@@ -890,20 +933,28 @@ function GroupDetail({
             </SettingsGroup>
           )}
           <div className={styles.section}>
-            <InlineHeader
-              title={
-                ready || members.length
-                  ? `Members · ${members.length}`
-                  : "Members"
-              }
-              actions={
-                authority.canManage ? (
-                  <Button size="sm" onClick={() => setAdding(true)}>
-                    <UsersPlusIcon size={14} aria-hidden="true" /> Add people
-                  </Button>
-                ) : undefined
-              }
-            />
+            <div className={styles.listHead}>
+              <CountedTabs
+                label="Group people"
+                value="members"
+                items={[
+                  {
+                    value: "members",
+                    label: "Members",
+                    ...(shown ? { count: members.length } : {}),
+                  },
+                ]}
+              />
+              {authority.canManage && (
+                <Button
+                  size="sm"
+                  shape="control"
+                  onClick={() => setAdding(true)}
+                >
+                  <UsersPlusIcon size={14} aria-hidden="true" /> Add people
+                </Button>
+              )}
+            </div>
             {/* A failed or unconfirmed change keeps the roles last read, with
                 the error beside them. */}
             {shown && state.error && (
@@ -1114,6 +1165,26 @@ function GroupDetail({
           }}
         />
       )}
+      {confirming?.kind === "delete" && (
+        <ConfirmDialog
+          title="Delete group?"
+          description={`Delete ${title}? It is removed for everyone. Its people stay in the community and keep their channels. You cannot undo this action.`}
+          action="Delete"
+          onClose={() => setConfirming(undefined)}
+          onConfirm={async () => {
+            try {
+              await session.channelLifecycle.run("delete", id);
+              notify(`Deleted ${title}`, "success");
+              onBack();
+            } catch (error) {
+              if (error instanceof ChannelLifecycleUnconfirmed) {
+                notify("Deleting is unconfirmed. Check your groups.", "info");
+                onBack();
+              } else throw error;
+            }
+          }}
+        />
+      )}
       {confirming?.kind === "last-owner" && (
         <AlertDialog
           title="Make someone else owner first"
@@ -1179,7 +1250,9 @@ function ConfirmDialog({
             Cancel
           </Button>
           <Button
-            variant="destructive"
+            variant="prominent"
+            // LOCAL DIVERGENCE (buzz-web): 0.X's confirmation look.
+            data-zerox-confirm=""
             loading={pending}
             onClick={() => {
               setPending(true);

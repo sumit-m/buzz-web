@@ -1,0 +1,5 @@
+.count {
+  margin-inline-start: var(--space-1);
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}

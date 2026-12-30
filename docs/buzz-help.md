@@ -111,7 +111,8 @@ if that desktop app is up and running.
   the sidebar's **Plugins** card. The Groups plugin is on by default; turn it
   off in **Settings → Plugins → Manage plugins** to hide the page.
   Anyone can make one and becomes its owner. Owners and admins add and remove
-  people and rename the group; owners can make others owners too. Anyone in a
+  people and rename the group; owners can also make others owners and delete
+  the group, which leaves its people in the community. Anyone in a
   group can leave it, except its only owner. Everyone in the community can see
   who's in it, and the group page names whom to ask to join. Groups hold people
   only, not agents, and never appear in the channel list. The relay must

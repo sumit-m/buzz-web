@@ -325,7 +325,8 @@ function lifecycleRules(
       channelType: type,
       canArchive: false,
       canUnarchive: false,
-      canDelete: false,
+      // LOCAL DIVERGENCE (buzz-web): the relay lets a group's owner delete it.
+      canDelete: !archived && role === "owner",
       canLeave: !lastOwner,
       canHide: false,
       ...(lastOwner
