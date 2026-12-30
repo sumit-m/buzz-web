@@ -725,7 +725,10 @@ aside[aria-label="Sidebar"]
   border-radius: 1.5rem;
   background: var(--zx-background);
 }
-.buzz-dialog:has([data-zerox-confirm]) .buzz-dialog-header-actions {
+.buzz-dialog:has([data-zerox-confirm]) .buzz-dialog-header-actions,
+.buzz-dialog:has([data-zerox-confirm])
+  .buzz-dialog-header
+  .buzz-button[aria-label="Close"] {
   display: none;
 }
 .buzz-dialog:has([data-zerox-confirm]) .buzz-dialog-header {
@@ -1069,8 +1072,12 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
    Folders) are pills in the page header's type, 16px semibold; the selected
    one is filled as the grey buttons are, and hovering another shows half
    that. */
-.buzz-tabs-list:is([aria-label="Agent tabs"], [aria-label="Files tabs"])
-.buzz-tabs-tab {
+.buzz-tabs-list:is(
+  [aria-label="Agent tabs"],
+  [aria-label="Files tabs"],
+  [aria-label="Group lists"],
+  [aria-label="Group people"]
+) .buzz-tabs-tab {
   --interaction-hover: var(--zx-tab-hover);
   border: 0;
   font-size: 1rem;
@@ -1078,7 +1085,12 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
   line-height: 1.5rem;
   letter-spacing: -0.025em;
 }
-.buzz-tabs-list:is([aria-label="Agent tabs"], [aria-label="Files tabs"])
+.buzz-tabs-list:is(
+    [aria-label="Agent tabs"],
+    [aria-label="Files tabs"],
+    [aria-label="Group lists"],
+    [aria-label="Group people"]
+  )
   .buzz-tabs-tab[data-selected] {
   background: var(--zx-muted);
 }

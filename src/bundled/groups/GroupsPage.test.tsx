@@ -221,7 +221,13 @@ function setup(
       async query(filters) {
         reads.push(...filters);
         if (refused(filters)) throw new Error("Relay read failed");
-        return current([...events, ...later]).filter((event) =>
+        const deleted = published
+          .filter((event) => event.kind === 9008)
+          .map((event) => event.tags[0]?.[1]);
+        const stored = current([...events, ...later]).filter(
+          (event) => !event.tags.some(([, value]) => deleted.includes(value)),
+        );
+        return stored.filter((event) =>
           filters.some(({ search, ...filter }) =>
             // The people picker's directory search: profiles by name.
             search
@@ -282,25 +288,23 @@ function setup(
 it("lists the viewer's groups apart from the community's other groups", async () => {
   const user = userEvent.setup();
   const { navigator } = setup();
-  const yours = (
-    await screen.findByRole("heading", { name: "Your groups" })
-  ).closest(".buzz-content-header")?.parentElement as HTMLElement;
   expect(
-    await within(yours).findByRole("button", { name: /Release captains/ }),
+    await screen.findByRole("tab", { name: /Your groups/ }),
+  ).toHaveTextContent("2");
+  expect(
+    screen.getByRole("button", { name: /Release captains/ }),
   ).toHaveTextContent("3 people");
   expect(
-    within(yours).getByRole("button", { name: /Design reviews/ }),
+    screen.getByRole("button", { name: /Design reviews/ }),
   ).toHaveTextContent("2 people");
-  const others = screen
-    .getByRole("heading", { name: "Other groups" })
-    .closest(".buzz-content-header")?.parentElement as HTMLElement;
+  expect(screen.queryByRole("button", { name: /Ops/ })).toBeNull();
+  await user.click(screen.getByRole("tab", { name: /Other groups/ }));
   // Anyone may see who is in a group, so its count is right for outsiders.
-  expect(within(others).getByRole("button", { name: /Ops/ })).toHaveTextContent(
+  expect(await screen.findByRole("button", { name: /Ops/ })).toHaveTextContent(
     "3 people",
   );
-  expect(
-    within(others).queryByRole("button", { name: /Release captains/ }),
-  ).toBeNull();
+  expect(screen.queryByRole("button", { name: /Release captains/ })).toBeNull();
+  await user.click(screen.getByRole("tab", { name: /Your groups/ }));
   await user.click(screen.getByRole("button", { name: /Release captains/ }));
   expect(navigator.open).toHaveBeenCalledWith({
     version: 1,
@@ -462,6 +466,36 @@ it("has an only owner make someone else owner before leaving", async () => {
     ),
   );
   expect(published.at(-1)).toMatchObject({ kind: 9022, tags: [["h", design]] });
+});
+
+it("lets a group's owner, and nobody else, delete it", async () => {
+  const user = userEvent.setup();
+  const { navigator, show } = setup(release);
+  await screen.findByText("Jordan Park");
+  await user.click(screen.getByRole("button", { name: "Group options" }));
+  await screen.findByRole("menuitem", { name: "Leave group" });
+  expect(screen.queryByRole("menuitem", { name: "Delete group" })).toBeNull();
+  await user.keyboard("{Escape}");
+  show(design);
+  await screen.findByText("Priya Raman");
+  await user.click(screen.getByRole("button", { name: "Group options" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Delete group" }),
+  );
+  const asked = await screen.findByRole("alertdialog", {
+    name: "Delete group?",
+  });
+  expect(published).toEqual([]);
+  await user.click(within(asked).getByRole("button", { name: "Delete" }));
+  await vi.waitFor(() => expect(navigator.open).toHaveBeenCalled());
+  expect(published.at(-1)).toMatchObject({ kind: 9008, tags: [["h", design]] });
+  show();
+  expect(
+    await screen.findByRole("button", { name: /Release captains/ }),
+  ).toBeVisible();
+  await vi.waitFor(() =>
+    expect(screen.queryByRole("button", { name: /Design reviews/ })).toBeNull(),
+  );
 });
 
 it("lets an owner rename a group, keeps its description, and checks an unconfirmed rename", async () => {
@@ -1042,11 +1076,9 @@ it("keeps a group the viewer is in under Your groups when its members can't be r
     expect(row).toHaveTextContent("Owner");
     expect(row).not.toHaveTextContent(/people|person/);
   });
-  const yours = screen
-    .getByRole("heading", { name: "Your groups" })
-    .closest(".buzz-content-header")?.parentElement as HTMLElement;
-  expect(within(yours).getByRole("button", { name: /Design reviews/ })).toBe(
-    row,
+  expect(screen.getByRole("tab", { name: /Your groups/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
   );
 });
 
@@ -1070,6 +1102,9 @@ it("says another service manages a group's members and offers no member changes"
 it("says a group's row is managed elsewhere instead of counting its people", async () => {
   later.push(withMetadata(ops, [["membership_authority", keypair().pubkey]]));
   setup(undefined, { membershipAuthority: true });
+  await userEvent.click(
+    await screen.findByRole("tab", { name: /Other groups/ }),
+  );
   const row = await screen.findByRole("button", { name: /Ops/ });
   await vi.waitFor(() => expect(row).toHaveTextContent("Managed elsewhere"));
   expect(row).not.toHaveTextContent(/people|person/);
