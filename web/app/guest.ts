@@ -109,10 +109,20 @@ export function onGuestChange(listener: () => void) {
 export const useGuest = () =>
   useSyncExternalStore(onGuestChange, isGuest, isGuest);
 
-/** Whether the person may make agents: the community's owners, admins and
- * maintainers. A role not read yet doesn't take the choice away. */
-const makesAgents = () =>
-  !entry || managesCommunity(entry.role) || entry.grants.includes(MAINTAINER);
+/** The community's owners, admins and maintainers; undefined until the
+ * person's role was read. */
+export const maintains = () =>
+  entry && (managesCommunity(entry.role) || entry.grants.includes(MAINTAINER));
+
+const manages = () => managesCommunity(entry?.role);
+
+/** Whether the person is an owner or admin of the open community. */
+export const useManagesCommunity = () =>
+  useSyncExternalStore(onGuestChange, manages, manages);
+
+/** Whether the person may make agents. A role not read yet doesn't take the
+ * choice away. */
+const makesAgents = () => maintains() ?? true;
 
 export const useMakesAgents = () =>
   useSyncExternalStore(onGuestChange, makesAgents, makesAgents);

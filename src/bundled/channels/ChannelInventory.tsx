@@ -221,6 +221,7 @@ import {
   useWaitingChannels,
 } from "./SidebarUnreadsFirst";
 import { useBestieConversation } from "../../app/shell/bestie-context";
+import { useMayCreate } from "../../../web/app/creation";
 import { useGuest } from "../../../web/app/guest";
 
 // Opening a DM quiets its row before read dwell; messages remain unread.
@@ -4197,6 +4198,7 @@ const TeamSectionCard = memo(function TeamSectionCard({
   openAgentActivity: CardItemProps["onOpenAgentActivity"];
 }) {
   const guest = useGuest();
+  const mayCreate = useMayCreate();
   const { key, title } = section;
   const keepIds = useMemo(() => readIds(keep), [keep]);
   const heldIds = useMemo(() => readIds(held), [held]);
@@ -4318,9 +4320,10 @@ const TeamSectionCard = memo(function TeamSectionCard({
           '[data-sidebar-section="channels"] button',
         )
       }
-      // LOCAL DIVERGENCE: guests create neither channels nor workspaces.
+      // LOCAL DIVERGENCE: channels only for those who may create them, and no
+      // workspaces for guests.
       createChannel={
-        key === "channels" && !guest
+        key === "channels" && mayCreate
           ? {
               available: channelAvailable,
               open: (trigger) => host.current.createChannel(trigger),

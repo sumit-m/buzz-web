@@ -1,4 +1,6 @@
 import { createPortal } from "react-dom";
+// LOCAL DIVERGENCE: New channel only for those who may create one.
+import { useMayCreate } from "../../../web/app/creation";
 import { useEffect, useRef, useState } from "react";
 import type { Agents } from "../../features/agents/service";
 import type { CommandsService } from "../../features/commands/service";
@@ -83,8 +85,10 @@ function ReadyNewMenu({
   const finalFocus = useRef<HTMLElement>(null);
   const [draftFocus, setDraftFocus] = useState<HTMLElement | null>(null);
   const current = () => relay.snapshot().session === session;
+  const mayCreate = useMayCreate();
   const disabled = (kind: Action) =>
     !available ||
+    (kind === "channel" && !mayCreate) ||
     (kind === "channel" && !session.channelCreation.available) ||
     (kind === "dm" && !scope);
   const run = (kind: Action, fromMenu: boolean) => {
@@ -177,7 +181,10 @@ function ReadyNewMenu({
                 : undefined
           }
         >
-          {(["chat", "channel", "dm"] as const).map((kind) => {
+          {(mayCreate
+            ? (["chat", "channel", "dm"] as const)
+            : (["chat", "dm"] as const)
+          ).map((kind) => {
             const { label, icon: Icon } = actions[kind];
             return (
               <MenuItem

@@ -1,4 +1,6 @@
 import { type ReactNode, type RefObject, useRef, useState } from "react";
+// LOCAL DIVERGENCE: New channel only for those who may create one.
+import { useMayCreate } from "../../../web/app/creation";
 import {
   ChatCircleIcon,
   ChatsCircleIcon,
@@ -78,9 +80,10 @@ export function WorkspaceNewMenu({
     return typeof saved === "string" ? saved : undefined;
   });
   const primary = useRef<HTMLButtonElement>(null);
+  const mayCreate = useMayCreate();
   const enabled = (choice: WorkspaceNewAction) =>
     choice === "chat" ||
-    (choice === "channel" ? channelAvailable : dmAvailable);
+    (choice === "channel" ? channelAvailable && mayCreate : dmAvailable);
   const pick = (choice: string) => {
     const trigger = (menuAnchor ?? primary).current;
     if (!trigger) return;
@@ -98,15 +101,17 @@ export function WorkspaceNewMenu({
         {item.label}
       </MenuItem>
     )),
-    ...actions.map((choice) => (
-      <MenuItem
-        key={choice}
-        disabled={!enabled(choice)}
-        onClick={() => pick(choice)}
-      >
-        {labels[choice]}
-      </MenuItem>
-    )),
+    ...actions
+      .filter((choice) => choice !== "channel" || mayCreate)
+      .map((choice) => (
+        <MenuItem
+          key={choice}
+          disabled={!enabled(choice)}
+          onClick={() => pick(choice)}
+        >
+          {labels[choice]}
+        </MenuItem>
+      )),
   ];
   if (menuAnchor) return <>{items}</>;
   const listed = (choice: string) =>

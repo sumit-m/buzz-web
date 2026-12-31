@@ -39,17 +39,20 @@ import {
   generalAccessValue,
   type GeneralAccess,
 } from "../channels/general-access";
+import { mayCreate } from "../../../web/app/creation";
 import { channelIcon } from "../channels/channel-icon";
 import { ChannelTextField } from "../../bundled/channels/ChannelTextField";
 import styles from "./ConvertToChannel.module.css";
 
-/** Presentation gating only; fresh signed details authorize the actual write. */
+/** Presentation gating only; fresh signed details authorize the actual write.
+ * LOCAL DIVERGENCE: and only for those who may create a channel. */
 export function canConvertToChannel(
   session: RelaySession,
   channel?: ChannelSummary,
 ) {
   return !!(
     session.channelDetails?.available &&
+    mayCreate() &&
     channel &&
     (channel.channelType === "solo" || !!chatConversion(session, channel.id)) &&
     !channel.cached &&

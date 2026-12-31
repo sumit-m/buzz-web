@@ -19,6 +19,7 @@ import { Field } from "../../src/shared/design-system/ui/Field";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { Input } from "../../src/shared/design-system/ui/Input";
 import { Select } from "../../src/shared/design-system/ui/Select";
+import { useMayCreate } from "../../web/app/creation";
 import { NewButton } from "../shared/NewButton";
 import { ChannelMenu } from "./AccessMenu";
 import {
@@ -306,6 +307,7 @@ export function FolderList({
   tint(channel: string | null): number;
   viewer: string | undefined;
 }) {
+  const mayCreate = useMayCreate();
   const [reload, setReload] = useState(0);
   const state = useFolders(reload, true);
   const folders = state.status === "ready" ? state.folders : [];
@@ -345,7 +347,7 @@ export function FolderList({
     <div className={styles.listContent}>
       <div className={styles.listHead}>
         {heading}
-        {!creating && viewer ? (
+        {!creating && viewer && mayCreate ? (
           <NewButton label="New Folder" onClick={() => setCreating(true)} />
         ) : null}
       </div>
@@ -372,7 +374,11 @@ export function FolderList({
         <EmptyState
           icon={<FolderSimpleIcon />}
           title="No Folders yet."
-          description="Create a new Folder to store and manage your files."
+          description={
+            mayCreate
+              ? "Create a new Folder to store and manage your files."
+              : "The Folders you can access appear here."
+          }
         />
       ) : (
         <>

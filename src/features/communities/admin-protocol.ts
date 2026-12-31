@@ -102,18 +102,21 @@ export function revokeRequest(value: unknown) {
   throw new Error("Invalid revoke request");
 }
 
-/** Unsigned NIP-43 add/remove/role command, or kind 9034 grant change, for one member. */
+/** Unsigned NIP-43 add/remove/role command, or kind 9034 grant change, for one member.
+ * LOCAL DIVERGENCE (buzz-web): or a setting of the community. */
 export function memberCommand(
   value: unknown,
   now = Math.floor(Date.now() / 1000),
 ) {
-  const { action, pubkey, role, grant, enabled } = (value ?? {}) as {
+  const { action, pubkey, role, grant, enabled, creators } = (value ?? {}) as {
+    creators?: unknown;
     action?: unknown;
     pubkey?: unknown;
     role?: unknown;
     grant?: unknown;
     enabled?: unknown;
   };
+  if (creators !== undefined) return creatorsCommand(creators, now);
   const kind =
     typeof action === "string" && Object.hasOwn(KINDS, action)
       ? KINDS[action]
@@ -153,6 +156,26 @@ export function memberCommand(
       ["p", pubkey],
       ...(typeof role === "string" ? [["role", role]] : []),
     ],
+  };
+}
+
+/** LOCAL DIVERGENCE (buzz-web): who creates channels, groups, repositories
+ * and Folders in a community. */
+export type Creators = "members" | "maintainers";
+
+/** As NIP-11 says it; a relay without the setting lets every member create. */
+export const creatorsIn = (info: Record<string, unknown>): Creators =>
+  info.channel_creation === "maintainers" ? "maintainers" : "members";
+
+/** Unsigned kind 9039. */
+function creatorsCommand(creators: unknown, now: number) {
+  if (creators !== "members" && creators !== "maintainers")
+    throw new Error("Invalid community setting");
+  return {
+    kind: 9039,
+    content: "",
+    created_at: now,
+    tags: [["channel_creation", creators]],
   };
 }
 

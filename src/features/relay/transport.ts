@@ -1,3 +1,4 @@
+import type { Creators } from "../communities/admin-protocol";
 import { isAdminAddition } from "../channel-members/administration-protocol.ts";
 import type { ArtifactIncrementalReader } from "./artifact-incremental-reader.ts";
 import {
@@ -236,6 +237,8 @@ export interface ReadTransport {
   /** The relay advertises `buzz-mentionable-groups`: group owners and admins
    * may set a group's `handle` and turn `mentionable` on. */
   readonly mentionableGroups?: true;
+  /** LOCAL DIVERGENCE (buzz-web): who creates channels (web/app/creation.ts). */
+  readonly creators?: Creators;
   /** The relay advertises `buzz-search-sort`: bridge search accepts
    * `search_sort: "newest"`. Older relays silently rank by relevance. */
   readonly searchSort?: true;
@@ -776,6 +779,7 @@ export async function connectBrokerTransport(
     membershipAuthority?: boolean;
     groups?: boolean;
     mentionableGroups?: boolean;
+    creators?: Creators;
     soloMemberRoleUpdates?: boolean;
     searchSort?: boolean;
     directMessageAgents?: boolean;
@@ -1258,6 +1262,8 @@ export async function connectBrokerTransport(
     ...(session.mentionableGroups === true
       ? { mentionableGroups: true as const }
       : {}),
+    // LOCAL DIVERGENCE (buzz-web): who creates channels.
+    ...(session.creators ? { creators: session.creators } : {}),
     ...(session.searchSort === true ? { searchSort: true as const } : {}),
     ...(session.directMessageAgents === true
       ? { directMessageAgents: true as const }

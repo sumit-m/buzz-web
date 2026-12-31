@@ -15,7 +15,6 @@ import {
   ChatCircleIcon,
   SquaresFourIcon,
   UsersIcon,
-  WarningCircleIcon,
   XIcon,
 } from "../../src/shared/design-system/icons";
 import { Avatar } from "../../src/shared/design-system/ui/Avatar";
@@ -226,15 +225,6 @@ function People({
   );
 }
 
-function Warning({ children }: { children: string }) {
-  return (
-    <p className={styles.warning} role="note">
-      <WarningCircleIcon size={16} aria-hidden="true" />
-      <span>{children}</span>
-    </p>
-  );
-}
-
 /** Who can send instructions, conversation context and parallel turns. */
 export function AgentSettings({
   runtime,
@@ -330,12 +320,6 @@ export function AgentSettings({
             </div>
           ) : null}
         </div>
-      ) : null}
-      {who === "anyone" ? (
-        <Warning>
-          Anyone in this community can make it act on the server, using its
-          files, accounts and connected tools.
-        </Warning>
       ) : null}
       <PreferenceRow
         icon={<ChatCircleIcon size={20} aria-hidden="true" />}

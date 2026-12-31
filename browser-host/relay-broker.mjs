@@ -40,6 +40,7 @@ import {
   claimReason,
   inviteListPath,
   inviteRequest,
+  creatorsIn,
   memberCommand,
   revokeRequest,
 } from "../src/features/communities/admin-protocol.ts";
@@ -442,6 +443,8 @@ async function relayAuthority(fetch, relay, signal) {
     mentionableGroups:
       Array.isArray(nip11.supported_extensions) &&
       nip11.supported_extensions.includes("buzz-mentionable-groups"),
+    // LOCAL DIVERGENCE (buzz-web): who creates channels (web/app/creation.ts).
+    creators: creatorsIn(nip11),
     // NIP-AR sync: REQ with `"artifact": "current"` keeps a set current.
     artifactSync: nip11.artifacts?.sync?.version === 1,
     artifactSummaries: nip11.artifacts?.summary?.version === 1,
@@ -1907,6 +1910,7 @@ export function relayBrokerPlugin({
               directMessageAgents: currentAuthority.directMessageAgents,
               groups: currentAuthority.groups,
               mentionableGroups: currentAuthority.mentionableGroups,
+              creators: currentAuthority.creators,
               readState: true,
               activityApi: currentAuthority.activityApi === true,
               activityCarryState: currentAuthority.activityCarryState === true,

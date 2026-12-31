@@ -59,6 +59,7 @@ beforeAll(async () => {
     if (!role) return new Response("{}", { status: 403 });
     const content = JSON.stringify({
       viewer,
+      may_create: viewer !== BOB,
       channels: [{ id: CHANNEL, role, archived: false }],
     });
     return Response.json({ event: { kind: 39008, content } });
@@ -191,6 +192,10 @@ it("lets a guest read but not change a Folder, and keeps strangers out", async (
   );
   expect(
     (await as(GUEST)("POST", "folder/upload?folder=data&path=&name=b.txt", "x"))
+      .status,
+  ).toBe(403);
+  expect(
+    (await as(BOB)("POST", `folders/create?name=mine&channel=${CHANNEL}`))
       .status,
   ).toBe(403);
   expect(

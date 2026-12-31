@@ -120,6 +120,7 @@ import {
 } from "../plugins/installer";
 import { withTimeout } from "../plugins/timeout";
 import { createExternalApps } from "../features/agents/external-connection";
+import { watchCreation } from "../../web/app/creation";
 import { watchGuest } from "../../web/app/guest";
 
 /** Work an automatic restart would lose even with Drafts & sent on: a voice
@@ -257,6 +258,8 @@ export function createServices() {
   const relay = communities.relay;
   // LOCAL DIVERGENCE: a guest of the community gets a reader's app.
   ctx.effect(() => watchGuest(relay));
+  // LOCAL DIVERGENCE: who creates channels and the like.
+  ctx.effect(() => watchCreation(relay));
   // Views that read a community, such as `UserStatus`, use the host's session.
   ctx.provide(
     "ui",

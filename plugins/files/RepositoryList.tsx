@@ -22,6 +22,7 @@ import { Field } from "../../src/shared/design-system/ui/Field";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { Input } from "../../src/shared/design-system/ui/Input";
 import { Select } from "../../src/shared/design-system/ui/Select";
+import { useMayCreate } from "../../web/app/creation";
 import { NewButton } from "../shared/NewButton";
 import type { FilesRoute } from "./Browser";
 import styles from "./Files.module.css";
@@ -327,6 +328,7 @@ function Cards({
     session,
     repositories.map((r) => r.owner),
   );
+  const mayCreate = useMayCreate();
   const channel = useChannelChip(session);
   const profiles = useSyncExternalStore(
     session.profiles.subscribe,
@@ -343,7 +345,11 @@ function Cards({
       <EmptyState
         icon={<FolderGitIcon />}
         title="No repositories yet."
-        description="Create a new repository to store and manage your files."
+        description={
+          mayCreate
+            ? "Create a new repository to store and manage your files."
+            : "The repositories you can access appear here."
+        }
       />
     );
   const wanted = query.trim().toLowerCase();
@@ -449,6 +455,7 @@ export function RepositoryList({
   tint(channel: string | null): number;
   viewer: string | undefined;
 }) {
+  const mayCreate = useMayCreate();
   const [reload, setReload] = useState(0);
   const { repositories: listed, status } = useRepositoryList(
     session,
@@ -476,7 +483,7 @@ export function RepositoryList({
     <div className={styles.listContent}>
       <div className={styles.listHead}>
         {heading}
-        {!creating && viewer ? (
+        {!creating && viewer && mayCreate ? (
           <NewButton label="New repository" onClick={() => setCreating(true)} />
         ) : null}
       </div>
