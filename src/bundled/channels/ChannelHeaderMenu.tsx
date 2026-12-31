@@ -24,7 +24,7 @@ import {
 import { ChannelLifecycleMenu } from "./ChannelLifecycleMenu";
 import { lifecycleNoun } from "./ChannelLifecycleDialog";
 import { ThreadTitlePresentationMenuItems } from "./ThreadTitlePresentationMenuItems";
-import { useGuest } from "../../../web/app/guest";
+import { isChannelGuest } from "../../../web/app/guest";
 
 /** Entry points only: editors and the sidebar retain dialog and mutation ownership. */
 export function ChannelHeaderMenu({
@@ -59,7 +59,6 @@ export function ChannelHeaderMenu({
   /** Opens the same menu on right-click of these, instead of a `…` button. */
   children?: ReactNode;
 }) {
-  const guest = useGuest();
   const [open, setOpen] = useState(false);
   const finalFocus = useRef<(() => HTMLElement | false) | undefined>(undefined);
   const handoff = useChannelNavigation();
@@ -99,8 +98,9 @@ export function ChannelHeaderMenu({
           Finish conversion
         </MenuItem>
       )}
-      {/* LOCAL DIVERGENCE: guests see neither members nor settings. */}
-      {!guest && (
+      {/* LOCAL DIVERGENCE: a channel's guests see neither its members nor its
+        settings. */}
+      {!isChannelGuest(channel) && (
         <MenuItem
           onClick={() => {
             // WebKit can drop the tab's focus before the menu finishes closing.

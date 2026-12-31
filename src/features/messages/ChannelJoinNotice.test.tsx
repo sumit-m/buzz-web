@@ -17,7 +17,30 @@ import {
 import { createJoinRequests } from "../relay/channel-join";
 import { ChannelJoinNotice } from "./ChannelJoinNotice";
 
-afterEach(cleanup);
+const community = vi.hoisted(() => ({ guest: false }));
+vi.mock("../../../web/app/guest", () => ({ useGuest: () => community.guest }));
+
+afterEach(() => {
+  cleanup();
+  community.guest = false;
+});
+
+it("lets a guest of the community join, without a promise to write", () => {
+  community.guest = true;
+  const run = vi.fn(() => new Promise<never>(() => {}));
+  render(
+    <ChannelJoinNotice
+      channelId="open"
+      lifecycle={lifecycle(run)}
+      joinable
+      joinRole="member"
+      onJoin={() => {}}
+    />,
+  );
+  expect(screen.queryByText(/send messages/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Join" }));
+  expect(run).toHaveBeenCalledWith("join", "open", expect.anything());
+});
 
 it.each([
   { guest: false, place: "channel" as const },
@@ -40,11 +63,14 @@ it.each([
         onJoin={started}
       />,
     );
-    expect(
-      screen.getByRole("region", { name: `Read-only ${place}` }),
-    ).toHaveTextContent(
-      `This ${place} is read-only${guest ? "" : ". Join to keep it in your sidebar and appear as a viewer."}`,
-    );
+    // LOCAL DIVERGENCE (buzz-web): a channel's guests get no notice at all.
+    if (guest) expect(screen.queryByRole("region")).toBeNull();
+    else
+      expect(
+        screen.getByRole("region", { name: `Read-only ${place}` }),
+      ).toHaveTextContent(
+        `This ${place} is read-only. Join to keep it in your sidebar and appear as a viewer.`,
+      );
     expect(!!screen.queryByRole("button", { name: "Join" })).toBe(!guest);
     expect(run).not.toHaveBeenCalled();
     expect(started).not.toHaveBeenCalled();

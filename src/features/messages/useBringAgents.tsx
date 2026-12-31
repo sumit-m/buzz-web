@@ -1,6 +1,7 @@
 import { useContext, useRef, useState } from "react";
 import type { ComposerSession } from "./composer-session";
 import { canAddMembers } from "../channel-members/members";
+import { addsPeople } from "../../../web/app/channel-roles";
 import {
   addAgentsToDirectMessage,
   directMessageAddsAgents,
@@ -102,7 +103,9 @@ export function useBringAgents(
             .map((agent) => agent.pubkey)
             .filter((key) => !added.has(key))
         : [];
-      if (dm && adding.length) {
+      // LOCAL DIVERGENCE (buzz-web): also in a channel where the viewer adds
+      // only their own agents.
+      if (adding.length && (dm || !addsPeople(channel))) {
         // The relay takes only agents into a DM, and knows one as an agent
         // once it has signed in here, which joining starts but doesn't await.
         for (const agent of request.agents)
@@ -112,6 +115,8 @@ export function useBringAgents(
               throw new Error(`Couldn't reach ${agent.name} in ${here}. Retry`);
             });
         check();
+      }
+      if (dm && adding.length) {
         // A DM takes them in one add.
         await addAgentsToDirectMessage(
           session,

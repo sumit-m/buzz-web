@@ -205,7 +205,7 @@ import {
   channelTyping,
   useChannelTypingSubscription,
 } from "../relay/use-channel-typing";
-import { isGuest } from "../../../web/app/guest";
+import { isChannelGuest, isGuest } from "../../../web/app/guest";
 
 export type MessageLinkOrigin = Readonly<{
   rootId?: string;
@@ -729,6 +729,11 @@ function MessageRowContent({
     row.channelId,
     (channel) => !!channel?.readOnly,
   );
+  const channelGuest = useListedChannel(
+    channels,
+    row.channelId,
+    isChannelGuest,
+  );
   const dmMembers = useListedChannel(
     references?.channels,
     row.channelId,
@@ -1049,7 +1054,8 @@ function MessageRowContent({
     (!row.delivery || ["accepted", "seen"].includes(row.delivery))
       ? session?.messages.report
       : undefined;
-  // LOCAL DIVERGENCE: guests send nothing, reports included.
+  // LOCAL DIVERGENCE: a guest of the community sends nothing outside channels,
+  // reports included.
   const reportItem = openReport && report && !isGuest() && (
     <MenuItem
       onClick={() =>
@@ -1525,8 +1531,11 @@ function MessageRowContent({
       actionHeaderRef={actionHeaderRef}
       menuTriggerRef={menuTrigger}
       messageId={row.id}
-      onForward={forward ? () => forward(row) : undefined}
-      onReply={reply}
+      // LOCAL DIVERGENCE: a channel's guests only read (web/app/guest.ts).
+      onForward={
+        forward && !(channelGuest && isGuest()) ? () => forward(row) : undefined
+      }
+      onReply={channelGuest ? undefined : reply}
       replyDisabled={replyDisabled}
       onSendToChannel={
         session &&

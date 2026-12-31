@@ -64,6 +64,7 @@ import { PanelFrame } from "../../features/panels/PanelFrame";
 import { useRelayConnection } from "../../features/relay/react";
 import { macTitleBarDragHandlers } from "./title-bar";
 import { hasIntegratedWindowControls, WindowControls } from "./WindowControls";
+import { pageListedForReader } from "../../../web/app/guest";
 
 const macDesktop = isTauri() && /Mac/i.test(navigator.platform);
 const titleBarDragProps = macDesktop ? macTitleBarDragHandlers : {};
@@ -318,7 +319,8 @@ function AppShellContent({
   // `sidebar` to skip re-rendering PageNavigation on every channel click.
   const pageNavigation = useMemo(() => {
     const sidebarPages = pinnedPages(
-      pages.filter(listsInSidebar),
+      // LOCAL DIVERGENCE: a guest's sidebar has no Files or Tasks.
+      pages.filter((page) => listsInSidebar(page) && pageListedForReader(page)),
       pluginPins,
       selected,
     );

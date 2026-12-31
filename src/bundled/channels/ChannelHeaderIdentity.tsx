@@ -9,7 +9,7 @@ import { ChannelMemberAvatars } from "./ChannelMemberAvatars";
 import { archiveDeadline } from "./archive-countdown";
 import { useArchiveCountdown } from "./useArchiveCountdown";
 import styles from "./ChannelHeaderIdentity.module.css";
-import { useGuest } from "../../../web/app/guest";
+import { hidesPeople } from "../../../web/app/guest";
 
 type AccessChannel = Pick<
   ChannelSummary,
@@ -89,7 +89,7 @@ export function ChannelHeaderIdentity({
     channelId,
     (channel) => channel?.ttlSeconds !== undefined && !channel.archived,
   );
-  const guest = useGuest();
+  const closed = useHeaderChannel(session.channels, channelId, hidesPeople);
   const channels = session.channels;
   useEffect(() => {
     if (temporary) return channels.demandActivity?.();
@@ -98,8 +98,9 @@ export function ChannelHeaderIdentity({
   return (
     <SurfaceButton
       {...props}
-      // LOCAL DIVERGENCE: guests see no members, so there is nothing to open.
-      inert={guest}
+      // LOCAL DIVERGENCE: a channel's guests see no members, so there is
+      // nothing to open.
+      inert={closed}
       aria-label={`${access.label(name)}${detail ? `, ${detail}` : ""}${archives ? `. ${archives}` : ""}`}
       title={archives ? `${hint} · ${archives}` : hint}
       aria-haspopup="dialog"

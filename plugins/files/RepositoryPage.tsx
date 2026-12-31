@@ -70,6 +70,8 @@ import type { Committing } from "./useCommit";
 import { PreviewsProvider, useFileEyes, usePreviewTabs } from "./PreviewTabs";
 import styles from "./Files.module.css";
 import { parseCommit, useCommit } from "./commit";
+import { useListedChannel } from "../../src/features/relay/listed-channel";
+import { isChannelGuest } from "../../web/app/guest";
 import { useChannelName, useChannelRole, useNewsChannel } from "./manage";
 import { openedMessage } from "./reviews";
 import {
@@ -829,6 +831,11 @@ export function RepositoryPage({
     [prs, reviewStates],
   );
   const role = useChannelRole(session, repository.channelId);
+  const reads = useListedChannel(
+    session.channels,
+    repository.channelId ?? undefined,
+    isChannelGuest,
+  );
   const access: BranchAccess = {
     canPush: role === "member" || role === "admin" || role === "owner",
     isAdmin: role === "admin" || role === "owner",
@@ -1249,7 +1256,7 @@ export function RepositoryPage({
                 route={route}
                 scope={scope}
                 session={session}
-                viewer={viewer}
+                viewer={reads ? undefined : viewer}
               />
             ) : tab === "channels" ? (
               <Channels

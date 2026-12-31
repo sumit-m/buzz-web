@@ -128,6 +128,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
       <FilesPage
         {...props}
         chat={chat}
+        goBack={() => ctx.navigation.back()}
         open={ctx.navigation.open}
         relay={ctx.relay}
       />

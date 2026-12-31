@@ -9,6 +9,7 @@ import type { PageProps } from "../../src/features/pages/service";
 import { parseEntityRoute } from "../../src/features/repos/routes";
 import { filesTarget } from "../../plugins/files/Browser";
 import { entityRoute } from "../../plugins/files/page";
+import { useGuest } from "./guest";
 
 export * from "../../src/bundled/repos/RepoPage";
 
@@ -17,12 +18,14 @@ export function RepoPage(props: Parameters<typeof UpstreamRepoPage>[0]) {
   const target = navigation?.target;
   const route =
     target?.kind === "page" ? parseEntityRoute(target.route?.params) : null;
+  const guest = useGuest();
   // A repository, or one of its tasks or reviews, opens in the Files view.
   const repository = route ? entityRoute(route) : null;
+  const forwards = guest || repository !== null;
   const scope = target?.kind === "page" ? target.scope : undefined;
   useLayoutEffect(() => {
-    if (repository)
+    if (forwards)
       navigation?.resolve(filesTarget(repository, scope ?? undefined));
   });
-  return repository ? null : <UpstreamRepoPage {...props} />;
+  return forwards ? null : <UpstreamRepoPage {...props} />;
 }

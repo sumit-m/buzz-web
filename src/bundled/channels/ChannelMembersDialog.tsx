@@ -83,6 +83,7 @@ import {
   canAddToDirectMessage,
   canShareSoloChat,
 } from "../../features/channel-members/members";
+import { addsPeople } from "../../../web/app/channel-roles";
 import { ownSolo, soloShareDisclosure } from "../../features/solo/labels";
 import { soloChatLink } from "../../features/solo/share";
 import {
@@ -1638,9 +1639,12 @@ export function ChannelMembersDialog({
         : known.has(person.pubkey)
           ? 3
           : 2;
+  // LOCAL DIVERGENCE (buzz-web): members of a channel add only their own agents.
+  const ownAgentsOnly = canAdd && !memberActions && !addsPeople(channel);
   const available = [...candidates.values()].filter(
     (person) =>
       !members.has(person.pubkey) &&
+      !(ownAgentsOnly && !known.has(person.pubkey)) &&
       !agentUnavailable(session, person.pubkey) &&
       // A Solo chat offers only the agents its owner can add directly.
       !(
@@ -2435,13 +2439,15 @@ export function ChannelMembersDialog({
         placeholder={
           !canAdd
             ? "Search members"
-            : !solo
-              ? "Add people and agents"
-              : !canAddSoloAgents
-                ? "Add people or share to a channel"
-                : canAddPeople
-                  ? "Add people, agents or a channel"
-                  : "Add agents"
+            : ownAgentsOnly
+              ? "Add your agents"
+              : !solo
+                ? "Add people and agents"
+                : !canAddSoloAgents
+                  ? "Add people or share to a channel"
+                  : canAddPeople
+                    ? "Add people, agents or a channel"
+                    : "Add agents"
         }
         value={query}
         // A saved share retry hides channel choices, so search stays open.
@@ -3058,11 +3064,13 @@ export function ChannelMembersDialog({
                       ? "Loading agents…"
                       : search.tooShort
                         ? `Type at least ${SEARCH_MIN_CHARS} characters to search people.`
-                        : !solo
-                          ? "No other matching people or agents."
-                          : !canAddSoloAgents
-                            ? "No other matching people."
-                            : "No other matching people or agents."}
+                        : ownAgentsOnly
+                          ? "Only the channel's owners and admins can add people."
+                          : !solo
+                            ? "No other matching people or agents."
+                            : !canAddSoloAgents
+                              ? "No other matching people."
+                              : "No other matching people or agents."}
                   </p>
                 )}
                 {agentsByMention && (

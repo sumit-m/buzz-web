@@ -813,35 +813,37 @@ function ItemPage({
             ),
           )}
         </ul>
-        <div className={styles.commentBox}>
-          <Textarea
-            aria-label="Comment"
-            rows={3}
-            placeholder="Leave a comment"
-            value={comment}
-            disabled={pending}
-            onChange={(event) => setComment(event.target.value)}
-          />
-          {error ? (
-            <p className={`text-body ${styles.error}`} role="alert">
-              {error}
-            </p>
-          ) : null}
-          <div className={styles.commentActions}>
-            <Button
-              {...(review ? {} : { variant: "prominent" as const })}
-              loading={pending}
-              disabled={pending || !comment.trim()}
-              onClick={() =>
-                void act(() => commentOn(route, item, comment)).then(
-                  (done) => done && setComment(""),
-                )
-              }
-            >
-              Comment
-            </Button>
+        {viewer ? (
+          <div className={styles.commentBox}>
+            <Textarea
+              aria-label="Comment"
+              rows={3}
+              placeholder="Leave a comment"
+              value={comment}
+              disabled={pending}
+              onChange={(event) => setComment(event.target.value)}
+            />
+            {error ? (
+              <p className={`text-body ${styles.error}`} role="alert">
+                {error}
+              </p>
+            ) : null}
+            <div className={styles.commentActions}>
+              <Button
+                {...(review ? {} : { variant: "prominent" as const })}
+                loading={pending}
+                disabled={pending || !comment.trim()}
+                onClick={() =>
+                  void act(() => commentOn(route, item, comment)).then(
+                    (done) => done && setComment(""),
+                  )
+                }
+              >
+                Comment
+              </Button>
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
       {merging && compared && viewer ? (
         <MergeDialog
@@ -921,6 +923,7 @@ export function WorkItems({
   route: FilesRoute;
   scope: NavigationScope | undefined;
   session: RelaySession;
+  /** Undefined for someone who only reads here. */
   viewer: string | undefined;
 }) {
   const [refresh, setRefresh] = useState(0);

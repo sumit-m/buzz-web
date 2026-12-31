@@ -15,6 +15,7 @@ import {
   WebhooksLogoIcon,
 } from "../../shared/design-system/icons/index";
 import type { RegisteredPage } from "../../features/pages/service";
+import { pageListedForReader } from "../../../web/app/guest";
 
 // Shell-owned presentation keeps plugin content independent of navigation chrome.
 // Add page identities here; unknown plugins inherit a consistent layout default.
@@ -34,7 +35,12 @@ const bundledOrder = [
   "buzz.bestie/bestie",
 ];
 export function orderSearchablePages(pages: readonly RegisteredPage[]) {
-  return orderPages(pages.filter((page) => page.searchable !== false));
+  return orderPages(
+    pages.filter(
+      // LOCAL DIVERGENCE: nor does a guest find Files or Tasks by search.
+      (page) => page.searchable !== false && pageListedForReader(page),
+    ),
+  );
 }
 
 export function orderPages(pages: readonly RegisteredPage[]) {
