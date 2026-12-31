@@ -56,6 +56,7 @@ import {
 } from "../../shared/design-system/icons";
 // LOCAL DIVERGENCE (buzz-web): the lists as pills with their counts, one blue
 // button for New group and a plain back arrow, as on Agents and Files.
+import { useMayCreate } from "../../../web/app/creation";
 import { CountedTabs } from "../../../plugins/shared/CountedTabs";
 import { NewButton } from "../../../plugins/shared/NewButton";
 import { AlertDialog } from "../../shared/design-system/ui/AlertDialog";
@@ -338,6 +339,7 @@ function GroupList({
   const others = groups?.filter((group) => !joined(group)) ?? [];
   const tab = chosen ?? (mine.length || !others.length ? "mine" : "others");
   const listed = tab === "mine" ? mine : others;
+  const mayCreate = useMayCreate();
   const row = (group: ChannelSummary) => {
     const role = group.viewerRole && roleLabel[group.viewerRole];
     return (
@@ -384,11 +386,13 @@ function GroupList({
               },
             ]}
           />
-          <NewButton
-            label="New group"
-            aria-haspopup="dialog"
-            onClick={() => setCreating(true)}
-          />
+          {mayCreate && (
+            <NewButton
+              label="New group"
+              aria-haspopup="dialog"
+              onClick={() => setCreating(true)}
+            />
+          )}
         </div>
       )}
       <LoadingRegion
@@ -417,7 +421,11 @@ function GroupList({
             <EmptyState
               icon={<UsersIcon />}
               title="No groups yet."
-              description="Create a new group to keep a list of people you work with."
+              description={
+                mayCreate
+                  ? "Create a new group to keep a list of people you work with."
+                  : "Groups you're added to appear here."
+              }
             />
           ) : (
             <EmptyState

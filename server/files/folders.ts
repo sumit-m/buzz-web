@@ -1,6 +1,7 @@
 // Folders: shared, unversioned directories on this server, each bound to one
-// channel. A member who isn't a guest creates one and owns it; only the
-// owner binds it to another channel or deletes it. Members of its channel
+// channel. Whoever may create channels in the community creates one in a
+// channel they write in, and owns it; only the owner binds it to another
+// channel or deletes it. Members of its channel
 // browse and manage what's inside here; its agents use it as ordinary files.
 //
 // This process keeps the list: BUZZ_FOLDERS, `{"folders": [{community, name,
@@ -16,7 +17,8 @@
 // carries the user's NIP-98 token for the relay's `POST /query`, signed over
 // the user's channel memberships request (memberships.ts). It is sent to
 // the relay unchanged; the relay checks the signature, refuses a reused token
-// and answers the signer's memberships, each with its role. The answer is
+// and answers the signer's memberships, each with its role, and whether they
+// may create (never an agent; by role, as the community set it). The answer is
 // kept for TOKEN_MS under that token. A Folder is readable by members of its
 // channel and writable by those who aren't guests, unless the channel is
 // archived.
@@ -117,7 +119,11 @@ const CHANNEL =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type Membership = { role: string; archived: boolean };
-type Access = { viewer: string; channels: Map<string, Membership> };
+type Access = {
+  viewer: string;
+  mayCreate: boolean;
+  channels: Map<string, Membership>;
+};
 type Entry = {
   community: string;
   name: string;
@@ -184,6 +190,7 @@ async function ask(relay: string, token: string, viewer: string) {
   };
   let content: {
     viewer?: string;
+    may_create?: boolean;
     channels?: { id: string; role: string; archived: boolean }[];
   };
   try {
@@ -195,6 +202,7 @@ async function ask(relay: string, token: string, viewer: string) {
     throw failure("Unable to check which channels you're in. Try again.", 502);
   return {
     viewer,
+    mayCreate: content.may_create === true,
     channels: new Map(
       (content.channels ?? []).map((c) => [
         c.id,
@@ -271,6 +279,11 @@ async function createFolder(
   you: Access,
   query: URLSearchParams,
 ) {
+  if (!you.mayCreate)
+    throw failure(
+      "Only the community's owners, admins and maintainers can create Folders",
+      403,
+    );
   const name = needName(query.get("name"));
   const channel = needChannel(you, query.get("channel"));
   return changeRegistry(async (folders) => {

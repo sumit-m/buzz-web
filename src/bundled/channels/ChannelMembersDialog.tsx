@@ -1983,6 +1983,25 @@ export function ChannelMembersDialog({
     },
     [memberActions, session, channelId],
   );
+  // LOCAL DIVERGENCE (buzz-web): a role applies as it is picked; only a
+  // removal and a transfer of ownership, which can't be taken back, ask.
+  const chooseRole = useCallback(
+    (change: MemberChange) => {
+      const signal = lifetime.current?.signal;
+      if (change.role === "remove" || change.role === "owner")
+        return chooseChange(change);
+      if (!signal || memberPending) return;
+      const list = scrollport.current;
+      const button = list?.querySelector<HTMLElement>(
+        `[data-member="${change.pubkey}"]`,
+      );
+      if (list && button)
+        keepInView.current = { button, scrollTop: list.scrollTop };
+      else input.current?.focus();
+      void changeMember(change, signal);
+    },
+    [chooseChange, changeMember, memberPending],
+  );
   const add = useCallback(
     async (key: string, name: string, includeHistory?: boolean) => {
       const signal = lifetime.current?.signal;
@@ -2312,7 +2331,7 @@ export function ChannelMembersDialog({
                 : "Role unverified"))
         }
         verifiedOwner={owner}
-        onChange={chooseChange}
+        onChange={chooseRole}
         ownerName={owner ? ownerLabel(owner) : ""}
         target={target}
         clickable={!!target && !!onOpenLink && !!canOpenLink?.(target)}
@@ -2563,9 +2582,9 @@ export function ChannelMembersDialog({
       }
       height={selection ? "content" : accessControl ? "stable-tall" : "stable"}
       bodyLayout={selection ? "flow" : "flex"}
-      footerGap={
-        selection && selection.role !== "remove" ? "default" : "compact"
-      }
+      // LOCAL DIVERGENCE (buzz-web): a confirmation's text sits midway between
+      // the name and the buttons.
+      footerGap="compact"
       description={
         selection ? (
           <span className="flex min-w-0 items-center gap-2">
@@ -2637,7 +2656,7 @@ export function ChannelMembersDialog({
     >
       {selection ? (
         selection.role !== "remove" && (
-          <p className="text-body-sm">
+          <p className="mt-3 text-body-sm">
             {selection.role === "owner"
               ? `${selectedName} becomes the owner of this ${place} and you'll become an admin. They can change your role, remove you or delete the ${place}. Only an owner can make you an owner again.`
               : (selectedAddition?.description ??

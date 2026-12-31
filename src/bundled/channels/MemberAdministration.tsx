@@ -358,7 +358,8 @@ export function MemberRow({
     state.operation?.status === "pending" ||
     state.operation?.status === "uncertain";
   const choose = (next: MemberChange["role"]) => {
-    openingConfirmation.current = true;
+    // LOCAL DIVERGENCE (buzz-web): the others apply at once, in the list.
+    openingConfirmation.current = next === "remove" || next === "owner";
     onChange({ pubkey, expectedRole: role, role: next });
   };
   const menuItems = (

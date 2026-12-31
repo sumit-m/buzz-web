@@ -11,6 +11,8 @@ import { Field } from "../shared/design-system/ui/Field";
 import { Input } from "../shared/design-system/ui/Input";
 import { Button } from "../shared/design-system/ui/Button";
 import { PreferenceRow } from "../shared/design-system/ui/PreferenceRow";
+import { CreatorsSetting } from "../../web/app/creators-setting";
+import { useManagesCommunity } from "../../web/app/guest";
 import { useToastNotification } from "../shared/design-system/ui/Toast";
 import { writeClipboardText } from "../shared/clipboard";
 import { relayCacheUsage } from "../features/relay/partition-purge";
@@ -34,6 +36,7 @@ export function CommunityLocalSettings({
   viewer: string | undefined;
   onUnsavedChange?: (dirty: boolean) => void;
 }) {
+  const manages = useManagesCommunity();
   const notify = useToastNotification();
   const { copied, copy, status } = useCopyFeedback();
   const address = communityDestination(community.id).url;
@@ -78,14 +81,13 @@ export function CommunityLocalSettings({
   const [editingConnection, setEditingConnection] = useState(false);
   return (
     <section aria-labelledby="community-local-settings-title">
-      <Header
-        id="community-local-settings-title"
-        title="Local settings"
-        subtitle="Settings only apply on this device."
-      />
+      {/* LOCAL DIVERGENCE (buzz-web): no line saying that these apply on this
+          device only; the first of the community's own is among them. */}
+      <Header id="community-local-settings-title" title="Local settings" />
       {viewer && (
         <DefaultLifetimeSettings scope={relayPartition(address, viewer)} />
       )}
+      {manages && <CreatorsSetting community={community.id} />}
       <CommunityRepositoriesSettings
         onUnsavedChange={onUnsavedChange}
         communities={communities}

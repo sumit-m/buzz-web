@@ -344,13 +344,13 @@ async function setup(
           : await screen.findByRole("menuitem", { name }),
       );
       expect(onOpenLink).not.toHaveBeenCalled();
+      // LOCAL DIVERGENCE (buzz-web): a role applies as it is picked.
       return screen.findByRole("dialog", {
-        name:
-          name === "Remove from channel"
+        name: roleChoice
+          ? "Manage members"
+          : name === "Remove from channel"
             ? `Remove ${targetAgent ? "agent" : "member"} from channel`
-            : name === "Transfer ownership"
-              ? "Transfer ownership to Morgan?"
-              : `Change access to ${name === "Set to viewing only" ? "Viewing only" : name === "Set to participating" ? "Participating" : "Admin"}?`,
+            : "Transfer ownership to Morgan?",
       });
     },
   };
@@ -421,21 +421,6 @@ it.each([
                 : "Admin Manage this channel and its members.",
       }),
     );
-    const dialog = await screen.findByRole("dialog", { name: "Add member?" });
-    expect(dialog).toHaveAccessibleDescription("Morgan");
-    expect(t.publish).not.toHaveBeenCalled();
-    const add = within(dialog).getByRole("button", {
-      name:
-        role === "guest"
-          ? "Add with view-only access"
-          : role === "member"
-            ? "Add to participate"
-            : role === "writer"
-              ? "Add with post-only access"
-              : "Add as admin",
-    });
-    await vi.waitFor(() => expect(add).toHaveFocus());
-    await t.user.click(add);
     await vi.waitFor(() =>
       expect(
         t.session.memberAdministration.snapshot(id).operation?.status,
@@ -478,12 +463,6 @@ it("reports an addition from the split menu that the membership authority must d
   await t.user.click(
     await screen.findByRole("button", { name: /^Add Morgan .* as$/ }),
   );
-  await t.user.click(
-    await screen.findByRole("menuitem", {
-      name: "Admin Manage this channel and its members.",
-    }),
-  );
-  const dialog = await screen.findByRole("dialog", { name: "Add member?" });
   let decide!: (receipt: string) => void;
   t.publish.mockImplementationOnce(
     (() =>
@@ -492,7 +471,9 @@ it("reports an addition from the split menu that the membership authority must d
       })) as unknown as Parameters<typeof t.publish.mockImplementationOnce>[0],
   );
   await t.user.click(
-    within(dialog).getByRole("button", { name: "Add as admin" }),
+    await screen.findByRole("menuitem", {
+      name: "Admin Manage this channel and its members.",
+    }),
   );
   await vi.waitFor(() => expect(t.publish).toHaveBeenCalledOnce());
   const regions = screen.getAllByRole("status");
@@ -533,36 +514,6 @@ it.each([
   },
 );
 
-it("cancels an addition from the split menu and retains the search and keyboard focus", async () => {
-  const t = await setup("owner", "absent");
-  await t.user.type(screen.getByRole("searchbox"), "Morgan");
-  const trigger = await screen.findByRole("button", {
-    name: /^Add Morgan .* as$/,
-  });
-  trigger.focus();
-  await t.user.keyboard("{Enter}");
-  await t.user.click(
-    await screen.findByRole("menuitem", {
-      name: "Admin Manage this channel and its members.",
-    }),
-  );
-  const dialog = await screen.findByRole("dialog", { name: "Add member?" });
-  await t.user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  await vi.waitFor(() => expect(screen.getByRole("searchbox")).toHaveFocus());
-  expect(screen.getByRole("searchbox")).toHaveValue("Morgan");
-  expect(t.publish).not.toHaveBeenCalled();
-  await t.user.click(
-    screen.getByRole("button", { name: /^Add Morgan .* as$/ }),
-  );
-  await screen.findByRole("menu");
-  await t.user.keyboard("{Escape}");
-  await vi.waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: /^Add Morgan .* as$/ }),
-    ).toHaveFocus(),
-  );
-});
-
 it.each(["member", "guest"])("offers a %s nobody to add", async (actor) => {
   const t = await setup(actor, "absent");
   await t.user.type(screen.getByRole("searchbox"), "Morgan");
@@ -572,28 +523,6 @@ it.each(["member", "guest"])("offers a %s nobody to add", async (actor) => {
   expect(
     screen.queryByRole("button", { name: /^Add Morgan/ }),
   ).not.toBeInTheDocument();
-  expect(t.publish).not.toHaveBeenCalled();
-});
-
-it("disables an addition confirmation if the person joins with a different role", async () => {
-  const t = await setup("owner", "absent");
-  await t.user.type(screen.getByRole("searchbox"), "Morgan");
-  await t.user.click(
-    await screen.findByRole("button", { name: /^Add Morgan .* as$/ }),
-  );
-  await t.user.click(
-    await screen.findByRole("menuitem", {
-      name: "Admin Manage this channel and its members.",
-    }),
-  );
-  const dialog = await screen.findByRole("dialog", { name: "Add member?" });
-  await act(async () => {
-    t.confirm("member");
-    await t.session.memberAdministration.refresh(id);
-  });
-  expect(
-    within(dialog).getByRole("button", { name: "Add as admin" }),
-  ).toBeDisabled();
   expect(t.publish).not.toHaveBeenCalled();
 });
 
@@ -945,13 +874,6 @@ it.each([
     await t.user.click(
       screen.getByRole("menuitemradio", { name: "Viewing only" }),
     );
-    const dialog = await screen.findByRole("dialog", {
-      name: "Change access to Viewing only?",
-    });
-    expect(t.publish).not.toHaveBeenCalled();
-    await t.user.click(
-      within(dialog).getByRole("button", { name: "Set to viewing only" }),
-    );
     await vi.waitFor(() =>
       expect(
         t.session.memberAdministration.snapshot(id).operation?.status,
@@ -1055,25 +977,13 @@ it.each([
     );
   },
 );
-it("presents verified roles, protects owners/self, and confirms a separate deliberate role intent", async () => {
+it("presents verified roles, protects owners/self, and applies a picked role", async () => {
   const t = await setup();
   await expectProfileOnly(t.user, "Carl");
   await expectProfileOnly(t.user, "Owner");
   const row = required(screen.getByText("Morgan").closest("li"));
   expect(row.closest("section")).toHaveAttribute("aria-label", "People");
-  let dialog = await t.choose("Set as admin");
-  await vi.waitFor(() =>
-    expect(
-      within(dialog).getByRole("button", { name: "Set as admin" }),
-    ).toHaveFocus(),
-  );
-  expect(t.publish).not.toHaveBeenCalled();
-  await t.user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  expect(t.publish).not.toHaveBeenCalled();
-  dialog = await t.choose("Set as admin");
-  await t.user.click(
-    within(dialog).getByRole("button", { name: "Set as admin" }),
-  );
+  await t.choose("Set as admin");
   await vi.waitFor(() =>
     expect(t.session.memberAdministration.snapshot(id).operation?.status).toBe(
       "confirmed",
@@ -1153,7 +1063,7 @@ function holdPublish(t: Awaited<ReturnType<typeof setup>>, rejected = false) {
 it("returns from a member change to the same place in the list", async () => {
   const t = await setup();
   memberData().scrollTop = 24;
-  let dialog = await t.choose("Set to viewing only");
+  let dialog = await t.choose("Remove from channel");
   await settledStep();
   await t.user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(memberData().scrollTop).toBe(24);
@@ -1284,13 +1194,9 @@ it.each(["kept", "scrolled", "unrelated"] as const)(
     const t = await setup();
     const scrolls = vi.mocked(HTMLElement.prototype.scrollIntoView);
     memberData().scrollTop = 24;
-    const dialog = await t.choose("Set to viewing only");
-    await settledStep();
     const gate = holdPublish(t, outcome !== "unrelated");
     try {
-      await t.user.click(
-        within(dialog).getByRole("button", { name: "Set to viewing only" }),
-      );
+      await t.choose("Set to viewing only");
       await vi.waitFor(() => expect(t.publish).toHaveBeenCalledOnce());
       // The person scrolls the list before the rejection arrives.
       if (outcome === "scrolled") memberData().scrollTop = 30;
@@ -1515,41 +1421,13 @@ it.each(["member", "bot", "admin", "guest", "writer"] as const)(
   },
 );
 
-it("makes a member a guest only after explicit confirmation", async () => {
+it("makes a member a guest", async () => {
   const t = await setup("owner", "member");
-  const dialog = await t.choose("Set to viewing only");
-  expect(dialog).toHaveTextContent("from Participating to Viewing only");
-  expect(t.publish).not.toHaveBeenCalled();
-  await t.user.click(
-    within(dialog).getByRole("button", { name: "Set to viewing only" }),
-  );
+  await t.choose("Set to viewing only");
   await vi.waitFor(() => expect(t.publish).toHaveBeenCalledOnce());
   expect(t.publish.mock.calls[0]?.[0].tags).toContainEqual(["role", "guest"]);
 });
 
-it("changes an existing Guest to Member only after explicit confirmation", async () => {
-  const t = await setup("owner", "guest");
-  const dialog = await t.choose("Set to participating");
-  expect(dialog).toHaveTextContent("from Viewing only to Participating");
-  expect(t.publish).not.toHaveBeenCalled();
-  await t.user.click(
-    within(dialog).getByRole("button", { name: "Set to participating" }),
-  );
-  await vi.waitFor(() =>
-    expect(t.session.memberAdministration.snapshot(id).operation?.status).toBe(
-      "confirmed",
-    ),
-  );
-  expect(
-    screen.queryByText("Member change confirmed."),
-  ).not.toBeInTheDocument();
-  expect(
-    screen
-      .getByRole("button", { name: /Open profile for Morgan/ })
-      .closest("section"),
-  ).toHaveAttribute("aria-label", "People");
-  expect(t.publish).toHaveBeenCalledOnce();
-});
 it.each([false, true])(
   "groups Bot by identity while retaining its accessible role and explicit role controls (Agent: %s)",
   async (agent) => {
@@ -1662,10 +1540,7 @@ it("reads roles on hosts without the narrow writer", async () => {
 it("keeps unconfirmed roles and session recovery across close/reopen without replay", async () => {
   const t = await setup();
   t.lag();
-  const dialog = await t.choose("Set as admin");
-  await t.user.click(
-    within(dialog).getByRole("button", { name: "Set as admin" }),
-  );
+  await t.choose("Set as admin");
   await screen.findByText(/This request may have taken effect/);
   expect(
     screen
@@ -1708,10 +1583,7 @@ it("pending operations survive closing while suppressing duplicate actions", asy
     await publish(event);
   });
   try {
-    const dialog = await t.choose("Set as admin");
-    await t.user.click(
-      within(dialog).getByRole("button", { name: "Set as admin" }),
-    );
+    await t.choose("Set as admin");
     await vi.waitFor(() => expect(t.publish).toHaveBeenCalledOnce());
     await expectProfileOnly(t.user, "Morgan");
     await t.user.click(screen.getByRole("button", { name: "Close" }));
@@ -2886,12 +2758,7 @@ it.each(["owner", "admin"])(
       await screen.findByRole("menuitemradio", { name: "Participating" }),
     ).toHaveAttribute("aria-checked", "true");
     await t.user.keyboard("{Escape}");
-    const dialog = await t.choose("Set as admin");
-    expect(dialog).toHaveTextContent("from Participating to Admin");
-    expect(t.publish).not.toHaveBeenCalled();
-    await t.user.click(
-      within(dialog).getByRole("button", { name: "Set as admin" }),
-    );
+    await t.choose("Set as admin");
     await vi.waitFor(() =>
       expect(
         t.session.memberAdministration.snapshot(id).operation?.status,
@@ -3168,31 +3035,32 @@ it("routes plugin additions, retains failed input, locks pending work, and copie
 });
 
 it.each([
-  ["Set to viewing only", "Set to viewing only", "guest"],
-  ["Remove from channel", "Remove member", "remove"],
-])(
-  "routes plugin %s through the checked confirmation",
-  async (choice, button, role) => {
-    const t = await setup();
-    const change = vi.fn(async () => {});
-    pluginPicker(t, {
-      memberActions: { canAdd: false, pending: false, change },
-      accessSettings: null,
-    });
-    await screen.findByText("Morgan");
-    const dialog = await t.choose(choice);
+  ["Set to viewing only", "guest"],
+  ["Remove from channel", "remove"],
+])("routes plugin %s to the plugin", async (choice, role) => {
+  const t = await setup();
+  const change = vi.fn(async () => {});
+  pluginPicker(t, {
+    memberActions: { canAdd: false, pending: false, change },
+    accessSettings: null,
+  });
+  await screen.findByText("Morgan");
+  const dialog = await t.choose(choice);
+  if (role === "remove") {
     expect(change).not.toHaveBeenCalled();
-    await t.user.click(within(dialog).getByRole("button", { name: button }));
-    await vi.waitFor(() =>
-      expect(change).toHaveBeenCalledExactlyOnceWith(
-        { pubkey: t.target.pubkey, expectedRole: "member", role },
-        expect.any(AbortSignal),
-      ),
+    await t.user.click(
+      within(dialog).getByRole("button", { name: "Remove member" }),
     );
-    expect(t.publish).not.toHaveBeenCalled();
-    expect(t.write).not.toHaveBeenCalled();
-  },
-);
+  }
+  await vi.waitFor(() =>
+    expect(change).toHaveBeenCalledExactlyOnceWith(
+      { pubkey: t.target.pubkey, expectedRole: "member", role },
+      expect.any(AbortSignal),
+    ),
+  );
+  expect(t.publish).not.toHaveBeenCalled();
+  expect(t.write).not.toHaveBeenCalled();
+});
 
 it("does not offer plugin additions to a plain member", async () => {
   const t = await setup("member", "absent");
@@ -3227,42 +3095,6 @@ it("cannot grant a plugin guest member-management authority", async () => {
   expect(change).not.toHaveBeenCalled();
 });
 
-it("rechecks plugin add policy while its confirmation is open", async () => {
-  const t = await setup("owner", "absent");
-  const change = vi.fn(async () => {});
-  const props: ChannelMembersDialogProps = {
-    session: t.session,
-    channelId: id,
-    close() {},
-    trigger: { current: null },
-    memberActions: { canAdd: true, pending: false, change },
-  };
-  const view = pluginPicker(t, props);
-  await t.user.type(screen.getByRole("searchbox"), "Morgan");
-  await t.user.click(
-    await screen.findByRole("button", { name: /^Add Morgan .* as$/ }),
-  );
-  await t.user.click(
-    await screen.findByRole("menuitem", {
-      name: "Admin Manage this channel and its members.",
-    }),
-  );
-  const confirm = await screen.findByRole("button", { name: "Add as admin" });
-  expect(confirm).toBeEnabled();
-  view.rerender(
-    <ToastProvider>
-      <ChannelMembersDialog
-        {...props}
-        memberActions={{ canAdd: false, pending: false, change }}
-      />
-    </ToastProvider>,
-  );
-  expect(confirm).toBeDisabled();
-  fireEvent.click(confirm);
-  expect(change).not.toHaveBeenCalled();
-  expect(t.publish).not.toHaveBeenCalled();
-});
-
 it.each(["failed", "settled"] as const)(
   "keeps plugin member-change scrolling scoped to its own completion (%s)",
   async (outcome) => {
@@ -3278,12 +3110,8 @@ it.each(["failed", "settled"] as const)(
     });
     const scrolls = vi.mocked(HTMLElement.prototype.scrollIntoView);
     memberData().scrollTop = 24;
-    const dialog = await t.choose("Set to viewing only");
-    await settledStep();
     try {
-      await t.user.click(
-        within(dialog).getByRole("button", { name: "Set to viewing only" }),
-      );
+      await t.choose("Set to viewing only");
       expect(change).toHaveBeenCalledOnce();
       expect(memberData().scrollTop).toBe(24);
       expect(actionsFor("Morgan")).toHaveFocus();
