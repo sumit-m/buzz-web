@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import type { RegisteredPage } from "../../src/features/pages/service";
 import type { RelayData } from "../../src/features/relay/service";
 
 const RELAY = "a".repeat(64);
@@ -84,6 +86,7 @@ it("runs only the reader's plugins in the community where one is a guest", async
   expect(guest.runsForReader("buzz.channels")).toBe(true);
   expect(guest.runsForReader("buzz.agents")).toBe(false);
   expect(guest.runsForReader("added.later")).toBe(false);
+  expect(guest.runsForReader("sumit-m.buzz-tasks")).toBe(true);
   expect(guest.settingShownToReader("profile")).toBe(true);
   expect(guest.settingShownToReader("plugins")).toBe(false);
 
@@ -115,4 +118,46 @@ it("follows a change of role, and starts as a guest again after a reload", async
   again.listChanged();
   await settled();
   expect(reloaded.isGuest()).toBe(false);
+});
+
+it("lists no page of what a guest has in channels only, and opens Files", async () => {
+  const guest = await import("./guest");
+  const host = relayWith({ [CLIENTS]: "guest" });
+  guest.watchGuest(host.relay);
+  const pages = ["buzz.channels", "buzz-web.files", "sumit-m.buzz-tasks"].map(
+    (pluginId) => ({ pluginId }) as RegisteredPage,
+  );
+  const { result } = renderHook(() => guest.useReaderPages(pages));
+  expect(result.current).toBe(pages);
+  await act(async () => {
+    host.connect();
+    await settled();
+  });
+  expect(result.current).toEqual(pages.slice(0, 2));
+  expect(pages.map(guest.pageListedForReader)).toEqual([true, false, false]);
+});
+
+it("goes by the channel's role in a channel, whatever the community's", async () => {
+  const guest = await import("./guest");
+  const inside = { pubkey: VIEWER, joined: true };
+  const raised = { viewerRole: "member", viewerMembership: inside } as const;
+  const reading = { viewerRole: "guest", viewerMembership: inside } as const;
+  const outside = { viewerMembership: { pubkey: VIEWER, joined: false } };
+  const both = () => {
+    expect([raised, reading].map(guest.isChannelGuest)).toEqual([false, true]);
+    expect([raised, reading, outside].map(guest.hidesPeople)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  };
+  both();
+  expect(guest.isChannelGuest(outside)).toBe(false);
+
+  const host = relayWith({ [CLIENTS]: "guest" });
+  guest.watchGuest(host.relay);
+  host.connect();
+  await settled();
+  both();
+  expect(guest.isChannelGuest(outside)).toBe(true);
 });

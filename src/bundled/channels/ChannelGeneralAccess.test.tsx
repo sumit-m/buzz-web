@@ -205,7 +205,7 @@ it.each([
   ).toBeDisabled();
   expect(
     screen.getByRole("region", { name: "General access" }),
-  ).toHaveTextContent("Only people you add");
+  ).toHaveTextContent(/Only people (you add|added by an admin)/);
   expect(h.load).not.toHaveBeenCalled();
 });
 it("a reused instance moving from a failed read to a channel summary clears the read's state", async () => {

@@ -313,7 +313,7 @@ function setup(
       addChannelMember(owner.session, id, person.pubkey, signal, intent),
   };
 }
-it("adds a private-channel participant explicitly and confirms the live roster using membership capability alone", async () => {
+it("leaves a private-channel person's starting role to the relay and confirms the live roster using membership capability alone", async () => {
   const t = setup();
   await t.ready();
   await t.add();
@@ -324,7 +324,10 @@ it("adds a private-channel participant explicitly and confirms the live roster u
       ["p", t.person.pubkey],
     ]),
   );
-  expect(t.publish.mock.calls[0]?.[0].tags).toContainEqual(["role", "member"]);
+  // LOCAL DIVERGENCE (buzz-web): web/app/channel-roles.ts.
+  expect(
+    t.publish.mock.calls[0]?.[0].tags.some(([tag]: string[]) => tag === "role"),
+  ).toBe(false);
   expect(t.session.channels.list().channels[0]?.members).toContain(
     t.person.pubkey,
   );
@@ -470,12 +473,6 @@ it("doesn't join or race an addition still under way with another role", async (
     "role",
     "guest",
   ]);
-});
-it("adds a participant despite a private channel's saved Guest default", async () => {
-  const t = setup("stream", "private", "guest");
-  await t.ready();
-  await t.managedAdd();
-  expect(t.publish.mock.calls[0]?.[0].tags).toContainEqual(["role", "member"]);
 });
 it.each(["private", "public"] as const)(
   "keeps Solo invitations participatory with a %s chat's Guest visitor default",
@@ -1610,8 +1607,8 @@ it("adds people requested together in one write per role and 100 people", async 
       event.tags.find(([tag]) => tag === "role")?.[1],
     ]),
   ).toEqual([
-    [100, "member"],
-    [1, "member"],
+    [100, undefined],
+    [1, undefined],
     [1, "bot"],
   ]);
   expect(t.members()).toEqual(
@@ -2174,7 +2171,6 @@ it("adds the rest one at a time when the roster can't be read again between writ
     [
       ["p", first],
       ["p", second],
-      ["role", "member"],
     ],
     [
       ["p", t.agent.pubkey],

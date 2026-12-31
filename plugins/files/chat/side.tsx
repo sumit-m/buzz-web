@@ -9,6 +9,7 @@ import type { Panels } from "../../../src/features/panels/service";
 import type { RelaySession } from "../../../src/features/relay/session";
 import { ChatCircleIcon } from "../../../src/shared/design-system/icons/index";
 import { IconButton } from "../../../src/shared/design-system/ui/IconButton";
+import { isChannelGuest } from "../../../web/app/guest";
 import styles from "../Files.module.css";
 import { ChatPane } from "./ChatPane";
 import type { ChatSubject } from "./view";
@@ -77,10 +78,9 @@ export function useChatSide({
     writeOpen(shown);
     setOpen(shown);
   };
-  const type = channelId
-    ? session.channels.get?.(channelId)?.channelType
-    : undefined;
-  const can = !!channelId && type !== "dm";
+  const channel = channelId ? session.channels.get?.(channelId) : undefined;
+  const type = channel?.channelType;
+  const can = !!channelId && type !== "dm" && !isChannelGuest(channel);
   const chatting = open && can;
   return {
     ref: split.ref,

@@ -1,4 +1,4 @@
-// Built from github.com/sumit-m/buzz-tasks at b0ba8ab by update.sh: change it there.
+// Built from github.com/sumit-m/buzz-tasks at 0e26282 by update.sh: change it there.
 // biome-ignore-all lint: built
 // biome-ignore-all format: built
 const load = (React) => {
@@ -485,6 +485,7 @@ react = __toESM(react);
 		changeLanes: "admins"
 	};
 	const isAdmin = (role) => role === "owner" || role === "admin";
+	const rolesHidden = (role) => !role || role === "guest";
 	function may(role, action, permissions) {
 		if (isAdmin(role)) return true;
 		if (role !== "member" && role !== "bot") return false;
@@ -1731,6 +1732,7 @@ react = __toESM(react);
 			roster: /* @__PURE__ */ new Map(),
 			role: void 0,
 			archived: false,
+			found: true,
 			hasTasks: true,
 			solo: false
 		};
@@ -1792,6 +1794,7 @@ react = __toESM(react);
 		const settingId = (type) => derivedId(channel, type, "channel");
 		const trusted = /* @__PURE__ */ new Map();
 		const wasAdmin = async (event) => {
+			if (rolesHidden(state.role)) return true;
 			if (isAdmin(state.roster.get(event.pubkey))) return true;
 			const changes = await Promise.all([
 				read({
@@ -1925,6 +1928,7 @@ react = __toESM(react);
 				roster,
 				role: roster.get(viewer),
 				archived: !!about && tag(about, "archived") === "true",
+				found: !!about,
 				hasTasks: hasTasks((about && tag(about, "t")) ?? "stream"),
 				solo: !!about?.tags.some(([name, value]) => name === "t" && value === SOLO)
 			});
@@ -2765,8 +2769,8 @@ react = __toESM(react);
 				board.subscribe(look);
 				look();
 			});
-			const { hasTasks, roster } = board.snapshot();
-			if (!roster.size) throw new Error("There is no such channel, or you can't see it.");
+			const { found, hasTasks } = board.snapshot();
+			if (!found) throw new Error("There is no such channel, or you can't see it.");
 			if (!hasTasks) throw new Error("Direct messages have no tasks. Give a channel.");
 			return await work({
 				board,
@@ -9101,7 +9105,7 @@ react = __toESM(react);
 			const known = [...joined, ...elsewhere.map(channelOf)];
 			return new Map(known.map((id) => {
 				const roster = rosters.get(id) ?? /* @__PURE__ */ new Map();
-				const trusted = (event) => event && isAdmin(roster.get(event.pubkey)) ? event : void 0;
+				const trusted = (event) => event && (rolesHidden(roster.get(viewer)) || isAdmin(roster.get(event.pubkey))) ? event : void 0;
 				const allowed = trusted(of(id, TYPE.permissions));
 				const permissions = (allowed && permissionsOf(allowed)) ?? DEFAULT_PERMISSIONS;
 				const newest = of(id, TYPE.lanes);

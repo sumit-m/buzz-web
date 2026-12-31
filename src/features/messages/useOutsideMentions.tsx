@@ -18,6 +18,7 @@ import {
 } from "./mention-admission";
 import { undoAgentAdd } from "./agent-add-undo";
 import { canAddMembers } from "../channel-members/members";
+import { addsPeople } from "../../../web/app/channel-roles";
 import { channelText } from "../channels/channel-icon";
 import type { ChannelSummary } from "../relay/contracts";
 import type { RelaySession } from "../relay/session";
@@ -135,6 +136,14 @@ export function useOutsideMentions({
         ? directMessageAddsAgents(session, channel, fixed)
         : canAddMembers(session, channel)),
   );
+  // LOCAL DIVERGENCE (buzz-web): members of a channel add only their own agents.
+  const canAddOthers = useListedChannel(
+    session.channels,
+    channelId,
+    addsPeople,
+  );
+  const mayAdd = (pubkey: string) =>
+    canAdd && (canAddOthers || ownAgents(session).has(pubkey));
   const isPrivate = useListedChannel(
     session.channels,
     channelId,
@@ -312,7 +321,9 @@ export function useOutsideMentions({
       ...agentsJoining,
       ...missing.filter(
         (person) =>
-          !agentsJoining.includes(person) && captured.includes(person.pubkey),
+          !agentsJoining.includes(person) &&
+          captured.includes(person.pubkey) &&
+          (addsPeople(channel) || mine.has(person.pubkey)),
       ),
     ];
     const references = missing
@@ -440,7 +451,8 @@ export function useOutsideMentions({
       data-outside-mentions=""
     >
       {outside.map((person) => {
-        const on = canAdd && chosen.includes(person.pubkey);
+        const addable = mayAdd(person.pubkey);
+        const on = addable && chosen.includes(person.pubkey);
         const control = `${id}-${person.pubkey}`;
         return (
           <div
@@ -477,7 +489,7 @@ export function useOutsideMentions({
                     </span>
                   ) : null}
                 </>
-              ) : canAdd ? (
+              ) : addable ? (
                 <>
                   <strong>{person.name}</strong> isn't in this {place} and won't
                   be notified.
@@ -489,7 +501,7 @@ export function useOutsideMentions({
                 </>
               )}
             </span>
-            {canAdd ? (
+            {addable ? (
               <span
                 className={styles.toggle}
                 onPointerDown={() => {
@@ -518,7 +530,9 @@ export function useOutsideMentions({
     covered: outside.map((person) => person.pubkey),
     /** Outside people who stay references if sent now: their chips are muted. */
     muted: outside
-      .filter((person) => !canAdd || !chosen.includes(person.pubkey))
+      .filter(
+        (person) => !mayAdd(person.pubkey) || !chosen.includes(person.pubkey),
+      )
       .map((person) => person.pubkey),
     prepare,
     strip,

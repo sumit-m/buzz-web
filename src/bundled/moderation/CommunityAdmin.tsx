@@ -502,7 +502,7 @@ function Members({
                     : pending.action === "remove-maintainer"
                       ? "They lose the Maintainer grant. Their community role stays Member."
                       : pending.action === "guest"
-                        ? "They keep their channels but can only read, and they no longer see other members. Their agents lose access."
+                        ? "They keep only their channels, and become a guest in each: they can read there, but not post or see who else is in it. A channel admin can change that later. Their agents lose access."
                         : pending.member.role === "guest"
                           ? "They can post in public channels and see other members. Private channels stay read-only until a channel admin changes their role."
                           : "They will no longer be able to invite people or manage members."

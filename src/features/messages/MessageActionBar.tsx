@@ -11,7 +11,6 @@ import {
   type ReactNode,
   type ReactElement,
   type RefObject,
-  useMemo,
 } from "react";
 import {
   CheckIcon,
@@ -49,7 +48,6 @@ import {
 } from "../../shared/clipboard";
 import { useCopyFeedback } from "../../shared/CopyFeedback";
 import { captureSelectedQuote, quoteSelection } from "./selection-quote";
-import { useGuest } from "../../../web/app/guest";
 
 const AfterMenuClose = createContext<
   ((action: () => void) => void) | undefined
@@ -163,21 +161,7 @@ export function MessageContextMenus({ children }: { children: ReactElement }) {
   );
 }
 
-export function MessageActionBar(given: Props) {
-  // LOCAL DIVERGENCE: guests of the community only read (web/app/guest.ts).
-  const guest = useGuest();
-  const props = useMemo(
-    () =>
-      guest
-        ? {
-            ...given,
-            onReply: undefined,
-            onForward: undefined,
-            onSendToChannel: undefined,
-          }
-        : given,
-    [guest, given],
-  );
+export function MessageActionBar(props: Props) {
   const active = useConversationPresentation();
   const menus = useContext(RowMenus);
   const hosted =

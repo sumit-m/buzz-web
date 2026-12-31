@@ -563,19 +563,17 @@ it("cancels an addition from the split menu and retains the search and keyboard 
   );
 });
 
-it.each(["member", "guest"])(
-  "hides role additions from a %s",
-  async (actor) => {
-    const t = await setup(actor, "absent");
-    await t.user.type(screen.getByRole("searchbox"), "Morgan");
-    if (actor === "member")
-      await screen.findByRole("button", { name: /^Add Morgan \(.*\)$/ });
-    expect(
-      screen.queryByRole("button", { name: /^Add Morgan .* as$/ }),
-    ).not.toBeInTheDocument();
-    expect(t.publish).not.toHaveBeenCalled();
-  },
-);
+it.each(["member", "guest"])("offers a %s nobody to add", async (actor) => {
+  const t = await setup(actor, "absent");
+  await t.user.type(screen.getByRole("searchbox"), "Morgan");
+  // LOCAL DIVERGENCE (buzz-web): web/app/channel-roles.ts.
+  if (actor === "member")
+    await screen.findByText(/owners and admins can add people/);
+  expect(
+    screen.queryByRole("button", { name: /^Add Morgan/ }),
+  ).not.toBeInTheDocument();
+  expect(t.publish).not.toHaveBeenCalled();
+});
 
 it("disables an addition confirmation if the person joins with a different role", async () => {
   const t = await setup("owner", "absent");
@@ -1462,7 +1460,7 @@ it.each(["member", "guest"])(
     await expectProfileOnly(t.user, "Morgan");
     expect(screen.getByRole("searchbox")).toHaveAttribute(
       "placeholder",
-      actor === "guest" ? "Search members" : "Add people and agents",
+      actor === "guest" ? "Search members" : "Add your agents",
     );
   },
 );
@@ -2482,7 +2480,7 @@ it("closing Members aborts the DM waiter and prevents late navigation", async ()
 
 it("shows action feedback above the member list so a long roster cannot hide it", async () => {
   const t = await setup(
-    "member",
+    "admin",
     "absent",
     true,
     undefined,

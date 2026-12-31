@@ -37,6 +37,7 @@ import {
   claimsThreadOpens,
   offerMessageLink,
 } from "../features/pages/message-link";
+import { useReaderPages } from "../../web/app/guest";
 
 const channelsKey = "buzz.channels/channels";
 
@@ -251,9 +252,9 @@ export function useAppNavigation(
     services.communities.subscribe,
     services.communities.snapshot,
   );
-  const pages = useSyncExternalStore(
-    services.pages.subscribe,
-    services.pages.snapshot,
+  // LOCAL DIVERGENCE: some pages don't open for a guest (web/app/guest.ts).
+  const pages = useReaderPages(
+    useSyncExternalStore(services.pages.subscribe, services.pages.snapshot),
   );
   const plugins = useSyncExternalStore(
     services.plugins.subscribe,

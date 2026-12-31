@@ -94,22 +94,20 @@ const knownAgent = (session: RelaySession, pubkey: string) =>
  * of the admission default for public visitors. */
 function additionRole(
   session: RelaySession,
-  channelId: string,
   pubkey: string,
   soloParticipant: boolean,
   intent?: MemberAdditionIntent,
 ) {
-  const current = channelOf(session, channelId);
-  return intent?.role
-    ? intent.role
-    : knownAgent(session, pubkey)
+  // LOCAL DIVERGENCE (buzz-web): the relay picks the role people start with,
+  // in private channels too (web/app/channel-roles.ts).
+  return (
+    intent?.role ??
+    (knownAgent(session, pubkey)
       ? "bot"
-      : soloParticipant ||
-          (current?.visibility === "private" &&
-            (current.channelType === "stream" ||
-              current.channelType === "forum"))
+      : soloParticipant
         ? "member"
-        : undefined;
+        : undefined)
+  );
 }
 
 /** Reuse the outbox's durable operation on retry, including an unknown result. */
@@ -527,7 +525,8 @@ async function addOneMember(
       );
     // Membership resolves the original command, even when its grant was Guest.
     // Do not promote a newer role or replay the old command after removal.
-    if (role === "guest") {
+    // LOCAL DIVERGENCE (buzz-web): outside Solo chats Guest is the usual start.
+    if (role === "guest" && soloParticipant) {
       await outbox.acknowledge(pending.event.id);
       check();
       intent.confirmed = true;
@@ -590,13 +589,7 @@ async function addOneMember(
   return confirmAddition(id);
 
   function invitation() {
-    const role = additionRole(
-      session,
-      channelId,
-      pubkey,
-      soloParticipant,
-      intent,
-    );
+    const role = additionRole(session, pubkey, soloParticipant, intent);
     return {
       kind: 9000,
       content: "",
@@ -809,7 +802,6 @@ async function addMemberBatch(
     if (!before.members?.includes(key)) {
       const role = additionRole(
         session,
-        channelId,
         key,
         soloParticipant,
         intents.get(key),

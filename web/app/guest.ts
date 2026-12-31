@@ -1,29 +1,54 @@
-// LOCAL DIVERGENCE (buzz-web): the app for a guest of the open community, who
-// only reads. The relay enforces that; here everything a guest can't use is
-// left out. Upstream asks this module in a few places: which plugins run
-// (src/plugins/manager.ts), the sidebar, the account menu, Settings and the
-// notice under a channel.
-import { useSyncExternalStore } from "react";
+// LOCAL DIVERGENCE (buzz-web): the two guest roles. The community's role says
+// which parts of the app someone gets: a guest of the community has channels,
+// the account and short Settings. The channel's role says what they see and do
+// in a channel, the same for everyone with that role. The relay enforces both;
+// here what they can't use is left out. Upstream asks this module in a few
+// places: which plugins run (src/plugins/manager.ts), which pages open, the
+// sidebar, the account menu, Settings, and a channel's header and messages.
+import { useMemo, useSyncExternalStore } from "react";
 import {
   MEMBERSHIP_KIND,
   membersFromSnapshot,
 } from "../../src/features/communities/roster";
+import type { RegisteredPage } from "../../src/features/pages/service";
+import type { ChannelSummary } from "../../src/features/relay/contracts";
 import type { RelayData } from "../../src/features/relay/service";
 
-/** Plugins a guest needs to read messages, and their private key's page. Any
- * other plugin doesn't run for a guest, those added later included. */
+/** Plugins that run for a guest of the community: what a channel shows and
+ * what writing in one needs, and their private key's page. Any other plugin
+ * doesn't run for a guest, those added later included. */
 const FOR_GUESTS: ReadonlySet<string> = new Set([
   "buzz.channels",
   "buzz.charts",
   "buzz.diffs",
   "buzz.emoji",
+  "buzz.huddles",
   "buzz.identity-naming",
   "buzz.links",
+  "buzz.mentions",
   "buzz.mermaid",
   "buzz.voice-notes",
   "buzz.web-previews",
+  "buzz-web.agent-colours",
+  "buzz-web.channel-admin",
+  "buzz-web.composer",
   "buzz-web.key-backup",
+  "buzz-web.media",
   "buzz-web.viewer",
+]);
+
+/** Pages that links in a channel lead to: a repository's address opens in
+ * Files by way of Buzz's own page (repo-page.tsx). */
+const OPENED_BY_LINKS: ReadonlySet<string> = new Set([
+  "buzz.repos",
+  "buzz-web.files",
+]);
+
+/** Plugins that run for a guest of the community in channels only: their
+ * pages are in no list, and open from a link if at all. */
+const IN_CHANNELS_ONLY: ReadonlySet<string> = new Set([
+  ...OPENED_BY_LINKS,
+  "sumit-m.buzz-tasks",
 ]);
 
 const SETTINGS_FOR_GUESTS: ReadonlySet<string> = new Set([
@@ -80,7 +105,42 @@ export const useGuest = () =>
   useSyncExternalStore(onGuestChange, isGuest, isGuest);
 
 export const runsForReader = (pluginId: string) =>
-  !guest || FOR_GUESTS.has(pluginId);
+  !guest || FOR_GUESTS.has(pluginId) || IN_CHANNELS_ONLY.has(pluginId);
+
+export const pageListedForReader = ({ pluginId }: { pluginId: string }) =>
+  !guest || !IN_CHANNELS_ONLY.has(pluginId);
+
+/** The pages that open for the reader. */
+export function useReaderPages(pages: readonly RegisteredPage[]) {
+  const reader = useGuest();
+  return useMemo(
+    () =>
+      reader
+        ? pages.filter(
+            (page) =>
+              OPENED_BY_LINKS.has(page.pluginId) || pageListedForReader(page),
+          )
+        : pages,
+    [reader, pages],
+  );
+}
+
+type Channel = Pick<
+  ChannelSummary,
+  "cached" | "viewerMembership" | "viewerRole"
+>;
+
+/** Whether the reader is a guest of this channel. A guest of the community is
+ * also one where they are not in the channel. */
+export const isChannelGuest = (channel: Channel | undefined) =>
+  channel?.viewerRole === "guest" ||
+  (guest && !!channel && !channel.viewerRole);
+
+/** Whether the relay tells the reader who is in this channel: not its guests,
+ * nor people who read a public channel without being in it. */
+export const hidesPeople = (channel: Channel | undefined) =>
+  isChannelGuest(channel) ||
+  (!!channel && !channel.cached && channel.viewerMembership?.joined === false);
 
 export const settingShownToReader = (section: string) =>
   !guest || SETTINGS_FOR_GUESTS.has(section);

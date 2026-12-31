@@ -57,9 +57,10 @@ export function ChannelLifecycleMenu({
   const opened = useValueAtMenuOpen(
     offer && ownerPending ? ownerAgentGrant(offer, !!channel.archived) : offer,
   );
-  // LOCAL DIVERGENCE: guests are in every public channel and can't leave one.
+  // LOCAL DIVERGENCE: a guest of the community hides no conversations.
   const guest = useGuest();
-  const shows = (can: LifecycleGrant) => !guest && !!opened?.[can];
+  const shows = (can: LifecycleGrant) =>
+    !!opened?.[can] && !(guest && can === "canHide");
   const blocked = (can: LifecycleGrant) => disabled || !offer?.[can];
   // Archive never turns into Unarchive in place: that's a different action.
   const archive = opened?.canUnarchive ? "canUnarchive" : "canArchive";

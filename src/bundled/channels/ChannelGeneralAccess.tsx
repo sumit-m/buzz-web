@@ -25,6 +25,7 @@ import {
   EyeIcon,
 } from "../../shared/design-system/icons";
 import styles from "./ChannelMembersDialog.module.css";
+import { addsPeople } from "../../../web/app/channel-roles";
 import { privacyConsequence } from "./ChannelPrivacyConfirmation";
 import {
   SOLO_ACCESS_DISCLOSURE,
@@ -117,6 +118,8 @@ export function ChannelGeneralAccess({
       mayHaveGuestMembers={mayHaveGuestMembers}
       summary={channel && capability.summaryAccess?.(channel)}
       autoJoin={channel?.autoJoin ?? false}
+      // LOCAL DIVERGENCE (buzz-web): members of a channel add nobody.
+      viewerAdds={!channel || addsPeople(channel)}
       policy={policy}
     />
   );
@@ -129,6 +132,7 @@ function ChannelGeneralAccessEditor({
   mayHaveGuestMembers,
   summary,
   autoJoin,
+  viewerAdds,
   policy,
 }: {
   capability: ChannelDetailsCapability;
@@ -138,6 +142,7 @@ function ChannelGeneralAccessEditor({
   /** Absent without a summary the capability accepts; a details read supplies access. */
   summary: ChannelAccess | undefined;
   autoJoin: boolean;
+  viewerAdds: boolean;
   policy: GeneralAccessPolicy | undefined;
 }) {
   const attempt = useSyncExternalStore(capability.subscribe, () =>
@@ -316,7 +321,9 @@ function ChannelGeneralAccessEditor({
             <div className={styles.accessSummary}>
               <p className="text-body-sm">
                 {access === "private"
-                  ? "Only people you add"
+                  ? viewerAdds
+                    ? "Only people you add"
+                    : "Only people added by an admin"
                   : access
                     ? "Anyone in the community"
                     : "General access"}

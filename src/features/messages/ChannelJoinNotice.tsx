@@ -160,8 +160,8 @@ export function ChannelJoinNotice({
   };
   const readOnly = guest || joinRole === "guest";
   const canJoin = !archived && !guest && joinable && !!lifecycle?.available;
-  // LOCAL DIVERGENCE: guests of the community only ever read; no need to say so.
-  if (communityGuest && !archived) return null;
+  // LOCAL DIVERGENCE: a channel's guests only read there; no need to say so.
+  if (!archived && (guest || (communityGuest && !canJoin))) return null;
   return (
     <section
       ref={notice}
@@ -195,13 +195,16 @@ export function ChannelJoinNotice({
           >
             {archived
               ? (archivedMessage ?? `This ${place} is archived`)
-              : readOnly
-                ? joinRole === "guest"
-                  ? `This ${place} is read-only${canJoin ? ". Join to keep it in your sidebar and appear as a viewer." : ""}`
-                  : "Read-only access"
-                : canJoin
-                  ? `Join ${place} to send messages`
-                  : `You’re previewing this ${place}`}
+              : // LOCAL DIVERGENCE: joining gives a guest no right to write.
+                communityGuest
+                ? "Join to see unread messages and get notifications"
+                : readOnly
+                  ? joinRole === "guest"
+                    ? `This ${place} is read-only${canJoin ? ". Join to keep it in your sidebar and appear as a viewer." : ""}`
+                    : "Read-only access"
+                  : canJoin
+                    ? `Join ${place} to send messages`
+                    : `You’re previewing this ${place}`}
           </p>
         )}
         {canJoin && !requested && (

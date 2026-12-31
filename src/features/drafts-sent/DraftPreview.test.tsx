@@ -2003,7 +2003,8 @@ it.each([false, true])(
       ).not.toBeNull(),
     );
     expect(within(region).queryByRole("textbox")).toBeNull();
-    expect(within(region).getByText("Read-only access")).toBeInTheDocument();
+    // LOCAL DIVERGENCE (buzz-web): a channel's guests get no read-only notice.
+    expect(within(region).queryByText("Read-only access")).toBeNull();
   },
 );
 

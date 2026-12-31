@@ -78,6 +78,7 @@ import { thumbnail } from "./thumbnails";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { CopyLinkButton, CopyLinkItem } from "./FilesLink";
+import { useGuest } from "../../web/app/guest";
 import { PAGE_ID, PLUGIN_ID } from "./page";
 import { REF } from "./refs";
 
@@ -787,11 +788,13 @@ export function FilesTab({
 
 export function FilesPage({
   chat,
+  goBack,
   navigation,
   open,
   relay,
 }: PageProps & {
   chat: ChatHost;
+  goBack: Navigation["back"];
   open: Navigation["open"];
   relay: RelayData;
 }) {
@@ -862,11 +865,20 @@ export function FilesPage({
       ]}
     />
   );
+  const guest = useGuest();
+  if (guest && !route && !folderRoute)
+    return (
+      <FullPageSurface aria-label="Files">
+        <p className="p-4 text-body">
+          Repositories and Folders open from links in your channels.
+        </p>
+      </FullPageSurface>
+    );
   return (
     <FullPageSurface aria-label="Files">
       {session && folderRoute ? (
         <FolderPage
-          back={() => toFolders({ list: "folders" })}
+          back={guest ? goBack : () => toFolders({ list: "folders" })}
           chat={chat}
           go={toFolders}
           key={folderRoute.folder}
@@ -876,7 +888,7 @@ export function FilesPage({
       ) : session && route ? (
         // A repository's own tabs head the page, as in 0.X.
         <RepositoryPage
-          back={() => go(null)}
+          back={guest ? goBack : () => go(null)}
           chat={chat}
           go={go}
           key={`${route.owner}/${route.dtag}`}
