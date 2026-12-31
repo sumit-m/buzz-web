@@ -19,6 +19,11 @@ import {
   useAgentSaveReports,
 } from "../../features/agents/AgentSaveButton";
 import { DiscardChanges } from "../../shared/design-system/ui/DiscardChanges";
+import {
+  AgentAccessSection,
+  useListedAgent,
+} from "../../../web/app/agent-access";
+import { mayUse } from "../../../web/app/agent-directory";
 import { AgentDetails } from "../agents/AgentDetails";
 import { AgentMessageButton } from "../agents/AgentMessageButton";
 import { useAgents } from "../../features/agents/react";
@@ -645,6 +650,9 @@ function ProfileDetails({
   }, [focusVersionHistory, selectedTab]);
   const community = panelCommunity(scope, viewer);
   const communityOrigin = community?.communityOrigin;
+  // LOCAL DIVERGENCE (buzz-web): who can use a server agent, and no Message
+  // on one that wouldn't answer.
+  const listed = useListedAgent(pubkey, displayAgent ? scope : undefined);
   const npub = profileTarget(pubkey)?.slice(6) ?? pubkey;
   const keyRow = (
     <ProfileCopyField
@@ -687,7 +695,7 @@ function ProfileDetails({
   const scoped =
     navigation && community ? { navigation, scope: community } : undefined;
   const {
-    available: canMessage,
+    available: messageable,
     opening: openingMessage,
     error: messageError,
     open: openMessage,
@@ -702,6 +710,7 @@ function ProfileDetails({
       if (target) void scoped.navigation.open(target);
     },
   });
+  const canMessage = messageable && (!listed || mayUse(listed, viewer));
   const canEdit = !!scoped && viewer === pubkey;
   // Settings edits the selected community's profile, so bind it to this one.
   const editProfile = () =>
@@ -1024,9 +1033,16 @@ function ProfileDetails({
                       username={
                         displayAgent ? undefined : profile?.verified?.username
                       }
-                      about={profile?.about}
+                      about={listed?.about ?? profile?.about}
                       timeZone={profile?.tz}
                     />
+                    {listed && (
+                      <AgentAccessSection
+                        agent={listed}
+                        session={session}
+                        viewer={viewer}
+                      />
+                    )}
                     {!profile?.verified && !displayAgent && presenceLabel && (
                       <p className="text-body-sm text-secondary">
                         {presenceLabel}

@@ -1,7 +1,9 @@
 // The Server agents plugin's routes (plugins/server-agents). This worker signs
-// each request as the owner (NIP-98; it alone holds the key) and passes it to
+// each request as the viewer (NIP-98; it alone holds the key) and passes it to
 // buzz-agents' API beside the community's relay (`/server-agents/`), which
-// answers only the agents' owner. `community` names the relay (community.ts).
+// answers only the agents' owner, and any member for the directory.
+// `community` names the relay (community.ts).
+//   GET  /api/web/server-agents/directory                  who owns and may use each
 //   GET  /api/web/server-agents/agents                     the server's agents
 //   POST /api/web/server-agents/agents/<pubkey>/activate   {auth}
 //   POST /api/web/server-agents/agents                     a new agent
@@ -31,6 +33,7 @@ export const AGENT_ROUTES = "/api/web/server-agents/";
 
 const ROUTE =
   /^agents(?:\/([0-9a-f]{64})\/(activate|edit|delete|disable|enable|runtime|start|stop|restart|log|cancel|instructions|settings))?$/;
+const DIRECTORY = "directory";
 const HARNESS_ROUTE = /^harnesses(?:\/([a-z]{1,32})\/offer)?$/;
 const READS = new Set(["runtime", "log"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -56,12 +59,14 @@ export async function serverAgents(
   const path = asked.pathname.slice(AGENT_ROUTES.length);
   const harnesses = HARNESS_ROUTE.exec(path);
   const route = harnesses ? null : ROUTE.exec(path);
-  if (!route && !harnesses) return json(404, { error: "Unknown agents route" });
+  if (!route && !harnesses && path !== DIRECTORY)
+    return json(404, { error: "Unknown agents route" });
   const [, agent, action] = route ?? [];
   // Instructions and settings are read with GET and replaced with POST; the
   // agents list is read with GET, and a new agent made with POST.
   const method =
     harnesses ||
+    path === DIRECTORY ||
     READS.has(action ?? "") ||
     ((!action || action === "instructions" || action === "settings") &&
       request.method === "GET")

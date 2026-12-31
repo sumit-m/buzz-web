@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { agentUnavailable } from "../agents/choices";
 import { messagePersonLink } from "../direct-messages/message-person";
 import type { RelaySession } from "../relay/session";
+// LOCAL DIVERGENCE (buzz-web): someone else's server agent can be messaged by
+// those it takes instructions from.
+import { useUsableAgents } from "../../../web/app/agent-directory";
 
 const noSubscribe = () => () => {};
 
@@ -25,9 +28,11 @@ export function useProfileMessage({
   const attempt = useRef<AbortController | null>(null);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
+  const usable = useUsableAgents(enabled && agent ? session?.scope : undefined);
   const messageable = () =>
     enabled &&
     (!agent ||
+      (!!session && usable.has(pubkey) && !agentUnavailable(session, pubkey)) ||
       (!!session &&
         session.agentChoices
           .snapshot()

@@ -2,6 +2,7 @@ import { Virtualizer } from "virtua";
 import { Popover } from "@base-ui/react/popover";
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useAgentChoices } from "../agents/use-choices";
+import { useUsableAgents } from "../../../web/app/agent-directory";
 import { agentUnavailable } from "../agents/choices";
 import type { RelaySession } from "../relay/session";
 import { MatchedLabel } from "../search/MatchedLabel";
@@ -170,6 +171,8 @@ export function RecipientPicker({
     settled: !directory.loading,
   });
   const agents = useAgentChoices(session, true, true);
+  // LOCAL DIVERGENCE (buzz-web): and other people's agents one may use.
+  const usable = useUsableAgents(scope);
   const removal = useChipRemoval();
   const atLimit = !!selectedChannel || selected.length >= maxRecipients;
   const needle = query.trim().toLowerCase();
@@ -199,7 +202,10 @@ export function RecipientPicker({
     identities,
     keys: peopleKeys,
   } = useMemo(() => {
-    const controlled = new Set(agents.selectable.map((agent) => agent.pubkey));
+    const controlled = new Set([
+      ...agents.selectable.map((agent) => agent.pubkey),
+      ...usable,
+    ]);
     const relationships = peopleRelationships(channels, controlled);
     // Folded once per search: filtering and ranking read only the tier, so they
     // skip the highlight positions that `matchPerson` builds for every name.
@@ -380,6 +386,7 @@ export function RecipientPicker({
   }, [
     agents.selectable,
     agents.identities,
+    usable,
     peopleOnly,
     channels,
     profiles,

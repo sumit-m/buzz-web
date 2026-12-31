@@ -3,10 +3,15 @@
  * (`web/broker/server-agents.ts`), which signs each request as the owner.
  */
 import type { NipOaAuthorization } from "../../src/features/host/service";
+import {
+  type ListedAgent,
+  rereadAgentDirectory,
+} from "../../web/app/agent-directory";
 import { callServer, serverRoute } from "../shared/server-call";
 
 const ROUTES = "/api/web/server-agents/agents";
 const HARNESS_ROUTES = "/api/web/server-agents/harnesses";
+const DIRECTORY = "/api/web/server-agents/directory";
 
 export type ServerAgent = Readonly<{
   pubkey: string;
@@ -122,6 +127,13 @@ const route = (
   params: Record<string, string> = {},
 ) => serverRoute(ROUTES, community, path, params);
 
+/** The community's agents as any of its members sees them. */
+export const listDirectory = async (community: string) =>
+  (await callServer<ListedAgent[]>(
+    serverRoute(DIRECTORY, community),
+    AbortSignal.timeout(30_000),
+  )) ?? [];
+
 export async function listServerAgents(community: string, signal: AbortSignal) {
   return (await callServer<ServerAgent[]>(route(community), signal)) ?? [];
 }
@@ -158,14 +170,17 @@ export const setEnabled = (
     route(community, `/${pubkey}/${enabled ? "enable" : "disable"}`),
     signal,
     {},
-  );
+  ).finally(rereadAgentDirectory);
 
 export const editAgent = (
   community: string,
   pubkey: string,
   edit: Edit,
   signal: AbortSignal,
-) => callServer<void>(route(community, `/${pubkey}/edit`), signal, edit);
+) =>
+  callServer<void>(route(community, `/${pubkey}/edit`), signal, edit).finally(
+    rereadAgentDirectory,
+  );
 
 /** A new agent in `community`; the app then activates it with the owner's
  * attestation, which starts it. */
@@ -275,7 +290,11 @@ export const writeSettings = (
   settings: Settings & { effort: string },
   signal: AbortSignal,
 ) =>
-  callServer<void>(route(community, `/${pubkey}/settings`), signal, settings);
+  callServer<void>(
+    route(community, `/${pubkey}/settings`),
+    signal,
+    settings,
+  ).finally(rereadAgentDirectory);
 
 /** Asks the agent to cancel its turn in the channel, over the relay. */
 export const cancelTurn = (

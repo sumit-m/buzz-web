@@ -7,6 +7,9 @@
 // sidebar, the account menu, Settings, and a channel's header and messages.
 import { useMemo, useSyncExternalStore } from "react";
 import {
+  MAINTAINER,
+  type Member,
+  managesCommunity,
   MEMBERSHIP_KIND,
   membersFromSnapshot,
 } from "../../src/features/communities/roster";
@@ -89,6 +92,8 @@ function remember(community: string, isGuest: boolean) {
 }
 
 let guest = false;
+/** The person's entry in the open community's list, once it was read. */
+let entry: Member | undefined;
 const listeners = new Set<() => void>();
 
 /** Whether the person is a guest of the open community. */
@@ -103,6 +108,14 @@ export function onGuestChange(listener: () => void) {
 
 export const useGuest = () =>
   useSyncExternalStore(onGuestChange, isGuest, isGuest);
+
+/** Whether the person may make agents: the community's owners, admins and
+ * maintainers. A role not read yet doesn't take the choice away. */
+const makesAgents = () =>
+  !entry || managesCommunity(entry.role) || entry.grants.includes(MAINTAINER);
+
+export const useMakesAgents = () =>
+  useSyncExternalStore(onGuestChange, makesAgents, makesAgents);
 
 export const runsForReader = (pluginId: string) =>
   !guest || FOR_GUESTS.has(pluginId) || IN_CHANNELS_ONLY.has(pluginId);
@@ -145,9 +158,10 @@ export const hidesPeople = (channel: Channel | undefined) =>
 export const settingShownToReader = (section: string) =>
   !guest || SETTINGS_FOR_GUESTS.has(section);
 
-function set(next: boolean) {
-  if (next === guest) return;
+function set(next: boolean, member?: Member) {
+  if (next === guest && member === entry) return;
   guest = next;
+  entry = member;
   for (const listener of listeners) listener();
 }
 
@@ -168,11 +182,11 @@ export function watchGuest(relay: RelayData) {
     );
     const latest = [...events].sort((a, b) => b.created_at - a.created_at)[0];
     if (key !== connected || !latest) return;
-    const role = membersFromSnapshot(latest, author).find(
-      (member) => member.pubkey === viewer,
-    )?.role;
-    remember(here, role === "guest");
-    set(role === "guest");
+    const member = membersFromSnapshot(latest, author).find(
+      ({ pubkey }) => pubkey === viewer,
+    );
+    remember(here, member?.role === "guest");
+    set(member?.role === "guest", member);
   };
 
   const follow = () => {

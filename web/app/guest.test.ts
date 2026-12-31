@@ -137,6 +137,22 @@ it("lists no page of what a guest has in channels only, and opens Files", async 
   expect(pages.map(guest.pageListedForReader)).toEqual([true, false, false]);
 });
 
+it("lets the community's managers make agents, not its members", async () => {
+  const guest = await import("./guest");
+  const roles = { [CLIENTS]: "member" };
+  const host = relayWith(roles);
+  guest.watchGuest(host.relay);
+  const { result } = renderHook(() => guest.useMakesAgents());
+  expect(result.current).toBe(true);
+  host.connect();
+  await act(settled);
+  expect(result.current).toBe(false);
+  roles[CLIENTS] = "admin";
+  host.listChanged();
+  await act(settled);
+  expect(result.current).toBe(true);
+});
+
 it("goes by the channel's role in a channel, whatever the community's", async () => {
   const guest = await import("./guest");
   const inside = { pubkey: VIEWER, joined: true };
