@@ -5,7 +5,7 @@ import {
 } from "../../features/search/checked-first";
 import { candidatesFor, onAutomatic } from "../../features/agents/recommended";
 import { visibleTeams } from "../../features/agents/visible-teams";
-import { profileKey } from "../../features/profiles/target";
+import { profileKey, profileTarget } from "../../features/profiles/target";
 import type { JsonValue } from "../../features/navigation/targets";
 import {
   historyActive,
@@ -22,6 +22,24 @@ import {
 import { usePanelSplit } from "../../features/panels/usePanelSplit";
 import { AgentDetails, useSyncLine } from "./AgentDetails";
 import { ProfileArchiveNotice } from "../profiles/ProfileArchiveNotice";
+// LOCAL DIVERGENCE (buzz-web): the community's server agents, in cards or
+// rows, with the profile of one that is someone else's.
+import {
+  type ListedAgent,
+  othersAgents,
+  useAgentDirectory,
+} from "../../../web/app/agent-directory";
+import {
+  agentListClass,
+  AgentLayoutSwitch,
+  AgentRow,
+  AgentRowsHead,
+  OthersAgents,
+  type RowReader,
+  useAgentLayout,
+} from "../../../web/app/agent-list";
+import { useMakesAgents } from "../../../web/app/guest";
+import { ProfilePanel } from "../profiles/ProfilePanel";
 import { useProfileName } from "../profiles/useProfileName";
 import { communityDestination } from "../../features/communities/destination";
 import { communityIcon } from "../../features/communities/community-icon";
@@ -358,6 +376,18 @@ export function AgentsPage({
   const find = (pubkey: string | undefined) =>
     snapshot.agents.find((agent) => agent.pubkey === pubkey);
   const selected = find(selectedKey);
+  // LOCAL DIVERGENCE (buzz-web): the server's agents, one's own and others'.
+  const makesAgents = useMakesAgents();
+  const [layout, setLayout] = useAgentLayout();
+  const directory = useAgentDirectory(
+    connection.scope,
+    snapshot.agents.map((agent) => `${agent.pubkey} ${agent.name}`).join(),
+  );
+  const others = othersAgents(directory, snapshot.agents, connection.viewer);
+  const [otherKey, setOtherKey] = useState<string>();
+  const other = selected
+    ? undefined
+    : others.find((agent) => agent.pubkey === otherKey);
   // The open panel's unsaved edits, asked about before it is replaced or closed.
   const [unsaved, reportUnsaved] = useAgentSaveReports();
   const [leaving, setLeaving] = useState<{
@@ -375,6 +405,7 @@ export function AgentsPage({
       return false;
     }
     setSelectedKey(pubkey);
+    setOtherKey(undefined);
     then?.();
     return true;
   };
@@ -402,7 +433,7 @@ export function AgentsPage({
   const lastKey = useRef<string>(undefined);
   if (selectedKey) lastKey.current = selectedKey;
   const sharedOpen = tab === "marketplace" && !!shared;
-  const profileOpen = tab === "yours" && !!selected;
+  const profileOpen = tab === "yours" && !!(selected || other);
   const reopen =
     tab === "yours" && !selected ? find(lastKey.current) : undefined;
   useShellPane({
@@ -697,7 +728,40 @@ export function AgentsPage({
           description={snapshot.error ?? "Try again."}
         />
       );
+    // LOCAL DIVERGENCE (buzz-web): rows, and other people's agents.
+    const reader: RowReader | undefined =
+      connection.status === "ready"
+        ? {
+            session: connection.session,
+            viewer: connection.viewer,
+            menus: snapshot.agents.length > 0,
+            openLink: (link) => {
+              const target =
+                connection.viewer &&
+                connection.origin &&
+                buzzLinkTarget(link, {
+                  viewer: connection.viewer,
+                  communityOrigin: connection.origin,
+                });
+              if (target) void navigator?.open(target);
+            },
+          }
+        : undefined;
     const inventory = {
+      rows:
+        layout === "rows" && directory && reader
+          ? { reader, listed: directory.agents ?? [] }
+          : undefined,
+      others: reader && (
+        <OthersAgents
+          agents={others}
+          layout={layout}
+          community={connection.origin?.replace(/^http/, "ws")}
+          selected={other?.pubkey}
+          onSelect={(pubkey) => browse(undefined, () => setOtherKey(pubkey))}
+          reader={reader}
+        />
+      ),
       service: agents,
       agents: snapshot.agents,
       selected: selected?.pubkey,
@@ -709,12 +773,19 @@ export function AgentsPage({
       newAgent: !toolbarAction && starts,
       onViewListing: (agent: SharedAgent) => viewListing({ agent }),
     };
+    const headed =
+      inventory.rows && !noAgents ? (
+        <AgentRowsHead menus={inventory.rows.reader.menus} />
+      ) : null;
     return connection.status === "ready" ? (
-      <DefaultAgentInventory
-        session={connection.session}
-        scope={connection.scope ?? ""}
-        {...inventory}
-      />
+      <>
+        {headed}
+        <DefaultAgentInventory
+          session={connection.session}
+          scope={connection.scope ?? ""}
+          {...inventory}
+        />
+      </>
     ) : (
       <Inventory
         key={connection.scope}
@@ -879,32 +950,44 @@ export function AgentsPage({
             // LOCAL DIVERGENCE (buzz-web): no Marketplace tab, and each
             // tab shows how many it lists once they are read; the tab keeps
             // its plain name.
-            items={TABS.filter((item) => item.value !== "marketplace").map(
-              (item) => ({
-                ...item,
-                trailing:
-                  snapshot.status === "ready" ? (
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        marginInlineStart: "var(--space-1)",
-                        color: "var(--text-subtle)",
-                        fontVariantNumeric: "tabular-nums",
-                      }}
-                    >
-                      {item.value === "teams"
-                        ? teams.length
-                        : snapshot.agents.length}
-                    </span>
-                  ) : undefined,
-              }),
-            )}
+            items={TABS.filter(
+              (item) =>
+                item.value === "yours" ||
+                (item.value === "teams" &&
+                  (makesAgents || snapshot.agents.length > 0)),
+            ).map((item) => ({
+              ...item,
+              trailing:
+                snapshot.status === "ready" ? (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      marginInlineStart: "var(--space-1)",
+                      color: "var(--text-subtle)",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    {item.value === "teams"
+                      ? teams.length
+                      : snapshot.agents.length + others.length}
+                  </span>
+                ) : undefined,
+            }))}
           />
           {tab !== "marketplace" &&
             toolbarAction &&
             !(tab === "teams" && editing) &&
             !(tab === "yours" && creating) &&
-            (tab === "teams" ? newTeamAction : newAgentAction)}
+            (tab === "teams" ? (
+              newTeamAction
+            ) : (
+              <div className="flex items-center gap-3">
+                {directory && (
+                  <AgentLayoutSwitch layout={layout} onChange={setLayout} />
+                )}
+                {makesAgents && newAgentAction}
+              </div>
+            ))}
           {tab === "marketplace" && connection.status === "ready" && (
             <div className={styles.marketplaceSearch}>
               <SearchField
@@ -972,7 +1055,14 @@ export function AgentsPage({
                 openSettings={openSettings}
               />
             ) : (
-              yours
+              <div className="grid gap-6">
+                {yours}
+                {directory?.error && (
+                  <p role="alert" className="m-0 text-body-sm text-danger">
+                    {directory.error}
+                  </p>
+                )}
+              </div>
             )
           ) : tab === "marketplace" ? (
             <AgentBrowse
@@ -1025,7 +1115,8 @@ export function AgentsPage({
         style={split.style}
         className={styles.browse}
         data-side={
-          (panel && tab === "yours") || (shared && tab === "marketplace")
+          ((panel || other) && tab === "yours") ||
+          (shared && tab === "marketplace")
             ? ""
             : undefined
         }
@@ -1108,6 +1199,39 @@ export function AgentsPage({
             </Panel>
           </aside>
         )}
+        {/* LOCAL DIVERGENCE (buzz-web): someone else's agent opens the profile
+            it has everywhere. */}
+        {other && tab === "yours" && (
+          <aside className={styles.side}>
+            {split.handle}
+            <Panel flat aria-label="Agent profile">
+              <PanelWorkspace
+                focusOnMount={false}
+                value={other.pubkey}
+                select={() => {}}
+                items={[
+                  {
+                    id: other.pubkey,
+                    label: other.name,
+                    close: closePanel,
+                    content: (
+                      <ProfilePanel
+                        key={other.pubkey}
+                        target={profileTarget(other.pubkey) ?? other.pubkey}
+                        relay={relay}
+                        {...(navigator && { navigation: navigator })}
+                        agents={agents}
+                        communities={communities}
+                        linkRenderers={linkRenderers}
+                        close={closePanel}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </Panel>
+          </aside>
+        )}
         {panel && selected && (
           <aside
             ref={profileSide}
@@ -1184,6 +1308,7 @@ export function AgentsPage({
           onDiscard={() => {
             setLeaving(undefined);
             setSelectedKey(leaving.pubkey);
+            setOtherKey(undefined);
             leaving.then?.();
           }}
         />
@@ -1218,6 +1343,10 @@ export function AgentsPage({
 }
 
 type InventoryProps = {
+  /** LOCAL DIVERGENCE (buzz-web): drawn as rows, with the server's list. */
+  rows?: { reader: RowReader; listed: readonly ListedAgent[] } | undefined;
+  /** LOCAL DIVERGENCE (buzz-web): other people's agents, after these. */
+  others?: ReactNode;
   scope?: string | undefined;
   service: Agents;
   agents: readonly Agent[];
@@ -1386,6 +1515,9 @@ function Inventory({ scope, agents, typeOf, ...props }: InventoryProps) {
         {(preview, dragging) => (
           <InventoryGrid
             {...props}
+            // LOCAL DIVERGENCE (buzz-web): the other layout is there at once;
+            // only a drag moves the cards.
+            key={props.rows ? "rows" : "cards"}
             scope={scope}
             agents={preview}
             dragging={dragging}
@@ -1403,6 +1535,8 @@ function Inventory({ scope, agents, typeOf, ...props }: InventoryProps) {
 }
 
 function InventoryGrid({
+  rows,
+  others,
   scope,
   service,
   agents,
@@ -1470,7 +1604,11 @@ function InventoryGrid({
     onSelect(target, () => focusCard(grid.current, target));
   };
   return (
-    <div ref={grid} className={cardStyles.grid} data-agent-grid="">
+    <div
+      ref={grid}
+      className={rows ? agentListClass : cardStyles.grid}
+      data-agent-grid=""
+    >
       {newAgent}
       {agents.length > 0 && (
         // biome-ignore lint/a11y/useSemanticElements: This is a wrapping layout grid of interactive cards, not tabular data.
@@ -1489,9 +1627,17 @@ function InventoryGrid({
               <DraggableAgentRow
                 key={agent.pubkey}
                 agent={agent}
-                enabled={!!scope}
+                enabled={!!scope && !rows}
               >
                 <InventoryCard
+                  row={
+                    rows && {
+                      reader: rows.reader,
+                      listed: rows.listed.find(
+                        ({ pubkey }) => pubkey === agent.pubkey,
+                      ),
+                    }
+                  }
                   isBestie={isBestie}
                   celebrateBestie={
                     isBestie && celebratingBestie === agent.pubkey
@@ -1557,6 +1703,7 @@ function InventoryGrid({
           })}
         </div>
       )}
+      {others}
     </div>
   );
 }
@@ -1570,8 +1717,11 @@ function InventoryCard({
   onRemoved,
   bestie,
   onViewListing,
+  row,
   ...props
 }: Omit<React.ComponentProps<typeof AgentCard>, "agent"> & {
+  /** LOCAL DIVERGENCE (buzz-web): drawn as a row of the Agents page. */
+  row?: { reader: RowReader; listed: ListedAgent | undefined } | undefined;
   agent: Agent;
   service: Agents;
   session: RelaySession | undefined;
@@ -1671,81 +1821,109 @@ function InventoryCard({
       )}
     </>
   );
-  const card = (remove?: () => void, leave?: () => void) => (
-    <CardContextMenu
-      name={agent.name}
-      card={
-        <AgentCard
-          {...props}
-          archived={archived}
-          badge={
-            RemoteIcon &&
-            type && (
-              <span role="img" aria-label={type.title} title={type.title}>
-                <RemoteIcon size={32} aria-hidden="true" />
-              </span>
-            )
-          }
-          icon={
-            RemoteIcon ? undefined : automatic ? (
-              <span className="inline-flex text-primary">
-                <AISettingsIcon automatic harnessIcon={type?.icon} compact />
-              </span>
-            ) : Model ? undefined : (
-              props.icon
-            )
-          }
-          detail={
-            RemoteIcon ? undefined : automatic ? (
-              <span className="text-primary">{modelLabel} (Automatic)</span>
-            ) : Model ? undefined : (
-              props.detail
-            )
-          }
-          menu={
-            <MenuRoot>
-              <MenuTrigger
-                render={
-                  <IconButton
-                    aria-label={`Actions for ${agent.name}`}
-                    variant="glass-ghost"
-                    size="sm"
-                    icon={<DotsThreeIcon size={16} />}
-                  />
-                }
-              />
-              <MenuPopup align="end">{actions(remove, leave)}</MenuPopup>
-            </MenuRoot>
-          }
-        >
-          {((Model && !automatic) || error) && (
-            <div
-              data-card-control=""
-              className="flex min-w-0 max-w-full flex-col items-center gap-2"
-            >
-              {Model && !automatic && (
-                <Model
-                  agent={agent}
-                  openSettings={onBuild}
-                  config={agent.config}
-                  modelAppearance="glass-ghost"
-                  disabled={saving}
-                  onChange={(config) => void save(config)}
-                />
-              )}
-              {error && (
-                <span role="alert" className="text-body-sm text-danger">
-                  {error}
-                </span>
-              )}
-            </div>
-          )}
-        </AgentCard>
-      }
-    >
-      {actions(remove, leave)}
-    </CardContextMenu>
+  const menuOf = (remove?: () => void, leave?: () => void) => (
+    <MenuRoot>
+      <MenuTrigger
+        render={
+          <IconButton
+            aria-label={`Actions for ${agent.name}`}
+            variant={row ? "ghost" : "glass-ghost"}
+            size="sm"
+            icon={<DotsThreeIcon size={16} />}
+          />
+        }
+      />
+      <MenuPopup align="end">{actions(remove, leave)}</MenuPopup>
+    </MenuRoot>
   );
+  const {
+    icon: _icon,
+    detail,
+    celebrateBestie: _celebrates,
+    onBestieCelebrated: _celebrated,
+    ...shared
+  } = props;
+  const card = (remove?: () => void, leave?: () => void) =>
+    row ? (
+      <CardContextMenu
+        name={agent.name}
+        card={
+          <AgentRow
+            {...shared}
+            {...row}
+            owner={agent.owner}
+            description={row.listed?.about ?? (RemoteIcon ? undefined : detail)}
+            archived={archived}
+            type={RemoteIcon && type}
+            menu={menuOf(remove, leave)}
+          >
+            {error}
+          </AgentRow>
+        }
+      >
+        {actions(remove, leave)}
+      </CardContextMenu>
+    ) : (
+      <CardContextMenu
+        name={agent.name}
+        card={
+          <AgentCard
+            {...props}
+            archived={archived}
+            badge={
+              RemoteIcon &&
+              type && (
+                <span role="img" aria-label={type.title} title={type.title}>
+                  <RemoteIcon size={32} aria-hidden="true" />
+                </span>
+              )
+            }
+            icon={
+              RemoteIcon ? undefined : automatic ? (
+                <span className="inline-flex text-primary">
+                  <AISettingsIcon automatic harnessIcon={type?.icon} compact />
+                </span>
+              ) : Model ? undefined : (
+                props.icon
+              )
+            }
+            detail={
+              RemoteIcon ? undefined : automatic ? (
+                <span className="text-primary">{modelLabel} (Automatic)</span>
+              ) : Model ? undefined : (
+                props.detail
+              )
+            }
+            menu={menuOf(remove, leave)}
+          >
+            {((Model && !automatic) || error) && (
+              <div
+                data-card-control=""
+                className="flex min-w-0 max-w-full flex-col items-center gap-2"
+              >
+                {Model && !automatic && (
+                  <Model
+                    agent={agent}
+                    openSettings={onBuild}
+                    config={agent.config}
+                    modelAppearance="glass-ghost"
+                    disabled={saving}
+                    onChange={(config) => void save(config)}
+                  />
+                )}
+                {error && (
+                  <span role="alert" className="text-body-sm text-danger">
+                    {error}
+                  </span>
+                )}
+              </div>
+            )}
+          </AgentCard>
+        }
+      >
+        {actions(remove, leave)}
+      </CardContextMenu>
+    );
   return (
     <>
       {agent.place === "elsewhere" ? (

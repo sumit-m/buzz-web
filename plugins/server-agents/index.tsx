@@ -21,12 +21,14 @@ import { CloudIcon } from "../../src/shared/design-system/icons";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { PreferenceRow } from "../../src/shared/design-system/ui/PreferenceRow";
 import { SettingsGroup } from "../../src/shared/design-system/ui/SettingsGroup";
+import { provideAgentDirectory } from "../../web/app/agent-directory";
 import { communityOrigin } from "../../web/app/community";
 import {
   activate,
   createAgent,
   deleteAgent,
   editAgent,
+  listDirectory,
   listServerAgents,
   type ServerAgent,
   cancelTurn,
@@ -245,6 +247,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
     },
   };
   ctx.agents.register(type as AgentType);
+  ctx.effect(() => provideAgentDirectory(listDirectory));
   ctx.settingsCards.register({
     id: "server-agents",
     title: "Server agents",

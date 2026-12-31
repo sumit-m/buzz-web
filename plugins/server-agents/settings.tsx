@@ -41,7 +41,7 @@ const WHO = [
     value: "anyone",
     label: "Anyone",
     description:
-      "Anyone in a channel the agent belongs to can send instructions.",
+      "Anyone in this community can send instructions, in a shared channel or a direct message.",
   },
   {
     value: "allowlist",
@@ -333,8 +333,8 @@ export function AgentSettings({
       ) : null}
       {who === "anyone" ? (
         <Warning>
-          Anyone in the agent's channels can make it act on the server, using
-          its files, accounts and connected tools.
+          Anyone in this community can make it act on the server, using its
+          files, accounts and connected tools.
         </Warning>
       ) : null}
       <PreferenceRow

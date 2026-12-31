@@ -3,6 +3,7 @@ import { hostComposerProvenance } from "../messages/mention-draft";
 import { sendWithOwnerMentions } from "../relay/owner-mentions";
 import { AvatarStack } from "../../shared/design-system/ui/AvatarStack";
 import { agentUnavailable } from "../agents/choices";
+import { useUsableAgents } from "../../../web/app/agent-directory";
 import { avatarMedia } from "../../shared/avatar-source";
 import { useChannelWindow } from "../relay/react";
 import type { ChannelSummary, Profile } from "../relay/contracts";
@@ -488,13 +489,16 @@ export function NewMessage({
       attempt.current?.abort();
     };
   }, [outbox, session, scope, draftChannel]);
+  // LOCAL DIVERGENCE (buzz-web): and other people's agents one may use.
+  const usableAgents = useUsableAgents(scope);
   function validateAgents() {
-    const controlled = new Set(
-      session.agentChoices
+    const controlled = new Set([
+      ...session.agentChoices
         .snapshot()
         // Forward-looking: neither archived nor being deleted.
         .selectable.map((agent) => agent.pubkey),
-    );
+      ...usableAgents,
+    ]);
     if (
       recipients.some(
         (person) =>
