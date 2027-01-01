@@ -44,7 +44,11 @@ activation) and installed with `deploy/files/install.sh`; see
   question runs in a process of its own (`sqlite-reader.ts`, this same bundle
   started again), which can only read and is stopped when it takes too long or
   its page gives up (`BUZZ_SQLITE_MAX_SECONDS`, 30; `BUZZ_SQLITE_MAX_READERS`
-  at once, 4; `BUZZ_SQLITE_MAX_TEMP_GB` of temporary disk, 2). A Folder's
+  at once, 4; `BUZZ_SQLITE_MAX_TEMP_GB` of temporary disk, 2). Downloads have
+  turns of their own (`BUZZ_SQLITE_MAX_DOWNLOADS`, 2) and end when nobody
+  takes more for a minute (`BUZZ_SQLITE_STALLED_SECONDS`, 60). Turns here and at
+  unpacking archives are shared out between people (`turns.ts`): one person
+  always leaves one for others. A Folder's
   database is read in place and nothing is written beside it; one that another
   program is changing (a `-wal` or `-journal` beside it) is copied first, at
   most every 30 seconds. One attached to a message

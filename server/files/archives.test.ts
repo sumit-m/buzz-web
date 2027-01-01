@@ -342,6 +342,7 @@ it("unpacks only inside the folder, through no link, asking about clashes", asyn
       file,
       "x.zip",
       into,
+      "ann",
       clash,
       new AbortController().signal,
       () => {},
@@ -367,7 +368,15 @@ it("stops when cancelled, keeping what it wrote", async () => {
   const controller = new AbortController();
   controller.abort();
   await expect(
-    extractArchive(file, "c.tar", into, "keep", controller.signal, () => {}),
+    extractArchive(
+      file,
+      "c.tar",
+      into,
+      "ann",
+      "keep",
+      controller.signal,
+      () => {},
+    ),
   ).rejects.toThrow("Cancelled");
 });
 
@@ -392,6 +401,7 @@ it("stops at its folder limit, and a queued unpacking can be cancelled", async (
     file,
     "d.zip",
     into,
+    "ann",
     "keep",
     controller.signal,
     () => {},
@@ -408,6 +418,7 @@ it("stops at its folder limit, and a queued unpacking can be cancelled", async (
       file,
       "d.zip",
       into,
+      "ann",
       "keep",
       new AbortController().signal,
       () => {},
@@ -439,6 +450,7 @@ it.skipIf(!hasBsdtar)(
         file,
         name,
         into,
+        "ann",
         "keep",
         new AbortController().signal,
         () => {},

@@ -22,6 +22,7 @@ const folder = join(root, "folder");
 mkdirSync(folder);
 vi.stubEnv("BUZZ_FILES_DIR", join(root, "cache"));
 vi.stubEnv("BUZZ_SQLITE_MAX_SECONDS", "2");
+vi.stubEnv("BUZZ_SQLITE_STALLED_SECONDS", "3");
 
 let origin = "";
 let server: ReturnType<typeof createServer>;
@@ -46,7 +47,8 @@ beforeAll(async () => {
     const handle = await open(join(folder, name));
     const beside = await open(folder);
     try {
-      await answerDatabase(response, url.searchParams, handle, {
+      const who = url.searchParams.get("who") ?? "ann";
+      await answerDatabase(response, url.searchParams, who, handle, {
         beside,
         name,
       });
@@ -296,6 +298,32 @@ it("gives one row whole, a value as it is stored and all rows as CSV", async () 
   );
 });
 
+const NUMBERS =
+  "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000000)";
+
+it("opens a database while downloads wait for a slow connection, and ends those", async () => {
+  const sql = `${NUMBERS} SELECT i, printf('%0100d', i) FROM n`;
+  const slow = await Promise.all(
+    ["ann", "ben"].map((who) =>
+      ask({ op: "csv", sql }, "shop.db", `&who=${who}`),
+    ),
+  );
+  const third = ask({ op: "csv", table: "customers" }, "shop.db", "&who=cleo");
+  const schema = (await (await ask({ op: "schema" })).json()) as Schema;
+  expect(schema.tables.length).toBeGreaterThan(0);
+  expect(await (await third).text()).toBe("id,name\r\n1,Ines\r\n2,Theo\r\n");
+  // The third got its turn by one of them being ended.
+  const ends = await Promise.allSettled(slow.map((one) => one.text()));
+  expect(ends.map(({ status }) => status)).toContain("rejected");
+}, 15_000);
+
+it("doesn't pass off a download that failed on the way as a whole one", async () => {
+  const sql = `${NUMBERS} SELECT iif(i < 200000, i, abs(-9223372036854775807 - 1)) FROM n`;
+  const csv = await ask({ op: "csv", sql });
+  expect(csv.status).toBe(200);
+  await expect(csv.text()).rejects.toThrow();
+});
+
 it("reads a database in use with its last changes, and leaves nothing beside it", async () => {
   const before = readdirSync(folder);
   expect(
@@ -337,12 +365,18 @@ it("reads an upload once, and asks the relay each time who may", async () => {
   const { answerUpload } = await import("./sqlite");
   const blob = `${"ab".repeat(32)}.db`;
   const asked: string[] = [];
+  const tokenOf = (pubkey: string) => btoa(JSON.stringify({ pubkey }));
+  const [me, you] = [tokenOf("me"), tokenOf("you")];
   const relay = createServer((request, response) => {
     asked.push(`${request.method} ${request.headers.authorization}`);
     const known = request.url === `/media/${blob}`;
     const bytes = readFileSync(join(folder, "shop.db"));
     response.writeHead(
-      !known ? 404 : request.headers.authorization === "Nostr bWU=" ? 200 : 403,
+      !known
+        ? 404
+        : request.headers.authorization === `Nostr ${me}`
+          ? 200
+          : 403,
       { "content-length": bytes.byteLength },
     );
     response.end(request.method === "GET" ? bytes : undefined);
@@ -368,13 +402,13 @@ it("reads an upload once, and asks the relay each time who may", async () => {
       { headers: { Authorization: `Nostr ${who}` } },
     );
   try {
-    expect((await open("eW91")).status).toBe(403);
-    const together = await Promise.all([open("bWU="), open("bWU=")]);
+    expect((await open(you)).status).toBe(403);
+    const together = await Promise.all([open(me), open(me)]);
     for (const one of together) expect((await one.json()).total).toBe(2);
-    expect((await open("eW91")).status).toBe(403);
+    expect((await open(you)).status).toBe(403);
     expect(asked.filter((one) => one.startsWith("GET"))).toHaveLength(1);
-    expect((await open("bWU=", "../secret")).status).toBe(400);
-    expect((await open("bWU=", "cd".repeat(32))).status).toBe(404);
+    expect((await open(me, "../secret")).status).toBe(400);
+    expect((await open(me, "cd".repeat(32))).status).toBe(404);
   } finally {
     relay.close();
     front.close();

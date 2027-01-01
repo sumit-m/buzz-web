@@ -139,6 +139,7 @@ import {
 } from "../../src/features/repos/routes.ts";
 import { failure, reasonOf, send } from "./reply";
 import { ROOT } from "./root";
+import { signerOf } from "./turns";
 import { addFiles, type Change, changeFiles, fileIn, savedPaths } from "./save";
 import { findFiles, linesFound } from "./search";
 import {
@@ -1540,7 +1541,12 @@ async function answer(request: IncomingMessage, response: ServerResponse) {
       );
       const handle = await open(file);
       try {
-        await answerDatabase(response, url.searchParams, handle);
+        await answerDatabase(
+          response,
+          url.searchParams,
+          signerOf(request.headers.authorization),
+          handle,
+        );
       } finally {
         await handle.close();
       }

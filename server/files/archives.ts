@@ -13,7 +13,7 @@
 // Unpacking skips any entry whose path leaves the target (zip-slip), links,
 // and devices, and never writes through a link. It stops at MAX_UNPACKED
 // bytes, MAX_FILES files, MAX_DIRS folders, MAX_MINUTES or the disk's free
-// space floor, or when cancelled; at most MAX_JOBS run at once; what it wrote
+// space floor, or when cancelled; only a few run at once; what it wrote
 // stays, except for bsdtar formats, which land only once fully unpacked.
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -39,6 +39,7 @@ import { createGunzip, createInflateRaw } from "node:zlib";
 import { openFolders, openPath, via } from "./anchored";
 import { byteRange } from "./range";
 import { failure, reasonOf } from "./reply";
+import { createTurns } from "./turns";
 
 const env = process.env;
 const GB = 1024 * 1024 * 1024;
@@ -49,7 +50,7 @@ const MAX_MINUTES = Number(env.BUZZ_ARCHIVE_MAX_MINUTES ?? 60);
 const MAX_DIRS = Number(env.BUZZ_ARCHIVE_MAX_DIRS ?? 50_000);
 /** Unpackings that run at once; the rest wait their turn (and may be
  * cancelled while they wait). */
-const MAX_JOBS = Number(env.BUZZ_ARCHIVE_MAX_JOBS ?? 2);
+const takeTurn = createTurns(Number(env.BUZZ_ARCHIVE_MAX_JOBS ?? 2));
 /** The disk's free space an unpacking leaves: the relay and its database
  * share it. The larger of this and 5% of the disk. */
 const MIN_FREE = Number(env.BUZZ_ARCHIVE_MIN_FREE_GB ?? 1) * GB;
@@ -1154,31 +1155,6 @@ function countDirs(dirs: Set<string>, path: string, file: boolean) {
   if (dirs.size > MAX_DIRS) throw tooManyDirs();
 }
 
-let running = 0;
-const waiting: (() => void)[] = [];
-
-/** A turn among MAX_JOBS unpackings; its release lets the next one in. */
-async function turn(signal: AbortSignal) {
-  while (running >= MAX_JOBS) {
-    signal.throwIfAborted();
-    await new Promise<void>((resolve) => {
-      const go = () => {
-        signal.removeEventListener("abort", go);
-        const at = waiting.indexOf(go);
-        if (at >= 0) waiting.splice(at, 1);
-        resolve();
-      };
-      waiting.push(go);
-      signal.addEventListener("abort", go, { once: true });
-    });
-  }
-  if (signal.aborted) throw failure("Cancelled", 499);
-  running++;
-  return () => {
-    running--;
-    waiting.shift()?.();
-  };
-}
 const tooBig = () =>
   failure(
     `The archive is larger than ${MAX_UNPACKED / GB} GB when extracted`,
@@ -1230,13 +1206,12 @@ export async function extractArchive(
   file: string,
   name: string,
   into: string,
+  person: string,
   clash: "replace" | "keep",
   signal: AbortSignal,
   progress: (done: Progress) => void,
 ) {
-  const release = await turn(signal).catch((error) => {
-    throw signal.aborted ? failure("Cancelled", 499) : error;
-  });
+  const release = await takeTurn(person, signal);
   try {
     const base = await openPath(into, true);
     if (!base) throw failure("Not a folder", 400);

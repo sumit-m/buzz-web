@@ -366,7 +366,11 @@ async function folder(
     (f) => f.community === community && f.name === name,
   );
   const membership = entry && you.channels.get(entry.channel);
-  if (!entry || !membership) throw failure("No such Folder", 404);
+  if (!entry || !membership)
+    throw failure(
+      "This Folder doesn't exist, or you need to join its channel to open it.",
+      404,
+    );
   if (write && !writable(membership))
     throw failure("You cannot change this Folder", 403);
   const dir = join(ROOT, community, entry.name);
@@ -829,7 +833,7 @@ async function makeParents(dir: string, parts: string[]) {
 }
 
 /** Generated images and videos keep their details in `<stem>.json` beside
- * them (plugins/media/sidecar.ts); they move, rename and go with the file. */
+ * them (plugins/shared/generated/sidecar.ts); they move, rename and go with the file. */
 const MEDIA = /\.(png|jpe?g|webp|gif|avif|bmp|mp4|webm|mov|m4v)$/i;
 const sidecarOf = (path: string) => path.replace(/\.[^./\\]+$/, ".json");
 
@@ -990,6 +994,7 @@ async function extract(
               file,
               name,
               via(into),
+              viewer,
               clash,
               signal,
               progress,
@@ -1140,7 +1145,7 @@ export async function folders(
     case "GET /buzz-files/folder/sqlite": {
       const at = await archiveAt(dir, query.get("path"));
       try {
-        await answerDatabase(response, query, at.handle, at);
+        await answerDatabase(response, query, you.viewer, at.handle, at);
       } finally {
         await at.close();
       }
