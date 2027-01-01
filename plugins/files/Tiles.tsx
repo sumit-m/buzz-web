@@ -43,7 +43,7 @@ import {
   videoMimeForPath,
   type ViewMode,
 } from "../shared/file-server/paths";
-import { timeAgo } from "./RepoParts";
+import { timeAgo } from "../shared/time-ago";
 import {
   type Change,
   SORT_FIELDS,

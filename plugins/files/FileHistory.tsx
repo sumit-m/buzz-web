@@ -20,7 +20,8 @@ import styles from "./Files.module.css";
 import { type HistoryCommit, readChange, useHistory } from "./history";
 import { fileName } from "../shared/file-server/paths";
 import type { Repository } from "../shared/file-server/relocate";
-import { AuthorAvatar, byDay, timeAgo } from "./RepoParts";
+import { timeAgo } from "../shared/time-ago";
+import { AuthorAvatar, byDay } from "./RepoParts";
 
 function Note({ alert, children }: { alert?: boolean; children: ReactNode }) {
   return (

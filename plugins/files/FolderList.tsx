@@ -31,15 +31,11 @@ import {
   listFolders,
   validFolderName,
 } from "../shared/file-server/folders";
-import {
-  ChannelChip,
-  DeleteMenu,
-  FolderPreview,
-  ListCard,
-  ListToolbar,
-} from "./ListCards";
+import { ListToolbar, listCard } from "../shared/ListCard";
+import { ChannelChip, DeleteMenu, FolderPreview, ListCard } from "./ListCards";
 import { useAccessChannels, useChannelChip } from "./manage";
-import { DialogTitle, timeAgo } from "./RepoParts";
+import { timeAgo } from "../shared/time-ago";
+import { DialogTitle } from "./RepoParts";
 import { failureText, formatSize } from "../shared/file-server/paths";
 import { useOwnerNames } from "./RepositoryList";
 import styles from "./Files.module.css";
@@ -391,7 +387,7 @@ export function FolderList({
             sorts={SORTS}
           />
           {shown.length ? (
-            <div className={styles.repoGrid} data-testid="files-folders">
+            <div className={listCard.grid} data-testid="files-folders">
               {shown.map((folder) => {
                 const held = contents(folder.summary);
                 return (

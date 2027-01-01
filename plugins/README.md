@@ -34,7 +34,8 @@ What several plugins use is in `shared/`:
   each message box's draft of it, the file that says how a picture was made, and
   the sidebar that shows it.
 - Beside them the small parts: `store.ts` (a value outside React, and its
-  listeners), `profiles.ts`, `relay.ts`, `RepoPicker.tsx`, buttons and hovers.
+  listeners), `profiles.ts`, `relay.ts`, `RepoPicker.tsx`, `ListCard.tsx` (the
+  cards, search and order of Files and of Agents), buttons and hovers.
 
 The app's own pages that differ from upstream's as a whole are in `web/app`, such
 as Agents (`web/app/agents-page/`), and take upstream's place by `APP_HOOKS` in

@@ -11,13 +11,10 @@ const none: IdentityArchiveSnapshot = Object.freeze({
 const read = () => none;
 const listen = () => () => {};
 
-/** Whether this identity is archived in the community `archives` belongs to,
- * from the last known archive list (a disabled server agent is archived).
- * Asks the relay for the list in the background the first time. */
-export function useArchived(
-  archives: IdentityArchives | undefined,
-  pubkey: string,
-) {
+/** The identities archived in the community `archives` belongs to, from the
+ * last known archive list (a disabled server agent is archived). Asks the
+ * relay for the list in the background the first time. */
+export function useAllArchived(archives: IdentityArchives | undefined) {
   const snapshot = useSyncExternalStore(
     archives?.subscribe ?? listen,
     archives?.snapshot ?? read,
@@ -26,5 +23,10 @@ export function useArchived(
   useEffect(() => {
     void archives?.ensure({ background: true }).catch(() => {});
   }, [archives]);
-  return snapshot.archived.includes(pubkey);
+  return snapshot.archived;
 }
+
+export const useArchived = (
+  archives: IdentityArchives | undefined,
+  pubkey: string,
+) => useAllArchived(archives).includes(pubkey);

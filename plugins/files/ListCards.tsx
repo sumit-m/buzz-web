@@ -3,6 +3,7 @@
  * its channel and what else is known. Actions wait in the corner until the
  * card has the pointer or the keyboard. */
 import { Hint } from "../shared/Hint";
+import { listCard } from "../shared/ListCard";
 import { type ReactNode, useEffect, useState } from "react";
 import {
   DotsThreeIcon,
@@ -17,8 +18,6 @@ import {
   MenuRoot,
   MenuTrigger,
 } from "../../src/shared/design-system/ui/Menu";
-import { SearchToolbar } from "../../src/shared/design-system/ui/SearchToolbar";
-import { Select } from "../../src/shared/design-system/ui/Select";
 import { TINTS } from "../../web/app/tint";
 import styles from "./Files.module.css";
 import { type FolderSummary, itemUrl } from "../shared/file-server/folders";
@@ -109,66 +108,25 @@ export function ListCard({
   title: string;
 }) {
   return (
-    <div className={styles.card} data-tint={tint}>
-      <button className={styles.cardOpen} onClick={onOpen} type="button">
-        <span className={styles.cardTop}>
+    <div className={listCard.card} data-tint={tint}>
+      <button className={listCard.body} onClick={onOpen} type="button">
+        <span className={listCard.top}>
           <span className={styles.cardIcon}>{icon}</span>
-          <span className={styles.cardText}>
+          <span className={listCard.text}>
             <span
-              className={`${styles.cardTitle} ${styles.truncate}`}
+              className={listCard.title}
               data-actions={actions ? "" : undefined}
             >
               {title}
             </span>
-            {note ? (
-              <span className={`${styles.cardNote} ${styles.truncate}`}>
-                {note}
-              </span>
-            ) : null}
+            {note ? <span className={listCard.note}>{note}</span> : null}
           </span>
         </span>
         {children}
-        <span className={styles.cardMeta}>{meta}</span>
+        <span className={listCard.meta}>{meta}</span>
       </button>
-      {actions ? <span className={styles.cardActions}>{actions}</span> : null}
+      {actions ? <span className={listCard.actions}>{actions}</span> : null}
     </div>
-  );
-}
-
-/** Search and order above a list of cards. */
-export function ListToolbar<T extends string>({
-  onQuery,
-  onSort,
-  placeholder,
-  query,
-  sort,
-  sorts,
-}: {
-  onQuery(query: string): void;
-  onSort(sort: T): void;
-  placeholder: string;
-  query: string;
-  sort: T;
-  sorts: readonly { value: T; label: string }[];
-}) {
-  return (
-    <SearchToolbar
-      label={placeholder}
-      placeholder={placeholder}
-      value={query}
-      onValueChange={onQuery}
-    >
-      <div className={styles.listSort}>
-        <span aria-hidden="true">Sort</span>
-        <Select
-          label="Sort"
-          variant="compact"
-          value={sort}
-          groups={[{ label: "", options: sorts }]}
-          onValueChange={(next) => onSort(next as T)}
-        />
-      </div>
-    </SearchToolbar>
   );
 }
 

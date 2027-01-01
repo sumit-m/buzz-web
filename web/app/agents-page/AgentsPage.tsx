@@ -37,13 +37,6 @@ import { usePanelSplit } from "../../../src/features/panels/usePanelSplit";
 import { AgentDetails } from "../../../src/bundled/agents/AgentDetails";
 import { ProfileArchiveNotice } from "../../../src/bundled/profiles/ProfileArchiveNotice";
 import { othersAgents, useAgentDirectory } from "../agent-directory";
-import {
-  AgentLayoutSwitch,
-  AgentRowsHead,
-  OthersAgents,
-  type RowReader,
-  useAgentLayout,
-} from "../agent-list";
 import { useMakesAgents } from "../guest";
 import { ProfilePanel } from "../../../src/bundled/profiles/ProfilePanel";
 import type { CommunityReader } from "../../../src/features/communities/service";
@@ -194,7 +187,6 @@ export function AgentsPage({
   const selected = find(selectedKey);
   // The server's agents, one's own and others'.
   const makesAgents = useMakesAgents();
-  const [layout, setLayout] = useAgentLayout();
   const directory = useAgentDirectory(
     connection.scope,
     snapshot.agents.map((agent) => `${agent.pubkey} ${agent.name}`).join(),
@@ -226,6 +218,14 @@ export function AgentsPage({
     return true;
   };
   const build = (pubkey: string) => browse(pubkey);
+  /** From the list, which has other people's agents too. */
+  const choose = (pubkey?: string, then?: () => void) =>
+    others.some((agent) => agent.pubkey === pubkey)
+      ? browse(undefined, () => {
+          setOtherKey(pubkey);
+          then?.();
+        })
+      : browse(pubkey, then);
   // Removing an agent closes only its own panel, without asking.
   const removed = (pubkey: string) =>
     setSelectedKey((key) => (key === pubkey ? undefined : key));
@@ -471,62 +471,36 @@ export function AgentsPage({
           description={snapshot.error ?? "Try again."}
         />
       );
-    const reader: RowReader | undefined =
-      connection.status === "ready"
-        ? {
-            session: connection.session,
-            viewer: connection.viewer,
-            menus: snapshot.agents.length > 0,
-            openLink: (link) => {
-              const target =
-                connection.viewer &&
-                connection.origin &&
-                buzzLinkTarget(link, {
-                  viewer: connection.viewer,
-                  communityOrigin: connection.origin,
-                });
-              if (target) void navigator?.open(target);
-            },
-          }
-        : undefined;
     const inventory = {
-      rows:
-        layout === "rows" && directory && reader
-          ? { reader, listed: directory.agents ?? [] }
-          : undefined,
-      others: reader && (
-        <OthersAgents
-          agents={others}
-          layout={layout}
-          community={connection.origin?.replace(/^http/, "ws")}
-          selected={other?.pubkey}
-          onSelect={(pubkey) => browse(undefined, () => setOtherKey(pubkey))}
-          reader={reader}
-        />
-      ),
+      listed: directory?.agents ?? [],
+      others,
+      community: connection.origin?.replace(/^http/, "ws"),
+      viewer: connection.viewer,
+      openLink: (link: string) => {
+        const target =
+          connection.viewer &&
+          connection.origin &&
+          buzzLinkTarget(link, {
+            viewer: connection.viewer,
+            communityOrigin: connection.origin,
+          });
+        if (target) void navigator?.open(target);
+      },
       service: agents,
       agents: snapshot.agents,
-      selected: selected?.pubkey,
+      selected: (selected ?? other)?.pubkey,
       typeOf,
-      onSelect: browse,
-      onBuild: build,
+      onSelect: choose,
       onRemoved: removed,
       busy: unsaved.saving,
-      newAgent: noAgents,
+      empty: noAgents,
     };
-    const headed =
-      inventory.rows && !noAgents ? (
-        <AgentRowsHead menus={inventory.rows.reader.menus} />
-      ) : null;
     return connection.status === "ready" ? (
-      <>
-        {headed}
-        <AgentInventory
-          session={connection.session}
-          scope={connection.scope ?? ""}
-          {...inventory}
-        />
-      </>
+      <AgentInventory
+        session={connection.session}
+        scope={connection.scope ?? ""}
+        {...inventory}
+      />
     ) : (
       <Inventory
         key={connection.scope}
@@ -709,16 +683,7 @@ export function AgentsPage({
           />
           {!(tab === "teams" && editing) &&
             !(tab === "yours" && creating) &&
-            (tab === "teams" ? (
-              newTeamAction
-            ) : (
-              <div className="flex items-center gap-3">
-                {directory && (
-                  <AgentLayoutSwitch layout={layout} onChange={setLayout} />
-                )}
-                {makesAgents && newAgentAction}
-              </div>
-            ))}
+            (tab === "teams" ? newTeamAction : makesAgents && newAgentAction)}
         </div>
         <section
           id={`agents-${tab}`}
@@ -759,7 +724,7 @@ export function AgentsPage({
                 openSettings={openSettings}
               />
             ) : (
-              <div className="grid gap-6">
+              <div className="grid gap-4">
                 {yours}
                 {directory?.error && (
                   <p role="alert" className="m-0 text-body-sm text-danger">

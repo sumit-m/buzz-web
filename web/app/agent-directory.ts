@@ -12,6 +12,9 @@ export type ListedAgent = Readonly<{
   pubkey: string;
   name: string;
   about: string;
+  /** What it runs on (`claude`, `codex`, …), and its model's id. */
+  harness?: string;
+  model?: string;
   owner: string;
   respondTo: "owner-only" | "allowlist" | "anyone" | string;
   /** The people chosen besides the owner, for `allowlist`. */

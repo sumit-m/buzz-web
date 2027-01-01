@@ -1,24 +1,26 @@
-/** The viewer's own agents on the Agents page, as cards or rows: upstream's
- * grid (AgentsPage.tsx at c6a701d2af) with our rows and other people's
- * agents after it. */
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { AISettingsIcon } from "../../../src/features/agents/AISettings";
+/** The agents of the Agents page as cards, one's own and other people's in one
+ * list: upstream's grid (AgentsPage.tsx at c6a701d2af) with cards of our own,
+ * search and order. */
 import {
-  candidatesFor,
-  onAutomatic,
-} from "../../../src/features/agents/recommended";
-import type { ListedAgent } from "../agent-directory";
-import { agentListClass, AgentRow, type RowReader } from "../agent-list";
-import cardStyles from "../../../src/bundled/agents/AgentCard.module.css";
-import { AgentShareDialog } from "../../../src/bundled/agents/AgentShareDialog";
-import type { SharedAgent } from "../../../src/features/agents/shared-agents";
-import { AgentCard } from "../../../src/bundled/agents/AgentCard";
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { ListToolbar } from "../../../plugins/shared/ListCard";
 import {
   AgentInventoryDrag,
   DraggableAgentRow,
 } from "../../../src/bundled/agents/AgentInventoryDrag";
+import { AgentShareDialog } from "../../../src/bundled/agents/AgentShareDialog";
+import {
+  CardContextMenu,
+  focusCard,
+  summaryOf,
+} from "../../../src/bundled/agents/AgentsPage";
 import { useAgentOrder } from "../../../src/bundled/agents/agent-order";
-import { TypeIcon } from "../../../src/bundled/agents/AgentCreateDialog";
+import { useBestieChoice } from "../../../src/bundled/agents/BestieChoice";
 import {
   AgentDelete,
   AgentRemoveHere,
@@ -29,48 +31,57 @@ import type {
   Agents,
   RegisteredAgentType,
 } from "../../../src/features/agents/service";
+import type { SharedAgent } from "../../../src/features/agents/shared-agents";
+import { useProfiles } from "../../../src/features/relay/react";
 import type { RelaySession } from "../../../src/features/relay/session";
-import { useArchived } from "../archived";
 import { useDefaultAgent } from "../../../src/features/solo/default-agent";
-import { useBestieChoice } from "../../../src/bundled/agents/BestieChoice";
-import { DotsThreeIcon } from "../../../src/shared/design-system/icons";
+import { writeClipboardText } from "../../../src/shared/clipboard";
+import {
+  CloudIcon,
+  DotsThreeIcon,
+} from "../../../src/shared/design-system/icons";
 import { IconButton } from "../../../src/shared/design-system/ui/IconButton";
 import {
-  MenuSeparator,
-  MenuPopup,
   MenuItem,
+  MenuPopup,
   MenuRoot,
+  MenuSeparator,
   MenuTrigger,
 } from "../../../src/shared/design-system/ui/Menu";
 import { canonicalPublicKey } from "../../../src/shared/identity/public-key";
-import { writeClipboardText } from "../../../src/shared/clipboard";
-import {
-  CardContextMenu,
-  focusCard,
-  summaryOf,
-} from "../../../src/bundled/agents/AgentsPage";
+import type { ListedAgent } from "../agent-directory";
+import { useAllArchived } from "../archived";
+import { useLastActive, useWorking } from "./activity";
+import { Card, type CardReader } from "./Card";
+import page from "./page.module.css";
+import { type AgentSort, SORTS, sorted, useAgentSort } from "./order";
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 type InventoryProps = {
-  /** Drawn as rows, with the server's list. */
-  rows?: { reader: RowReader; listed: readonly ListedAgent[] } | undefined;
-  /** Other people's agents, after these. */
-  others?: ReactNode;
   scope?: string | undefined;
   service: Agents;
   agents: readonly Agent[];
+  /** The server's list, one's own agents in it included. */
+  listed: readonly ListedAgent[];
+  /** Other people's agents. */
+  others: readonly ListedAgent[];
+  /** Whose media those agents' pictures are in. */
+  community?: string | undefined;
+  viewer?: string | undefined;
+  /** Opens the conversation Message leads to. */
+  openLink(link: string): void;
   selected: string | undefined;
   typeOf(agent: Agent): RegisteredAgentType | undefined;
   /** False while the current agent stays selected; then runs once another
    * is, which may wait on a discard prompt. */
   onSelect(pubkey?: string, then?: () => void): boolean;
-  onBuild(pubkey: string): void;
   onRemoved(pubkey: string): void;
   /** A save is pending, so choosing another agent waits for it. */
   busy?: boolean | undefined;
-  newAgent: ReactNode;
+  /** In place of the list while there are none. */
+  empty: ReactNode;
   /** The agent explicitly saved as this community's Bestie. */
   bestie?: string | undefined;
   celebratingBestie?: string | undefined;
@@ -144,34 +155,93 @@ export function AgentInventory({
   );
 }
 
-/** Cards retain arrow navigation; their embedded controls have their own tab stops. The
- * New agent tile leads the grid but is its own stop. */
-export function Inventory({ scope, agents, typeOf, ...props }: InventoryProps) {
+type Listing = Readonly<{
+  pubkey: string;
+  name: string;
+  /** One's own. */
+  agent?: Agent;
+  entry?: ListedAgent | undefined;
+}>;
+
+const SERVER_AGENT = { title: "Server agent", icon: CloudIcon };
+
+const isSetUp = (agent: Agent) =>
+  agent.place !== "elsewhere" && !agent.unfinished;
+
+/** Where an agent of one's own runs: a badge, or a line that says so. */
+const lineOf = (agent: Agent, type: RegisteredAgentType | undefined) =>
+  type?.remote && isSetUp(agent) ? { type } : { note: summaryOf(agent, type) };
+
+/** Cards retain arrow navigation; their embedded controls have their own tab
+ * stops. */
+export function Inventory({ empty, ...props }: InventoryProps) {
+  const { scope, agents, listed, others, session, viewer, openLink, typeOf } =
+    props;
+  const [sort, setSort] = useAgentSort();
+  const [query, setQuery] = useState("");
   const { ordered, save, error } = useAgentOrder(scope, agents);
+  const working = useWorking(session);
+  const { lastActive, reads } = useLastActive(
+    session,
+    [...agents, ...others].map(({ pubkey }) => pubkey),
+  );
+  const reader: CardReader | undefined = session && {
+    session,
+    viewer,
+    openLink,
+    working,
+    lastActive,
+  };
+  const entries = new Map(listed.map((entry) => [entry.pubkey, entry]));
+  const own = (agent: Agent): Listing => ({
+    pubkey: agent.pubkey,
+    name: agent.name,
+    agent,
+    entry: entries.get(agent.pubkey),
+  });
+  if (!agents.length && !others.length) return empty;
   return (
     <>
+      <ListToolbar<AgentSort>
+        placeholder="Search agents"
+        query={query}
+        onQuery={setQuery}
+        sort={sort}
+        onSort={setSort}
+        sorts={SORTS}
+      />
       <AgentInventoryDrag
         agents={ordered}
-        enabled={!!scope}
+        enabled={!!scope && sort === "yours" && !query.trim()}
         onMove={save}
         overlay={(agent) => (
-          <AgentCard
+          <Card
             agent={agent}
             community={agent.relay || undefined}
-            icon={<TypeIcon type={typeOf(agent)} />}
-            detail={summaryOf(agent, typeOf(agent))}
+            owner={agent.owner}
+            listed={entries.get(agent.pubkey)}
+            isBestie={agent.pubkey === props.bestie}
+            {...lineOf(agent, typeOf(agent))}
+            reader={reader}
           />
         )}
       >
         {(preview, dragging) => (
           <InventoryGrid
             {...props}
-            // The other layout is there at once; only a drag moves the cards.
-            key={props.rows ? "rows" : "cards"}
-            scope={scope}
-            agents={preview}
+            listings={[
+              ...preview.map(own),
+              ...others.map((entry) => ({
+                pubkey: entry.pubkey,
+                name: entry.name,
+                entry,
+              })),
+            ]}
             dragging={dragging}
-            typeOf={typeOf}
+            query={query}
+            reader={reader}
+            reads={reads}
+            sort={sort}
           />
         )}
       </AgentInventoryDrag>
@@ -184,19 +254,48 @@ export function Inventory({ scope, agents, typeOf, ...props }: InventoryProps) {
   );
 }
 
+/** The agents' order, settled when the page has read when each was last
+ * active, so that no card moves while one looks at them. */
+function useOrder(
+  listings: readonly Listing[],
+  sort: AgentSort,
+  reads: number,
+  disabled: readonly string[],
+  reader: CardReader | undefined,
+) {
+  const keys = listings.map(({ pubkey }) => pubkey).join();
+  const off = disabled.join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what an agent does now moves no card.
+  const places = useMemo(
+    () =>
+      new Map(
+        sorted(listings, sort, {
+          disabled,
+          working: reader?.working ?? new Map(),
+          lastActive: reader?.lastActive ?? (() => undefined),
+        }).map(({ pubkey }, place) => [pubkey, place]),
+      ),
+    [keys, sort, reads, off],
+  );
+  return [...listings].sort(
+    (a, b) => (places.get(a.pubkey) ?? 0) - (places.get(b.pubkey) ?? 0),
+  );
+}
+
 function InventoryGrid({
-  rows,
-  others,
+  listings,
+  query,
+  sort,
+  reads,
+  reader,
   scope,
+  community,
   service,
-  agents,
   selected,
   typeOf,
   onSelect,
-  onBuild,
   onRemoved,
   busy,
-  newAgent,
   bestie,
   celebratingBestie,
   onBestieCelebrated,
@@ -206,177 +305,194 @@ function InventoryGrid({
   session,
   onViewListing,
   dragging,
-}: InventoryProps & {
+}: Omit<InventoryProps, "empty"> & {
+  listings: readonly Listing[];
+  query: string;
+  sort: AgentSort;
+  reads: number;
+  reader: CardReader | undefined;
   dragging: boolean;
 }) {
   const grid = useRef<HTMLDivElement>(null);
-  const index = agents.findIndex((agent) => agent.pubkey === selected);
+  const archived = useAllArchived(session?.archives);
+  const pictures = useProfiles(
+    session?.profiles,
+    listings.flatMap(({ pubkey, agent }) => (agent ? [] : [pubkey])),
+  );
+  const wanted = query.trim().toLowerCase();
+  const shown = useOrder(listings, sort, reads, archived, reader).filter(
+    ({ name, entry }) =>
+      !wanted ||
+      [name, entry?.about ?? ""].some((text) =>
+        text.toLowerCase().includes(wanted),
+      ),
+  );
+  const index = shown.findIndex(({ pubkey }) => pubkey === selected);
   const columns = () =>
     grid.current
       ? getComputedStyle(grid.current).gridTemplateColumns.split(" ").length
       : 1;
+  const choose = (pubkey: string | undefined, focused = pubkey) =>
+    onSelect(pubkey, () => focusCard(grid.current, focused));
   const onKeyDown = (event: KeyboardEvent) => {
-    if (dragging) return;
     if (
+      dragging ||
       !(event.target instanceof HTMLElement) ||
       event.target.getAttribute("role") !== "gridcell"
     )
       return;
-    const last = agents.length - 1;
-    const from = index < 0 ? -1 : index;
+    const last = shown.length - 1;
     const step: Record<string, number> = {
       ArrowRight: 1,
       ArrowLeft: -1,
       ArrowDown: columns(),
       ArrowUp: -columns(),
     };
-    let next: number | undefined;
-    if (event.key in step) {
-      const delta = step[event.key] ?? 0;
-      next = from < 0 ? 0 : from + delta;
+    const delta = step[event.key];
+    let next: number;
+    if (delta !== undefined) {
+      next = index < 0 ? 0 : index + delta;
       if (next < 0 || next > last)
-        next = Math.abs(delta) === 1 ? Math.min(Math.max(next, 0), last) : from;
+        next =
+          Math.abs(delta) === 1 ? Math.min(Math.max(next, 0), last) : index;
     } else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = last;
-    else if (event.key === "Enter" && selected) {
+    else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      onBuild(selected);
+      choose(event.target.dataset.agent);
       return;
     } else if (event.key === "Escape" && selected) {
       event.preventDefault();
-      onSelect(undefined, () => focusCard(grid.current, selected));
+      choose(undefined, selected);
       return;
-    }
-    if (next === undefined) return;
+    } else return;
     event.preventDefault();
     // Focus follows the selection, including after a discard is confirmed.
-    const target = agents[next]?.pubkey;
-    onSelect(target, () => focusCard(grid.current, target));
+    choose(shown[next]?.pubkey);
   };
+  const onCard = (event: React.MouseEvent) =>
+    event.currentTarget.contains(event.target as Node) &&
+    !(event.target as Element).closest("[data-card-control], button, input");
+  if (!shown.length)
+    return (
+      <p className={page.none} role="status">
+        No agents match “{query.trim()}”.
+      </p>
+    );
   return (
-    <div
-      ref={grid}
-      className={rows ? agentListClass : cardStyles.grid}
-      data-agent-grid=""
-    >
-      {newAgent}
-      {agents.length > 0 && (
-        // biome-ignore lint/a11y/useSemanticElements: This is a wrapping layout grid of interactive cards, not tabular data.
-        <div
-          role="grid"
-          aria-label="Agents"
-          aria-busy={busy || undefined}
-          className="contents"
-          onKeyDown={onKeyDown}
-        >
-          {agents.map((agent, position) => {
-            const type = typeOf(agent);
-            const active = agent.pubkey === selected;
-            const isBestie = agent.pubkey === bestie;
+    <div ref={grid} className={page.grid} data-agent-grid="">
+      {/* biome-ignore lint/a11y/useSemanticElements: This is a wrapping layout grid of interactive cards, not tabular data. */}
+      <div
+        role="grid"
+        aria-label="Agents"
+        aria-busy={busy || undefined}
+        className="contents"
+        onKeyDown={onKeyDown}
+      >
+        {shown.map(({ pubkey, name, agent, entry }, position) => {
+          const active = pubkey === selected;
+          const isBestie = pubkey === bestie;
+          const cell = {
+            role: "gridcell",
+            "data-agent": pubkey,
+            "aria-label": isBestie ? `${name}, Bestie` : name,
+            "aria-selected": active,
+            tabIndex: active || (index < 0 && position === 0) ? 0 : -1,
+            onClick: (event: React.MouseEvent) => {
+              // A kept agent keeps focus, as the arrow keys leave it.
+              if (onCard(event) && !choose(active ? undefined : pubkey, pubkey))
+                focusCard(grid.current, selected);
+            },
+            onDoubleClick: (event: React.MouseEvent) => {
+              if (onCard(event)) onSelect(pubkey);
+            },
+          };
+          if (!agent)
             return (
-              <DraggableAgentRow
-                key={agent.pubkey}
-                agent={agent}
-                enabled={!!scope && !rows}
-              >
-                <InventoryCard
-                  row={
-                    rows && {
-                      reader: rows.reader,
-                      listed: rows.listed.find(
-                        ({ pubkey }) => pubkey === agent.pubkey,
-                      ),
-                    }
-                  }
-                  isBestie={isBestie}
-                  celebrateBestie={
-                    isBestie && celebratingBestie === agent.pubkey
-                  }
-                  onBestieCelebrated={() => onBestieCelebrated?.(agent.pubkey)}
-                  bestie={
-                    onMakeBestie
-                      ? {
-                          selected: isBestie,
-                          available: !!defaultChoices?.has(agent.pubkey),
-                          onMake: () => onMakeBestie(agent.pubkey),
-                          ...(onRemoveBestie && {
-                            onRemove: () =>
-                              onRemoveBestie(agent.pubkey, agent.name),
-                          }),
-                        }
-                      : undefined
-                  }
-                  service={service}
-                  session={session}
-                  type={type}
-                  onViewListing={onViewListing}
-                  onBuild={() => onBuild(agent.pubkey)}
-                  onRemoved={() => onRemoved(agent.pubkey)}
-                  role="gridcell"
-                  data-agent={agent.pubkey}
-                  aria-label={isBestie ? `${agent.name}, Bestie` : agent.name}
-                  data-selected={active}
-                  aria-selected={active}
-                  tabIndex={active || (index < 0 && position === 0) ? 0 : -1}
-                  data-unavailable={type ? undefined : ""}
-                  onClick={(event) => {
-                    if (
-                      event.currentTarget.contains(event.target as Node) &&
-                      !(event.target as Element).closest(
-                        "[data-card-control], button, input",
-                      )
-                    ) {
-                      // A kept agent keeps focus, as the arrow keys leave it.
-                      const chose = onSelect(
-                        active ? undefined : agent.pubkey,
-                        () => focusCard(grid.current, agent.pubkey),
-                      );
-                      if (!chose) focusCard(grid.current, selected);
-                    }
-                  }}
-                  onDoubleClick={(event) => {
-                    if (
-                      event.currentTarget.contains(event.target as Node) &&
-                      !(event.target as Element).closest(
-                        "[data-card-control], button, input",
-                      )
-                    )
-                      onBuild(agent.pubkey);
-                  }}
-                  agent={agent}
-                  community={agent.relay || undefined}
-                  icon={<TypeIcon type={type} />}
-                  detail={summaryOf(agent, type)}
-                />
-              </DraggableAgentRow>
+              entry && (
+                // biome-ignore lint/a11y/useSemanticElements: as the grid.
+                // biome-ignore lint/a11y/useFocusableInteractive: its cell takes the focus.
+                <div key={pubkey} role="row" className={page.slot}>
+                  <Card
+                    {...cell}
+                    agent={{
+                      pubkey,
+                      name,
+                      picture: pictures.get(pubkey)?.picture ?? undefined,
+                    }}
+                    community={community}
+                    owner={entry.owner}
+                    listed={entry}
+                    type={SERVER_AGENT}
+                    reader={reader}
+                  />
+                </div>
+              )
             );
-          })}
-        </div>
-      )}
-      {others}
+          const type = typeOf(agent);
+          return (
+            <DraggableAgentRow
+              key={pubkey}
+              agent={agent}
+              enabled={!!scope && sort === "yours" && !wanted}
+            >
+              <OwnCard
+                {...cell}
+                agent={agent}
+                listed={entry}
+                reader={reader}
+                archived={archived.includes(pubkey)}
+                isBestie={isBestie}
+                celebrateBestie={isBestie && celebratingBestie === pubkey}
+                onBestieCelebrated={() => onBestieCelebrated?.(pubkey)}
+                bestie={
+                  onMakeBestie
+                    ? {
+                        selected: isBestie,
+                        available: !!defaultChoices?.has(pubkey),
+                        onMake: () => onMakeBestie(pubkey),
+                        ...(onRemoveBestie && {
+                          onRemove: () => onRemoveBestie(pubkey, name),
+                        }),
+                      }
+                    : undefined
+                }
+                service={service}
+                session={session}
+                type={type}
+                onViewListing={onViewListing}
+                onOpen={() => onSelect(pubkey)}
+                onRemoved={() => onRemoved(pubkey)}
+                data-unavailable={type ? undefined : ""}
+              />
+            </DraggableAgentRow>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-/** Card edits use the same type-owned field and service as creation/settings. */
-function InventoryCard({
+/** An agent of one's own, with its menu. */
+function OwnCard({
+  agent,
   service,
   session,
   type,
-  onBuild,
+  onOpen,
   onRemoved,
   bestie,
   onViewListing,
-  row,
   ...props
-}: Omit<React.ComponentProps<typeof AgentCard>, "agent"> & {
-  /** Drawn as a row. */
-  row?: { reader: RowReader; listed: ListedAgent | undefined } | undefined;
+}: Omit<
+  React.ComponentProps<typeof Card>,
+  "agent" | "community" | "owner" | "note" | "type" | "menu" | "error"
+> & {
   agent: Agent;
   service: Agents;
   session: RelaySession | undefined;
   type: RegisteredAgentType | undefined;
-  onBuild(): void;
+  onOpen(): void;
   onRemoved(): void;
   onViewListing?: ((agent: SharedAgent) => void) | undefined;
   /** Whether it is the community's Bestie or can be made it. */
@@ -391,43 +507,9 @@ function InventoryCard({
       }
     | undefined;
 }) {
-  const agent = props.agent;
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [sharing, setSharing] = useState(false);
-  // One archived in its community, as a disabled server agent is, shows grey.
-  const archived = useArchived(session?.archives, agent.pubkey);
-  const editable = agent.place !== "elsewhere" && !agent.unfinished;
-  const Model = editable ? type?.CreateModel : undefined;
-  const automatic =
-    !!type && !type.remote && onAutomatic(agent.config, type.id);
-  const summary = summaryOf(agent, type);
-  // A remote agent shows its type's icon as a badge in the card's lower-left
-  // corner in place of its summary line.
-  const RemoteIcon = editable && !Model && type?.remote ? type.icon : undefined;
-  const modelLabel =
-    automatic && type
-      ? (candidatesFor(type.id).find(
-          (candidate) =>
-            summary === candidate.model ||
-            summary ===
-              [candidate.provider, candidate.model].filter(Boolean).join(" · "),
-        )?.label ?? summary)
-      : summary;
-  const save = async (config: unknown) => {
-    setSaving(true);
-    setError("");
-    try {
-      await service.save(agent.key, {
-        config,
-        ...(agent.configBase && { base: agent.configBase }),
-      });
-    } catch (reason) {
-      setError(message(reason));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const editable = isSetUp(agent);
   // The "..." button and right-click share one set of actions.
   const actions = (remove?: () => void, leave?: () => void) => (
     <>
@@ -445,7 +527,7 @@ function InventoryCard({
           <MenuSeparator />
         </>
       )}
-      {editable && <MenuItem onClick={onBuild}>Open settings</MenuItem>}
+      {editable && <MenuItem onClick={onOpen}>Open settings</MenuItem>}
       {editable && session && type?.exportShared && (
         <MenuItem onClick={() => setSharing(true)}>Share</MenuItem>
       )}
@@ -476,7 +558,7 @@ function InventoryCard({
         render={
           <IconButton
             aria-label={`Actions for ${agent.name}`}
-            variant={row ? "ghost" : "glass-ghost"}
+            variant="ghost"
             size="sm"
             icon={<DotsThreeIcon size={16} />}
           />
@@ -485,94 +567,24 @@ function InventoryCard({
       <MenuPopup align="end">{actions(remove, leave)}</MenuPopup>
     </MenuRoot>
   );
-  const {
-    icon: _icon,
-    detail,
-    celebrateBestie: _celebrates,
-    onBestieCelebrated: _celebrated,
-    ...shared
-  } = props;
-  const card = (remove?: () => void, leave?: () => void) =>
-    row ? (
-      <CardContextMenu
-        name={agent.name}
-        card={
-          <AgentRow
-            {...shared}
-            {...row}
-            owner={agent.owner}
-            description={row.listed?.about ?? (RemoteIcon ? undefined : detail)}
-            archived={archived}
-            type={RemoteIcon && type}
-            menu={menuOf(remove, leave)}
-          >
-            {error}
-          </AgentRow>
-        }
-      >
-        {actions(remove, leave)}
-      </CardContextMenu>
-    ) : (
-      <CardContextMenu
-        name={agent.name}
-        card={
-          <AgentCard
-            {...props}
-            archived={archived}
-            badge={
-              RemoteIcon &&
-              type && (
-                <span role="img" aria-label={type.title} title={type.title}>
-                  <RemoteIcon size={32} aria-hidden="true" />
-                </span>
-              )
-            }
-            icon={
-              RemoteIcon ? undefined : automatic ? (
-                <span className="inline-flex text-primary">
-                  <AISettingsIcon automatic harnessIcon={type?.icon} compact />
-                </span>
-              ) : Model ? undefined : (
-                props.icon
-              )
-            }
-            detail={
-              RemoteIcon ? undefined : automatic ? (
-                <span className="text-primary">{modelLabel} (Automatic)</span>
-              ) : Model ? undefined : (
-                props.detail
-              )
-            }
-            menu={menuOf(remove, leave)}
-          >
-            {((Model && !automatic) || error) && (
-              <div
-                data-card-control=""
-                className="flex min-w-0 max-w-full flex-col items-center gap-2"
-              >
-                {Model && !automatic && (
-                  <Model
-                    agent={agent}
-                    openSettings={onBuild}
-                    config={agent.config}
-                    modelAppearance="glass-ghost"
-                    disabled={saving}
-                    onChange={(config) => void save(config)}
-                  />
-                )}
-                {error && (
-                  <span role="alert" className="text-body-sm text-danger">
-                    {error}
-                  </span>
-                )}
-              </div>
-            )}
-          </AgentCard>
-        }
-      >
-        {actions(remove, leave)}
-      </CardContextMenu>
-    );
+  const card = (remove?: () => void, leave?: () => void) => (
+    <CardContextMenu
+      name={agent.name}
+      card={
+        <Card
+          {...props}
+          agent={agent}
+          community={agent.relay || undefined}
+          owner={agent.owner}
+          {...lineOf(agent, type)}
+          menu={menuOf(remove, leave)}
+          error={error}
+        />
+      }
+    >
+      {actions(remove, leave)}
+    </CardContextMenu>
+  );
   return (
     <>
       {agent.place === "elsewhere" ? (

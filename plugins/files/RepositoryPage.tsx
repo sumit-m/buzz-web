@@ -79,13 +79,8 @@ import { useListedChannel } from "../../src/features/relay/listed-channel";
 import { isChannelGuest } from "../../web/app/guest";
 import { useChannelName, useChannelRole, useNewsChannel } from "./manage";
 import { openedMessage } from "./reviews";
-import {
-  AuthorAvatar,
-  BackLink,
-  byDay,
-  EmptyState,
-  timeAgo,
-} from "./RepoParts";
+import { timeAgo } from "../shared/time-ago";
+import { AuthorAvatar, BackLink, byDay, EmptyState } from "./RepoParts";
 import { type ChatHost, useChatSide } from "./chat/side";
 import { type RepoView, repositorySubject } from "./chat/view";
 import {

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // LOCAL DIVERGENCE (buzz-web): the server's agents of other people on the
-// Agents page, as rows.
+// Agents page.
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ListedAgent } from "../../../web/app/agent-directory";
-import { OthersAgents } from "../../../web/app/agent-list";
+import { Inventory } from "../../../web/app/agents-page/AgentCards";
+import type { Agents } from "../../features/agents/service";
 import { createRelaySession } from "../../features/relay/session";
 
 afterEach(cleanup);
@@ -27,27 +28,32 @@ const agents = [
 })) as ListedAgent[];
 
 it("says who may use each agent and opens the one clicked", async () => {
-  const onSelect = vi.fn();
+  const onSelect = vi.fn(() => true);
   render(
-    <OthersAgents
-      agents={agents}
-      layout="rows"
+    <Inventory
+      agents={[]}
+      listed={agents}
+      others={agents}
       community="wss://team.example"
+      session={createRelaySession(null).session}
+      viewer={NORA}
+      service={{} as Agents}
       selected={undefined}
+      typeOf={() => undefined}
       onSelect={onSelect}
-      reader={{
-        session: createRelaySession(null).session,
-        viewer: NORA,
-        openLink: () => {},
-        menus: false,
-      }}
+      onRemoved={() => {}}
+      openLink={() => {}}
+      empty={null}
     />,
   );
-  const row = (name: string) => within(screen.getByRole("gridcell", { name }));
-  expect(row("sol").getByText("Anyone")).toBeVisible();
-  expect(row("kimi").getByText("2 people")).toBeVisible();
-  expect(row("opus").getByText(/^Only /)).toBeVisible();
-  expect(row("opus").getByText("About opus")).toBeVisible();
-  await userEvent.click(row("kimi").getByText("kimi"));
-  expect(onSelect).toHaveBeenCalledWith(agents[1]?.pubkey);
+  const card = (name: string) => within(screen.getByRole("gridcell", { name }));
+  expect(card("sol").getByText("Anyone")).toBeVisible();
+  expect(card("kimi").getByText("2 people")).toBeVisible();
+  expect(card("opus").getByText(/^Only /)).toBeVisible();
+  expect(card("opus").getByText("About opus")).toBeVisible();
+  await userEvent.click(card("kimi").getByText("kimi"));
+  expect(onSelect).toHaveBeenCalledWith(
+    agents[1]?.pubkey,
+    expect.any(Function),
+  );
 });

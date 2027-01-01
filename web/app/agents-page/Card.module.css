@@ -1,0 +1,179 @@
+/* An agent, in the colour of its avatar, with the logo of what it runs on. */
+.card {
+  composes: card from "../../../plugins/shared/ListCard.module.css";
+}
+.card[data-tint] {
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--zx-tint) 28%, transparent);
+  background: color-mix(in srgb, var(--zx-tint) 7%, transparent);
+  outline: none;
+  user-select: none;
+}
+.card[data-tint]:hover {
+  background: color-mix(in srgb, var(--zx-tint) 13%, transparent);
+}
+.card[data-tint][aria-selected="true"] {
+  border-color: var(--zx-tint);
+  background: color-mix(in srgb, var(--zx-tint) 18%, transparent);
+}
+.card[data-archived] {
+  --zx-tint: var(--zx-tint-gray);
+}
+html[data-keyboard-navigation] .card[data-tint]:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+/* While a save is pending the selection stays. */
+[aria-busy="true"] .card {
+  cursor: progress;
+}
+[aria-busy="true"] .card:not([aria-selected="true"]) {
+  opacity: 0.5;
+}
+@media (forced-colors: active) {
+  .card[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.content {
+  composes: body from "../../../plugins/shared/ListCard.module.css";
+  /* Above the logo. */
+  position: relative;
+}
+.card .content {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.text {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.name {
+  composes: title from "../../../plugins/shared/ListCard.module.css";
+}
+/* The line between the name and the pill is as far from the one's letters as
+   from the other. */
+.text > .name {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  margin-block: -0.0625rem -0.3125rem;
+}
+.line {
+  composes: note from "../../../plugins/shared/ListCard.module.css";
+}
+.text > .line {
+  margin-block: -0.0625rem 0.0625rem;
+}
+.meta {
+  composes: meta from "../../../plugins/shared/ListCard.module.css";
+}
+.text > .meta {
+  flex-wrap: nowrap;
+  /* The lower badge. */
+  padding-inline-end: 1.75rem;
+  white-space: nowrap;
+}
+.text > .meta:empty {
+  display: none;
+}
+.card [data-chip] {
+  flex: none;
+}
+.card [data-chip] {
+  background: color-mix(in srgb, var(--zx-tint) 16%, transparent);
+}
+.portrait {
+  width: 4.75rem;
+  height: 4.75rem;
+}
+.portrait > :is(img, video) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.card:is([data-archived], [data-unavailable]) .portrait {
+  opacity: 0.5;
+}
+/* One above the other at the right, the lower one on the logo. */
+.badge {
+  position: absolute;
+  right: var(--space-3);
+  display: inline-flex;
+  color: var(--text-standard);
+}
+.badge[data-corner="top"] {
+  top: 1.125rem;
+}
+.badge[data-corner="bottom"] {
+  bottom: 0.8125rem;
+}
+.actions {
+  composes: actions from "../../../plugins/shared/ListCard.module.css";
+}
+/* The buttons are beside Bestie's badge, and the name ends before them. */
+.card[data-bestie] .actions {
+  right: 2.25rem;
+}
+.card[data-bestie] {
+  --list-card-actions: 5.5rem;
+}
+.badge[data-celebrating] {
+  animation: appear calc(var(--duration-settle) * 4) var(--easing-settle) both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: rotate(-180deg) scale(0.5);
+  }
+}
+.working {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--zx-tint-green);
+  font-weight: var(--type-weight-medium);
+}
+.working::before {
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin-inline-start: 0.1875rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent);
+  content: "";
+}
+.error {
+  color: var(--text-danger);
+  font-size: var(--text-caption);
+}
+.logo {
+  position: absolute;
+  right: -1rem;
+  bottom: -1.125rem;
+  width: 5.5rem;
+  height: 5.5rem;
+  color: var(--zx-tint);
+  opacity: 0.16;
+  pointer-events: none;
+}
+.logo > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Two logos are pictures: their shape, in the agent's colour. */
+.logo[data-logo] {
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+.logo[data-logo="claude"] {
+  mask-image: url("../../../src/shared/design-system/icons/claude.png");
+}
+.logo[data-logo="kimi"] {
+  mask-image: url("../../../src/shared/design-system/icons/kimi.png");
+  mask-mode: luminance;
+}
