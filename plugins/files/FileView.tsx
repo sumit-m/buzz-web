@@ -5,11 +5,12 @@
  * folder's other images and videos; any other file as `FileContent` shows
  * it. Ported from 0.X's `RepositoryImageView.tsx`.
  */
+import { sidecarPathFor } from "../shared/file-server/paths";
 import { useEffect, useRef, useState } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
-import { parseImageSidecar, sidecarPathFor } from "../media/sidecar";
-import { blobUrl, readText } from "./client";
-import { FileToolbar } from "../viewer/DocumentView";
+import { parseImageSidecar } from "../shared/generated/sidecar";
+import { blobUrl, readText } from "../shared/file-server/client";
+import { FileToolbar } from "../shared/documents/FileToolbar";
 import { FileContent } from "./FileContent";
 import { MediaSidebar } from "./MediaSidebar";
 import {
@@ -18,11 +19,11 @@ import {
   imageMimeForPath,
   type RepoFile,
   videoMimeForPath,
-} from "./paths";
-import type { FileLocation, Repository } from "./relocate";
+} from "../shared/file-server/paths";
+import type { FileLocation, Repository } from "../shared/file-server/relocate";
 import { repositoryFilesBeside } from "./shown-file";
 import { type MediaSteps, SteppedMedia } from "./SteppedMedia";
-import { useVisibleBox } from "./visible-box";
+import { useVisibleBox } from "../shared/visible-box";
 import styles from "./Files.module.css";
 
 /** A file's text, read again only when the blob changes: callers rebuild

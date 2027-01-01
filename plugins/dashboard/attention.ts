@@ -3,6 +3,7 @@
 // something (`refreshAttention`).
 import { LOCKED_ERROR } from "../../web/broker/protocol";
 import { ServerError } from "../shared/server-call";
+import { createListeners } from "../shared/store";
 import { readAttention } from "./client";
 
 const EVERY_MS = 5 * 60_000;
@@ -15,13 +16,13 @@ export type Attention = Readonly<{
 
 const UNKNOWN: Attention = { owner: undefined, reasons: [] };
 const states = new Map<string, Attention>();
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 let timer: ReturnType<typeof setInterval> | undefined;
 let watched: string | undefined;
 
 function set(community: string, next: Attention) {
   states.set(community, next);
-  for (const listener of listeners) listener();
+  listeners.tell();
 }
 
 async function ask(community: string) {
@@ -60,7 +61,4 @@ export function attentionOf(community: string): Attention {
   return states.get(community) ?? UNKNOWN;
 }
 
-export function subscribeAttention(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const subscribeAttention = listeners.subscribe;

@@ -8,7 +8,7 @@
  * fold.ts), so the messages disappear at once wherever the channel is open;
  * channel messages are cached per tab only (web/app/persistence.ts), so
  * nothing older comes back after a restart. */
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { SidebarRow } from "../../src/features/channel-navigation/sidebar-rows-service";
 import type { ChannelSummary } from "../../src/features/relay/contracts";
@@ -17,6 +17,7 @@ import { Button } from "../../src/shared/design-system/ui/Button";
 import { Dialog } from "../../src/shared/design-system/ui/Dialog";
 import type { PluginModule } from "../../src/plugins/api";
 import { followCommunities, inCommunity } from "../../web/app/community";
+import { createStore } from "../shared/store";
 import styles from "./ChannelAdmin.module.css";
 
 export function canClear(channel: ChannelSummary) {
@@ -32,16 +33,7 @@ type Target = Readonly<{ id: string; name: string; dm: boolean }>;
 
 /** The menu closes as the item is chosen, so the dialog lives in a host of
  * its own, mounted once, as 0.X's sidebar does it. */
-let target: Target | null = null;
-const listeners = new Set<() => void>();
-const setTarget = (next: Target | null) => {
-  target = next;
-  for (const listener of listeners) listener();
-};
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
+const target = createStore<Target | null>(null);
 
 async function clearChannel(channelId: string) {
   const response = await fetch(inCommunity("/api/web/channel/clear"), {
@@ -59,7 +51,7 @@ async function clearChannel(channelId: string) {
 }
 
 function ClearChannelDialog() {
-  const channel = useSyncExternalStore(subscribe, () => target);
+  const channel = target.use();
   // The dialog keeps its wording while it animates closed.
   const shown = useRef(channel);
   if (channel) shown.current = channel;
@@ -68,7 +60,7 @@ function ClearChannelDialog() {
   const close = () => {
     if (pending) return;
     setError(undefined);
-    setTarget(null);
+    target.set(null);
   };
   const name = !shown.current
     ? ""
@@ -81,7 +73,7 @@ function ClearChannelDialog() {
     setError(undefined);
     try {
       await clearChannel(channel.id);
-      setTarget(null);
+      target.set(null);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -136,7 +128,7 @@ function requestClear(channel: ChannelSummary) {
     document.body.append(host);
     createRoot(host).render(<ClearChannelDialog />);
   }
-  setTarget({
+  target.set({
     id: channel.id,
     name: channel.name,
     dm: channel.channelType === "dm",

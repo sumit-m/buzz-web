@@ -7,12 +7,14 @@ import { AudioAttachment } from "../../src/features/messages/AudioAttachment";
 import { useColorMode } from "../../src/shared/color-mode";
 import {
   DocumentView,
+  Rendered,
+  useSvgImage,
+} from "../shared/documents/DocumentView";
+import {
   FileTooLarge,
   FileToolbar,
-  Rendered,
   UnsupportedFile,
-  useSvgImage,
-} from "../viewer/DocumentView";
+} from "../shared/documents/FileToolbar";
 import {
   MAX_EDIT_BYTES,
   MAX_TEXT_BYTES,
@@ -20,24 +22,24 @@ import {
   type TextRead,
   type TextView,
   textView,
-} from "../viewer/document";
-import type { ImageResolver } from "../viewer/MarkdownFile";
-import { Media } from "../viewer/Media";
+} from "../shared/documents/document";
+import type { ImageResolver } from "../shared/documents/MarkdownFile";
+import { Media } from "../shared/documents/Media";
 import {
   type FilesBeside,
   type FileUrl,
   withPageFiles,
-} from "../viewer/page-files";
-import { PdfBlob, usePdfBlob } from "../viewer/Pdf";
-import viewerStyles from "../viewer/Viewer.module.css";
+} from "../shared/documents/page-files";
+import { PdfBlob, usePdfBlob } from "../shared/documents/Pdf";
+import viewerStyles from "../shared/documents/Viewer.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
-import { DatabaseFile } from "./database/DatabaseFile";
+import { DatabaseFile } from "../shared/documents/database/DatabaseFile";
 import {
   audioMimeForPath,
   fileFormat,
   imageMimeForPath,
   videoMimeForPath,
-} from "./paths";
+} from "../shared/file-server/paths";
 
 type Shown = { status: "loading" } | { status: "error" } | TextRead;
 

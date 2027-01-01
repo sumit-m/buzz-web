@@ -85,7 +85,9 @@ const security: SettingsSection = {
 };
 const local: SettingsSection = {
   id: "local-settings",
-  label: "Local settings",
+  // LOCAL DIVERGENCE (buzz-web): upstream says "Local settings", but the
+  // community's own are among them.
+  label: "General",
   icon: GearIcon,
 };
 // Keep existing Settings links and history entries working.

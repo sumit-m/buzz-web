@@ -1,11 +1,13 @@
 // LOCAL DIVERGENCE (buzz-web): who creates channels, groups, repositories and
-// Folders. The community sets it (kind 9039, Local settings), its
+// Folders. The community sets it (kind 9039, General settings), its
 // relay says it in NIP-11 and enforces it, for Folders with the server of the
 // Folders. Here the buttons that would be refused are left out.
 import { useSyncExternalStore } from "react";
 import type { Creators } from "../../src/features/communities/admin-protocol";
 import { communityDestination } from "../../src/features/communities/destination";
 import type { RelayData } from "../../src/features/relay/service";
+import { createListeners } from "../../plugins/shared/store";
+import { followCommunity } from "./follow-community";
 import { isGuest, maintains, onGuestChange } from "./guest";
 
 /** What each community said last. */
@@ -13,25 +15,13 @@ const said = new Map<string, Creators>();
 const keyOf = (of: string) => communityDestination(of).id;
 let community: string | undefined;
 let following = false;
-const listeners = new Set<() => void>();
-
-const changed = () => {
-  for (const listener of listeners) listener();
-};
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  const stop = onGuestChange(listener);
-  return () => {
-    listeners.delete(listener);
-    stop();
-  };
-}
+const listeners = createListeners();
+onGuestChange(listeners.tell);
 
 /** The setting as `of` said it: on connecting, or accepting a change. */
 export function keepCreators(of: string, creators: Creators) {
   said.set(keyOf(of), creators);
-  changed();
+  listeners.tell();
 }
 
 /** Whether the person may create channels and the like in the open community.
@@ -43,33 +33,26 @@ export function mayCreate(): boolean {
 }
 
 export const useMayCreate = () =>
-  useSyncExternalStore(subscribe, mayCreate, mayCreate);
+  useSyncExternalStore(listeners.subscribe, mayCreate, mayCreate);
 
 export const useCreators = (of: string | undefined) =>
-  useSyncExternalStore(subscribe, () => (of ? said.get(keyOf(of)) : undefined));
+  useSyncExternalStore(listeners.subscribe, () =>
+    of ? said.get(keyOf(of)) : undefined,
+  );
 
 /** Follows the community that is open; each connection says the setting. */
 export function watchCreation(relay: RelayData) {
   following = true;
-  let connected = "";
-  const follow = () => {
-    const connection = relay.snapshot();
-    const open = relay.selected?.();
-    if (open !== community) {
-      community = open;
-      changed();
-    }
-    const key =
-      open && connection.status === "ready"
-        ? `${connection.generation}:${connection.scope}`
-        : "";
-    if (key === connected) return;
-    connected = key;
-    if (key && open)
-      keepCreators(open, connection.session.creators ?? "members");
-  };
-  const stop = relay.subscribe(follow);
-  follow();
+  const stop = followCommunity(relay, {
+    opened(next) {
+      community = next;
+      listeners.tell();
+    },
+    connected({ session }, open) {
+      keepCreators(open, session.creators ?? "members");
+      return undefined;
+    },
+  });
   return () => {
     stop();
     following = false;

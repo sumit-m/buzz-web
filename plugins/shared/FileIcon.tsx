@@ -15,7 +15,7 @@ import {
   audioMimeForPath,
   imageMimeForPath,
   videoMimeForPath,
-} from "../files/paths";
+} from "./file-server/paths";
 import styles from "./FileIcon.module.css";
 
 export type FileKind =

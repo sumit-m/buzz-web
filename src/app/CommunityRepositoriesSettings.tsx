@@ -91,7 +91,8 @@ export function CommunityRepositoriesSettings({
       !snapshot.memberships.some((entry) => entry.id === community)
     )
       throw new Error(
-        "This account or community changed. Open Local settings again.",
+        // LOCAL DIVERGENCE (buzz-web): the section is called General.
+        "This account or community changed. Open this page again.",
       );
     return viewer;
   };

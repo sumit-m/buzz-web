@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { createStore } from "../../plugins/shared/store";
 import { canonicalPublicKey } from "../../src/shared/identity/public-key";
 import { TINTS } from "./tint";
 
@@ -16,8 +16,7 @@ function nameTone(name: string): number {
 }
 
 /** The viewer's agents' slots, by name (plugins/agent-colours). */
-let assigned = new Map<string, number>();
-const listeners = new Set<() => void>();
+const assigned = createStore<ReadonlyMap<string, number>>(new Map());
 
 /** Gives the viewer's agents different colours until every tint is used,
  * then again for the next ones. In list order, each agent takes its name's
@@ -36,27 +35,19 @@ export function assignAgentTones(names: readonly string[]) {
     next.set(key, tone);
   }
   if (
-    next.size === assigned.size &&
-    [...next].every(([key, tone]) => assigned.get(key) === tone)
+    next.size !== assigned.snapshot().size ||
+    [...next].some(([key, tone]) => assigned.snapshot().get(key) !== tone)
   )
-    return;
-  assigned = next;
-  for (const listener of listeners) listener();
+    assigned.set(next);
 }
 
 export function avatarTone(name: string): number {
-  return assigned.get(nameKey(name)) ?? nameTone(name);
+  return assigned.snapshot().get(nameKey(name)) ?? nameTone(name);
 }
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
-const current = () => assigned;
 
 /** `avatarTone`, re-rendering when the agents' colours change. */
 export function useAvatarTone(name: string): number {
-  useSyncExternalStore(subscribe, current, current);
+  assigned.use();
   return avatarTone(name);
 }
 

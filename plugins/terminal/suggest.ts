@@ -115,11 +115,10 @@ export async function suggest(
       about: required ? `${about} (required)` : about,
     }));
   if (word.value.startsWith("-")) return starting(options);
-  const commands = at.commands.map(({ name, about }) => ({
-    insert: quoted(name),
-    label: name,
-    about,
-  }));
+  // By name: `buzz` lists some rare ones first.
+  const commands = at.commands
+    .map(({ name, about }) => ({ insert: quoted(name), label: name, about }))
+    .sort((a, b) => a.label.localeCompare(b.label));
   if (commands.length) return starting(commands);
   return word.value ? NONE : starting(options);
 }

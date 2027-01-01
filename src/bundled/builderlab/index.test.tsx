@@ -201,9 +201,7 @@ function fiBuild(
   };
 }
 
-// LOCAL DIVERGENCE (buzz-web): an empty Agents or Teams tab shows an
-// empty-state card; see plugins/README.md
-it.skip.each([undefined, "", "http://builderlab.example"])(
+it.each([undefined, "", "http://builderlab.example"])(
   "an FI build with an unusable Builderlab address (%s) shows setup guidance without login or an agent type",
   async (url) => {
     const identity = fiBuild(async () => {

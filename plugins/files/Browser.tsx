@@ -39,9 +39,10 @@ import {
   readDates,
   readRepository,
   watchHeads,
-} from "./client";
-import { FileActions, LineShown, ToolbarSlot } from "../viewer/DocumentView";
-import type { ShownLine } from "../viewer/CodeFile";
+} from "../shared/file-server/client";
+import { LineShown } from "../shared/documents/DocumentView";
+import { FileActions, ToolbarSlot } from "../shared/documents/FileToolbar";
+import type { ShownLine } from "../shared/documents/CodeFile";
 import type { Committing } from "./useCommit";
 import { DeleteItem } from "./DeleteItem";
 import { MoveItem, type Moving } from "./MoveItem";
@@ -67,14 +68,14 @@ import {
   isHidden,
   NAME,
   videoMimeForPath,
-} from "./paths";
-import type { Repository } from "./relocate";
+} from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 import { RepositoryList } from "./RepositoryList";
 import type { ChatHost } from "./chat/side";
 import { RepositoryPage } from "./RepositoryPage";
 import { EmptyState, SectionHeader } from "./RepoParts";
-import type { FileCommits, FileDates } from "./sort";
-import { thumbnail } from "./thumbnails";
+import type { FileCommits, FileDates } from "../shared/file-server/client";
+import { thumbnail } from "../shared/file-server/thumbnails";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { CopyLinkButton, CopyLinkItem } from "./FilesLink";

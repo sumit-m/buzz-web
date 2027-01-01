@@ -21,9 +21,12 @@ import { SearchToolbar } from "../../src/shared/design-system/ui/SearchToolbar";
 import { Select } from "../../src/shared/design-system/ui/Select";
 import { TINTS } from "../../web/app/tint";
 import styles from "./Files.module.css";
-import { type FolderSummary, itemUrl } from "./folders";
-import { imageMimeForPath, videoMimeForPath } from "./paths";
-import { thumbnail } from "./thumbnails";
+import { type FolderSummary, itemUrl } from "../shared/file-server/folders";
+import {
+  imageMimeForPath,
+  videoMimeForPath,
+} from "../shared/file-server/paths";
+import { thumbnail } from "../shared/file-server/thumbnails";
 
 /** A card tint for each channel in `channels`, handed out in order so
  * channels differ while there are tints left; the same channel has the same

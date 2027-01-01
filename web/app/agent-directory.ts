@@ -5,6 +5,7 @@
 // Without that plugin there is no list. `scope` is the connection's, so
 // another account, which may not see the same, has its own.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { createListeners } from "../../plugins/shared/store";
 import { splitPartition } from "../../src/features/relay/partition";
 
 export type ListedAgent = Readonly<{
@@ -32,21 +33,17 @@ let read: Read | undefined;
 const kept = new Map<string, AgentDirectory>();
 const latest = new Map<string, symbol>();
 const asked = new Map<string, number>();
-const listeners = new Set<() => void>();
-
-const changed = () => {
-  for (const listener of listeners) listener();
-};
+const { subscribe, tell } = createListeners();
 
 export function provideAgentDirectory(source: Read) {
   read = source;
-  changed();
+  tell();
   return () => {
     if (read !== source) return;
     read = undefined;
     kept.clear();
     asked.clear();
-    changed();
+    tell();
   };
 }
 
@@ -68,20 +65,13 @@ async function refresh(scope: string) {
   }
   if (latest.get(scope) !== ask) return;
   kept.set(scope, next);
-  changed();
+  tell();
 }
 
 /** After an owner changed one of the agents. */
 export function rereadAgentDirectory() {
   for (const scope of asked.keys()) void refresh(scope);
 }
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-};
 
 /** The community's list, asked again when `version` changes; undefined where
  * there is none. */

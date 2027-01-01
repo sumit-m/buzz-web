@@ -7,8 +7,13 @@ import { deletionRefused } from "./deletion";
 import { TrashIcon } from "../../src/shared/design-system/icons/index";
 import styles from "./Files.module.css";
 import { DialogTitle } from "./RepoParts";
-import { countItems, deleteItem, type FolderItem, versionOf } from "./folders";
-import { type Entry, failureText } from "./paths";
+import {
+  countItems,
+  deleteItem,
+  type FolderItem,
+  versionOf,
+} from "../shared/file-server/folders";
+import { type Entry, failureText } from "../shared/file-server/paths";
 
 export function DeleteFolderItem({
   entry,

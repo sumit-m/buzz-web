@@ -2,7 +2,7 @@
  * to another channel they've joined; that channel's members then have
  * access. A repository's announcement is read only when a channel is
  * picked, so it moves the latest. */
-import { failureText } from "./paths";
+import { failureText } from "../shared/file-server/paths";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { useState } from "react";
 import type { RelaySession } from "../../src/features/relay/session";

@@ -1,8 +1,8 @@
 /** Listings read for the cards on screen, shared for a moment: messages often
  * link to several things in one place. */
 import type { RelaySession } from "../../src/features/relay/session";
-import { readRepository } from "./client";
-import { listItems } from "./folders";
+import { readRepository } from "../shared/file-server/client";
+import { listItems } from "../shared/file-server/folders";
 
 const KEEP_MS = 30_000;
 const reads = new Map<string, Promise<unknown>>();

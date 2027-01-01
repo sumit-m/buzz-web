@@ -6,11 +6,11 @@ import type { LinkPreviewProps } from "../../src/features/conversation/contracts
 import { formatFileSize } from "../../src/features/messages/FileAttachment";
 import type { RelayData } from "../../src/features/relay/service";
 import { useRelaySession } from "../shared/relay";
-import { DocumentCard } from "./DocumentCard";
+import { DocumentCard } from "../shared/documents/DocumentCard";
 import { communityOrigin } from "../../web/app/community";
-import { linkedDocument, viewTarget } from "./document";
+import { linkedDocument, viewTarget } from "../shared/documents/document";
 import { linkName } from "./link-names";
-import { useIsShown } from "./shown";
+import { useIsShown } from "../shared/documents/shown";
 
 /** The file's size, from its first byte's answer: the media route reads files
  * and has no way to only ask. */

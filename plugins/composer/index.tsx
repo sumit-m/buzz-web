@@ -18,7 +18,7 @@ import type {
   ComposerToolProps,
 } from "../../src/features/conversation/contracts";
 import type { PluginModule } from "../../src/plugins/api";
-import { AssetThumb, assetSubtitle } from "./Assets";
+import { AssetThumb, assetSubtitle } from "../shared/generated/Assets";
 import {
   activeState,
   draftKey,
@@ -27,13 +27,13 @@ import {
   type Recipient,
   updateDraft,
   useDraft,
-} from "./drafts";
+} from "../shared/generated/drafts";
 import {
   findHandles,
   handleQueryAtEnd,
   IMAGES_CONTROL,
   matchAssets,
-} from "./handles";
+} from "../shared/generated/handles";
 import {
   attachUploaded,
   detachAll,
@@ -49,7 +49,7 @@ import {
   followAttachments,
   sendBlockReason,
   toSavedState,
-} from "./state";
+} from "../shared/generated/state";
 
 function DraftWatcher(props: ComposerToolProps) {
   const { session, scope, channelId, threadRootId } = props;

@@ -6,11 +6,12 @@ import type { EventData } from "../../src/features/relay/events";
 import type { RelaySession } from "../../src/features/relay/session";
 import { value } from "../../src/features/repos/destinations";
 import { patchStats } from "../shared/PatchView";
-import { readDates } from "./client";
+import { createListeners } from "../shared/store";
+import { readDates } from "../shared/file-server/client";
 import { parseCommit } from "./commit";
-import { listFolders } from "./folders";
+import { listFolders } from "../shared/file-server/folders";
 import { inTurn, sharedItems, sharedSnapshot } from "./listings";
-import { fileName, folderEntries, folderOf } from "./paths";
+import { fileName, folderEntries, folderOf } from "../shared/file-server/paths";
 import { refStates } from "./refs";
 import {
   maintainersOf,
@@ -289,7 +290,7 @@ function createLinks(session: RelaySession) {
   const known = new Map<string, Readonly<{ answer: Answer; at: number }>>();
   const wanted = new Map<string, Announced>();
   const reading = new Set<string>();
-  const listeners = new Set<() => void>();
+  const { subscribe, tell } = createListeners();
   let waiting = false;
 
   const keep = (key: string, answer: Answer, at: number) => {
@@ -301,9 +302,6 @@ function createLinks(session: RelaySession) {
         ? { answer: had?.status === "ready" ? had : answer, at: 0 }
         : { answer, at },
     );
-  };
-  const tell = () => {
-    for (const listener of [...listeners]) listener();
   };
 
   const readTogether = async () => {
@@ -334,10 +332,7 @@ function createLinks(session: RelaySession) {
   };
 
   return {
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
+    subscribe,
     get: (key: string) => known.get(key)?.answer ?? LOADING,
     /** Reads what `linked` names, unless it was read a moment ago and after
      * `since` (in seconds). A commit never changes, so it is read once. */

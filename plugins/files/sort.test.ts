@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { changedMedia, existingFolder, folderEntries, isMedia } from "./paths";
+import {
+  changedMedia,
+  existingFolder,
+  folderEntries,
+  isMedia,
+} from "../shared/file-server/paths";
 import { sortEntries } from "./sort";
 
 const file = (path: string, size = 1, hash = "0".repeat(40)) => ({

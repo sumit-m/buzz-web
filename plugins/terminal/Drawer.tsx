@@ -86,7 +86,7 @@ export function Drawer({
     return () => observer.disconnect();
   }, [keepEnd]);
 
-  const move = (next: "bottom" | "center") => view.set({ place: next });
+  const move = (next: "bottom" | "center") => view.change({ place: next });
   const onKeyDown = (event: KeyboardEvent) => {
     if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey)
       return;
@@ -97,7 +97,7 @@ export function Drawer({
   };
   const resize = (next: number) => {
     const room = root.current?.parentElement?.clientHeight ?? 800;
-    view.set({
+    view.change({
       height: Math.round(Math.max(MIN_HEIGHT, Math.min(next, room * 0.8))),
     });
   };
@@ -163,7 +163,7 @@ export function Drawer({
               : "Show signatures and run time"
           }
           icon={<ActivityIcon size={16} />}
-          onClick={() => view.set({ trace: !trace })}
+          onClick={() => view.change({ trace: !trace })}
         />
         <IconButton
           aria-label="Clear"

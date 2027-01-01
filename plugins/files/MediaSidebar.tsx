@@ -4,10 +4,14 @@
  * generated message in its conversation, where the channel sees the work.
  */
 import type { RelaySession } from "../../src/features/relay/session";
-import { assetIndex, imageEntries, withEntries } from "../composer/handles";
-import { useRequest } from "../media/GeneratedMessage";
-import type { ImageSidecar } from "../media/sidecar";
-import { Sidebar } from "../media/Sidebar";
+import {
+  assetIndex,
+  imageEntries,
+  withEntries,
+} from "../shared/generated/handles";
+import { useRequest } from "../shared/generated/request";
+import type { ImageSidecar } from "../shared/generated/sidecar";
+import { Sidebar } from "../shared/generated/Sidebar";
 
 export function MediaSidebar({
   channelId,

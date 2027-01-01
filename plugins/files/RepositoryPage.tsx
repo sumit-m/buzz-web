@@ -16,7 +16,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
 import type { NavigationScope } from "../../src/features/navigation/targets";
@@ -39,7 +38,6 @@ import {
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { Tabs } from "../../src/shared/design-system/ui/Tabs";
-import { formatPublicKey } from "../../src/shared/identity/public-key";
 import {
   type BranchAccess,
   BranchesTab,
@@ -58,7 +56,14 @@ import {
   type SnapshotState,
   useLiveSnapshot,
 } from "./Browser";
+import {
+  authorKey,
+  type Profiles,
+  profileName,
+  useProfiles,
+} from "../shared/profiles";
 import type { OpenedFile } from "./EditFile";
+import { JoinToOpen, useIsOutside } from "./JoinToOpen";
 import { FileHistory, OlderCommits } from "./FileHistory";
 import { FileSearch } from "./FileSearch";
 import { CopyLinkButton } from "./FilesLink";
@@ -94,7 +99,7 @@ import {
   tipOf,
   useRefs,
 } from "./refs";
-import type { Repository } from "./relocate";
+import type { Repository } from "../shared/file-server/relocate";
 import { useBranches } from "./RepositoryList";
 import { loadRepository, useRepository } from "./repositories";
 import { useStates, WorkItems } from "./WorkItems";
@@ -102,7 +107,12 @@ import { FolderGitIcon } from "../shared/icons";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { CommitPill, PatchView } from "../shared/PatchView";
 import { patchFiles } from "../shared/patch-files";
-import { fileName, isMedia, type RepoFile, sidecarOf } from "./paths";
+import {
+  fileName,
+  isMedia,
+  type RepoFile,
+  sidecarOf,
+} from "../shared/file-server/paths";
 import type { Restoring } from "./RestoreFile";
 import { UndoCommit } from "./UndoCommit";
 
@@ -116,35 +126,6 @@ const LABELS: Record<RepositoryTab, string> = {
   channels: "Channels",
   contributors: "Contributors",
 };
-
-type Profiles = ReturnType<RelaySession["profiles"]["snapshot"]>;
-
-export function useProfiles(session: RelaySession, pubkeys: readonly string[]) {
-  const profiles = useSyncExternalStore(
-    session.profiles.subscribe,
-    session.profiles.snapshot,
-    session.profiles.snapshot,
-  );
-  const key = [...new Set(pubkeys)].sort().join(",");
-  useEffect(() => {
-    if (key) void session.profiles.ensure(key.split(",")).catch(() => {});
-  }, [session, key]);
-  return profiles;
-}
-
-export const profileName = (profiles: Profiles, pubkey: string) => {
-  const profile = profiles.get(pubkey);
-  return profile && !profile.nameIsFallback
-    ? profile.name
-    : (formatPublicKey(pubkey) ?? pubkey.slice(0, 8));
-};
-
-/** The profile a commit author's name belongs to, when one is loaded. */
-export function authorKey(profiles: Profiles, name: string) {
-  for (const [pubkey, profile] of profiles)
-    if (!profile.nameIsFallback && profile.name === name) return pubkey;
-  return undefined;
-}
 
 /** The repository's announcement detail, with its tasks or reviews. */
 function useDetail(
@@ -796,6 +777,13 @@ export function RepositoryPage({
     name: route.dtag,
     channelId: null,
   };
+  const outside = useIsOutside(session, repository.channelId);
+  const wasOutside = useRef(outside);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once the viewer has joined
+  useEffect(() => {
+    if (wasOutside.current && !outside) reload();
+    wasOutside.current = outside;
+  }, [outside]);
   const [refsRead, setRefsRead] = useState(0);
   const { state: refs, current: refsCurrent } = useRefs(
     route.owner,
@@ -1146,7 +1134,14 @@ export function RepositoryPage({
                 </Button>
               </div>
             ) : null}
-            {tab === "branches" ? (
+            {outside &&
+            repository.channelId &&
+            state.status === "error" &&
+            tab !== "tasks" &&
+            tab !== "review" &&
+            tab !== "channels" ? (
+              <JoinToOpen channelId={repository.channelId} session={session} />
+            ) : tab === "branches" ? (
               <BranchesTab
                 access={access}
                 channel={channel}

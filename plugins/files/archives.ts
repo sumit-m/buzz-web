@@ -6,8 +6,8 @@
  */
 import { useEffect, useState } from "react";
 import { inCommunity } from "../../web/app/community";
-import { failureText, type RepoFile } from "./paths";
-import type { FileCommits, FileDates } from "./sort";
+import { failureText, type RepoFile } from "../shared/file-server/paths";
+import type { FileCommits, FileDates } from "../shared/file-server/client";
 
 export type ArchiveEntry = Readonly<{
   path: string;

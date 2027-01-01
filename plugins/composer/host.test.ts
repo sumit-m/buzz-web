@@ -2,7 +2,7 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { ComposerSession } from "../../src/features/messages/composer-session";
-import type { DraftMedia } from "./drafts";
+import type { DraftMedia } from "../shared/generated/drafts";
 import { attachUploaded, useDraftMedia } from "./host";
 
 afterEach(() => vi.restoreAllMocks());

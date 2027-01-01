@@ -2,7 +2,7 @@
 // or another community starts empty.
 import { run, stop, type TerminalEvent } from "./client";
 import { splitLine } from "./line";
-import { createStore } from "./store";
+import { createStore } from "../shared/store";
 
 export type Signing = Extract<TerminalEvent, { type: "signed" }>;
 
@@ -41,7 +41,7 @@ export const typedBefore = (): readonly string[] => history;
 
 function add(entry: Omit<Entry, "id" | "out" | "err" | "signed">) {
   const id = ++serial;
-  store.set({
+  store.change({
     entries: [
       ...store.snapshot().entries,
       { id, out: "", err: "", signed: [], ...entry },
@@ -51,7 +51,7 @@ function add(entry: Omit<Entry, "id" | "out" | "err" | "signed">) {
 }
 
 function change(id: number, next: (entry: Entry) => Partial<Entry>) {
-  store.set({
+  store.change({
     entries: store
       .snapshot()
       .entries.map((entry) =>
@@ -61,13 +61,13 @@ function change(id: number, next: (entry: Entry) => Partial<Entry>) {
 }
 
 export function clear() {
-  store.set({ entries: store.snapshot().entries.filter((e) => e.running) });
+  store.change({ entries: store.snapshot().entries.filter((e) => e.running) });
 }
 
 export function reset() {
   interrupt();
   history.length = 0;
-  store.set({ entries: [] });
+  store.change({ entries: [] });
 }
 
 /** A line given up on with Ctrl+C, as a shell leaves it. */
@@ -111,7 +111,7 @@ async function start(line: string, args: readonly string[]) {
   const id = add({ line, running: true });
   const mine = { id } as NonNullable<typeof current>;
   current = mine;
-  store.set({ running: true });
+  store.change({ running: true });
   try {
     await run(args, (event) => {
       if (event.type === "start") {
@@ -136,7 +136,7 @@ async function start(line: string, args: readonly string[]) {
     ...(mine.stopping ? { interrupted: true } : {}),
   }));
   current = undefined;
-  store.set({ running: false });
+  store.change({ running: false });
 }
 
 const TRACES: Record<Exclude<Signing["what"], "event">, string> = {

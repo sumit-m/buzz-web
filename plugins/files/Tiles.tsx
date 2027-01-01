@@ -42,7 +42,7 @@ import {
   splitTileEntries,
   videoMimeForPath,
   type ViewMode,
-} from "./paths";
+} from "../shared/file-server/paths";
 import { timeAgo } from "./RepoParts";
 import {
   type Change,
@@ -50,7 +50,7 @@ import {
   type Sort,
   type SortDirection,
 } from "./sort";
-import { type Thumbnail, thumbnail } from "./thumbnails";
+import { type Thumbnail, thumbnail } from "../shared/file-server/thumbnails";
 import styles from "./Files.module.css";
 import { FileIcon, fileKind } from "../shared/FileIcon";
 import kinds from "../shared/FileIcon.module.css";

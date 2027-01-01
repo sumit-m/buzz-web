@@ -10,12 +10,12 @@ import {
 import type { Panels } from "../../src/features/panels/service";
 import { EyeIcon } from "../../src/shared/design-system/icons/index";
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
-import { DocumentPanel } from "../viewer/DocumentPanel";
-import { useIsShown } from "../viewer/shown";
+import { DocumentPanel } from "../shared/documents/DocumentPanel";
+import { useIsShown } from "../shared/documents/shown";
 import { FileContent } from "./FileContent";
 import styles from "./Files.module.css";
-import { fileFormat, type RepoFile } from "./paths";
-import type { Repository } from "./relocate";
+import { fileFormat, type RepoFile } from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 import { repositoryFile, type ShownFile } from "./shown-file";
 
 type Tab = Readonly<{ id: string; name: string; content: ReactNode }>;

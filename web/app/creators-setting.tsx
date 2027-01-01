@@ -1,4 +1,4 @@
-// LOCAL DIVERGENCE (buzz-web): in Local settings, for the community's owners
+// LOCAL DIVERGENCE (buzz-web): in General settings, for the community's owners
 // and admins: who creates channels, groups, repositories and Folders. Unlike
 // the settings beside it, it is the community's (creation.ts).
 import { useState } from "react";

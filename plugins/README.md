@@ -20,6 +20,26 @@ step with.
 | `terminal/` (`buzz-web.terminal`) | `buzz` commands run as yourself, in a drawer below every page (Ctrl+J) |
 | `server-agents/` (`buzz-web.server-agents`) | The server's agents in Agents as yours (a hosted agent type), so New message can DM them; Settings → Server agents adds them; Stop, Restart, Activity and Runtime on their profile |
 
+## Layout
+
+A plugin stands by itself: it imports from its own folder, from `shared/` and
+from the app, never from another plugin. `plugins/biome.jsonc` refuses the rest.
+What several plugins use is in `shared/`:
+
+- `file-server/`: what the file server answers: repositories' files, Folders,
+  paths and kinds of file, thumbnails.
+- `documents/`: a file of any kind shown, edited or compared, databases
+  (`documents/database/`) included. `files/` and `viewer/` put it on their pages.
+- `generated/`: generated pictures and videos: the panel an agent publishes,
+  each message box's draft of it, the file that says how a picture was made, and
+  the sidebar that shows it.
+- Beside them the small parts: `store.ts` (a value outside React, and its
+  listeners), `profiles.ts`, `relay.ts`, `RepoPicker.tsx`, buttons and hovers.
+
+The app's own pages that differ from upstream's as a whole are in `web/app`, such
+as Agents (`web/app/agents-page/`), and take upstream's place by `APP_HOOKS` in
+`web/vite.config.ts`.
+
 ## Texts
 
 - A failure starts with "Unable to…": "Unable to load the file." What a person
@@ -27,8 +47,8 @@ step with.
 - A full sentence ends with a full stop; a label or a status doesn't: "No
   matching rows", "Unable to compare with main" beside a branch.
 
-`shared/sentence.ts` and `failureText` (`files/paths.ts`) give a reason its full
-stop where it is shown; the file server does it as it answers
+`shared/sentence.ts` and `failureText` (`shared/file-server/paths.ts`) give a reason its
+full stop where it is shown; the file server does it as it answers
 (`server/files/reply.ts`), but for SQLite's own messages.
 
 ## Dashboard (`dashboard/`)
@@ -92,7 +112,7 @@ whose ring holds a red dot (turns it off) or a green one (turns it back
 on). Disabling archives the agent in its community, and the Agents list
 draws every archived agent's portrait in greyscale on its card, its profile
 and its panel tab, initials on one neutral grey (`web/app/archived.ts`,
-LOCAL DIVERGENCE in `AgentCard`, `AgentsPage`, `AgentDetails` and
+LOCAL DIVERGENCE in `AgentCard`, `AgentDetails` and
 `ProfilePanel`; rules in `theme.css`); no palette colour is grey. The
 same grey marks its avatar and presence dot on its messages (`MessageRow`),
 its DM row and its DM header (`ChannelSidebarItem`/`ChannelSidebarRow`,
@@ -330,12 +350,12 @@ reads as text.
   text unless it is a known binary type, holds a NUL byte or passes 5 MB,
   which download instead;
 - the stylesheets, scripts and pictures an HTML page names beside itself are read
-  from the same Folder or version and written into it (`viewer/page-files.ts`), as
+  from the same Folder or version and written into it (`shared/documents/page-files.ts`), as
   the viewer lets a page load nothing;
-- text views (`viewer/DocumentView.tsx`, shared with the viewer): Markdown
+- text views (`shared/documents/DocumentView.tsx`, shared with the viewer): Markdown
   rendered (web links in a new tab, images beside the file loaded from the
   same repository or Folder, HTML in it as the Markdown it stands for,
-  `viewer/markdown-html.ts`, titles as GitHub's), CSV and TSV as a table
+  `shared/documents/markdown-html.ts`, titles as GitHub's), CSV and TSV as a table
   (first 1,000 rows), SVG as its picture, HTML as in the viewer, each with
   a Source toggle; JSON highlighted; anything else as code with line
   numbers, coloured by the diff viewer's Shiki worker (`@pierre/diffs`
@@ -461,7 +481,7 @@ subject (`view.ts`): its id, its tags and what Preview lists.
 
 An attachment the viewer opens (by its name, else its type, as the relay calls
 Markdown that starts with HTML a page; `viewKind` in
-`viewer/document.ts`: the agents post JSON as `application/octet-stream`)
+`shared/documents/document.ts`: the agents post JSON as `application/octet-stream`)
 shows as 0.X's file card (icon, name, size and an eye), and the eye opens it
 beside the conversation, as a dialog or a side tab. The tab is titled with
 the file's name and a document icon; its toolbar sits at the end of the tab
@@ -484,7 +504,7 @@ what Files shows in the browser, with the same views:
   told from a name; a file that reads as binary says so;
 - PDF in the browser's own viewer, read whole into a blob first (the relay's
   media route doesn't say it is a PDF; Files' Firefox path shares
-  `viewer/Pdf.tsx`);
+  `shared/documents/Pdf.tsx`);
 - a download button. Text files over 5 MB only download.
 
 A SQLite database opens as in Files: the file server copies the upload from the

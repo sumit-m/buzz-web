@@ -13,21 +13,23 @@ import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
 import { MessageMarkdown } from "../../src/features/messages/MessageMarkdown";
 import { useReferenceDirectory } from "../../src/features/messages/ReferenceText";
-import { assetIndex, imageEntries, withEntries } from "../composer/handles";
-import { useSavedLocation } from "../files/Location";
-import { failureText } from "../files/paths";
-import { repoValueFor } from "../files/relocate";
-import { usePanels } from "../composer/panels";
-import { editTargetFor } from "../composer/state";
-import { edit, editTarget, regenerate, type Request } from "./actions";
 import {
-  canRegenerate,
+  assetIndex,
+  imageEntries,
+  withEntries,
+} from "../shared/generated/handles";
+import { useSavedLocation } from "./saved-location";
+import { failureText } from "../shared/file-server/paths";
+import { repoValueFor } from "../shared/file-server/relocate";
+import { useRequest } from "../shared/generated/request";
+import { edit, editTarget, regenerate } from "./actions";
+import {
   type ImageSidecar,
   type MediaPair,
   mediaPairs,
   parseImageSidecar,
-} from "./sidecar";
-import { Sidebar } from "./Sidebar";
+} from "../shared/generated/sidecar";
+import { Sidebar } from "../shared/generated/Sidebar";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { useRelay } from "../shared/relay";
 import { SaveMenu } from "./SaveMenu";
@@ -97,24 +99,6 @@ export function bodyText(
     .trim();
 }
 
-/** A prompt without the agent mentions it may open with (older sidecars kept
- * them), so a request made again mentions the agent once. */
-export function withoutMentions(prompt: string, names: readonly string[]) {
-  let text = prompt.trim();
-  for (;;) {
-    const lower = text.toLowerCase();
-    const name = names.find((candidate) => {
-      const mention = `@${candidate.toLowerCase()}`;
-      return (
-        lower.startsWith(mention) &&
-        !/[\p{L}\p{N}_.-]/u.test(text[mention.length] ?? "")
-      );
-    });
-    if (!name) return text;
-    text = text.slice(name.length + 1).trimStart();
-  }
-}
-
 /** Fits `size` inside the box without enlarging it. */
 function fitted(
   dimensions: ChannelMessage["attachments"][number]["dimensions"],
@@ -130,38 +114,6 @@ function fitted(
     width: Math.round(dimensions.width * scale),
     aspectRatio: `${dimensions.width} / ${dimensions.height}`,
   };
-}
-
-/** The agents' names (a mention, never an asset) and the panel that made
- * `sidecar`, with the request Edit and Regenerate make again. */
-export function useRequest(
-  session: RelaySession,
-  sidecar: ImageSidecar,
-  author: string | undefined,
-) {
-  const { panels } = usePanels(session);
-  const profiles = session.profiles.snapshot();
-  const agents = [...panels.values()].flatMap((panel) => {
-    const name = profiles.get(panel.pubkey)?.name;
-    return name ? [panel.label, name] : [panel.label];
-  });
-  const request = ((): Request | null => {
-    if (!sidecar.prompt || !canRegenerate(sidecar.origin)) return null;
-    const panel = editTargetFor(
-      [...panels.values()],
-      author ?? null,
-      sidecar.values,
-    );
-    if (!panel) return null;
-    const name = profiles.get(panel.pubkey)?.name ?? panel.label;
-    return {
-      panel,
-      name,
-      sidecar,
-      prompt: withoutMentions(sidecar.prompt, agents),
-    };
-  })();
-  return { panels, agents, request };
 }
 
 function Info({

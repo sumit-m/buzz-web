@@ -10,8 +10,8 @@ import { setComposerStrip, stripKey } from "../../web/app/composer-strip";
 import type { ComposerAccessoryProps } from "../../src/features/conversation/contracts";
 import { useChannelList } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
-import { listFolders } from "../files/folders";
-import { HandleTile } from "./Assets";
+import { listFolders } from "../shared/file-server/folders";
+import { HandleTile } from "./HandleTile";
 import { ModeToggle, PanelControls, type Repository } from "./Controls";
 import {
   type Draft,
@@ -21,7 +21,7 @@ import {
   setActiveState,
   updateDraft,
   useDraft,
-} from "./drafts";
+} from "../shared/generated/drafts";
 import {
   type AssetIndex,
   assetIndex,
@@ -31,9 +31,9 @@ import {
   uniqueHandles,
   withEntries,
   handleRanges,
-} from "./handles";
+} from "../shared/generated/handles";
 import { loadMemory } from "./memory";
-import { usePanels } from "./panels";
+import { usePanels } from "../shared/generated/panels";
 import {
   type ComposerSpec,
   controlShown,
@@ -43,7 +43,7 @@ import {
   repoControl,
   resolvePanel,
   type ComposerPanelState,
-} from "./state";
+} from "../shared/generated/state";
 import styles from "./Panel.module.css";
 
 /** The addressed agent's own name never counts as a handle. */

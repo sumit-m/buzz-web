@@ -16,6 +16,8 @@ import {
 import type { RegisteredPage } from "../../src/features/pages/service";
 import type { ChannelSummary } from "../../src/features/relay/contracts";
 import type { RelayData } from "../../src/features/relay/service";
+import { createStore } from "../../plugins/shared/store";
+import { followCommunity } from "./follow-community";
 
 /** Plugins that run for a guest of the community: what a channel shows and
  * what writing in one needs, and their private key's page. Any other plugin
@@ -91,30 +93,32 @@ function remember(community: string, isGuest: boolean) {
   }
 }
 
-let guest = false;
-/** The person's entry in the open community's list, once it was read. */
-let entry: Member | undefined;
-const listeners = new Set<() => void>();
+const reader = createStore<
+  Readonly<{
+    guest: boolean;
+    /** The person's entry in the open community's list, once it was read. */
+    entry?: Member | undefined;
+  }>
+>({ guest: false });
 
 /** Whether the person is a guest of the open community. */
-export const isGuest = () => guest;
+export const isGuest = () => reader.snapshot().guest;
 
-export function onGuestChange(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const onGuestChange = reader.subscribe;
 
 export const useGuest = () =>
   useSyncExternalStore(onGuestChange, isGuest, isGuest);
 
 /** The community's owners, admins and maintainers; undefined until the
  * person's role was read. */
-export const maintains = () =>
-  entry && (managesCommunity(entry.role) || entry.grants.includes(MAINTAINER));
+export const maintains = () => {
+  const { entry } = reader.snapshot();
+  return (
+    entry && (managesCommunity(entry.role) || entry.grants.includes(MAINTAINER))
+  );
+};
 
-const manages = () => managesCommunity(entry?.role);
+const manages = () => managesCommunity(reader.snapshot().entry?.role);
 
 /** Whether the person is an owner or admin of the open community. */
 export const useManagesCommunity = () =>
@@ -128,23 +132,23 @@ export const useMakesAgents = () =>
   useSyncExternalStore(onGuestChange, makesAgents, makesAgents);
 
 export const runsForReader = (pluginId: string) =>
-  !guest || FOR_GUESTS.has(pluginId) || IN_CHANNELS_ONLY.has(pluginId);
+  !isGuest() || FOR_GUESTS.has(pluginId) || IN_CHANNELS_ONLY.has(pluginId);
 
 export const pageListedForReader = ({ pluginId }: { pluginId: string }) =>
-  !guest || !IN_CHANNELS_ONLY.has(pluginId);
+  !isGuest() || !IN_CHANNELS_ONLY.has(pluginId);
 
 /** The pages that open for the reader. */
 export function useReaderPages(pages: readonly RegisteredPage[]) {
-  const reader = useGuest();
+  const guest = useGuest();
   return useMemo(
     () =>
-      reader
+      guest
         ? pages.filter(
             (page) =>
               OPENED_BY_LINKS.has(page.pluginId) || pageListedForReader(page),
           )
         : pages,
-    [reader, pages],
+    [guest, pages],
   );
 }
 
@@ -157,7 +161,7 @@ type Channel = Pick<
  * also one where they are not in the channel. */
 export const isChannelGuest = (channel: Channel | undefined) =>
   channel?.viewerRole === "guest" ||
-  (guest && !!channel && !channel.viewerRole);
+  (isGuest() && !!channel && !channel.viewerRole);
 
 /** Whether the relay tells the reader who is in this channel: not its guests,
  * nor people who read a public channel without being in it. */
@@ -166,71 +170,47 @@ export const hidesPeople = (channel: Channel | undefined) =>
   (!!channel && !channel.cached && channel.viewerMembership?.joined === false);
 
 export const settingShownToReader = (section: string) =>
-  !guest || SETTINGS_FOR_GUESTS.has(section);
-
-function set(next: boolean, member?: Member) {
-  if (next === guest && member === entry) return;
-  guest = next;
-  entry = member;
-  for (const listener of listeners) listener();
-}
+  !isGuest() || SETTINGS_FOR_GUESTS.has(section);
 
 /** Follows the person's role in the community that is open. */
 export function watchGuest(relay: RelayData) {
-  let community: string | undefined;
-  let connected = "";
-  let stopLive: (() => void) | undefined;
-
-  const read = async (key: string) => {
-    const { session, viewer } = relay.snapshot();
-    const author = session.relayAuthor;
-    if (!author || !viewer || !community) return;
-    const here = community;
-    const events = await session.read(
-      [{ kinds: [MEMBERSHIP_KIND], authors: [author], limit: 1 }],
-      { fresh: true },
-    );
-    const latest = [...events].sort((a, b) => b.created_at - a.created_at)[0];
-    if (key !== connected || !latest) return;
-    const member = membersFromSnapshot(latest, author).find(
-      ({ pubkey }) => pubkey === viewer,
-    );
-    remember(here, member?.role === "guest");
-    set(member?.role === "guest", member);
-  };
-
-  const follow = () => {
-    const connection = relay.snapshot();
-    const open = relay.selected?.();
-    if (open !== community) {
-      community = open;
-      set(!!open && remembered().includes(open));
-    }
-    const key =
-      connection.status === "ready" && connection.scope
-        ? `${connection.generation}:${connection.scope}`
-        : "";
-    if (key === connected) return;
-    connected = key;
-    stopLive?.();
-    stopLive = undefined;
-    if (!key) return;
-    // A failed read keeps the role known so far; the next change reads again.
-    const refresh = () => void read(key).catch(() => {});
-    // A role change ends the connection, so its list comes as a replay.
-    stopLive = connection.session.subscribeLive(
-      ({ events }) => {
-        if (events.some((event) => event.kind === MEMBERSHIP_KIND)) refresh();
-      },
-      { replay: true },
-    );
-    refresh();
-  };
-
-  const stop = relay.subscribe(follow);
-  follow();
-  return () => {
-    stop();
-    stopLive?.();
-  };
+  return followCommunity(relay, {
+    opened: (community) =>
+      reader.set({ guest: !!community && remembered().includes(community) }),
+    connected({ session, viewer }, community) {
+      const author = session.relayAuthor;
+      if (!author || !viewer) return undefined;
+      let ended = false;
+      const read = async () => {
+        const events = await session.read(
+          [{ kinds: [MEMBERSHIP_KIND], authors: [author], limit: 1 }],
+          { fresh: true },
+        );
+        const [latest] = [...events].sort(
+          (a, b) => b.created_at - a.created_at,
+        );
+        if (ended || !latest) return;
+        const entry = membersFromSnapshot(latest, author).find(
+          ({ pubkey }) => pubkey === viewer,
+        );
+        const guest = entry?.role === "guest";
+        remember(community, guest);
+        reader.set({ guest, entry });
+      };
+      // A failed read keeps the role known so far; the next change reads again.
+      const refresh = () => void read().catch(() => {});
+      // A role change ends the connection, so its list comes as a replay.
+      const stop = session.subscribeLive(
+        ({ events }) => {
+          if (events.some((event) => event.kind === MEMBERSHIP_KIND)) refresh();
+        },
+        { replay: true },
+      );
+      refresh();
+      return () => {
+        ended = true;
+        stop();
+      };
+    },
+  });
 }

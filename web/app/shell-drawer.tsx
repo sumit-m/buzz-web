@@ -1,39 +1,27 @@
 // One plugin's drawer below the page, on every page, and its button in the top
 // row beside the side pane's (AppShell divergences). The drawer places itself
 // inside `main` (theme.css), so it can also cover the page.
-import { type ComponentType, useSyncExternalStore } from "react";
+import type { ComponentType } from "react";
+import { createStore } from "../../plugins/shared/store";
 
 type Drawer = Readonly<{ button: ComponentType; drawer: ComponentType }>;
 
-let current: Drawer | undefined;
-const listeners = new Set<() => void>();
-
-function show(next: Drawer | undefined) {
-  current = next;
-  for (const listener of listeners) listener();
-}
+const shown = createStore<Drawer | undefined>(undefined);
 
 /** Adds the drawer; the returned function takes it away. */
 export function registerShellDrawer(drawer: Drawer) {
-  show(drawer);
+  shown.set(drawer);
   return () => {
-    if (current === drawer) show(undefined);
+    if (shown.snapshot() === drawer) shown.set(undefined);
   };
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-const useDrawer = () => useSyncExternalStore(subscribe, () => current);
-
 export function ShellDrawerButton() {
-  const Button = useDrawer()?.button;
+  const Button = shown.use()?.button;
   return Button ? <Button /> : null;
 }
 
 export function ShellDrawer() {
-  const Content = useDrawer()?.drawer;
+  const Content = shown.use()?.drawer;
   return Content ? <Content /> : null;
 }

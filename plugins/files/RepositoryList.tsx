@@ -27,7 +27,7 @@ import { NewButton } from "../shared/NewButton";
 import type { FilesRoute } from "./Browser";
 import styles from "./Files.module.css";
 import { ChannelChip, DeleteMenu, ListCard, ListToolbar } from "./ListCards";
-import { type Repository, repositoryId } from "./relocate";
+import { type Repository, repositoryId } from "../shared/file-server/relocate";
 import { DialogTitle, timeAgo } from "./RepoParts";
 import {
   createRepository,
@@ -38,7 +38,7 @@ import {
 } from "./manage";
 import { AccessMenu } from "./AccessMenu";
 import { FolderGitIcon } from "../shared/icons";
-import { failureText, NAME } from "./paths";
+import { failureText, NAME } from "../shared/file-server/paths";
 import { refStates } from "./refs";
 import { useRepositoryList } from "./repositories";
 import { LoadingSpinner } from "../shared/LoadingSpinner";

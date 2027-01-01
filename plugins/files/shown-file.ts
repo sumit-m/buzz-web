@@ -1,10 +1,14 @@
 /** One file of a repository or Folder, wherever it is shown: its bytes, and
  * those of the files a page or Markdown file names relative to it. */
-import type { FilesBeside, FileUrl } from "../viewer/page-files";
-import { blobUrl } from "./client";
-import { downloadUrl, itemUrl } from "./folders";
-import { fileName, type RepoFile, relativePath } from "./paths";
-import type { Repository } from "./relocate";
+import type { FilesBeside, FileUrl } from "../shared/documents/page-files";
+import { blobUrl } from "../shared/file-server/client";
+import { downloadUrl, itemUrl } from "../shared/file-server/folders";
+import {
+  fileName,
+  type RepoFile,
+  relativePath,
+} from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 
 export type ShownFile = Readonly<{
   name: string;

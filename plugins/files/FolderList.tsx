@@ -30,7 +30,7 @@ import {
   type Folder,
   listFolders,
   validFolderName,
-} from "./folders";
+} from "../shared/file-server/folders";
 import {
   ChannelChip,
   DeleteMenu,
@@ -40,7 +40,7 @@ import {
 } from "./ListCards";
 import { useAccessChannels, useChannelChip } from "./manage";
 import { DialogTitle, timeAgo } from "./RepoParts";
-import { failureText, formatSize } from "./paths";
+import { failureText, formatSize } from "../shared/file-server/paths";
 import { useOwnerNames } from "./RepositoryList";
 import styles from "./Files.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";

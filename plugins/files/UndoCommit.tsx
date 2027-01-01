@@ -8,8 +8,8 @@ import { SmallFileIcon } from "../shared/FileIcon";
 import { type CommitChoice, CommitDialog } from "./CommitDialog";
 import styles from "./Files.module.css";
 import { readUndo, type Undo } from "./history";
-import { fileName, type RepoFile } from "./paths";
-import type { Repository } from "./relocate";
+import { fileName, type RepoFile } from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 import { type Committing, useCommit } from "./useCommit";
 
 /** `a.md`, `a.md and b.md`, or `a.md, b.md and 4 other files`. */

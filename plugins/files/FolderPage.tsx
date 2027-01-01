@@ -6,6 +6,7 @@
  * Delete. Everything goes through the folder server (folders.ts); nothing is
  * kept in the browser.
  */
+import { sidecarPathFor } from "../shared/file-server/paths";
 import { Hint } from "../shared/Hint";
 import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import type { RelaySession } from "../../src/features/relay/session";
@@ -31,8 +32,7 @@ import {
 import {
   type ImageSidecar,
   parseImageSidecar,
-  sidecarPathFor,
-} from "../media/sidecar";
+} from "../shared/generated/sidecar";
 import { archiveExtension, archiveStem, useArchiveFormats } from "./archives";
 import { ArchiveView } from "./ArchiveView";
 import { folderLabel, useFolders } from "./FolderList";
@@ -55,8 +55,8 @@ import {
   uploadProgress,
   cancelUpload,
   validItemName,
-} from "./folders";
-import { FileToolbar, ToolbarSlot } from "../viewer/DocumentView";
+} from "../shared/file-server/folders";
+import { FileToolbar, ToolbarSlot } from "../shared/documents/FileToolbar";
 import { FileContent } from "./FileContent";
 import { CopyLinkButton, CopyLinkItem } from "./FilesLink";
 import { useChannelName } from "./manage";
@@ -74,7 +74,7 @@ import {
   videoMimeForPath,
   withoutSidecars,
   failureText,
-} from "./paths";
+} from "../shared/file-server/paths";
 import { Crumbs, FolderItems, useViewPrefs } from "./listing";
 import { SectionHeader } from "./RepoParts";
 import type { Change, Sort } from "./sort";

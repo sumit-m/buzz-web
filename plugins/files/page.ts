@@ -3,7 +3,7 @@ import { communityOrigin } from "../../web/app/community";
 import type { FilesRoute } from "./Browser";
 import type { FolderRoute } from "./FolderPage";
 import { type EntityRoute, entityHref } from "../../src/features/repos/routes";
-import { NAME } from "./paths";
+import { NAME } from "../shared/file-server/paths";
 
 export const PLUGIN_ID = "buzz-web.files";
 export const PAGE_ID = "files";

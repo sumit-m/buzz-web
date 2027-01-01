@@ -3,13 +3,13 @@ import { type ReactNode, useMemo, useState } from "react";
 import { parsePatch } from "../../src/bundled/diffs/parse";
 import { SmallFileIcon } from "../shared/FileIcon";
 import { patchStats } from "../shared/PatchView";
-import { blobUrl } from "./client";
+import { blobUrl } from "../shared/file-server/client";
 import { GitCommitIcon } from "../../src/shared/design-system/icons/index";
 import { CommitDialog } from "./CommitDialog";
 import { EditorPage, useDraft, useDraftPatch } from "./EditorPage";
 import styles from "./Files.module.css";
-import { newFileProblem, type RepoFile } from "./paths";
-import type { Repository } from "./relocate";
+import { newFileProblem, type RepoFile } from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 import { repositoryFilesBeside } from "./shown-file";
 import { type Committing, useCommit } from "./useCommit";
 

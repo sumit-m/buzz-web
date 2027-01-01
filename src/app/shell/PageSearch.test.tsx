@@ -1049,8 +1049,8 @@ it("opens a Settings section from overall search, never from a conversation's", 
     // Search reopens on the kept text, selected, so typing replaces it.
     const field = await screen.findByRole("combobox", { name: "Search Buzz" });
     await vi.waitFor(() => expect(field).toHaveFocus());
-    await user.keyboard("local settings");
-    await user.click(screen.getByRole("option", { name: /^Local settings/ }));
+    await user.keyboard("general");
+    await user.click(screen.getByRole("option", { name: /^General/ }));
     expect(select).toHaveBeenLastCalledWith("settings", {
       section: "local-settings",
     });

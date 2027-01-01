@@ -1,0 +1,89 @@
+.subtle {
+  color: var(--text-subtle);
+}
+.error {
+  color: var(--text-danger);
+}
+.heading {
+  margin: 0 0 var(--space-2);
+  color: var(--text-subtle);
+}
+/* Save to repository (RepoPicker.tsx), 0.X's sizes: the repository list
+   14rem wide, the folder step 16rem with the folders scrolling under 14rem. */
+.repoList {
+  display: flex;
+  flex-direction: column;
+  width: 14rem;
+}
+/* Repositories and Folders, each with its icon. */
+.iconHeading {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+/* Between the repositories and the Folders. */
+.divider {
+  width: 100%;
+  margin: var(--space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--border-standard);
+}
+.folderPicker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 16rem;
+}
+/* The repository's name heads its folders, at the list's row size. */
+.repoName {
+  margin: 0;
+  padding-inline: 0.5rem;
+  overflow: hidden;
+  color: var(--zx-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folderRows {
+  max-height: 14rem;
+  overflow-y: auto;
+}
+.folderNote {
+  margin: 0;
+  padding: 0.375rem 0.5rem;
+  color: var(--zx-muted-foreground);
+  font-size: 0.75rem;
+}
+.pickRow,
+.backRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--zx-foreground);
+  font-size: 0.875rem;
+  text-align: start;
+  cursor: pointer;
+}
+.backRow {
+  gap: 0.375rem;
+  color: var(--zx-muted-foreground);
+  font-size: 0.75rem;
+}
+.pickRow:hover,
+.backRow:hover {
+  background: color-mix(in srgb, var(--zx-muted) 60%, transparent);
+}
+.between {
+  justify-content: space-between;
+}
+.pickLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -3,10 +3,10 @@
  * the channel's repositories or Folders: the same bytes the message holds,
  * wherever the file was saved before. Nothing already there is replaced.
  */
-import { saveToRepository } from "../files/client";
-import { makeFolder, uploadFile } from "../files/folders";
-import { parseRepoValue } from "../files/relocate";
-import { sidecarPathFor } from "./sidecar";
+import { sidecarPathFor } from "../shared/file-server/paths";
+import { saveToRepository } from "../shared/file-server/client";
+import { makeFolder, uploadFile } from "../shared/file-server/folders";
+import { parseRepoValue } from "../shared/file-server/relocate";
 
 /** Where the picker's value saves to, and how the place reads. */
 export type SaveTarget =
@@ -14,7 +14,7 @@ export type SaveTarget =
   | { kind: "folder"; name: string; folder: string };
 
 /** `<owner>/<dtag>:<folder>` or `folder:<name>:<folder>`, as
- * plugins/composer/RepoPicker.tsx gives them. */
+ * plugins/shared/RepoPicker.tsx gives them. */
 export function parseSaveTarget(value: string): SaveTarget | null {
   const shared = value.match(/^folder:([^:]+):(.*)$/);
   if (shared?.[1])

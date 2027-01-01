@@ -9,6 +9,7 @@
 // with an HTTPS URL written in the message, at most 8, text within its byte
 // limits and free of control characters, and media on the relay's own
 // `/media/<sha256>.<ext>`.
+import { createListeners } from "../shared/store";
 import { previewCards } from "../../src/features/messages/preview-links";
 
 export type Media = Readonly<{ url: string; sha256: string }>;
@@ -171,7 +172,7 @@ export function readSnapshots(
 const received = new Map<string, readonly Snapshot[]>();
 /** Links some message carries a snapshot with a picture for. */
 const pictured = new Set<string>();
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
 /** Notes the snapshots a message event carries, by its id, as the app
  * folds it into a row (web/app/fold-hooks.ts). */
@@ -192,7 +193,7 @@ export function noteSnapshots(
     if (received.size <= KEEP_RECEIVED) break;
     received.delete(key);
   }
-  for (const listener of listeners) listener();
+  listeners.tell();
 }
 
 export const receivedSnapshot = (messageId: string, url: string) =>
@@ -205,10 +206,7 @@ export const receivedSnapshot = (messageId: string, url: string) =>
 export const hasPicture = (url: string) =>
   pictured.has(matchable(url)) || !!ready.get(url)?.image;
 
-export function onReceived(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const onReceived = listeners.subscribe;
 
 /** Forgets the snapshots waiting to be sent, when the plugin turns off. */
 export function forgetReady() {

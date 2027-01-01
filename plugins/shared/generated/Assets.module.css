@@ -1,0 +1,69 @@
+.assetRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.assetText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: start;
+}
+.assetName,
+.assetNameLarge {
+  overflow: hidden;
+  color: var(--zx-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assetNameLarge {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.assetHint {
+  overflow: hidden;
+  color: var(--zx-muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thumb {
+  flex-shrink: 0;
+  object-fit: cover;
+}
+.small {
+  width: 2rem;
+  height: 2rem;
+}
+.large {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+/* All of what it is in, which has its own corners. */
+.thumb.fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.round {
+  border-radius: 50%;
+}
+.square {
+  border-radius: var(--radius-control);
+}
+/* 0.X: bg-muted, text-xs medium uppercase in the muted foreground. */
+.initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--zx-muted);
+  color: var(--zx-muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}

@@ -5,7 +5,7 @@ import { FolderOpenIcon } from "../../src/shared/design-system/icons/index";
 import { Field } from "../../src/shared/design-system/ui/Field";
 import { Input } from "../../src/shared/design-system/ui/Input";
 import styles from "./Files.module.css";
-import { fileName } from "./paths";
+import { fileName } from "../shared/file-server/paths";
 
 /** A typed destination as its folders' names. */
 export const destinationParts = (typed: string) =>

@@ -1,6 +1,6 @@
 // How the drawer is shown. Its height and the trace are kept on this device;
 // what was typed and answered never is.
-import { createStore } from "./store";
+import { createStore } from "../shared/store";
 
 export type View = {
   open: boolean;
@@ -35,8 +35,8 @@ const store = createStore<View>({
 
 export const view = {
   ...store,
-  set(next: Partial<View>) {
-    store.set(next);
+  change(fields: Partial<View>) {
+    store.change(fields);
     const { height, trace } = store.snapshot();
     try {
       localStorage.setItem(KEY, JSON.stringify({ height, trace }));

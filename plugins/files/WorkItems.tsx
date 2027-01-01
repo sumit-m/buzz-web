@@ -6,8 +6,9 @@
  * rooted on them (kind 1), as 0.X wrote them. The worker signs what the
  * viewer writes (`manage.ts`).
  */
+import type { Profiles } from "../shared/profiles";
 import { Hint } from "../shared/Hint";
-import { failureText } from "./paths";
+import { failureText } from "../shared/file-server/paths";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState } from "react";
 import type { Navigation } from "../../src/features/navigation/controller";
@@ -70,7 +71,6 @@ import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { CommitPill, PatchView } from "../shared/PatchView";
 import { SegmentedToggle } from "../shared/SegmentedToggle";
 
-type Profiles = ReturnType<RelaySession["profiles"]["snapshot"]>;
 type Kind = "issues" | "prs";
 
 type Filter = "open" | "done" | "closed" | "all";

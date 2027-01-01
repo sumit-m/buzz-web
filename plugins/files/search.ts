@@ -11,7 +11,7 @@ import {
   type RepoFile,
   sidecarOf,
   videoMimeForPath,
-} from "./paths";
+} from "../shared/file-server/paths";
 
 type Coordinate = Readonly<{ owner: string; dtag: string }>;
 

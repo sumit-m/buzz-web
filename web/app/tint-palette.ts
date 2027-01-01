@@ -1,6 +1,6 @@
 /** Which set of tints web/app/theme.css paints with: a choice of this
  * device's, as the accent colour is. `bundled.ts` loads it at startup. */
-import { useSyncExternalStore } from "react";
+import { createStore } from "../../plugins/shared/store";
 
 export const TINT_PALETTES = ["pastel", "vivid"] as const;
 export type TintPalette = (typeof TINT_PALETTES)[number];
@@ -18,13 +18,11 @@ function saved(): TintPalette {
   }
 }
 
-let palette: TintPalette = "pastel";
-const listeners = new Set<() => void>();
+const palette = createStore<TintPalette>("pastel");
 
 function show(next: TintPalette) {
-  palette = next;
   document.documentElement.dataset.tintPalette = next;
-  for (const listener of listeners) listener();
+  palette.set(next);
 }
 
 if (typeof document !== "undefined") {
@@ -43,13 +41,4 @@ export function setTintPalette(next: TintPalette) {
   }
 }
 
-export function useTintPalette(): TintPalette {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => palette,
-    () => palette,
-  );
-}
+export const useTintPalette = palette.use;

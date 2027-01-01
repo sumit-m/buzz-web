@@ -7,8 +7,12 @@ import { LoadingSpinner } from "../shared/LoadingSpinner";
 import styles from "./Files.module.css";
 import { FileView } from "./FileView";
 import { type HistoryCommit, readFilesAt } from "./history";
-import { fileName, type RepoFile, restoredItem } from "./paths";
-import type { Repository } from "./relocate";
+import {
+  fileName,
+  type RepoFile,
+  restoredItem,
+} from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 import { dayOf } from "./RepoParts";
 import type { Restoring } from "./RestoreFile";
 import type { Committing } from "./useCommit";

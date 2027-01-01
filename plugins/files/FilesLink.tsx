@@ -10,7 +10,7 @@ import { type FilesRoute, parseFilesRoute, parseFolderRoute } from "./Browser";
 import type { FolderRoute } from "./FolderPage";
 import type { Linked } from "./linked";
 import { entityRoute, filesLink, PAGE_ID, PLUGIN_ID } from "./page";
-import { fileName } from "./paths";
+import { fileName } from "../shared/file-server/paths";
 
 type LinkRoute = FilesRoute | FolderRoute;
 
