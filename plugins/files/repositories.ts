@@ -6,6 +6,7 @@ import { readErrorKind } from "../../src/features/relay/errors";
 import { value } from "../../src/features/repos/destinations";
 import { useChannelList } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
+import { repositoryHomes } from "../../web/app/repository-homes";
 import { holdsFiles } from "./manage";
 import {
   fromHome,
@@ -36,6 +37,37 @@ export function useRepositories(
   reload = 0,
 ): readonly Repository[] {
   return useRepositoryList(session, channelId, reload).repositories;
+}
+
+const NONE: readonly Repository[] = [];
+
+/** The repositories of deleted channels, for who may move and delete them. */
+export function useOrphans(session: RelaySession, reload: number) {
+  const [orphans, setOrphans] = useState(NONE);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `session` is the open community's; `reload` reads again
+  useEffect(() => {
+    let live = true;
+    repositoryHomes().then(
+      (homes) =>
+        live &&
+        setOrphans(
+          homes
+            .filter(({ channel }) => channel === null)
+            .map(({ owner, dtag, name }) => ({
+              owner,
+              dtag,
+              name,
+              channelId: null,
+              gone: true,
+            })),
+        ),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [session, reload]);
+  return orphans;
 }
 
 /** The repositories, and whether every channel's were read: `loading`

@@ -275,14 +275,6 @@ export function repoDestinations(read: Read) {
           )
         )
           throw new EntityFailure("not-found");
-        const statusAuthors = new Set([
-          item.pubkey,
-          entity.owner,
-          ...entity.event.tags
-            .filter((t) => t[0] === "maintainers")
-            .flatMap((t) => t.slice(1))
-            .filter((key) => entityHex.test(key)),
-        ]);
         const update = activity
           .filter(
             (e) =>
@@ -311,10 +303,11 @@ export function repoDestinations(read: Read) {
               e.kind <= 1633 &&
               roots.length === 1 &&
               roots[0]?.[1] === item.id &&
+              // LOCAL DIVERGENCE: our relay takes a status only from who takes
+              // part in the repository's channel, and any of them may set it.
               e.tags
                 .filter((t) => t[0] === "a")
-                .every((t) => t[1] === entity.address) &&
-              statusAuthors.has(e.pubkey)
+                .every((t) => t[1] === entity.address)
             );
           })
           .reduce<EventData | undefined>(

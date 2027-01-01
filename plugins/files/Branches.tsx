@@ -75,9 +75,10 @@ import {
 } from "./Review";
 
 export type BranchAccess = Readonly<{
-  /** A member or above of the repository's channel: may push. */
+  /** A member or above of the repository's channel: may push, and delete
+   * merged branches. */
   canPush: boolean;
-  /** An admin or the owner of the channel: may delete branches. */
+  /** An admin or the owner of the channel: may delete any branch. */
   isAdmin: boolean;
 }>;
 
@@ -548,6 +549,7 @@ function NewBranchDialog({
 
 function DeleteBranchDialog({
   branch,
+  isAdmin,
   main,
   onClose,
   onDeleted,
@@ -555,6 +557,7 @@ function DeleteBranchDialog({
   route,
 }: {
   branch: RepoRef;
+  isAdmin: boolean;
   main: string;
   onClose(): void;
   onDeleted(): void;
@@ -600,8 +603,10 @@ function DeleteBranchDialog({
         compared?.merged
           ? `Everything on this branch is already in ${main}. You cannot undo this action.`
           : compared?.commits.length
-            ? `${plural(compared.commits.length, "commit")} on this branch ${compared.commits.length === 1 ? "isn't" : "aren't"} in ${main} and will be lost. You cannot undo this action.`
-            : "Commits that exist only on this branch will be lost. You cannot undo this action."
+            ? `${plural(compared.commits.length, "commit")} on this branch ${compared.commits.length === 1 ? "isn't" : "aren't"} in ${main}${isAdmin ? " and will be lost. You cannot undo this action." : ", so only the channel's Admins and Owner can delete it."}`
+            : isAdmin
+              ? "Commits that exist only on this branch will be lost. You cannot undo this action."
+              : `Only the channel's Admins and Owner can delete a branch with commits that aren't in ${main}.`
       }
       actions={
         <>
@@ -614,7 +619,7 @@ function DeleteBranchDialog({
             // 0.X's confirmation look (web/app/theme.css).
             data-zerox-confirm=""
             loading={pending}
-            disabled={pending}
+            disabled={pending || !(isAdmin || compared?.merged)}
             onClick={() => void remove()}
           >
             Delete branch
@@ -1001,8 +1006,9 @@ export function BranchesTab({
           <span className={styles.rowMain}>
             <span>Branches in this repository can't be deleted.</span>
             <span className={styles.rowNote}>
-              If you allow it, this channel's admins can delete any branch
-              except {main}. Force pushes stay blocked.
+              If you allow it, anyone Participating can delete a merged branch,
+              and the channel's Admins and Owner can delete any branch except{" "}
+              {main}. Force pushes stay blocked.
             </span>
             {error ? (
               <span className={styles.error} role="alert">
@@ -1031,7 +1037,7 @@ export function BranchesTab({
               const rule = ruleText(rules, full);
               const locked = isLocked(rules, full);
               const deletable =
-                access.isAdmin &&
+                access.canPush &&
                 tags !== undefined &&
                 !isDefault &&
                 !protectionOf(rules, full).noDelete;
@@ -1257,6 +1263,7 @@ export function BranchesTab({
       ) : null}
       {deleting ? (
         <DeleteBranchDialog
+          isAdmin={access.isAdmin}
           branch={deleting}
           main={main}
           onClose={() => setDeleting(undefined)}

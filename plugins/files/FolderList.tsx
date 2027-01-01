@@ -32,7 +32,14 @@ import {
   validFolderName,
 } from "../shared/file-server/folders";
 import { ListToolbar, listCard } from "../shared/ListCard";
-import { ChannelChip, DeleteMenu, FolderPreview, ListCard } from "./ListCards";
+import {
+  ChannelChip,
+  DeleteMenu,
+  FolderPreview,
+  GONE_NOTE,
+  GoneChip,
+  ListCard,
+} from "./ListCards";
 import { useAccessChannels, useChannelChip } from "./manage";
 import { timeAgo } from "../shared/time-ago";
 import { DialogTitle } from "./RepoParts";
@@ -393,7 +400,7 @@ export function FolderList({
                 return (
                   <ListCard
                     actions={
-                      folder.owner && folder.owner === viewer ? (
+                      folder.movable ? (
                         <>
                           <ChannelMenu
                             current={folder.channel}
@@ -417,8 +424,12 @@ export function FolderList({
                     key={folder.name}
                     meta={
                       <>
-                        <ChannelChip {...channel(folder.channel)} />
-                        {folder.writable ? null : (
+                        {folder.gone ? (
+                          <GoneChip />
+                        ) : (
+                          <ChannelChip {...channel(folder.channel)} />
+                        )}
+                        {folder.writable || folder.gone ? null : (
                           <span className={styles.chip}>
                             <EyeIcon size={12} aria-hidden="true" />
                             Read only
@@ -436,11 +447,13 @@ export function FolderList({
                       </>
                     }
                     note={
-                      folder.owner
-                        ? `Created by ${ownerName(folder.owner)}`
-                        : "Created on the server"
+                      folder.gone
+                        ? GONE_NOTE
+                        : folder.owner
+                          ? `Created by ${ownerName(folder.owner)}`
+                          : "Created on the server"
                     }
-                    onOpen={() => open(folder.name)}
+                    onOpen={folder.gone ? undefined : () => open(folder.name)}
                     tint={tint(folder.channel)}
                     title={folder.name}
                   >

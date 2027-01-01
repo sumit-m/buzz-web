@@ -253,6 +253,7 @@ import {
   type VisibleEvent,
 } from "./projection";
 import { freezeArray, publishStable } from "../../shared/freeze-array.ts";
+import { atHome } from "../../../web/app/repository-homes";
 import { pendingReceipt } from "./membership-authority";
 import {
   type Background,
@@ -1962,7 +1963,8 @@ export function createRelaySession(
     );
     bound.throwIfAborted();
     // NIP-34/NIP-MP metadata is global; channel tags are associations, not ACLs.
-    return events;
+    // LOCAL DIVERGENCE: a moved repository's announcement names its old channel.
+    return atHome(events);
   });
   // Settled first, like the write check: a channel whose authority is changing
   // has no signer yet, and these report the change as unconfirmed.

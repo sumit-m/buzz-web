@@ -16,6 +16,10 @@ export type Folder = Readonly<{
   owner: string | null;
   /** The viewer may change what's inside. */
   writable: boolean;
+  /** The viewer may move and delete it. */
+  movable?: true;
+  /** Its channel was deleted: it opens again once moved to another. */
+  gone?: true;
   /** What it holds, when the server could read it. */
   summary?: FolderSummary;
 }>;
@@ -87,8 +91,9 @@ async function call<T>(
   return value as T;
 }
 
-/** The viewer's Folders, or only `channel`'s; with `summary`, what each
- * holds, which has the server walk them all. */
+/** The viewer's Folders, or only `channel`'s; with `summary`, for the list
+ * that shows them, what each holds, which has the server walk them all, and
+ * those of deleted channels. */
 export const listFolders = (
   signal?: AbortSignal,
   summary = false,

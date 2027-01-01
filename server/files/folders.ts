@@ -1,7 +1,8 @@
 // Folders: shared, unversioned directories on this server, each bound to one
 // channel. Whoever may create channels in the community creates one in a
-// channel they write in, and owns it; only the owner binds it to another
-// channel or deletes it. Members of its channel
+// channel they write in. Its creator and the community's owner, admins and
+// maintainers bind it to another channel or delete it, when they write in its
+// channel; once that is deleted, without being in any. Members of its channel
 // browse and manage what's inside here; its agents use it as ordinary files.
 //
 // This process keeps the list: BUZZ_FOLDERS, `{"folders": [{community, name,
@@ -26,10 +27,13 @@
 //   GET  /buzz-files/folders[?channel][&summary=1]   the user's Folders; with
 //                                                    `summary`, each one's
 //                                                    files, bytes, last
-//                                                    change, newest pictures
+//                                                    change, newest pictures;
+//                                                    and those of deleted
+//                                                    channels that the user
+//                                                    may move, by name only
 //   POST /buzz-files/folders/create?name&channel     a new Folder, yours
-//   POST /buzz-files/folders/bind?folder&channel     yours, to another channel
-//   POST /buzz-files/folders/delete?folder           yours, with its files
+//   POST /buzz-files/folders/bind?folder&channel     to another channel
+//   POST /buzz-files/folders/delete?folder           with its files
 //   GET  /buzz-files/folder/list?folder&path         one directory
 //   GET  /buzz-files/folder/count?folder&path        files and bytes inside,
 //                                                    and their version
@@ -100,7 +104,7 @@ import {
   via,
   within,
 } from "./anchored";
-import { MEMBERSHIPS } from "./memberships";
+import { MEMBERSHIPS, WHOLE } from "./memberships";
 import { failure, send } from "./reply";
 import { cancelUpload, JOB, takeUpload, uploadedBytes } from "./uploads";
 
@@ -123,6 +127,10 @@ type Access = {
   viewer: string;
   mayCreate: boolean;
   channels: Map<string, Membership>;
+  /** The community's owner, an admin or a maintainer. */
+  maintains: boolean;
+  /** The community's deleted channels. */
+  gone: ReadonlySet<string>;
 };
 type Entry = {
   community: string;
@@ -152,29 +160,35 @@ function signedToken(header: string | undefined, relay: string) {
   return { token, viewer: event.pubkey };
 }
 
-/** The user's channel memberships, as the relay answers them. */
-function access(relay: string, header: string | undefined) {
+/** The user's channel memberships, as the relay answers them; for routes about
+ * `whole` Folders with what those go by (memberships.ts). */
+function access(relay: string, header: string | undefined, whole = false) {
   const { token, viewer } = signedToken(header, relay);
   const now = Date.now();
   for (const [key, { at }] of accepted)
     if (now - at > TOKEN_MS) accepted.delete(key);
   const kept = accepted.get(token);
   if (kept) return kept.access;
-  const checked = ask(relay, token, viewer);
+  const checked = ask(relay, token, viewer, whole);
   accepted.set(token, { access: checked, at: now });
   // A refusal isn't kept: the browser signs a new token and tries again.
   checked.catch(() => accepted.delete(token));
   return checked;
 }
 
-async function ask(relay: string, token: string, viewer: string) {
+async function ask(
+  relay: string,
+  token: string,
+  viewer: string,
+  whole: boolean,
+) {
   const response = await fetch(`${relay}/query`, {
     method: "POST",
     headers: {
       authorization: `Nostr ${token}`,
       "content-type": "application/json",
     },
-    body: MEMBERSHIPS(viewer),
+    body: MEMBERSHIPS(viewer, whole),
     redirect: "error",
   });
   // 401: the token was used before or is too old; the browser re-signs.
@@ -191,6 +205,8 @@ async function ask(relay: string, token: string, viewer: string) {
   let content: {
     viewer?: string;
     may_create?: boolean;
+    maintains?: boolean;
+    gone_channels?: string[];
     channels?: { id: string; role: string; archived: boolean }[];
   };
   try {
@@ -209,6 +225,8 @@ async function ask(relay: string, token: string, viewer: string) {
         { role: c.role, archived: c.archived },
       ]),
     ),
+    maintains: content.maintains === true,
+    gone: new Set(content.gone_channels),
   } satisfies Access;
 }
 
@@ -306,8 +324,11 @@ async function createFolder(
   });
 }
 
-/** The user's own Folder `name`, for the owner's actions. */
-function owned(
+const inCharge = (you: Access, { owner }: Entry) =>
+  owner === you.viewer || you.maintains;
+
+/** The Folder `name`, for who may move or delete it. */
+function taken(
   folders: Entry[],
   community: string,
   name: string | null,
@@ -317,10 +338,14 @@ function owned(
     (f) => f.community === community && f.name === name,
   );
   const entry = folders[at];
-  if (!entry || !you.channels.has(entry.channel))
-    throw failure("No such Folder", 404);
-  if (entry.owner !== you.viewer)
-    throw failure("Only the Folder's owner can do that", 403);
+  const membership = entry && you.channels.get(entry.channel);
+  const gone = entry && you.gone.has(entry.channel) && inCharge(you, entry);
+  if (!entry || (!membership && !gone)) throw failure("No such Folder", 404);
+  if (!gone && (membership?.role === "guest" || !inCharge(you, entry)))
+    throw failure(
+      "Only the Folder's creator and the community's owner, admins and maintainers can do that",
+      403,
+    );
   return at;
 }
 
@@ -331,7 +356,7 @@ async function bindFolder(
 ) {
   const channel = needChannel(you, query.get("channel"));
   return changeRegistry((folders) => {
-    const at = owned(folders, community, query.get("folder"), you);
+    const at = taken(folders, community, query.get("folder"), you);
     (folders[at] as Entry).channel = channel;
     return { ok: true };
   });
@@ -343,7 +368,7 @@ async function deleteFolder(
   query: URLSearchParams,
 ) {
   return changeRegistry(async (folders) => {
-    const at = owned(folders, community, query.get("folder"), you);
+    const at = taken(folders, community, query.get("folder"), you);
     const entry = folders[at] as Entry;
     await rm(join(ROOT, community, entry.name), {
       recursive: true,
@@ -1033,7 +1058,11 @@ export async function folders(
 ) {
   if (!route.includes(" /buzz-files/folder")) return false;
   const community = new URL(relay).host;
-  const you = await access(relay, request.headers.authorization);
+  const you = await access(
+    relay,
+    request.headers.authorization,
+    WHOLE.includes(route.replace(/^.* \/buzz-files\//, "")),
+  );
   if (route === "GET /buzz-files/folders") {
     const channel = query.get("channel");
     const list = (await registry())
@@ -1041,23 +1070,30 @@ export async function folders(
       .filter((f) => !channel || f.channel === channel)
       .flatMap((f) => {
         const membership = you.channels.get(f.channel);
-        return membership
-          ? [
-              {
-                name: f.name,
-                channel: f.channel,
-                owner: f.owner ?? null,
-                writable: writable(membership),
-              },
-            ]
-          : [];
+        const gone =
+          query.get("summary") === "1" &&
+          you.gone.has(f.channel) &&
+          inCharge(you, f);
+        if (!membership && !gone) return [];
+        return [
+          {
+            name: f.name,
+            channel: f.channel,
+            owner: f.owner ?? null,
+            writable: !!membership && writable(membership),
+            ...(gone ? { gone } : {}),
+            ...(gone || (membership?.role !== "guest" && inCharge(you, f))
+              ? { movable: true }
+              : {}),
+          },
+        ];
       })
       .sort((a, b) => a.name.localeCompare(b.name));
     // Walking every Folder is for the list that shows it. One missing on
     // the server is listed without its summary.
     const summaries = await Promise.all(
       list.map((f) =>
-        query.get("summary") === "1"
+        query.get("summary") === "1" && !("gone" in f)
           ? realpath(join(ROOT, community, f.name))
               .then(summarize)
               .catch(() => undefined)

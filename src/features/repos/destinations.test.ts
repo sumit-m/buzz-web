@@ -67,10 +67,18 @@ it("resolves exact repository coordinates and related channels", async () => {
   });
 });
 it.each([issue, pr])(
-  "resolves the selected event and only authorized lifecycle changes ($kind)",
+  // LOCAL DIVERGENCE: our relay decides who may set a status, so each counts.
+  "resolves the selected event and the lifecycle changes of its repository ($kind)",
   async (item) => {
-    const good = event(1632, [["e", item.id, "", "root"]], "", 2);
-    const forged = event(1631, [["e", item.id, "", "root"]], "", 3, outsider);
+    const root = ["e", item.id, "", "root"];
+    const good = event(1632, [root], "", 2, outsider);
+    const elsewhere = event(
+      1631,
+      [root, ["a", `30617:${owner}:other`]],
+      "",
+      3,
+      outsider,
+    );
     const comment = event(
       1111,
       [["E", item.id]],
@@ -78,7 +86,7 @@ it.each([issue, pr])(
       4,
       outsider,
     );
-    const { destinations } = fixture([repo, item, good, forged, comment]);
+    const { destinations } = fixture([repo, item, good, elsewhere, comment]);
     const result = await destinations.load(
       { type: item.kind === 1618 ? "pr" : "issue", ...base, id: item.id },
       new AbortController().signal,

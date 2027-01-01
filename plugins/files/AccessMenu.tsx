@@ -1,7 +1,5 @@
-/** 0.X's shield: the owner moves a repository (history and all) or a Folder
- * to another channel they've joined; that channel's members then have
- * access. A repository's announcement is read only when a channel is
- * picked, so it moves the latest. */
+/** 0.X's shield: moves a repository (history and all) or a Folder to another
+ * channel the viewer takes part in; that channel's members then have access. */
 import { failureText } from "../shared/file-server/paths";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { useState } from "react";
@@ -17,11 +15,11 @@ import {
   MenuTrigger,
 } from "../../src/shared/design-system/ui/Menu";
 import styles from "./Files.module.css";
-import { loadRepository } from "./repositories";
 import { ShieldCheckIcon } from "../shared/icons";
+import type { Repository } from "../shared/file-server/relocate";
 import { moveRepository, useAccessChannels } from "./manage";
 
-/** The shield's menu: the channels the viewer has joined, the current one
+/** The shield's menu: the channels the viewer takes part in, the current one
  * checked; picking another calls `onPick`. */
 export function ChannelMenu({
   current,
@@ -85,34 +83,24 @@ export function ChannelMenu({
 }
 
 export function AccessMenu({
-  current,
-  dtag,
   onMoved,
-  owner,
+  repository,
   session,
 }: {
-  /** The channel it gives access through now. */
-  current: string | null | undefined;
-  dtag: string;
-  onMoved(channelId: string): void;
-  owner: string;
+  onMoved(): void;
+  repository: Repository;
   session: RelaySession;
 }) {
   return (
     <ChannelMenu
-      current={current}
+      current={repository.channelId}
       label="Manage repository access"
       title="Repository access channel"
       session={session}
       onPick={async (channelId) => {
-        const detail = await loadRepository(
-          session,
-          { type: "repo", owner, dtag },
-          AbortSignal.timeout(30_000),
-        );
-        await moveRepository(dtag, detail.entity.event.tags, channelId);
+        await moveRepository(repository, channelId);
         session.repositories.clearHomes();
-        onMoved(channelId);
+        onMoved();
       }}
     />
   );

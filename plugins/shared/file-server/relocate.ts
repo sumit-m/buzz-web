@@ -13,6 +13,8 @@ export type Repository = Readonly<{
   name: string;
   /** The channel the repository is bound to (`buzz-channel`). */
   channelId: string | null;
+  /** Its channel was deleted: it opens again once moved to another. */
+  gone?: true;
   /** What its announcement says it is. */
   description?: string;
 }>;

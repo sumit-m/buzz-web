@@ -1,10 +1,13 @@
-/** Creating, moving and deleting the viewer's own repositories. The worker
- * signs them (web/broker/repo-files.ts): upstream's broker signs neither a
+/** Creating, moving and deleting repositories. The worker signs them (web/broker/repo-files.ts): upstream's broker signs neither a
  * repository announcement nor its deletion. */
 import { sentence } from "../shared/sentence";
 import { useChannelList } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
 import { communityOrigin, inCommunity } from "../../web/app/community";
+import {
+  forgetRepositoryHomes,
+  repositoryHomes,
+} from "../../web/app/repository-homes";
 
 async function post(route: string, body: unknown, failed: string) {
   const response = await fetch(inCommunity(`/api/web/repo/${route}`), {
@@ -28,13 +31,14 @@ export const createRepository = (
   channelId: string,
 ) => post("announce", { dtag, name, channelId }, "Unable to create it");
 
-/** Moves a repository, history and all, to `channelId`: announced again with
- * its current `tags`, bound there. */
-export const moveRepository = (
-  dtag: string,
-  tags: readonly (readonly string[])[],
+/** Moves a repository, history and all, to `channelId`. */
+export async function moveRepository(
+  { owner, dtag }: Coordinate,
   channelId: string,
-) => post("announce", { dtag, tags, channelId }, "Unable to move it");
+) {
+  await post("move", { owner, dtag, channelId }, "Unable to move it");
+  forgetRepositoryHomes();
+}
 
 async function postItem(
   kind: number,
@@ -132,10 +136,11 @@ export const commentOn = (
   ]);
 
 /** A kind 5 naming the announcement; the relay then erases the repository
- * (buzz-relay `handlers/repo_delete.rs`). `owner` for a repository of an
- * agent the viewer owns, which the relay lets its owner delete. */
-export const deleteRepository = (dtag: string, owner?: string) =>
-  post("delete", { dtag, ...(owner ? { owner } : {}) }, "Unable to delete it");
+ * (buzz-relay `handlers/repo_delete.rs`). */
+export async function deleteRepository({ owner, dtag }: Coordinate) {
+  await post("delete", { dtag, owner }, "Unable to delete it");
+  forgetRepositoryHomes();
+}
 
 /** Whether the viewer already announced a repository `dtag`; announcing it
  * again would move that one rather than start a new one. */
@@ -146,11 +151,15 @@ export async function ownsRepository(
 ) {
   const read = session.snapshotRead;
   if (!read) throw new Error("Unable to read repositories here.");
-  const events = await read(
-    [{ kinds: [30617], authors: [viewer], "#d": [dtag], limit: 1 }],
-    {},
+  const [events, homes] = await Promise.all([
+    read([{ kinds: [30617], authors: [viewer], "#d": [dtag], limit: 1 }], {}),
+    // One of a deleted channel isn't read any other way.
+    repositoryHomes().catch(() => []),
+  ]);
+  return (
+    events.length > 0 ||
+    homes.some((home) => home.owner === viewer && home.dtag === dtag)
   );
-  return events.length > 0;
 }
 
 type Listed = Readonly<{
@@ -225,36 +234,40 @@ export function useNewsChannel(
     : undefined;
 }
 
-/** The viewer's role in channel `id`, as their channel list has it; until
+/** The viewer's role in each channel, as their channel list has it; until
  * its members are read, "member" for a channel they have joined. */
-export function useChannelRole(
-  session: RelaySession,
-  id: string | null | undefined,
-) {
+export function useChannelRoles(session: RelaySession) {
   const list = useChannelList(session.channels);
   const channels = (
     list.status === "ready" ? list.channels : []
   ) as readonly (Listed & { viewerRole?: string; readOnly?: true })[];
-  const channel = id ? channels.find((known) => known.id === id) : undefined;
-  return (
-    channel?.viewerRole ??
-    (channel?.viewerMembership?.joined && !channel.readOnly
-      ? "member"
-      : undefined)
-  );
+  return (id: string | null | undefined) => {
+    const channel = id ? channels.find((known) => known.id === id) : undefined;
+    return (
+      channel?.viewerRole ??
+      (channel?.viewerMembership?.joined && !channel.readOnly
+        ? "member"
+        : undefined)
+    );
+  };
 }
 
+/** Whether someone with `role` in a channel writes there. */
+export const takesPart = (role: string | undefined) =>
+  role === "member" || role === "admin" || role === "owner";
+
 /** The channels a repository or Folder can give access through: the ones
- * the viewer has joined, not DMs or archived ones. */
+ * the viewer takes part in, not DMs or archived ones. */
 export function useAccessChannels(session: RelaySession) {
   const list = useChannelList(session.channels);
+  const roleIn = useChannelRoles(session);
   const channels = (
     list.status === "ready" ? list.channels : []
   ) as readonly Listed[];
   return channels
     .filter(
       (channel) =>
-        channel.viewerMembership?.joined === true &&
+        takesPart(roleIn(channel.id)) &&
         !channel.archived &&
         holdsFiles(channel.channelType),
     )

@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { parsePatch } from "../../src/bundled/diffs/parse";
 import type { EventData } from "../../src/features/relay/events";
 import type { RelaySession } from "../../src/features/relay/session";
+import { atHome } from "../../web/app/repository-homes";
 import { value } from "../../src/features/repos/destinations";
 import { patchStats } from "../shared/PatchView";
 import { createListeners } from "../shared/store";
@@ -14,7 +15,6 @@ import { inTurn, sharedItems, sharedSnapshot } from "./listings";
 import { fileName, folderEntries, folderOf } from "../shared/file-server/paths";
 import { refStates } from "./refs";
 import {
-  maintainersOf,
   newestStatuses,
   STATE_OF,
   STATUS_KINDS,
@@ -141,7 +141,7 @@ async function readAnnounced(
         })
       : [],
   ]);
-  const events = reads.flat();
+  const events = await atHome(reads.flat());
   return (linked: Announced) => announcedAnswer(events, linked);
 }
 
@@ -174,11 +174,7 @@ function announcedAnswer(
       event.kind === (linked.kind === "review" ? 1618 : 1621),
   );
   if (!item || value(item, "a") !== `30617:${owner}:${dtag}`) return GONE;
-  const status = newestStatuses(
-    events,
-    [item],
-    [owner, ...maintainersOf(repository)],
-  ).get(item.id);
+  const status = newestStatuses(events, [item]).get(item.id);
   const shown = {
     title: subject(item),
     author: item.pubkey,

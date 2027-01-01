@@ -1,8 +1,8 @@
 /**
  * The Files page's repositories: a card each, tinted by its channel, with
- * what it is, its channel, default branch and last push, and for the
- * viewer's own its access and a menu to delete it; one of an agent they
- * own has the menu alone.
+ * what it is, its channel, default branch and last push. Its creator, the
+ * owner of the agent that created it, and who maintains the community also
+ * get its access and a menu to delete it.
  */
 import {
   type ReactNode,
@@ -23,11 +23,19 @@ import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { Input } from "../../src/shared/design-system/ui/Input";
 import { Select } from "../../src/shared/design-system/ui/Select";
 import { useMayCreate } from "../../web/app/creation";
+import { useMaintains } from "../../web/app/guest";
+import { forgetRepositoryHomes } from "../../web/app/repository-homes";
 import { NewButton } from "../shared/NewButton";
 import type { FilesRoute } from "./Browser";
 import styles from "./Files.module.css";
 import { ListToolbar, listCard } from "../shared/ListCard";
-import { ChannelChip, DeleteMenu, ListCard } from "./ListCards";
+import {
+  ChannelChip,
+  DeleteMenu,
+  GONE_NOTE,
+  GoneChip,
+  ListCard,
+} from "./ListCards";
 import { type Repository, repositoryId } from "../shared/file-server/relocate";
 import { timeAgo } from "../shared/time-ago";
 import { DialogTitle } from "./RepoParts";
@@ -35,14 +43,16 @@ import {
   createRepository,
   deleteRepository,
   ownsRepository,
+  takesPart,
   useAccessChannels,
   useChannelChip,
+  useChannelRoles,
 } from "./manage";
 import { AccessMenu } from "./AccessMenu";
 import { FolderGitIcon } from "../shared/icons";
 import { failureText, NAME } from "../shared/file-server/paths";
 import { refStates } from "./refs";
-import { useRepositoryList } from "./repositories";
+import { useOrphans, useRepositoryList } from "./repositories";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 
 /** Each repository's default branch and when it was last pushed to, from
@@ -134,7 +144,7 @@ function DeleteRepositoryDialog({
     setPending(true);
     setError(undefined);
     try {
-      await deleteRepository(repository.dtag, repository.owner);
+      await deleteRepository(repository);
       onDeleted();
     } catch (failure) {
       setError(failureText(failure));
@@ -337,11 +347,16 @@ function Cards({
     session.profiles.snapshot,
     session.profiles.snapshot,
   );
-  /** An agent's repository, for the person its profile names as its owner:
-   * the relay lets them delete it, and decides whether they really are. */
-  const ofOwnAgent = (repository: Repository) =>
+  const maintains = useMaintains();
+  const roleIn = useChannelRoles(session);
+  /** As the relay decides. An agent's repository is also its owner's, for
+   * the person its profile names. */
+  const movable = ({ channelId, gone, owner }: Repository) =>
     viewer !== undefined &&
-    profiles.get(repository.owner)?.ownerPubkey === viewer;
+    (maintains ||
+      owner === viewer ||
+      profiles.get(owner)?.ownerPubkey === viewer) &&
+    (gone || takesPart(roleIn(channelId)));
   if (!repositories.length)
     return (
       <EmptyState
@@ -391,13 +406,11 @@ function Cards({
         return (
           <ListCard
             actions={
-              repository.owner === viewer ? (
+              movable(repository) ? (
                 <>
                   <AccessMenu
-                    current={repository.channelId}
-                    dtag={repository.dtag}
                     onMoved={onMoved}
-                    owner={repository.owner}
+                    repository={repository}
                     session={session}
                   />
                   <DeleteMenu
@@ -406,12 +419,6 @@ function Cards({
                     onDelete={() => onDelete(repository)}
                   />
                 </>
-              ) : ofOwnAgent(repository) ? (
-                <DeleteMenu
-                  label="Delete repository"
-                  name={repository.name}
-                  onDelete={() => onDelete(repository)}
-                />
               ) : undefined
             }
             icon={<FolderGitIcon size={18} />}
@@ -419,14 +426,24 @@ function Cards({
             meta={
               <>
                 {/* The channel it's bound to: its members have access. */}
-                <ChannelChip {...channel(repository.channelId)} />
+                {repository.gone ? (
+                  <GoneChip />
+                ) : (
+                  <ChannelChip {...channel(repository.channelId)} />
+                )}
                 {state ? <span>{state.branch}</span> : null}
                 {state ? <span>Updated {timeAgo(state.at)}</span> : null}
               </>
             }
-            note={repository.description?.trim() || path}
-            onOpen={() =>
-              go({ owner: repository.owner, dtag: repository.dtag })
+            note={
+              repository.gone
+                ? GONE_NOTE
+                : repository.description?.trim() || path
+            }
+            onOpen={
+              repository.gone
+                ? undefined
+                : () => go({ owner: repository.owner, dtag: repository.dtag })
             }
             tint={tint(repository.channelId)}
             title={repository.name}
@@ -465,7 +482,8 @@ export function RepositoryList({
     reload,
   );
   const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set());
-  const repositories = listed.filter(
+  const orphans = useOrphans(session, reload);
+  const repositories = [...listed, ...orphans].filter(
     (r) => !deleted.has(`${r.owner}/${r.dtag}`),
   );
   const [deleting, setDeleting] = useState<Repository | null>(null);
@@ -479,6 +497,7 @@ export function RepositoryList({
   }, [count]);
   const refresh = () => {
     session.repositories.clearHomes();
+    forgetRepositoryHomes();
     setReload((n) => n + 1);
   };
   return (

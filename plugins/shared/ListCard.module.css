@@ -29,6 +29,8 @@
   background: none;
   color: inherit;
   text-align: start;
+}
+button.body {
   cursor: pointer;
 }
 .top {
