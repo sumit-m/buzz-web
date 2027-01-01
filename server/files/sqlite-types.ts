@@ -1,5 +1,5 @@
 // What the page asks of a SQLite database and what it is answered
-// (sqlite.ts, plugins/files/database).
+// (sqlite.ts, plugins/shared/documents/database).
 
 /** null; text; a whole number; any other number, as it is written; binary
  * data by its size; or the start of a text too long for a grid. */

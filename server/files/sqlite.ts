@@ -5,8 +5,10 @@
 //
 // Each question is answered by a process of its own (sqlite-reader.ts), started
 // at a low priority and killed when it takes too long, when its page stops it or
-// is gone; a query can't be stopped from within. At most MAX_READERS run at
-// once, each with a cap on memory and on temporary disk.
+// is gone; a query can't be stopped from within. Only so many run at once, each
+// with a cap on memory and on temporary disk, shared out between the people
+// asking (turns.ts). Downloads have turns of their own: one runs as long as it
+// is being fetched, and would keep others out.
 //
 // A database another program is changing has files beside it (`-wal` or
 // `-journal`) with what isn't in it yet. It is copied with them first, so that
@@ -33,13 +35,15 @@ import { openChild, via } from "./anchored";
 import { failure, quoted, send } from "./reply";
 import { ROOT } from "./root";
 import type { Question, Rows } from "./sqlite-types.ts";
+import { createTurns, signerOf } from "./turns";
 
 const env = process.env;
 const GB = 1024 * 1024 * 1024;
-const MAX_READERS = Number(env.BUZZ_SQLITE_MAX_READERS ?? 4);
 /** What a reader may take; a download goes on as long as it is being read. */
 const MAX_MS = Number(env.BUZZ_SQLITE_MAX_SECONDS ?? 30) * 1000;
 const MAX_DOWNLOAD_MS = 60 * 60_000;
+/** How long a download may wait for whoever fetches it to take more. */
+const STALLED_MS = Number(env.BUZZ_SQLITE_STALLED_SECONDS ?? 60) * 1000;
 /** After its rows are read, how long counting them all may take. */
 const COUNT_MS = 3_000;
 /** The largest temporary file of a query (a sort that doesn't fit in memory). */
@@ -75,20 +79,10 @@ const PROBLEMS: Record<string, [message: string, status: number]> = {
   invalid: ["Invalid request", 400],
 };
 
-let running = 0;
-const waiting: (() => void)[] = [];
 const jobs = new Map<string, () => void>();
 
-async function turn() {
-  if (running >= MAX_READERS)
-    await new Promise<void>((resolve) => waiting.push(resolve));
-  else running++;
-}
-function done() {
-  const next = waiting.shift();
-  if (next) next();
-  else running--;
-}
+const QUESTIONS = createTurns(Number(env.BUZZ_SQLITE_MAX_READERS ?? 4));
+const DOWNLOADS = createTurns(Number(env.BUZZ_SQLITE_MAX_DOWNLOADS ?? 2));
 
 /** Gives up on the question asked as `job`, a secret of the page that asked. */
 export const stopReading = (job: string | null) => {
@@ -141,26 +135,37 @@ async function read(
   question: unknown,
   database: number | "ignore",
   {
+    person,
     onStop,
     line,
     into,
     limit = MAX_MS,
   }: {
+    /** Whose question it is. */
+    person: string;
     /** Told how to stop it, for as long as it runs. */
     onStop?: (stop: () => void) => void;
     line?: (answer: unknown) => number | undefined;
-    into?: (child: ChildProcess) => Promise<void>;
+    /** Takes what the reader writes, until `ending`, and may stop it. */
+    into?: (
+      child: ChildProcess,
+      ending: AbortSignal,
+      stop: () => void,
+    ) => Promise<void>;
     limit?: number;
   },
 ) {
   let ended: "stopped" | "late" | "enough" | undefined;
   let child: ChildProcess | undefined;
+  const ending = new AbortController();
   const end = (why: typeof ended) => {
     ended ??= why;
     child?.kill("SIGKILL");
+    ending.abort();
   };
-  onStop?.(() => end("stopped"));
-  await turn();
+  const stop = () => end("stopped");
+  onStop?.(stop);
+  const leave = await (into ? DOWNLOADS : QUESTIONS)(person);
   let timer: NodeJS.Timeout | undefined;
   try {
     if (ended) throw failure("Stopped", 499);
@@ -172,7 +177,10 @@ async function read(
     });
     const said = text(child.stderr as NodeJS.ReadableStream);
     timer = setTimeout(() => end("late"), limit);
-    if (into) await into(child);
+    if (into)
+      await into(child, ending.signal, stop).catch((error) => {
+        if (!ended) throw error;
+      });
     else {
       let rest = "";
       let size = 0;
@@ -198,7 +206,7 @@ async function read(
   } finally {
     clearTimeout(timer);
     child?.kill("SIGKILL");
-    done();
+    leave();
   }
 }
 
@@ -226,6 +234,7 @@ const stampOf = async (handle: FileHandle | null) => {
 async function settled(
   handle: FileHandle,
   at: Beside | undefined,
+  person: string,
 ): Promise<{ handle: FileHandle; close(): Promise<void>; stale?: true }> {
   const asIs = { handle, close: async () => {} };
   if (!at) return asIs;
@@ -252,7 +261,7 @@ async function settled(
     const kept = await copy?.catch(() => undefined);
     if (copies.get(key) !== copy) copy = copies.get(key);
     else if (!kept || (kept.stamp !== now && Date.now() - kept.at > FRESH_MS)) {
-      copy = copied(handle, parts, stamp);
+      copy = copied(handle, parts, stamp, person);
       copies.set(key, copy);
       copy.then(
         // Whoever was just given the old one opens it first.
@@ -293,6 +302,7 @@ async function copied(
   handle: FileHandle,
   parts: readonly [string, FileHandle][],
   stamp: () => Promise<string>,
+  person: string,
 ): Promise<Copy> {
   const size = await sizeOf([handle, ...parts.map(([, part]) => part)]);
   if (!(await roomFor(size)))
@@ -311,7 +321,7 @@ async function copied(
       if ((await stampOf(handle)) === before || tries === 3) break;
     }
     const of = await stamp();
-    await read({ op: "settle", path: file }, "ignore", {});
+    await read({ op: "settle", path: file }, "ignore", { person });
     return { path, stamp: of, at: Date.now(), used: Date.now() };
   } catch (error) {
     await rm(path, { recursive: true, force: true });
@@ -396,7 +406,7 @@ export async function answerUpload(
   made.used = Date.now();
   const handle = await open(join(made.path, "database"));
   try {
-    await answerDatabase(response, query, handle);
+    await answerDatabase(response, query, signerOf(header), handle);
   } finally {
     await handle.close();
   }
@@ -412,11 +422,12 @@ function questionIn(query: URLSearchParams): Question {
   throw failure("Invalid request", 400);
 }
 
-/** Answers what `query` asks of the database open as `handle`; `at` is where
- * it is, for one that can have changes beside it. */
+/** Answers what `person` asks in `query` of the database open as `handle`; `at`
+ * is where it is, for one that can have changes beside it. */
 export async function answerDatabase(
   response: ServerResponse,
   query: URLSearchParams,
+  person: string,
   handle: FileHandle,
   at?: Beside,
 ) {
@@ -436,18 +447,24 @@ export async function answerDatabase(
   const onStop = (how: () => void) => {
     stop = how;
   };
-  const source = await settled(handle, at);
+  const source = await settled(handle, at, person);
   try {
     if (question.op === "csv" || question.op === "value") {
       await read(question, source.handle.fd, {
+        person,
         onStop,
         limit: MAX_DOWNLOAD_MS,
-        into: (child) => download(response, child, query.get("as")),
+        into: (child, ending, stop) =>
+          download(response, child, query.get("as"), ending, stop),
       });
+      // Not before the reader has ended well: what was cut short must not
+      // look whole.
+      response.end();
       return;
     }
     const answers: unknown[] = [];
     await read(question, source.handle.fd, {
+      person,
       onStop,
       line: (answer) => {
         answers.push(answer);
@@ -483,6 +500,8 @@ async function download(
   response: ServerResponse,
   child: ChildProcess,
   name: string | null,
+  ending: AbortSignal,
+  stop: () => void,
 ) {
   const out = child.stdout;
   if (!out) return;
@@ -504,5 +523,21 @@ async function download(
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
   });
-  await pipeline(out, response);
+  // Otherwise it waits for a connection that takes nothing more.
+  ending.addEventListener("abort", () => response.destroy());
+  await pipeline(
+    out,
+    async function* (chunks: AsyncIterable<Buffer>) {
+      for await (const chunk of chunks) {
+        const stalled = setTimeout(stop, STALLED_MS);
+        try {
+          yield chunk;
+        } finally {
+          clearTimeout(stalled);
+        }
+      }
+    },
+    response,
+    { end: false },
+  );
 }
