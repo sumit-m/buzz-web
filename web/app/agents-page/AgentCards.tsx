@@ -84,8 +84,6 @@ type InventoryProps = {
   empty: ReactNode;
   /** The agent explicitly saved as this community's Bestie. */
   bestie?: string | undefined;
-  celebratingBestie?: string | undefined;
-  onBestieCelebrated?: ((pubkey: string) => void) | undefined;
   onMakeBestie?: ((pubkey: string) => void) | undefined;
   /** Asks before saving no Bestie; absent where none can be saved. */
   onRemoveBestie?: ((pubkey: string, name: string) => void) | undefined;
@@ -102,10 +100,6 @@ export function AgentInventory({
   scope,
   ...props
 }: InventoryProps & { session: RelaySession; scope: string }) {
-  const [celebration, setCelebration] = useState<{
-    scope: string;
-    pubkey: string;
-  }>();
   // Keep Morgan's automatic fallback/adoption behavior active even though the
   // Bestie star marks only the explicit account-saved choice.
   useDefaultAgent(session, scope);
@@ -114,15 +108,6 @@ export function AgentInventory({
     session,
     scope,
     (pubkey) => props.agents.find((agent) => agent.pubkey === pubkey)?.place,
-    (pubkey) => {
-      // Celebrate only this successful choice, never account restoration or sync.
-      if (
-        document.visibilityState === "visible" &&
-        !document.documentElement.hasAttribute("data-keyboard-navigation") &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      )
-        setCelebration({ scope, pubkey });
-    },
   );
   return (
     <>
@@ -131,19 +116,7 @@ export function AgentInventory({
         key={scope}
         scope={scope}
         session={session}
-        // The saved store notifies before the success callback enables motion.
-        // Do not mount the new badge in that intermediate render.
-        bestie={bestie.saved === bestie.savingBestie ? undefined : bestie.saved}
-        celebratingBestie={
-          celebration?.scope === scope ? celebration.pubkey : undefined
-        }
-        onBestieCelebrated={(pubkey) =>
-          setCelebration((current) =>
-            current?.pubkey === pubkey && current.scope === scope
-              ? undefined
-              : current,
-          )
-        }
+        bestie={bestie.saved}
         defaultChoices={
           new Set(bestie.choices.selectable.map((agent) => agent.pubkey))
         }
@@ -213,6 +186,7 @@ export function Inventory({ empty, ...props }: InventoryProps) {
       <AgentInventoryDrag
         agents={ordered}
         enabled={!!scope && sort === "yours" && !query.trim()}
+        still
         onMove={save}
         overlay={(agent) => (
           <Card
@@ -297,8 +271,6 @@ function InventoryGrid({
   onRemoved,
   busy,
   bestie,
-  celebratingBestie,
-  onBestieCelebrated,
   defaultChoices,
   onMakeBestie,
   onRemoveBestie,
@@ -435,6 +407,7 @@ function InventoryGrid({
               key={pubkey}
               agent={agent}
               enabled={!!scope && sort === "yours" && !wanted}
+              still
             >
               <OwnCard
                 {...cell}
@@ -443,8 +416,6 @@ function InventoryGrid({
                 reader={reader}
                 archived={archived.includes(pubkey)}
                 isBestie={isBestie}
-                celebrateBestie={isBestie && celebratingBestie === pubkey}
-                onBestieCelebrated={() => onBestieCelebrated?.(pubkey)}
                 bestie={
                   onMakeBestie
                     ? {

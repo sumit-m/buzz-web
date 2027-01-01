@@ -19,18 +19,21 @@ import styles from "./AgentCard.module.css";
 export function AgentInventoryDrag({
   agents,
   enabled,
+  still = false,
   onMove,
   overlay,
   children,
 }: {
   agents: readonly Agent[];
   enabled: boolean;
+  /** LOCAL DIVERGENCE (buzz-web): a dropped card is in its place at once. */
+  still?: boolean;
   onMove(agents: readonly Agent[]): void;
   overlay(agent: Agent): ReactNode;
   children(agents: readonly Agent[], dragging: boolean): ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion() || still;
   const [activeKey, setActiveKey] = useState<string>();
   const [preview, setPreview] = useState<readonly string[]>();
   const byKey = new Map(agents.map((agent) => [agent.pubkey, agent]));
@@ -135,13 +138,16 @@ export function AgentInventoryDrag({
 export function DraggableAgentRow({
   agent,
   enabled,
+  still = false,
   children,
 }: {
   agent: Agent;
   enabled: boolean;
+  /** LOCAL DIVERGENCE (buzz-web): a card that moves is in its place at once. */
+  still?: boolean;
   children: ReactNode;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion() || still;
   const suppressClick = useRef(false);
   const { setNodeRef, listeners, isDragging } = useDraggable({
     id: agent.pubkey,
