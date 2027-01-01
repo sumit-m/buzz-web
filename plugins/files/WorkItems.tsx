@@ -59,7 +59,6 @@ import {
 import { timeAgo } from "../shared/time-ago";
 import { AuthorAvatar, BackLink, EmptyState } from "./RepoParts";
 import {
-  maintainersOf,
   mergedMessage,
   newestStatuses,
   openedMessage,
@@ -126,8 +125,7 @@ export const stateLabel = (kind: Kind, state: State) =>
 const filterLabel = (kind: Kind, filter: Filter) =>
   filter === "all" ? "All" : stateLabel(kind, filter);
 
-/** Each item's latest state, with who set it and when, from those allowed to set it: its author, the
- * repository's owner or its maintainers (as 1.x reads one item's). */
+/** Each item's latest state, with who set it and when. */
 export function useStates(
   session: RelaySession,
   detail: EntityDetail | undefined,
@@ -142,15 +140,11 @@ export function useStates(
     const read = session.snapshotRead;
     if (!read || !detail || !ids) return;
     const controller = new AbortController();
-    const entity = detail.entity;
     read([{ kinds: STATUS_KINDS, "#e": ids.split(","), limit: 500 }], {
       signal: controller.signal,
     }).then(
       (events) => {
-        const newest = newestStatuses(events, detail.items, [
-          entity.owner,
-          ...maintainersOf(entity.event),
-        ]);
+        const newest = newestStatuses(events, detail.items);
         setStates(
           new Map(
             [...newest].map(([id, event]) => [
@@ -518,11 +512,6 @@ function ItemPage({
   const shown: State = landed ? "done" : current;
   const target = compared?.branch ?? branch ?? "main";
   const source = value(item, "branch-name");
-  const canSet =
-    !!viewer &&
-    [item.pubkey, owner, ...maintainersOf(detail.entity.event)].includes(
-      viewer,
-    );
   const mergeable =
     review &&
     current === "open" &&
@@ -566,7 +555,7 @@ function ItemPage({
         openedMessage(subject(item), { owner, dtag, id: item.id }),
       );
   };
-  const actions = !canSet ? null : shown === "done" ? (
+  const actions = !viewer ? null : shown === "done" ? (
     landed ? (
       <Button
         size="sm"
@@ -705,7 +694,7 @@ function ItemPage({
         <div className={styles.itemColumn}>
           <MergeLine
             branch={target}
-            canMerge={canSet}
+            canMerge={!!viewer}
             comparison={comparison}
             go={go}
             last={last}

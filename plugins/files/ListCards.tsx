@@ -54,7 +54,16 @@ export function ChannelChip({
   );
 }
 
-/** The corner menu of a card the viewer owns. */
+/** In place of the channel, once that was deleted. */
+export const GoneChip = () => (
+  <span className={styles.chip}>
+    <TrashIcon size={12} aria-hidden="true" />
+    Channel deleted
+  </span>
+);
+export const GONE_NOTE = "Choose another channel to open it again.";
+
+/** The corner menu of a card the viewer may delete. */
 export function DeleteMenu({
   label,
   name,
@@ -103,13 +112,18 @@ export function ListCard({
   icon: ReactNode;
   meta: ReactNode;
   note?: ReactNode;
-  onOpen(): void;
+  /** None for what can't be opened. */
+  onOpen?: (() => void) | undefined;
   tint: number;
   title: string;
 }) {
+  const Body = onOpen ? "button" : "div";
   return (
     <div className={listCard.card} data-tint={tint}>
-      <button className={listCard.body} onClick={onOpen} type="button">
+      <Body
+        className={listCard.body}
+        {...(onOpen ? { onClick: onOpen, type: "button" } : {})}
+      >
         <span className={listCard.top}>
           <span className={styles.cardIcon}>{icon}</span>
           <span className={listCard.text}>
@@ -124,7 +138,7 @@ export function ListCard({
         </span>
         {children}
         <span className={listCard.meta}>{meta}</span>
-      </button>
+      </Body>
       {actions ? <span className={listCard.actions}>{actions}</span> : null}
     </div>
   );

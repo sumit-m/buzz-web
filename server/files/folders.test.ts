@@ -25,15 +25,20 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 const RELAY = "https://community.example";
 const CHANNEL = "11111111-1111-1111-1111-111111111111";
+const ELSEWHERE = "22222222-2222-2222-2222-222222222222";
 const ALICE = "a".repeat(64);
 const BOB = "b".repeat(64);
 const GUEST = "c".repeat(64);
 const STRANGER = "d".repeat(64);
+const MAINTAINER = "e".repeat(64);
 const ROLES: Record<string, string | undefined> = {
   [ALICE]: "member",
   [BOB]: "member",
   [GUEST]: "guest",
+  [MAINTAINER]: "member",
 };
+/** Whether CHANNEL was deleted. */
+let gone = false;
 
 const root = mkdtempSync(join(tmpdir(), "buzz-folders-"));
 process.env.BUZZ_FOLDERS = join(root, "folders.json");
@@ -57,10 +62,20 @@ beforeAll(async () => {
     ).pubkey as string;
     const role = ROLES[viewer];
     if (!role) return new Response("{}", { status: 403 });
+    const [asked] = JSON.parse(String(init?.body));
     const content = JSON.stringify({
       viewer,
       may_create: viewer !== BOB,
-      channels: [{ id: CHANNEL, role, archived: false }],
+      channels: [
+        ...(gone ? [] : [{ id: CHANNEL, role, archived: false }]),
+        { id: ELSEWHERE, role: "member", archived: false },
+      ],
+      ...(asked.folders
+        ? {
+            maintains: viewer === MAINTAINER,
+            gone_channels: gone ? [CHANNEL] : [],
+          }
+        : {}),
     });
     return Response.json({ event: { kind: 39008, content } });
   });
@@ -219,11 +234,22 @@ it("refuses paths that leave the Folder", async () => {
   ).toBe(400);
 });
 
-it("lets only the owner rebind or delete the whole Folder", async () => {
-  expect(
-    (await as(BOB)("POST", `folders/bind?folder=data&channel=${CHANNEL}`))
-      .status,
-  ).toBe(403);
+it("lets its creator and who maintains the community move and delete the whole Folder, from inside its channel", async () => {
+  const bind = (who: string, channel: string) =>
+    as(who)("POST", `folders/bind?folder=data&channel=${channel}`);
+  const movable = async (who: string) =>
+    (await (await as(who)("GET", "folders")).json()).folders[0].movable;
+  expect((await bind(BOB, ELSEWHERE)).status).toBe(403);
+  expect(await movable(BOB)).toBeUndefined();
+  for (const who of [ALICE, MAINTAINER]) {
+    expect(await movable(who)).toBe(true);
+    expect((await bind(who, ELSEWHERE)).status).toBe(200);
+    expect((await bind(who, CHANNEL)).status).toBe(200);
+    ROLES[who] = "guest";
+    expect((await bind(who, ELSEWHERE)).status).toBe(403);
+    expect(await movable(who)).toBeUndefined();
+    ROLES[who] = "member";
+  }
   expect((await as(BOB)("POST", "folders/delete?folder=data")).status).toBe(
     403,
   );
@@ -233,6 +259,41 @@ it("lets only the owner rebind or delete the whole Folder", async () => {
   expect((await (await as(BOB)("GET", "folders")).json()).folders).toEqual([]);
   expect((await as(BOB)("GET", "folder/list?folder=data&path=")).status).toBe(
     404,
+  );
+});
+
+it("keeps the Folders of a deleted channel for those who may move them", async () => {
+  await as(ALICE)("POST", `folders/create?name=left&channel=${CHANNEL}`);
+  gone = true;
+  const listed = async (who: string, route = "folders?summary=1") =>
+    (await (await as(who)("GET", route)).json()).folders;
+  expect(await listed(BOB)).toEqual([]);
+  expect(await listed(ALICE, "folders")).toEqual([]);
+  expect((await as(BOB)("POST", "folders/delete?folder=left")).status).toBe(
+    404,
+  );
+  for (const who of [ALICE, MAINTAINER]) {
+    expect(await listed(who)).toMatchObject([
+      { name: "left", gone: true, movable: true, writable: false },
+    ]);
+    expect((await as(who)("GET", "folder/list?folder=left&path=")).status).toBe(
+      404,
+    );
+  }
+  expect(
+    (
+      await as(MAINTAINER)(
+        "POST",
+        `folders/bind?folder=left&channel=${ELSEWHERE}`,
+      )
+    ).status,
+  ).toBe(200);
+  expect((await as(BOB)("GET", "folder/list?folder=left&path=")).status).toBe(
+    200,
+  );
+  gone = false;
+  expect((await as(ALICE)("POST", "folders/delete?folder=left")).status).toBe(
+    200,
   );
 });
 

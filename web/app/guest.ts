@@ -118,6 +118,9 @@ export const maintains = () => {
   );
 };
 
+export const useMaintains = () =>
+  useSyncExternalStore(onGuestChange, maintains, maintains);
+
 const manages = () => managesCommunity(reader.snapshot().entry?.role);
 
 /** Whether the person is an owner or admin of the open community. */

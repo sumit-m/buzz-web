@@ -85,8 +85,7 @@ export type ReviewEvent = Readonly<{
 
 const HASH = /^[0-9a-f]{40,64}$/i;
 
-/** The review's statuses and updates, oldest first: statuses from its
- * author, the repository's owner or its maintainers, updates from its
+/** The review's statuses and updates, oldest first: updates only from its
  * author, as the page's reader accepts them. */
 export function useReviewEvents(
   session: RelaySession,
@@ -101,13 +100,6 @@ export function useReviewEvents(
     const read = session.snapshotRead;
     if (!read || !item) return;
     const controller = new AbortController();
-    const allowed = new Set([
-      item.pubkey,
-      entity.owner,
-      ...entity.event.tags
-        .filter((tag) => tag[0] === "maintainers")
-        .flatMap((tag) => tag.slice(1)),
-    ]);
     read(
       [
         { kinds: [1630, 1631, 1632, 1633], "#e": [item.id], limit: 200 },
@@ -122,8 +114,7 @@ export function useReviewEvents(
               event.kind === 1619
                 ? event.pubkey === item.pubkey &&
                   HASH.test(value(event, "c") ?? "")
-                : allowed.has(event.pubkey) &&
-                  event.tags.some(
+                : event.tags.some(
                     (tag) =>
                       tag[0] === "e" && tag[1] === item.id && tag[3] === "root",
                   ),
@@ -360,8 +351,7 @@ export function MergeLine({
           ) : null}
           {canMerge ? null : (
             <p className={styles.subtle}>
-              Its author, the repository's owner and its maintainers can merge
-              it.
+              Anyone Participating in its channel can merge it.
             </p>
           )}
         </>

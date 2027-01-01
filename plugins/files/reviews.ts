@@ -16,17 +16,12 @@ export const STATE_OF: Record<number, State> = {
 export const subject = (item: EventData) =>
   value(item, "subject") ?? item.content.split("\n")[0] ?? "";
 
-export const maintainersOf = (repository: EventData) =>
-  repository.tags
-    .filter(([name]) => name === "maintainers")
-    .flatMap(([, ...pubkeys]) => pubkeys);
-
-/** Each item's newest status, by the item's id, from those allowed to set
- * it: its author and `setters`. */
+/** Each item's newest status, by the item's id. Whoever takes part in the
+ * repository's channel sets it, and the relay takes one from nobody else
+ * (buzz-relay `handlers/guests.rs`). */
 export function newestStatuses(
   events: readonly EventData[],
   items: readonly EventData[],
-  setters: readonly string[],
 ): ReadonlyMap<string, EventData> {
   const byId = new Map(items.map((item) => [item.id, item]));
   const newest = new Map<string, EventData>();
@@ -35,7 +30,7 @@ export function newestStatuses(
       ([name, , , marker]) => name === "e" && marker === "root",
     )?.[1];
     const item = root ? byId.get(root) : undefined;
-    if (!item || ![item.pubkey, ...setters].includes(event.pubkey)) continue;
+    if (!item) continue;
     const seen = newest.get(item.id);
     if (!seen || event.created_at >= seen.created_at)
       newest.set(item.id, event);

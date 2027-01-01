@@ -83,17 +83,20 @@
 //                                                 kind 1 note rooted on a task
 //                                                 or review, as 0.X wrote
 //                                                 them), as the user
-//   POST /api/web/repo/announce {dtag, channelId, name?, tags?}
-//                                                 announces one of the user's
-//                                                 repositories (kind 30617)
-//                                                 for channelId: a new one
-//                                                 with name, or moves one by
-//                                                 its current tags. Its
-//                                                 members then have access.
-//                                                 A move is a governed bind
-//                                                 (kind 9060) first: the relay
-//                                                 refuses a re-announcement
-//                                                 naming another channel.
+//   POST /api/web/repo/announce {dtag, channelId, name}
+//                                                 a new repository of the
+//                                                 user's (kind 30617) for
+//                                                 channelId, whose members
+//                                                 then have access
+//   POST /api/web/repo/move {owner, dtag, channelId}
+//                                                 moves one to channelId: a
+//                                                 governed bind (kind 9060),
+//                                                 then, when it is the
+//                                                 user's, its announcement
+//                                                 again
+//   GET  /api/web/repo/homes                      where the moved ones are
+//                                                 that aren't, and those of
+//                                                 deleted channels
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { finalizeEvent, getPublicKey, nip19 } from "nostr-tools";
 import { entityDtag, entityHex } from "../../src/features/repos/routes.ts";
@@ -276,38 +279,10 @@ const protection = (branch: string) => [
 const sameTag = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((part, index) => part === b[index]);
 
-/** The announcement's tags with `channelId` its only binding, where the first
- * was (the relay reads only the first). A new one is protected by
- * `protection` for `main`, the branch the relay starts a repository on. */
-function announcementTags(
-  dtag: string,
-  channelId: string,
-  name: unknown,
-  tags: unknown,
-) {
-  const binding = ["buzz-channel", channelId];
-  if (tags === undefined) {
-    if (typeof name !== "string" || !name.trim() || name.length > 100)
-      throw Object.assign(new Error("Invalid name"), { status: 400 });
-    return [["d", dtag], ["name", name.trim()], binding, ...protection("main")];
-  }
-  if (
-    !isTags(tags) ||
-    tags.filter((tag) => tag[0] === "d").length !== 1 ||
-    tags.find((tag) => tag[0] === "d")?.[1] !== dtag
-  )
-    throw Object.assign(new Error("Invalid announcement"), { status: 400 });
-  const at = tags.findIndex((tag) => tag[0] === "buzz-channel");
-  const rest = tags.filter((tag) => tag[0] !== "buzz-channel");
-  rest.splice(at < 0 ? rest.length : at, 0, binding);
-  return rest;
-}
-
-/** The relay's current head of governance document `document`, and the
- * community it answers for (a governance command must name it). */
-async function governanceHead(context: Context, document: string) {
+/** The relay's answer to `filters`, asked as the user. */
+async function ask(context: Context, filters: readonly unknown[]) {
   const url = `${context.community.origin}/query`;
-  const body = JSON.stringify([{ governance_head: 1, document }]);
+  const body = JSON.stringify(filters);
   const payload = bytesToHex(
     new Uint8Array(
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)),
@@ -329,7 +304,7 @@ async function governanceHead(context: Context, document: string) {
     },
     context.key,
   );
-  const response = await fetch(url, {
+  return fetch(url, {
     method: "POST",
     headers: {
       Authorization: `Nostr ${btoa(JSON.stringify(auth))}`,
@@ -337,11 +312,62 @@ async function governanceHead(context: Context, document: string) {
     },
     body,
   });
-  if (!response.ok)
+}
+
+/** The repositories whose announcements don't say where they are: moved by
+ * someone else, or of a deleted channel (buzz-relay `bridge/repo_homes.rs`). */
+const homes = async (context: Context) =>
+  passOn(await ask(context, [{ repository_homes: 1 }]));
+
+type Coordinate = { owner: string; dtag: string };
+type Head = { community: string; prev: string };
+
+/** The head of a repository whose channel was deleted, which nobody reads: who
+ * may move it learns it with where it is. */
+async function orphanHead(
+  context: Context,
+  { owner, dtag }: Coordinate,
+): Promise<Head | undefined> {
+  const response = await ask(context, [{ repository_homes: 1 }]);
+  if (!response.ok) return undefined;
+  const answer = (await response.json()) as {
+    community_id: string;
+    repositories: (Coordinate & {
+      channel: string | null;
+      head: string | null;
+    })[];
+  };
+  const orphan = answer.repositories.find(
+    (repository) =>
+      repository.owner === owner &&
+      repository.dtag === dtag &&
+      repository.channel === null,
+  );
+  return (
+    orphan && {
+      community: answer.community_id,
+      prev: orphan.head ?? "absent",
+    }
+  );
+}
+
+/** The relay's current head of the repository's governance document
+ * `document`, and the community it answers for (a governance command must
+ * name it). */
+async function governanceHead(
+  context: Context,
+  document: string,
+  repository: Coordinate,
+): Promise<Head> {
+  const response = await ask(context, [{ governance_head: 1, document }]);
+  if (!response.ok) {
+    const orphan = await orphanHead(context, repository);
+    if (orphan) return orphan;
     throw Object.assign(
       new Error(`The relay refused the binding read (${response.status})`),
       { status: 409 },
     );
+  }
   const answer = (await response.json()) as {
     community_id?: unknown;
     head?: { id?: unknown } | null;
@@ -354,12 +380,20 @@ async function governanceHead(context: Context, document: string) {
   };
 }
 
-/** Moves the user's repository `dtag` to `channelId` with a governed bind,
- * read again once if another change took the head first. */
-async function bind(context: Context, dtag: string, channelId: string) {
-  const document = `bind:30617:${getPublicKey(context.key)}:${dtag}`;
+/** Moves a repository to `channelId` with a governed bind, read again once if
+ * another change took the head first. */
+async function bind(
+  context: Context,
+  repository: Coordinate,
+  channelId: string,
+) {
+  const document = `bind:30617:${repository.owner}:${repository.dtag}`;
   for (let attempt = 0; ; attempt++) {
-    const { community, prev } = await governanceHead(context, document);
+    const { community, prev } = await governanceHead(
+      context,
+      document,
+      repository,
+    );
     try {
       await publishSigned(context.community.socket, {
         kind: 9060,
@@ -390,25 +424,89 @@ async function announce(context: Context, request: BrokerRequest) {
     return json(400, { error: "Invalid request" });
   }
   const { dtag } = coordinate(getPublicKey(context.key), body.dtag);
-  if (typeof body.channelId !== "string" || !CHANNEL.test(body.channelId))
+  const { channelId, name } = body;
+  if (typeof channelId !== "string" || !CHANNEL.test(channelId))
     return json(400, { error: "Invalid channel" });
-  if (body.tags === undefined && dtag.toLowerCase().endsWith(".git"))
+  if (dtag.toLowerCase().endsWith(".git"))
     return json(400, { error: "A name cannot end in .git." });
-  const tags = announcementTags(dtag, body.channelId, body.name, body.tags);
+  if (typeof name !== "string" || !name.trim() || name.length > 100)
+    return json(400, { error: "Invalid name" });
+  const tags = [
+    ["d", dtag],
+    ["name", name.trim()],
+    ["buzz-channel", channelId],
+    ...protection("main"),
+  ];
   try {
-    if (body.tags !== undefined) await bind(context, dtag, body.channelId);
-    const id = await publishSigned(context.community.socket, {
-      kind: 30617,
-      created_at: Math.floor(Date.now() / 1000),
-      content: "",
-      tags,
-    });
-    return json(200, { id });
+    return json(200, { id: await publishAnnouncement(context, tags) });
   } catch (error) {
     return json(409, {
       error: error instanceof Error ? error.message : String(error),
     });
   }
+}
+
+const publishAnnouncement = (
+  context: Context,
+  tags: string[][],
+  content = "",
+) =>
+  publishSigned(context.community.socket, {
+    kind: 30617,
+    created_at: Math.floor(Date.now() / 1000),
+    content,
+    tags,
+  });
+
+/** Has the user's own announcement name `channelId`, where the relay put the
+ * repository: the first binding, which is the one that counts. */
+async function announceMoved(
+  context: Context,
+  dtag: string,
+  channelId: string,
+) {
+  const author = getPublicKey(context.key);
+  const response = await ask(context, [
+    { kinds: [30617], authors: [author], "#d": [dtag], limit: 1 },
+  ]);
+  const [found] = (await response.json()) as {
+    content: string;
+    tags: string[][];
+  }[];
+  if (!found) throw new Error("The announcement was not found");
+  const at = found.tags.findIndex(([name]) => name === "buzz-channel");
+  const tags = found.tags.filter(([name]) => name !== "buzz-channel");
+  tags.splice(at < 0 ? tags.length : at, 0, ["buzz-channel", channelId]);
+  await publishAnnouncement(context, tags, found.content);
+}
+
+async function move(context: Context, request: BrokerRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await new Response(request.body).json();
+  } catch {
+    return json(400, { error: "Invalid request" });
+  }
+  const { owner, dtag } = coordinate(body.owner, body.dtag);
+  const { channelId } = body;
+  if (typeof channelId !== "string" || !CHANNEL.test(channelId))
+    return json(400, { error: "Invalid channel" });
+  try {
+    await bind(context, { owner, dtag }, channelId);
+  } catch (error) {
+    return json(409, {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  // It has moved; until this succeeds the relay says where to (`homes`).
+  if (owner === getPublicKey(context.key))
+    await announceMoved(context, dtag, channelId).catch((error) =>
+      console.warn(
+        `${dtag} moved, but is announced in its old channel:`,
+        error,
+      ),
+    );
+  return json(200, {});
 }
 
 const BRANCH_NAME = /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/;
@@ -642,6 +740,10 @@ export async function repoFiles(
       return await item(context, request);
     if (path === `${REPO_ROUTES}announce` && request.method === "POST")
       return await announce(context, request);
+    if (path === `${REPO_ROUTES}homes` && request.method === "GET")
+      return await homes(context);
+    if (path === `${REPO_ROUTES}move` && request.method === "POST")
+      return await move(context, request);
     if (path === `${REPO_ROUTES}delete` && request.method === "POST")
       return await remove(context, request);
     return json(404, { error: "Unknown repository route" });

@@ -2,12 +2,13 @@
 // shared, unversioned directories on the server, each bound to a channel.
 // This worker signs one NIP-98 token per community for the relay's
 // `POST /query` over the user's memberships request, which the folder server
-// sends to the relay to learn the user's channels; nothing of a Folder is kept
-// in the browser. Each route takes `community` (see community.ts).
+// sends to the relay to learn the user's channels, and another for the routes
+// about whole Folders (memberships.ts); nothing of a Folder is kept in the
+// browser. Each route takes `community` (see community.ts).
 //   GET  /api/web/folder/folders[?channel]           the user's Folders
 //   POST /api/web/folder/folders/create?name&channel a new Folder, yours
-//   POST /api/web/folder/folders/bind?folder&channel yours, to another channel
-//   POST /api/web/folder/folders/delete?folder       yours, with its files
+//   POST /api/web/folder/folders/bind?folder&channel to another channel
+//   POST /api/web/folder/folders/delete?folder       with its files
 //   GET  /api/web/folder/list?folder&path            one directory
 //   GET  /api/web/folder/count?folder&path           files and bytes inside
 //   GET  /api/web/folder/dirs?folder                 subfolder paths
@@ -28,7 +29,7 @@
 //   POST /api/web/folder/archive/cancel?folder&job
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { finalizeEvent, getPublicKey } from "nostr-tools";
-import { MEMBERSHIPS } from "../../server/files/memberships.ts";
+import { MEMBERSHIPS, WHOLE } from "../../server/files/memberships.ts";
 import type { BrokerRequest, BrokerResponse } from "./bridge.ts";
 import type { Community } from "./community.ts";
 
@@ -52,9 +53,10 @@ export function forgetFolderTokens() {
 export function membershipToken(
   { community, key }: Context,
   refused?: string,
-  service: "files" | "terminal" = "files",
+  service: "files" | "whole" | "terminal" = "files",
 ) {
   const viewer = getPublicKey(key);
+  const memberships = MEMBERSHIPS(viewer, service === "whole");
   const cacheKey = `${service} ${community.origin} ${viewer}`;
   const now = Math.floor(Date.now() / 1000);
   const kept = tokens.get(cacheKey);
@@ -67,16 +69,16 @@ export function membershipToken(
       const newer = tokens.get(cacheKey)?.token;
       return newer && newer !== current
         ? newer
-        : sign(community, key, viewer, cacheKey);
+        : sign(community, key, memberships, cacheKey);
     });
   }
-  return sign(community, key, viewer, cacheKey);
+  return sign(community, key, memberships, cacheKey);
 }
 
 function sign(
   community: Community,
   key: Uint8Array,
-  viewer: string,
+  memberships: string,
   cacheKey: string,
 ) {
   const at = Math.floor(Date.now() / 1000);
@@ -86,7 +88,7 @@ function sign(
       new Uint8Array(
         await crypto.subtle.digest(
           "SHA-256",
-          new TextEncoder().encode(MEMBERSHIPS(viewer)),
+          new TextEncoder().encode(memberships),
         ),
       ),
     );
@@ -191,7 +193,11 @@ export async function folderFiles(
       : undefined;
   let used = "";
   const send = async (refused?: string) => {
-    used = await membershipToken(context, refused);
+    used = await membershipToken(
+      context,
+      refused,
+      WHOLE.includes(route) ? "whole" : "files",
+    );
     return fetch(target, {
       method,
       headers: {

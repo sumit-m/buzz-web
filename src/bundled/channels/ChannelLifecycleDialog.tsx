@@ -88,7 +88,7 @@ function zeroXCopy(
   if (action === "delete")
     return {
       title: "Delete channel?",
-      description: `Delete ${channelName} from the community list. This action cannot be undone.`,
+      description: `Delete ${channelName} from the community list. This action cannot be undone. Repositories and Folders in it are kept and can be moved to another channel.`,
       confirm: "Delete channel",
     };
   if (action === "leave")

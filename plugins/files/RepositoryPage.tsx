@@ -75,9 +75,12 @@ import type { Committing } from "./useCommit";
 import { PreviewsProvider, useFileEyes, usePreviewTabs } from "./PreviewTabs";
 import styles from "./Files.module.css";
 import { parseCommit, useCommit } from "./commit";
-import { useListedChannel } from "../../src/features/relay/listed-channel";
-import { isChannelGuest } from "../../web/app/guest";
-import { useChannelName, useChannelRole, useNewsChannel } from "./manage";
+import {
+  takesPart,
+  useChannelName,
+  useChannelRoles,
+  useNewsChannel,
+} from "./manage";
 import { openedMessage } from "./reviews";
 import { timeAgo } from "../shared/time-ago";
 import { AuthorAvatar, BackLink, byDay, EmptyState } from "./RepoParts";
@@ -813,14 +816,9 @@ export function RepositoryPage({
       ),
     [prs, reviewStates],
   );
-  const role = useChannelRole(session, repository.channelId);
-  const reads = useListedChannel(
-    session.channels,
-    repository.channelId ?? undefined,
-    isChannelGuest,
-  );
+  const role = useChannelRoles(session)(repository.channelId);
   const access: BranchAccess = {
-    canPush: role === "member" || role === "admin" || role === "owner",
+    canPush: takesPart(role),
     isAdmin: role === "admin" || role === "owner",
   };
   const channel = useChannelName(session)(repository.channelId);
@@ -1227,7 +1225,7 @@ export function RepositoryPage({
                 branch={branch}
                 branches={{
                   deletable: (name, commit) =>
-                    access.isAdmin &&
+                    access.canPush &&
                     rules !== undefined &&
                     name !== listed?.branch &&
                     listed?.branches.some(
@@ -1246,7 +1244,7 @@ export function RepositoryPage({
                 route={route}
                 scope={scope}
                 session={session}
-                viewer={reads ? undefined : viewer}
+                viewer={access.canPush ? viewer : undefined}
               />
             ) : tab === "channels" ? (
               <Channels
