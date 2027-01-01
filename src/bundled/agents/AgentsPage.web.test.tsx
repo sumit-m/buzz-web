@@ -64,6 +64,7 @@ import type { PageNavigation } from "../../features/navigation/service";
 import type { OpenTarget } from "../../features/navigation/targets";
 import { PlugIcon, RobotIcon } from "../../shared/design-system/icons";
 import { useAgentSaveState } from "../../features/agents/AgentSaveButton";
+import { provideAgentDirectory } from "../../../web/app/agent-directory";
 import { AgentsPage } from "../../../web/app/agents-page/AgentsPage";
 
 vi.mock("../../features/profiles/avatar-upload", async (actual) => ({
@@ -2019,6 +2020,8 @@ it("removes a Bestie on another device from its card, asking first", async () =>
     scope: "remove-remote-bestie",
     session: {
       mainAgent,
+      read: async () => [],
+      subscribeLive: () => () => {},
       agentChoices: {
         snapshot: () => choices,
         subscribe: () => () => {},
@@ -2111,6 +2114,8 @@ it("keeps a Bestie chosen elsewhere while its removal is being asked about", asy
     scope: "remove-superseded-bestie",
     session: {
       mainAgent,
+      read: async () => [],
+      subscribeLive: () => () => {},
       agentChoices: {
         snapshot: () => choices,
         subscribe: () => () => {},
@@ -2167,6 +2172,8 @@ it("offers Make my bestie on a stand-in for a missing chosen agent", async () =>
     status: "ready",
     scope: "stand-in",
     session: {
+      read: async () => [],
+      subscribeLive: () => () => {},
       agentChoices: {
         snapshot: () => choices,
         subscribe: () => () => {},
@@ -2196,6 +2203,71 @@ it("offers Make my bestie on a stand-in for a missing chosen agent", async () =>
       await screen.findByRole("menu", { name: "Actions for Ada" }),
     ).queryByRole("menuitem", { name: "Make my bestie" }),
   ).toBeNull();
+});
+
+it("lists other people's agents with one's own, by name or as last active, and finds them by what they run on", async () => {
+  const user = userEvent.setup();
+  const view = setup([agent("Bo", 2), agent("Cleo", 3)]);
+  const shared = {
+    pubkey: "4".repeat(64),
+    name: "Ada",
+    about: "Opus 5.6 · High · Claude",
+    harness: "claude",
+    owner: "e".repeat(64),
+    respondTo: "anyone",
+    allowlist: [],
+  };
+  const withdraw = provideAgentDirectory(async () => [shared]);
+  const wrote = { kind: 9, pubkey: "3".repeat(64), created_at: 1_700_000_000 };
+  const viewer = "f".repeat(64);
+  const owner = createRelaySession({
+    viewer,
+    relayAuthor: "d".repeat(64),
+    query: async () => [],
+    media: () => undefined,
+  });
+  const connection = {
+    status: "ready",
+    scope: `https://relay.example:${viewer}`,
+    viewer,
+    origin: "https://relay.example",
+    session: {
+      ...owner.session,
+      read: vi
+        .fn(async (filters: readonly { authors?: readonly string[] }[]) =>
+          filters.some(({ authors }) => authors?.includes(wrote.pubkey))
+            ? [wrote]
+            : [],
+        )
+        // As while the session still connects.
+        .mockRejectedValueOnce(new DOMException("Cancelled", "AbortError")),
+    },
+  };
+  view.rerender(
+    <AgentsPage
+      agents={view.agents}
+      relay={
+        {
+          snapshot: () => connection,
+          subscribe: () => () => {},
+        } as unknown as RelayData
+      }
+    />,
+  );
+  const names = () =>
+    screen.getAllByRole("gridcell").map((card) => card.ariaLabel);
+  await waitFor(() => expect(names()).toEqual(["Cleo", "Bo", "Ada"]), {
+    timeout: 3000,
+  });
+  await user.click(screen.getByRole("combobox", { name: "Sort" }));
+  await user.click(await screen.findByRole("option", { name: "Name" }));
+  await waitFor(() => expect(names()).toEqual(["Ada", "Bo", "Cleo"]));
+  await user.type(
+    screen.getByRole("searchbox", { name: "Search agents" }),
+    "opus",
+  );
+  expect(names()).toEqual(["Ada"]);
+  withdraw();
 });
 
 it("restores scoped card order without menu reorder actions or remounting neighbours", async () => {
@@ -2264,6 +2336,8 @@ it("offers to save an automatic bestie to the account, and again after a failed 
     scope: "account-save",
     session: {
       mainAgent,
+      read: async () => [],
+      subscribeLive: () => () => {},
       agentChoices: {
         snapshot: () => choices,
         subscribe: () => () => {},

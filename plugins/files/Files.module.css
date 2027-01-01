@@ -346,47 +346,8 @@
   gap: var(--space-2);
 }
 
-/* Repository cards, as 0.X's: icon tile, name, owner/name · branch, and the
-   owner's menu in the corner. */
-.repoGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-  gap: var(--space-3);
-}
-/* A repository or a Folder: a tile tinted by its channel, a title and a
-   line, what it holds, then its channel and when it changed. Its actions
-   wait in the corner until the card has the pointer or the keyboard. */
-.card {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  border: 1px solid var(--border-standard);
-  border-radius: var(--radius-container);
-}
-.card:hover,
-.card:focus-within {
-  background: var(--affordance-row-hover);
-}
-.cardOpen {
-  display: grid;
-  flex: 1;
-  align-content: start;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-4);
-  border: 0;
-  border-radius: inherit;
-  background: none;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.cardTop {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
+/* On a card (shared/ListCard): its tile, tinted by its channel, and what a
+   Folder holds. */
 .cardIcon {
   display: grid;
   flex: none;
@@ -397,67 +358,8 @@
   background: color-mix(in srgb, var(--zx-tint) 20%, transparent);
   color: var(--zx-tint);
 }
-.cardText {
-  display: grid;
-  gap: 0.125rem;
-  min-width: 0;
-}
-.cardTitle {
-  color: var(--text-standard);
-  font-size: var(--text-label-sm);
-  line-height: var(--text-label-sm--line-height);
-  font-weight: var(--type-weight-medium);
-}
-.cardTitle[data-actions] {
-  padding-inline-end: 3.75rem;
-}
-.cardNote {
-  color: var(--text-subtle);
-  font-size: var(--text-caption);
-  line-height: var(--text-caption--line-height);
-}
-.cardMeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  min-width: 0;
-  color: var(--text-subtle);
-  font-size: var(--text-caption);
-  line-height: var(--text-caption--line-height);
-}
 .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.1875rem;
-  min-width: 0;
-  max-width: 100%;
-  padding: 0.0625rem 0.4375rem;
-  border-radius: var(--radius-pill);
-  background: var(--surface-inset);
-  color: var(--text-standard);
-}
-.chip > svg {
-  flex: none;
-}
-.cardActions {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-  display: flex;
-  align-items: center;
-  gap: 0.125rem;
-  opacity: 0;
-}
-.card:hover .cardActions,
-.cardActions:focus-within,
-.cardActions:has([aria-expanded="true"]) {
-  opacity: 1;
-}
-@media (hover: none) {
-  .cardActions {
-    opacity: 1;
-  }
+  composes: chip from "../shared/ListCard.module.css";
 }
 .cardStrip {
   display: grid;
@@ -478,16 +380,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-/* "Sort" right beside its dropdown, set apart from the search field. */
-.listSort {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-inline-start: var(--space-2);
-  color: var(--text-subtle);
-  font-size: var(--text-body);
-  white-space: nowrap;
 }
 
 /* A repository, as 0.X's repository view (ProjectWorkspaceTabList,

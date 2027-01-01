@@ -1,0 +1,26 @@
+/* Who owns an agent and who can use it: on its card and in its profile. */
+.cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.cell > svg {
+  flex: none;
+}
+.owner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.section h3 {
+  font-size: var(--text-lg, 1.125rem);
+}
+.people {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

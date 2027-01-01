@@ -1,0 +1,119 @@
+/* Cards in columns: a picture, a title and a line, then what else is known.
+   Their actions wait in the corner until the card has the pointer or the
+   keyboard. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-3);
+}
+.card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+}
+.card:hover,
+.card:focus-within {
+  background: var(--affordance-row-hover);
+}
+.body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.title {
+  color: var(--text-standard);
+  font-size: var(--text-label-sm);
+  line-height: var(--text-label-sm--line-height);
+  font-weight: var(--type-weight-medium);
+}
+.title[data-actions] {
+  padding-inline-end: var(--list-card-actions, 3.75rem);
+}
+.title,
+.note,
+.cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note {
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1875rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-inset);
+  color: var(--text-standard);
+}
+.chip > svg {
+  flex: none;
+}
+.actions {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  opacity: 0;
+}
+.card:hover .actions,
+.actions:focus-within,
+.actions:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
+}
+/* "Sort" right beside its dropdown, set apart from the search field. */
+.sort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: var(--space-2);
+  color: var(--text-subtle);
+  font-size: var(--text-body);
+  white-space: nowrap;
+}

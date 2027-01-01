@@ -28,7 +28,8 @@ import type { FilesRoute } from "./Browser";
 import { useCommit } from "./commit";
 import { useFileEyes } from "./PreviewTabs";
 import styles from "./Files.module.css";
-import { DialogTitle, timeAgo } from "./RepoParts";
+import { timeAgo } from "../shared/time-ago";
+import { DialogTitle } from "./RepoParts";
 import {
   type Comparison,
   type MergeMethod,

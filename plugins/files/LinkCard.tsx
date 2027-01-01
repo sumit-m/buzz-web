@@ -35,7 +35,8 @@ import {
   useRepositoryName,
 } from "./linked";
 import { useChannelChip } from "./manage";
-import { AuthorAvatar, timeAgo } from "./RepoParts";
+import { timeAgo } from "../shared/time-ago";
+import { AuthorAvatar } from "./RepoParts";
 import { authorKey, profileName, useProfiles } from "../shared/profiles";
 import { onlyLink, type State } from "./reviews";
 import { EntryIcon } from "./Tiles";

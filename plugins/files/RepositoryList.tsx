@@ -26,9 +26,11 @@ import { useMayCreate } from "../../web/app/creation";
 import { NewButton } from "../shared/NewButton";
 import type { FilesRoute } from "./Browser";
 import styles from "./Files.module.css";
-import { ChannelChip, DeleteMenu, ListCard, ListToolbar } from "./ListCards";
+import { ListToolbar, listCard } from "../shared/ListCard";
+import { ChannelChip, DeleteMenu, ListCard } from "./ListCards";
 import { type Repository, repositoryId } from "../shared/file-server/relocate";
-import { DialogTitle, timeAgo } from "./RepoParts";
+import { timeAgo } from "../shared/time-ago";
+import { DialogTitle } from "./RepoParts";
 import {
   createRepository,
   deleteRepository,
@@ -381,7 +383,7 @@ function Cards({
       </p>
     );
   return (
-    <div className={styles.repoGrid} data-testid="files-repositories">
+    <div className={listCard.grid} data-testid="files-repositories">
       {shown.map((repository) => {
         const id = repositoryId(repository);
         const state = states.get(id);

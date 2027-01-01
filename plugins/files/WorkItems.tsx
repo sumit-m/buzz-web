@@ -56,7 +56,8 @@ import {
   useComparison,
   useReviewEvents,
 } from "./Review";
-import { AuthorAvatar, BackLink, EmptyState, timeAgo } from "./RepoParts";
+import { timeAgo } from "../shared/time-ago";
+import { AuthorAvatar, BackLink, EmptyState } from "./RepoParts";
 import {
   maintainersOf,
   mergedMessage,
