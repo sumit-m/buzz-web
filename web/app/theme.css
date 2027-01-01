@@ -176,6 +176,8 @@
   --radius-icon-button: 0.5rem;
   --radius-capsule: 0.75rem;
   --radius-chip: 0.375rem;
+  --zx-tab-height: 2rem;
+  --zx-tab-text: 1rem;
 }
 
 /* Messages span the conversation, as in 0.X; the width setting has no say. */
@@ -769,24 +771,79 @@ aside[aria-label="Sidebar"]
   background: var(--zx-border);
 }
 
-/* The channel header (0.X ChatHeader): 52px tall with 20px sides, no rule
-   below, a 16px semibold title with tight tracking and a 16px muted glyph
-   4px before it. Every page and pane header takes it (Agents, Activity,
-   Workflows, Solo, a profile tab). */
+/* Panel tabs (a conversation's, its side pane's) take the grey buttons'
+   greys, as the design system's affordance colour all but hides on the panel. */
+.buzz-tabs[data-variant="navigation"] .navigation-item {
+  --interaction-row-hover: var(--zx-tab-hover);
+}
+.buzz-tabs[data-variant="navigation"] .navigation-item[data-selected] {
+  background: var(--zx-muted);
+}
+/* A conversation's tabs and its side pane's are one size (--zx-tab-height,
+   --zx-tab-text). Its name has that size without other tabs too, and its
+   place, so that it stays as it is when one opens beside it. */
+#main-content
+  .buzz-tabs[data-variant="navigation"]:not([data-selection-hidden])
+  .navigation-item-label,
+#main-content
+  :is([data-workspace-identity], [class*="_soloHeader_"])
+  [class*="_name_"] {
+  font-size: var(--zx-tab-text);
+  font-weight: 600;
+  line-height: 1.5rem;
+  letter-spacing: -0.025em;
+}
+/* Channel Tasks' own, in a task's panel, are a step smaller. */
+#main-content .cht-tabs > * {
+  height: 1.875rem;
+  padding-block: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+#main-content
+  .buzz-tabs[data-variant="navigation"]:not([data-selection-hidden]) {
+  /* On the line of the buttons beside them. */
+  .buzz-tabs-list {
+    align-items: center;
+    padding-block: 0;
+  }
+  [role="tab"] {
+    gap: 0.375rem;
+    min-height: var(--zx-tab-height);
+    padding-block: 0.25rem;
+    padding-inline-start: 0.625rem;
+  }
+  [role="tab"]:not(.buzz-tabs-item[data-closable] > *) {
+    padding-inline-end: 0.625rem;
+  }
+}
+
+#main-content
+  :is([data-workspace-identity], [class*="_soloHeader_"])
+  [class*="_identity_"] {
+  gap: 0.375rem;
+  padding-inline: 0.625rem;
+}
+/* Every tab shows its X, not only the chosen one and the one hovered. */
+.buzz-tabs-item
+  > [role="tab"][aria-selected="false"]
+  + .buzz-button:not(:hover, :focus-visible) {
+  color: var(--text-metadata);
+  opacity: 1;
+}
+
+/* Every header (0.X ChatHeader) is 52px tall with 20px sides and no rule
+   below. A page's name in it (Agents, Activity, Workflows) is 16px semibold
+   with tight tracking. */
 #main-content header.panel-header {
   min-height: 3.25rem;
   padding-inline: 0.75rem;
   border-bottom: 0;
 }
-#main-content [data-workspace-identity] [class*="_identity_"],
-#main-content [class*="_soloHeader_"] [class*="_identity_"] {
-  gap: 0.25rem;
-}
-#main-content [data-workspace-identity] [class*="_name_"],
-#main-content [class*="_soloHeader_"] [class*="_name_"],
 #main-content
   header.panel-header
-  .buzz-tabs[data-variant="navigation"]
+  .buzz-tabs[data-variant="navigation"][data-selection-hidden]
   .navigation-item-label,
 #main-content header.panel-header .panel-header-label h2 {
   font-size: 1rem;
@@ -804,12 +861,12 @@ aside[aria-label="Sidebar"]
   display: none;
 }
 /* A DM's header avatar (web/app/dm-header-avatar.tsx), as 0.X's: 32px with
-   12px semibold initials and 6px more room before the name. */
+   12px semibold initials and 4px more room before the name. */
 #main-content [data-workspace-identity] [data-dm-header] {
   display: inline-grid;
   width: 2rem;
   height: 2rem;
-  margin-inline-end: 0.375rem;
+  margin-inline-end: 0.25rem;
   place-items: center;
 }
 #main-content
@@ -818,11 +875,6 @@ aside[aria-label="Sidebar"]
   .buzz-avatar[data-avatar-tone]:has(> [data-avatar-fallback]) {
   font-size: 0.75rem;
   font-weight: 600;
-}
-#main-content [data-workspace-identity] [class*="_avatars_"] > svg,
-#main-content [class*="_soloHeader_"] [class*="_avatars_"] > svg {
-  color: var(--zx-foreground);
-  translate: 0 1px;
 }
 
 /* Jump to latest (0.X UnreadPill): a 28px outlined pill, 11px medium text
@@ -1109,14 +1161,6 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
   .buzz-tabs-tab[data-selected] {
   background: var(--interaction-fill);
 }
-/* Panel tabs (a conversation's, its side pane's) take the same greys, as the
-   design system's affordance colour all but hides on the panel. */
-.buzz-tabs[data-variant="navigation"] .navigation-item {
-  --interaction-row-hover: var(--zx-tab-hover);
-}
-.buzz-tabs[data-variant="navigation"] .navigation-item[data-selected] {
-  background: var(--zx-muted);
-}
 /* A side pane's first tab is 8px from its edge, as in Channel Tasks' panel. */
 #main-content
   [data-panel-workspace]
@@ -1124,37 +1168,14 @@ aside[aria-label="Sidebar"] [class*="_channelList_"] {
 #main-content header.panel-header:has([aria-label="Panel tabs"]) {
   padding-inline-start: 0.5rem;
 }
-/* A side pane's tabs are as small as the ones in Channel Tasks' panel beside
-   them, grey until selected. A pane without a tab strip has its one title in
-   "Panel tabs". The centre's own keep the page headers' size. */
+/* A side pane's tabs are grey until selected, as the ones in Channel Tasks'
+   panel beside them. A pane without a tab strip has its one title in "Panel
+   tabs". */
 #main-content
   :is([data-panel-workspace], .panel-header:has([aria-label="Panel tabs"]))
-  .buzz-tabs[data-variant="navigation"] {
-  /* On the line of the buttons beside them. */
-  .buzz-tabs-list {
-    align-items: center;
-    padding-block: 0;
-  }
-  .navigation-item {
-    gap: 0.375rem;
-    min-height: 1.75rem;
-    padding-block: 0.25rem;
-    padding-inline-start: 0.625rem;
-    border-radius: 0.5rem;
-    color: var(--text-metadata);
-  }
-  .navigation-item:is([data-selected], :hover) {
-    color: var(--text-standard);
-  }
-  .navigation-item-label {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    line-height: 1.25rem;
-    letter-spacing: normal;
-  }
-  .navigation-item:not(.buzz-tabs-item[data-closable] > *) {
-    padding-inline-end: 0.625rem;
-  }
+  .buzz-tabs[data-variant="navigation"]
+  .navigation-item:not([data-selected], :hover) {
+  color: var(--text-metadata);
 }
 /* A profile's buttons (Restart, Disable, Message) as other grey buttons, not
    upstream's selected fill. */

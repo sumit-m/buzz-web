@@ -36,13 +36,7 @@ function Badge({
   corner,
   title,
   icon: Icon,
-  celebrate,
-  onCelebrated,
-}: Kind & {
-  corner: "top" | "bottom";
-  celebrate?: boolean | undefined;
-  onCelebrated?: (() => void) | undefined;
-}) {
+}: Kind & { corner: "top" | "bottom" }) {
   return Icon ? (
     <Hint text={title}>
       <span
@@ -50,8 +44,6 @@ function Badge({
         role="img"
         aria-label={title}
         data-corner={corner}
-        data-celebrating={celebrate || undefined}
-        onAnimationEnd={onCelebrated}
       >
         <Icon size={20} aria-hidden="true" />
       </span>
@@ -85,8 +77,6 @@ export function Card({
   note,
   type,
   isBestie,
-  celebrateBestie,
-  onBestieCelebrated,
   archived,
   menu,
   reader,
@@ -103,8 +93,6 @@ export function Card({
   /** Where it runs, as a badge in the lower corner. */
   type?: Kind | undefined;
   isBestie?: boolean | undefined;
-  celebrateBestie?: boolean | undefined;
-  onBestieCelebrated?: (() => void) | undefined;
   archived?: boolean | undefined;
   menu?: ReactNode;
   reader: CardReader | undefined;
@@ -169,15 +157,7 @@ export function Card({
           )}
         </div>
       </div>
-      {isBestie && (
-        <Badge
-          corner="top"
-          title="Bestie"
-          icon={BestieIcon}
-          celebrate={celebrateBestie}
-          onCelebrated={onBestieCelebrated}
-        />
-      )}
+      {isBestie && <Badge corner="top" title="Bestie" icon={BestieIcon} />}
       {type && <Badge corner="bottom" {...type} />}
       <span className={styles.actions} data-card-control="">
         {message.available && (

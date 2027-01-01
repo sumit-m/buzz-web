@@ -119,15 +119,6 @@ html[data-keyboard-navigation] .card[data-tint]:focus-visible {
 .card[data-bestie] {
   --list-card-actions: 5.5rem;
 }
-.badge[data-celebrating] {
-  animation: appear calc(var(--duration-settle) * 4) var(--easing-settle) both;
-}
-@keyframes appear {
-  from {
-    opacity: 0;
-    transform: rotate(-180deg) scale(0.5);
-  }
-}
 .working {
   display: inline-flex;
   align-items: center;
