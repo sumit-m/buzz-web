@@ -8,8 +8,12 @@ import { SmallFileIcon } from "../shared/FileIcon";
 import { type CommitChoice, CommitDialog } from "./CommitDialog";
 import { deletionRefused } from "./deletion";
 import styles from "./Files.module.css";
-import { type Entry, filesOfItem, type RepoFile } from "./paths";
-import type { Repository } from "./relocate";
+import {
+  type Entry,
+  filesOfItem,
+  type RepoFile,
+} from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 import { type Committing, useCommit } from "./useCommit";
 
 export function DeleteItem({

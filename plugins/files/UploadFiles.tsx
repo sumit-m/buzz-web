@@ -9,11 +9,16 @@ import {
 import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { SmallFileIcon } from "../shared/FileIcon";
-import { cancelCommit, commitProgress } from "./client";
+import { cancelCommit, commitProgress } from "../shared/file-server/client";
 import { type CommitChoice, CommitDialog } from "./CommitDialog";
 import styles from "./Files.module.css";
-import { fileName, formatSize, isHidden, type RepoFile } from "./paths";
-import type { Repository } from "./relocate";
+import {
+  fileName,
+  formatSize,
+  isHidden,
+  type RepoFile,
+} from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 import { type Progress, UploadCard } from "./Uploading";
 import { uploadMessage } from "./upload-message";
 import { type Committing, useCommit } from "./useCommit";

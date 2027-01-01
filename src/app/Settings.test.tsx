@@ -3541,14 +3541,14 @@ it("retains the local repositories draft across section navigation but retires i
       <Settings {...host} cards={cards} communities={communities} />,
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Local settings" }));
+    await user.click(screen.getByRole("button", { name: "General" }));
     await user.type(
       screen.getByLabelText("Repositories folder"),
       "/unsaved/repos",
     );
     await user.click(screen.getByRole("button", { name: "Profile" }));
-    expect(screen.queryByRole("region", { name: "Local settings" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Local settings" }));
+    expect(screen.queryByRole("region", { name: "General" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "General" }));
     expect(screen.getByLabelText("Repositories folder")).toHaveValue(
       "/unsaved/repos",
     );

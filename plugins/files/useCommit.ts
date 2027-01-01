@@ -2,11 +2,11 @@
  * the branch on screen, read again, or a new branch with its review open. */
 import { useEffect, useRef, useState } from "react";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
-import { commitFiles, type FileChange } from "./client";
+import { commitFiles, type FileChange } from "../shared/file-server/client";
 import type { CommitChoice } from "./CommitDialog";
 import { cloneUrl, openReview } from "./manage";
 import { branchRef } from "./refs";
-import type { Repository } from "./relocate";
+import type { Repository } from "../shared/file-server/relocate";
 import type { NewsChannel } from "./Review";
 import { readComparison } from "./review";
 

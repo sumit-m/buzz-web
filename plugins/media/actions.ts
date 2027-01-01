@@ -1,37 +1,30 @@
 /** Edit and Regenerate from a generated image's sidebar: the request that
  * made it, loaded into the composer or sent again, saving to the repository
  * folder the file is in. Ported from 0.X's `useGeneratedImageActions.ts`;
- * the repository move is `plugins/files/Location.tsx`. */
+ * the repository move is `saved-location.ts`. */
 import type { UploadedAttachment } from "../../src/features/relay/attachments";
 import type { RelaySession } from "../../src/features/relay/session";
-import { draftKey, getDraft, updateDraft } from "../composer/drafts";
-import { withOutgoingTags } from "../composer/host";
+import { draftKey, getDraft, updateDraft } from "../shared/generated/drafts";
+import { withOutgoingTags } from "../../web/app/outgoing-tags";
 import {
-  type AgentPanel,
   composerPayload,
   composerTag,
   repoControl,
   setRepo,
   stateFromSidecar,
-} from "../composer/state";
+} from "../shared/generated/state";
 import {
   type ImageSidecar,
   regenerateSetup,
   uploadedFromSource,
-} from "./sidecar";
+} from "../shared/generated/sidecar";
+
+import type { Request } from "../shared/generated/request";
 
 type Publish = (
   session: RelaySession,
   message: import("../../src/features/conversation/contracts").OutgoingMessage,
 ) => Promise<string>;
-
-export type Request = Readonly<{
-  panel: AgentPanel;
-  /** The agent's name, as the mention reads. */
-  name: string;
-  sidecar: ImageSidecar;
-  prompt: string;
-}>;
 
 /** `repo` is where the file is saved (`<owner>/<repo>:<folder>`), so the
  * request made again saves there too. */

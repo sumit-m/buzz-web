@@ -7,7 +7,7 @@
 import { type ReactNode, useState } from "react";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
-import { FileToolbar, ToolbarSlot } from "../viewer/DocumentView";
+import { FileToolbar, ToolbarSlot } from "../shared/documents/FileToolbar";
 import { useArchive } from "./archives";
 import { FileContent } from "./FileContent";
 import {
@@ -26,7 +26,7 @@ import {
   type RepoFile,
   relativePath,
   videoMimeForPath,
-} from "./paths";
+} from "../shared/file-server/paths";
 import { SectionHeader } from "./RepoParts";
 import styles from "./Files.module.css";
 

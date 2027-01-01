@@ -12,8 +12,8 @@ import {
   PopoverRoot,
   PopoverTrigger,
 } from "../../src/shared/design-system/ui/Popover";
-import { type Repository, RepoPicker } from "../composer/RepoPicker";
-import { listFolders } from "../files/folders";
+import { type Repository, RepoPicker } from "../shared/RepoPicker";
+import { listFolders } from "../shared/file-server/folders";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { parseSaveTarget, type SaveTarget } from "./save";
 

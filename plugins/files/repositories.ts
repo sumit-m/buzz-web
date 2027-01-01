@@ -7,7 +7,11 @@ import { value } from "../../src/features/repos/destinations";
 import { useChannelList } from "../../src/features/relay/react";
 import type { RelaySession } from "../../src/features/relay/session";
 import { holdsFiles } from "./manage";
-import { type Repository, repositoryId } from "./relocate";
+import {
+  fromHome,
+  type Repository,
+  repositoryId,
+} from "../shared/file-server/relocate";
 
 const EMPTY = Object.freeze({ status: "loading", channels: [] });
 const NO_CHANNELS = {
@@ -15,20 +19,6 @@ const NO_CHANNELS = {
   subscribeList: () => () => {},
   ensureList: () => {},
 } as unknown as ChannelQueries;
-
-export function fromHome(
-  home: ReturnType<RelaySession["repositories"]["peekHome"]>,
-  channelId: string,
-): Repository[] {
-  if (home?.status !== "home") return [];
-  return home.repositories.map((entity) => ({
-    owner: entity.owner,
-    dtag: entity.dtag,
-    name: entity.name || entity.dtag,
-    channelId: value(entity.event, "buzz-channel") ?? channelId,
-    ...(entity.description ? { description: entity.description } : {}),
-  }));
-}
 
 function merged(lists: readonly Repository[][]) {
   const byId = new Map<string, Repository>();

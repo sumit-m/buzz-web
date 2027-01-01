@@ -33,9 +33,9 @@ const offered = async (text: string) => {
   return [text.slice(start), items.map(({ insert }) => insert)];
 };
 
-it("offers commands, then options that aren't there yet", async () => {
+it("offers commands by name, then options that aren't there yet", async () => {
   expect(await offered("bu")).toEqual(["bu", ["buzz"]]);
-  expect(await offered("buzz me")).toEqual(["me", ["messages", "media"]]);
+  expect(await offered("buzz me")).toEqual(["me", ["media", "messages"]]);
   expect(await offered("buzz messages ")).toEqual(["", ["search", "send"]]);
   expect(await offered("buzz messages send --channel x --")).toEqual([
     "--",

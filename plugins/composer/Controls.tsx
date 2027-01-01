@@ -25,9 +25,9 @@ import {
   PopoverRoot,
   PopoverTrigger,
 } from "../../src/shared/design-system/ui/Popover";
-import { AssetRow } from "./Assets";
-import type { DraftMedia } from "./drafts";
-import { assetControls, assetGroups } from "./handles";
+import { AssetRow } from "../shared/generated/Assets";
+import type { DraftMedia } from "../shared/generated/drafts";
+import { assetControls, assetGroups } from "../shared/generated/handles";
 import {
   activePreset,
   applyPreset,
@@ -45,7 +45,7 @@ import {
   setMode,
   setRepo,
   valueControls,
-} from "./state";
+} from "../shared/generated/state";
 import {
   ImagePlayIcon,
   LayersIcon,
@@ -53,7 +53,7 @@ import {
   SpeechIcon,
 } from "./LucideIcons";
 import { FolderGitIcon } from "../shared/icons";
-import { type Repository, RepoPicker } from "./RepoPicker";
+import { type Repository, RepoPicker } from "../shared/RepoPicker";
 import type { RelaySession } from "../../src/features/relay/session";
 import styles from "./Panel.module.css";
 import { SegmentedToggle } from "../shared/SegmentedToggle";
@@ -77,7 +77,7 @@ const ICONS: Record<string, Icon> = {
 const iconFor = (name: string | undefined, fallback: Icon) =>
   (name && ICONS[name]) || fallback;
 
-export type { Repository } from "./RepoPicker";
+export type { Repository } from "../shared/RepoPicker";
 
 /** `16:9` as a shape to draw, for an option with no pixel size. */
 function ratioOf(value: string): [number, number] | undefined {

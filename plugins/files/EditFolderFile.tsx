@@ -8,8 +8,8 @@ import { Button } from "../../src/shared/design-system/ui/Button";
 import { AlertDialog } from "../../src/shared/design-system/ui/AlertDialog";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
 import { EditorPage, useDraft } from "./EditorPage";
-import { freeName, itemUrl, uploadFile } from "./folders";
-import { failureText, fileName, folderOf } from "./paths";
+import { freeName, itemUrl, uploadFile } from "../shared/file-server/folders";
+import { failureText, fileName, folderOf } from "../shared/file-server/paths";
 import { folderFilesBeside } from "./shown-file";
 
 const fingerprint = (text: string) => bytesToHex(sha256(utf8ToBytes(text)));

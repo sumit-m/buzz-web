@@ -81,9 +81,9 @@ export function CommunityLocalSettings({
   const [editingConnection, setEditingConnection] = useState(false);
   return (
     <section aria-labelledby="community-local-settings-title">
-      {/* LOCAL DIVERGENCE (buzz-web): no line saying that these apply on this
-          device only; the first of the community's own is among them. */}
-      <Header id="community-local-settings-title" title="Local settings" />
+      {/* LOCAL DIVERGENCE (buzz-web): "General", and no line saying that these
+          apply on this device only; the community's own are among them. */}
+      <Header id="community-local-settings-title" title="General" />
       {viewer && (
         <DefaultLifetimeSettings scope={relayPartition(address, viewer)} />
       )}

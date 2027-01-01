@@ -108,8 +108,8 @@ if that desktop app is up and running.
   files.
 - **Teams**: saved groups of agents, with a name and an optional description, that can be mentioned together or added to a channel at once. The description isn't given to the agents. <!-- LOCAL DIVERGENCE (buzz-web): descriptions, not instructions. -->
 - **Groups**: named lists of people in a community, on the **Groups** page in
-  the sidebar's **Plugins** card. The Groups plugin is on by default; turn it
-  off in **Settings → Plugins → Manage plugins** to hide the page.
+  the sidebar's **Plugins** card. The page shows once you turn on the Groups
+  plugin in **Settings → Plugins → Manage plugins**. <!-- LOCAL DIVERGENCE (buzz-web): off at first. -->
   Anyone can make one and becomes its owner. Owners and admins add and remove
   people and rename the group; owners can also make others owners and delete
   the group, which leaves its people in the community. Anyone in a
@@ -217,7 +217,7 @@ if that desktop app is up and running.
   Inspector is turned on; if it stays stuck then, quit and reopen Buzz.
 - **Settings** (⌘,, or **Buzz → Settings…** in the Mac app; Ctrl+, elsewhere)
   groups:
-  - **Community**: **Profile**, **Local settings** (community address,
+  - **Community**: **Profile**, **General** (community address,
     repositories folder, cache, **New Solo chats** lifetime), **Mobile app**
     (or **Pair mobile**) and **Leave or remove**. Mobile pairing is built into
     Settings and also available in **Personal space**.

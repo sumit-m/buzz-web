@@ -17,8 +17,8 @@ import {
   foldersIn,
   movedItem,
   type RepoFile,
-} from "./paths";
-import type { Repository } from "./relocate";
+} from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 import { type Committing, useCommit } from "./useCommit";
 
 export type Moving = Readonly<{

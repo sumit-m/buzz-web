@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { linkedDocument } from "./document";
+import { linkedDocument } from "../shared/documents/document";
 import { linkName, noteLinkNames } from "./link-names";
 
 const ORIGIN = "https://buzz.example.org";

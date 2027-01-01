@@ -1,0 +1,52 @@
+// A plugin stands by itself: it imports from its own folder, from shared/ and
+// from the app. A new plugin's folder belongs in the list below. The second
+// pattern is the root's own, which this rule would otherwise replace.
+{
+  "root": false,
+  "extends": "//",
+  "linter": {
+    "rules": {
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": [
+                  "../{agent-colours,channel-admin,channel-tasks,composer,dashboard,files,key-backup,link-previews,media,server-agents,terminal,viewer}/**",
+                  "../../{agent-colours,channel-admin,channel-tasks,composer,dashboard,files,key-backup,link-previews,media,server-agents,terminal,viewer}/**",
+                  "../../../{agent-colours,channel-admin,channel-tasks,composer,dashboard,files,key-backup,link-previews,media,server-agents,terminal,viewer}/**"
+                ],
+                "message": "Plugins don't import from each other. Move what several use to plugins/shared."
+              },
+              {
+                "group": [
+                  "lucide*",
+                  "lucide*/**",
+                  "@lucide/**",
+                  "@tabler/icons*",
+                  "@tabler/icons*/**",
+                  "react-icons",
+                  "react-icons/**",
+                  "@heroicons/**",
+                  "@fortawesome/**",
+                  "@iconify/**",
+                  "iconoir*",
+                  "iconoir*/**",
+                  "iconsax*",
+                  "iconsax*/**",
+                  "@radix-ui/react-icons",
+                  "@radix-ui/react-icons/**",
+                  "phosphor-react",
+                  "phosphor-react/**",
+                  "@phosphor-icons/**"
+                ],
+                "message": "Use the shared design-system/icons gateway; Tabler only."
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -4,13 +4,17 @@ import { useEffect, useMemo, useState } from "react";
 import { parsePatch } from "../../src/bundled/diffs/parse";
 import { SmallFileIcon } from "../shared/FileIcon";
 import { patchStats } from "../shared/PatchView";
-import { CodeChanges } from "../viewer/CodeChanges";
-import { MAX_EDIT_BYTES, readEditable } from "../viewer/document";
-import { blobUrl } from "./client";
+import { CodeChanges } from "../shared/documents/CodeChanges";
+import { MAX_EDIT_BYTES, readEditable } from "../shared/documents/document";
+import { blobUrl } from "../shared/file-server/client";
 import { type CommitChoice, CommitDialog } from "./CommitDialog";
 import styles from "./Files.module.css";
-import { fileFormat, fileName, type RepoFile } from "./paths";
-import type { Repository } from "./relocate";
+import {
+  fileFormat,
+  fileName,
+  type RepoFile,
+} from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 import { textPatch } from "./text-patch";
 import { type Committing, useCommit } from "./useCommit";
 

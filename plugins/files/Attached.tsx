@@ -2,12 +2,12 @@
  * shows a message's: a card each, whose eye opens it at the right. */
 import { imetaAttachments } from "../../src/features/relay/attachments";
 import type { RelaySession } from "../../src/features/relay/session";
-import { DocumentCard } from "../viewer/DocumentCard";
-import { DocumentFromUrl } from "../viewer/DocumentView";
-import { viewKind } from "../viewer/document";
-import { useIsShown } from "../viewer/shown";
+import { DocumentCard } from "../shared/documents/DocumentCard";
+import { DocumentFromUrl } from "../shared/documents/DocumentView";
+import { viewKind } from "../shared/documents/document";
+import { useIsShown } from "../shared/documents/shown";
 import styles from "./Files.module.css";
-import { formatSize } from "./paths";
+import { formatSize } from "../shared/file-server/paths";
 import { useTogglePreview } from "./PreviewTabs";
 
 type Attached = ReturnType<typeof imetaAttachments>[number];

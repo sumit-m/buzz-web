@@ -566,16 +566,14 @@ it("lists only Personal space and app sections without a selected community", ()
     return names;
   };
   const community = sections({ cards: settingsCards });
-  expect(rows(community, "local settings")).toEqual([
-    "Local settingsCommunity",
-  ]);
+  expect(rows(community, "general")).toEqual(["GeneralCommunity"]);
   expect(rows(community, "custom emoji")).toEqual(["Custom emojiCommunity"]);
   expect(rows(community, "leave")).toEqual(["Leave or removeCommunity"]);
   const personal = sections({ selected: null, cards: settingsCards });
   expect(rows(personal, "profile")).toEqual(["ProfilePersonal space"]);
   expect(rows(personal, "pair mobile")).toEqual(["Pair mobilePersonal space"]);
   expect(rows(personal, "shortcuts")).toEqual(["ShortcutsBuzz"]);
-  for (const query of ["local settings", "custom emoji", "leave"])
+  for (const query of ["general", "custom emoji", "leave"])
     expect(rows(personal, query)).toEqual([]);
 });
 

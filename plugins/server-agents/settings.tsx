@@ -40,7 +40,7 @@ const WHO = [
     value: "anyone",
     label: "Anyone",
     description:
-      "Anyone in this community can send instructions, in a shared channel or a direct message.",
+      "Anyone who can post in one of its channels or message it directly can send instructions.",
   },
   {
     value: "allowlist",

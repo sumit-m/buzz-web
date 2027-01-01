@@ -4,7 +4,7 @@
 import type { PluginModule } from "../../src/plugins/api";
 import { followCommunities } from "../../web/app/community";
 import { GeneratedMessage } from "./GeneratedMessage";
-import { mediaPairs } from "./sidecar";
+import { mediaPairs } from "../shared/generated/sidecar";
 
 export const inject = ["conversation", "relay", "communityReader"];
 export const apply: PluginModule["apply"] = (ctx) => {

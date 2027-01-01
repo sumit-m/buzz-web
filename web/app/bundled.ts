@@ -19,6 +19,10 @@ const DESKTOP_ONLY = new Set([
   "buzz.terminal",
 ]);
 
+/** Off until someone turns them on. A group gives its people nothing yet: no
+ * channels, and no mentions on our relay. */
+const OFF_AT_FIRST = new Set(["buzz.groups"]);
+
 /** Upstream plugins a browser runs with a module of our own, by id. */
 const IN_BROWSER = new Map([["buzz.web-previews", linkPreviews]]);
 
@@ -26,8 +30,11 @@ export const bundledPlugins = [
   ...upstream
     .filter(({ manifest }) => !DESKTOP_ONLY.has(manifest.id))
     .map((entry) => {
-      const module = IN_BROWSER.get(entry.manifest.id);
-      return module ? { ...entry, module } : entry;
+      const { id } = entry.manifest;
+      const module = IN_BROWSER.get(id) ?? entry.module;
+      return OFF_AT_FIRST.has(id)
+        ? { ...entry, module, enabledByDefault: false }
+        : { ...entry, module };
     }),
   ...webPlugins,
 ];

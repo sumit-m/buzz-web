@@ -15,12 +15,12 @@ import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { communityOrigin, followCommunities } from "../../web/app/community";
 import { TerminalIcon } from "../../web/app/terminal-icon";
 import { registerShellDrawer } from "../../web/app/shell-drawer";
-import { profileName, useProfiles } from "../files/RepositoryPage";
+import { profileName, useProfiles } from "../shared/profiles";
 import { useRelay } from "../shared/relay";
 import { isOn } from "./client";
 import { Drawer } from "./Drawer";
 import { reset } from "./session";
-import { createStore } from "./store";
+import { createStore } from "../shared/store";
 import type { Channel } from "./suggest";
 import { view } from "./view";
 
@@ -75,7 +75,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
 
   let before: Element | null = null;
   const hide = () => {
-    view.set({ open: false });
+    view.change({ open: false });
     if (before instanceof HTMLElement && before.isConnected) before.focus();
     before = null;
   };
@@ -83,7 +83,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
     if (view.snapshot().open) hide();
     else {
       before = document.activeElement;
-      view.set({ open: true });
+      view.change({ open: true });
     }
   };
 
@@ -106,7 +106,7 @@ export const apply: PluginModule["apply"] = (ctx) => {
       const next = ctx.navigation.snapshot().attempt.id;
       if (next === visit) return;
       visit = next;
-      if (view.snapshot().place === "center") view.set({ place: "bottom" });
+      if (view.snapshot().place === "center") view.change({ place: "bottom" });
     }),
   );
 

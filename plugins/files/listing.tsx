@@ -4,6 +4,7 @@
  * folder's items as tiles or details. A repository and an archive also share
  * how their flat file list becomes the folder in view.
  */
+import type { FileCommits, FileDates } from "../shared/file-server/client";
 import { type ReactNode, useMemo, useState } from "react";
 import {
   type Entry,
@@ -15,12 +16,10 @@ import {
   type ViewMode,
   withoutSidecars,
   writeViewMode,
-} from "./paths";
+} from "../shared/file-server/paths";
 import {
   type Change,
   entryChanges,
-  type FileCommits,
-  type FileDates,
   readSort,
   type Sort,
   sortEntries,

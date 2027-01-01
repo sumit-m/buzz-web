@@ -6,7 +6,7 @@ import { CloudUploadIcon } from "../../src/shared/design-system/icons/index";
 import { Button } from "../../src/shared/design-system/ui/Button";
 import { Meter } from "../../src/shared/design-system/ui/Meter";
 import { useToastNotification } from "../../src/shared/design-system/ui/Toast";
-import { formatSize } from "./paths";
+import { formatSize } from "../shared/file-server/paths";
 import styles from "./Files.module.css";
 
 /** The file under way and the batch so far. */

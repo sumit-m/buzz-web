@@ -1,0 +1,16 @@
+/* The tabs stay where they are on Groups and Files. */
+.content {
+  padding-block-start: var(--space-6);
+}
+.inventory {
+  scrollbar-gutter: auto;
+}
+.side {
+  border-inline-start: 1px solid var(--border-standard);
+}
+/* Where the pane takes the list's place. */
+@media (max-width: 52rem) {
+  .side {
+    border-inline-start: 0;
+  }
+}

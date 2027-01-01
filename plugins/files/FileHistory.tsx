@@ -15,11 +15,11 @@ import { IconButton } from "../../src/shared/design-system/ui/IconButton";
 import { SmallFileIcon } from "../shared/FileIcon";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { CommitPill } from "../shared/PatchView";
-import { CodeChanges } from "../viewer/CodeChanges";
+import { CodeChanges } from "../shared/documents/CodeChanges";
 import styles from "./Files.module.css";
 import { type HistoryCommit, readChange, useHistory } from "./history";
-import { fileName } from "./paths";
-import type { Repository } from "./relocate";
+import { fileName } from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 import { AuthorAvatar, byDay, timeAgo } from "./RepoParts";
 
 function Note({ alert, children }: { alert?: boolean; children: ReactNode }) {

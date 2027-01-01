@@ -4,9 +4,10 @@ import {
   draftKey,
   getDraft,
   updateDraft,
-} from "../composer/drafts";
-import type { AgentPanel, ComposerSpec } from "../composer/state";
-import { edit, type Request } from "./actions";
+} from "../shared/generated/drafts";
+import type { AgentPanel, ComposerSpec } from "../shared/generated/state";
+import { edit } from "./actions";
+import type { Request } from "../shared/generated/request";
 
 const spec = {
   modes: [{ id: "generate", label: "Generate" }],

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GitCommit } from "../../src/features/repos/git";
 import { inCommunity } from "../../web/app/community";
-import type { RepoFile } from "./paths";
+import type { RepoFile } from "../shared/file-server/paths";
 
 type Coordinate = Readonly<{ owner: string; dtag: string }>;
 

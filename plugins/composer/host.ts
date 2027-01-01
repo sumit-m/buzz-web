@@ -16,7 +16,11 @@ import {
 import { threadDraftKey } from "../../src/features/messages/reply-target";
 import type { UploadedAttachment } from "../../src/features/relay/attachments";
 import { publishHeld, withOutgoingTags } from "../../web/app/outgoing-tags";
-import { type DraftImage, type DraftMedia, NO_MEDIA } from "./drafts";
+import {
+  type DraftImage,
+  type DraftMedia,
+  NO_MEDIA,
+} from "../shared/generated/drafts";
 
 export { publishHeld, withOutgoingTags };
 

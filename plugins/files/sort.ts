@@ -6,16 +6,13 @@
  * `repositorySort.ts` (same choices and `localStorage` key); keep them in
  * step. Pure: no React.
  */
-import type { Entry, RepoFile } from "./paths";
+import type { FileCommits, FileDates } from "../shared/file-server/client";
+import type { Entry, RepoFile } from "../shared/file-server/paths";
 
 export type SortField = "name" | "lastChanged" | "created" | "size";
 export type SortDirection = "asc" | "desc";
 export type Sort = { field: SortField; direction: SortDirection };
 
-/** Per file path: when it was first added and last changed (Unix seconds). */
-export type FileDates = Readonly<Record<string, readonly [number, number]>>;
-/** Each file's latest commit: its subject and author. */
-export type FileCommits = Readonly<Record<string, readonly [string, string]>>;
 export type Change = Readonly<{ at: number; subject: string; author: string }>;
 
 export const DEFAULT_SORT: Sort = { field: "name", direction: "asc" };

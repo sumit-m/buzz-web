@@ -2,7 +2,7 @@
  * repository alike. */
 import { useEffect, useRef, useState } from "react";
 import styles from "./Files.module.css";
-import type { Entry } from "./paths";
+import type { Entry } from "../shared/file-server/paths";
 
 export function NameField({
   entry,

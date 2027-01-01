@@ -7,9 +7,9 @@ import type { RelayData } from "../../src/features/relay/service";
 import type { RelaySession } from "../../src/features/relay/session";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { useRelaySession } from "../shared/relay";
-import { DocumentCard } from "../viewer/DocumentCard";
-import { DocumentPanel } from "../viewer/DocumentPanel";
-import { useIsShown } from "../viewer/shown";
+import { DocumentCard } from "../shared/documents/DocumentCard";
+import { DocumentPanel } from "../shared/documents/DocumentPanel";
+import { useIsShown } from "../shared/documents/shown";
 import { FileContent } from "./FileContent";
 import { linkedIn, parseFilesLink } from "./FilesLink";
 import { sharedItems, sharedSnapshot } from "./listings";
@@ -20,7 +20,7 @@ import {
   formatSize,
   imageMimeForPath,
   videoMimeForPath,
-} from "./paths";
+} from "../shared/file-server/paths";
 import { folderFile, repositoryFile, type ShownFile } from "./shown-file";
 
 type Place =

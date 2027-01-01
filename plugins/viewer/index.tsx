@@ -9,18 +9,18 @@ import type { RelayData } from "../../src/features/relay/service";
 import type { PluginModule } from "../../src/plugins/api";
 import { communityOrigin, followCommunities } from "../../web/app/community";
 import { useRelaySession } from "../shared/relay";
-import { DocumentCard } from "./DocumentCard";
+import { DocumentCard } from "../shared/documents/DocumentCard";
 import {
   linkedDocument,
   parseViewTarget,
   viewKind,
   viewTarget,
-} from "./document";
-import { DocumentPanel } from "./DocumentPanel";
-import { DocumentFromUrl } from "./DocumentView";
+} from "../shared/documents/document";
+import { DocumentPanel } from "../shared/documents/DocumentPanel";
+import { DocumentFromUrl } from "../shared/documents/DocumentView";
 import { LinkCard } from "./LinkCard";
 import { linkName } from "./link-names";
-import { useIsShown } from "./shown";
+import { useIsShown } from "../shared/documents/shown";
 
 function Attachment(props: AttachmentRendererProps) {
   const { attachment, source } = props;

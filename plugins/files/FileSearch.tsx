@@ -27,8 +27,8 @@ import {
 } from "../shared/FileIcon";
 import tints from "../shared/FileIcon.module.css";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
-import { Marked, useColoured } from "../viewer/CodeLines";
-import { blobUrl } from "./client";
+import { Marked, useColoured } from "../shared/documents/CodeLines";
+import { blobUrl } from "../shared/file-server/client";
 import styles from "./Files.module.css";
 import {
   fileName,
@@ -36,8 +36,8 @@ import {
   imageMimeForPath,
   type RepoFile,
   videoMimeForPath,
-} from "./paths";
-import type { Repository } from "./relocate";
+} from "../shared/file-server/paths";
+import type { Repository } from "../shared/file-server/relocate";
 import {
   type FoundFile,
   type FoundLine,
