@@ -1049,12 +1049,7 @@ it("keeps an unsaved change by showing a listed transcript over the profile", as
     await user.click(view);
     expect(dispose.open).toHaveBeenCalledOnce();
     expect(screen.queryByText("Over the profile")).toBeNull();
-    await user.click(
-      screen.getByRole("button", { name: "Agent profile actions" }),
-    );
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Change name" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Change name" }));
     await user.type(screen.getByRole("textbox", { name: "Agent name" }), "!");
     await user.click(view);
     expect(screen.getByText("Over the profile")).toBeVisible();

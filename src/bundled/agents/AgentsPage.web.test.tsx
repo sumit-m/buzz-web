@@ -461,6 +461,10 @@ function setup(
       return () => held.delete(id);
     }),
     core: vi.fn(async () => undefined),
+    importTeam: async () => {
+      throw new Error("Not in the web client");
+    },
+    recordTeamListing: async () => {},
     removeTeam: vi.fn(async (id: string) => {
       snapshot = {
         ...snapshot,

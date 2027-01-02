@@ -1,6 +1,6 @@
 /** The Teams tab, and a team's form in the page, laid out as 0.X's Create
  * team dialog. How a team is saved is upstream's (AgentsPage.tsx at
- * c6a701d2af); it has no instructions or versions here, as a team is only a
+ * bc637a92d8); it has no instructions or versions here, as a team is only a
  * convenience for adding several agents to a channel. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -88,14 +88,14 @@ export function Teams({
               <li key={item.id} className="contents">
                 <TeamCard
                   name={item.name}
-                  aria-label={item.name}
                   members={item.members.flatMap((pubkey) => {
                     const member = byKey.get(pubkey);
                     return member
                       ? [{ ...member, community: member.relay || undefined }]
                       : [];
                   })}
-                  onClick={() => onEdit(item.id)}
+                  menu={null}
+                  onOpen={() => onEdit(item.id)}
                 />
               </li>
             ))}

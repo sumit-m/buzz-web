@@ -3,7 +3,7 @@
 // web/vite.config.ts): the agents of the community's server, one's own and
 // other people's, and teams. What upstream's has besides, importing agents and
 // the Marketplace, needs the desktop app. Written from upstream's at
-// c6a701d2af; what a later one fixes in the parts they share is brought over by
+// bc637a92d8; what a later one fixes in the parts they share is brought over by
 // hand.
 import {
   useCallback,
